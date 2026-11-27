@@ -319,6 +319,33 @@ An AI review's risks ask the reviewer to stop where nothing is wrong, and its de
 
 One after the other, for one agent. Stage 67 only removes, and leaves the findings' and the intent's prompts as they are, so its eval run is the baseline stage 68 is measured against. Stage 68 can stop at its evals: an architecture type that can't be kept from wrong findings isn't shipped.
 
+## Twenty-first slice: a faster AI review
+
+A run takes 34 seconds to 4.5 minutes, and the reviewer waits for all of it. The reviewer's stored runs, Sonnet 5.5 through Claude Code, each call's time from `modelCalls`:
+
+| PR | Intent | Findings | Steps, attempt 1 and 2 | Run | Findings' output tokens |
+|---|---|---|---|---|---|
+| pytorch #204577 | 5.4 s | 28.7 s | 6.8 s, 6.2 s | 34 s | 3,682 |
+| delphi-code #2 | 6.3 s | 30.2 s | 7.0 s, 6.6 s | 37 s | 3,781 |
+| analytics_backend #261 | 6.5 s | 50.4 s | 10.4 s, 19.0 s | 57 s | 6,390 |
+| graal #15134 | 17.4 s | 139.8 s | 8.7 s, 12.8 s | 157 s | 19,051 |
+| graal #15134, again | 9.5 s | 255.8 s | 8.8 s, 7.3 s | 265 s | 35,765 |
+
+- **The findings pass is the run,** and its time is its output: about 130 tokens a second on every row. Ten findings are some 1,500 tokens; the rest is thinking at high effort.
+- **The intent is a prefix.** The findings wait for its answer, and through Claude Code the steps pass does too, since the cache signal comes as the intent ends.
+- **Second attempts and second turns are whole passes.** The steps pass ran twice on every row. The last row's findings call took two model turns in one session.
+
+The time before the first model call (collect and prep again, guidance, fitting the input) isn't recorded and isn't in the table.
+
+| # | Stage | Depends on | Owns |
+|---|---|---|---|
+| 83 | [An answer that's wrong in one place costs that place](83-answer-mended-in-place.md) | 68, 79 | Parsing a pass's answer per item, near-miss hunk IDs, a Claude Code session's record |
+| 84 | [Findings beside the intent](84-findings-beside-the-intent.md) | 83 | The passes' order, the cache signal on Claude Code, the link call |
+| 85 | [The review lands before the tour](85-review-lands-before-the-tour.md) | 84 | A run's end, the tour's late arrival on the page |
+| 86 | [Findings as they're written](86-findings-as-they-are-written.md) | 83, 84, 85 | The partial answer, the progress event, the bar's running label |
+
+One after the other, for one agent, since all four change `run-pipeline.ts` and the model adapters. Stage 83 changes no prompt and needs no evals. Stage 84 changes what the findings pass reads and is the only one measured on the evals; it can stop there. Not in this slice, and measured first if taken up: the findings pass's effort by risk, splitting it by flow on large PRs, retries of what the server mends anyway, and a smaller input.
+
 ## How to pick up a stage
 
 1. Check the stage doc's **Status** line. Only start a stage that says *Not started* and whose dependencies say *Done*.
