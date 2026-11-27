@@ -1,6 +1,6 @@
 # Stage 86: Findings as they're written
 
-**Status:** In progress (on claude/ai-review-performance-ideas-dc16b0)
+**Status:** Done on `claude/ai-review-performance-ideas-dc16b0` (`5832c42`, `1080f04`, `15cb7c6`, `2d20ea2`, `fe67d8f`, `61e4652`, the import fix after it, and the commit that marks it done). `pnpm check`: 233 test files, 4,706 passed, 6 skipped, no dependency violations. `pnpm e2e`: 97 passed.
 **Depends on:** 83, 84, 85
 **Owns:** the partial answer in `PassOptions` and the transports that have one (`src/adapters/model/claude/`); reading complete items out of a partial answer, in `src/domain/review/`; the progress event in `src/application/events/`, `src/adapters/http/` and `contracts/`; the bar's running state in `web/src/pages/review/ClaudeElement.tsx`; this stage's text in DESIGN.md and ARCHITECTURE.md
 
@@ -28,12 +28,12 @@ This stage writes them into DESIGN.md and ARCHITECTURE.md, each with its alterna
 
 ## Definition of done
 
-- [ ] The scanner: closed elements only, across chunk boundaries inside strings, escapes and nested arrays; a fuzz test cuts a real answer at every byte and never gets a finding that isn't in the whole answer.
-- [ ] A run through Claude Code and through the API emits progress as findings close; through Codex and opencode, none. The fake model can deliver an answer in pieces.
-- [ ] A page opened mid-run shows the current list; a retry empties it; the landing is what it was.
-- [ ] The label and popover in light, dark and the color-blind palette, in the design-system page; the bar doesn't wrap at 1024 px and below 640 px keeps the count alone.
-- [ ] The contract's change is in `contracts/` with its version, and the fake server sends the event in one e2e spec.
-- [ ] `pnpm check` and the e2e suite pass.
+- [x] The scanner: closed elements only, across chunk boundaries inside strings, escapes and nested arrays; a fuzz test cuts a real answer at every byte and never gets a finding that isn't in the whole answer.
+- [x] A run through Claude Code and through the API emits progress as findings close; through Codex and opencode, none. The fake model can deliver an answer in pieces.
+- [x] A page opened mid-run shows the current list; a retry empties it; the landing is what it was.
+- [x] The label and popover in light, dark and the color-blind palette, in the design-system page; the bar doesn't wrap at 1024 px and below 640 px keeps the count alone.
+- [x] The contract's change is in `contracts/` (which has no version number: see the notes), and the fake server sends the event in one e2e spec.
+- [x] `pnpm check` and the e2e suite pass.
 
 ## Out of scope
 
