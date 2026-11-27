@@ -335,10 +335,6 @@ export const STEPS_STAGE = "steps" as const satisfies StageName;
 
 const RUN_STAGES = [...MODEL_STAGES, STEPS_STAGE] as const;
 
-/** The stages a model run counts: the review's two, and the steps pass when it asked for the tour. */
-export const runStages = (analysis: Pick<Analysis, "stages">): readonly StageName[] =>
-  analysis.stages.steps === "skipped" ? MODEL_STAGES : RUN_STAGES;
-
 const unfinished = (status: StageStatus | undefined) =>
   status === "running" || status === "pending";
 

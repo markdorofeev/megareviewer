@@ -1,6 +1,6 @@
 import { CheckIcon, InfoIcon, Loader2Icon, RouteIcon, SparklesIcon } from "lucide-react";
 import { useState } from "react";
-import { type Analysis, hasModelRun, runStages } from "../../../../src/domain/review/index.ts";
+import { type Analysis, hasModelRun, MODEL_STAGES } from "../../../../src/domain/review/index.ts";
 import { Button } from "../../ui/button.tsx";
 import { codeSpans } from "./brief.ts";
 
@@ -84,7 +84,8 @@ const AiStatus = ({
 }) => {
   if (!running && !hasModelRun(analysis)) return null;
   const name = runName(analysis);
-  const passes = runStages(analysis);
+  // The review's passes: the tour lands after them.
+  const passes = MODEL_STAGES;
   const done = passes.filter((stage) => analysis.stages[stage] === "done").length;
   return (
     <div

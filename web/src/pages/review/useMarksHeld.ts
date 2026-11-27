@@ -19,15 +19,22 @@ const callersArrive = (shown: Analysis, next: Analysis): boolean =>
 
 const RUN_STAGES = [...MODEL_STAGES, STEPS_STAGE] as const;
 
+/** The steps pass has ended after the review landed: the tour and the data flow are what changed. */
+const tourArrives = (shown: Analysis, next: Analysis): boolean =>
+  shown.stages.steps === "running" &&
+  next.stages.steps !== "running" &&
+  MODEL_STAGES.every((stage) => shown.stages[stage] === next.stages[stage]);
+
 const arrives = (shown: Analysis, next: Analysis): boolean =>
-  shown.id === next.id && (marksArrive(shown, next) || callersArrive(shown, next));
+  shown.id === next.id &&
+  (marksArrive(shown, next) || callersArrive(shown, next) || tourArrives(shown, next));
 
 /**
- * The analysis to show. When a run's guardrail call ends after the review has landed, or the
- * callers outside the PR come after the page opened, what they add goes in one render later, once
- * the line of code at the top of the window is noted, and that line is put back where it was before
- * the frame is painted: lines opening on cards above it don't move the code being read. Every other
- * change shows at once.
+ * The analysis to show. When a run's guardrail call or its tour ends after the review has landed,
+ * or the callers outside the PR come after the page opened, what they add goes in one render
+ * later, once the line of code at the top of the window is noted, and that line is put back where
+ * it was before the frame is painted: lines opening on cards above it don't move the code being
+ * read. Every other change shows at once.
  */
 export const useMarksHeld = (analysis: Analysis): Analysis => {
   const [shown, setShown] = useState(analysis);

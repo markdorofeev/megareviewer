@@ -39,7 +39,6 @@ export {
   modelRunnable,
   PipelineVersion,
   reviewInProgress,
-  runStages,
   STEPS_STAGE,
   StageName,
   StageStatus,

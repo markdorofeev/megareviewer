@@ -17,14 +17,28 @@ import {
   modelFamily,
   modelRunnable,
   type Point,
-  runStages,
 } from "../../../../src/domain/review/index.ts";
 
 /** What the model's element reads of an analysis: how far its run got, on what, and how it ended. */
 export type ClaudeRun = Pick<
   Analysis,
   "status" | "stages" | "modelError" | "modelOption" | "usage"
->;
+> &
+  Partial<Pick<Analysis, "guardrails">>;
+
+/**
+ * Why a run whose review has landed can't be run again or taken off yet: its tour is still being
+ * written, or its guardrail call is still running. Null once nothing of it runs.
+ */
+export const stillEnding = (
+  run: Pick<Analysis, "stages"> & Partial<Pick<Analysis, "guardrails">>,
+  family: string,
+): string | null =>
+  run.stages.steps === "running" || run.stages.steps === "pending"
+    ? `${family} is still writing the tour`
+    : run.guardrails === "running"
+      ? `${family} is still looking for checks that could catch its findings`
+      : null;
 
 import { cn, cssVars } from "../../lib/utils.ts";
 import { Button } from "../../ui/button.tsx";
@@ -277,9 +291,10 @@ export const ClaudeElement = ({
   const after = (at: number) =>
     receipt ? { "data-land": "rise", style: cssVars({ "--landing-i": chips + at }) } : {};
 
-  // The run's passes: two, or three when it asked for the tour.
-  const passes = runStages(analysis);
+  // The review's passes: the tour lands after them, so it isn't counted.
+  const passes = MODEL_STAGES;
   const done = passes.filter((stage) => analysis.stages[stage] === "done").length;
+  const ending = stillEnding(analysis, family);
   const split = running ? (
     <AiSplit
       choice={choice}
@@ -341,12 +356,13 @@ export const ClaudeElement = ({
         // Below 640px its icon is enough for the pager beside it; a screen reader hears the word.
         label={<span className="max-sm:sr-only">{starting ? "Starting…" : "Re-run"}</span>}
         note={
+          ending ??
           locked ??
           (chosen === null ? null : `Runs ${chosen.modelName} through ${chosen.via} again`)
         }
-        detail={runDetail}
-        locked={locked !== null}
-        disabled={runDisabled}
+        detail={ending === null ? runDetail : null}
+        locked={ending === null && locked !== null}
+        disabled={runDisabled || ending !== null}
         slot="rerun"
         onClick={onRerun}
       />

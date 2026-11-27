@@ -6,6 +6,7 @@ import { z } from "zod";
 import type { AnalysisView } from "../../../../contracts/index.ts";
 import type { PartId } from "../../../../src/domain/diff/index.ts";
 import {
+  type Analysis,
   AnalysisId,
   type IntentMismatch,
   PointId,
@@ -1748,6 +1749,111 @@ describe("the tour", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Tour · 4 steps" }));
     await waitFor(() => expect(layoutIs("tour")).toBe(true));
     expect(screen.getByRole("region", { name: "Tour steps" })).toBeTruthy();
+  });
+
+  it("lands the review before the tour, keeping the tour's place until it arrives", async () => {
+    const ran = tourAnalysisView.analysis;
+    const writing = (from: Analysis): Analysis => ({
+      ...from,
+      stages: { ...from.stages, steps: "running" },
+      steps: null,
+      dataFlow: null,
+    });
+    const { setView } = renderReview({
+      view: { ...fixture, analysis: writing(analysisInProgress(ran, 2)) },
+    });
+    await loaded();
+    // The bar counts the review's passes, with the tour or without.
+    expect(within(reviewBar()).getByRole("button", { name: /^Reviewing · 0 of 2$/ })).toBeTruthy();
+    expect(layoutSwitch().queryByRole("button", { name: "Tour" })).toBeNull();
+    const landings: string[] = [];
+    const page = document.querySelector("[data-slot=review-page]");
+    if (page === null) throw new Error("no page");
+    // The phases the landing leaves: with no motion in tests, "measure" goes straight to "done".
+    const watch = new MutationObserver((records) => {
+      for (const record of records) landings.push(record.oldValue ?? "");
+    });
+    watch.observe(page, {
+      attributes: true,
+      attributeFilter: ["data-landing"],
+      attributeOldValue: true,
+    });
+
+    // The review lands while the tour is still being written.
+    setView({ ...fixture, analysis: writing(ran) });
+    await waitFor(() => expect(addToReview(FINDING).hasAttribute("disabled")).toBe(false));
+    const tour = layoutSwitch().getByRole("button", { name: "Tour" });
+    expect(tour.getAttribute("aria-disabled")).toBe("true");
+    expect(description(tour)).toBe("Claude is still writing the tour");
+    const rerun = within(reviewBar()).getByRole("button", { name: "Re-run" });
+    expect(rerun.getAttribute("aria-disabled")).toBe("true");
+    expect(description(rerun)).toBe("Claude is still writing the tour");
+    const remove = screen.getByRole("button", { name: "Remove AI review…" });
+    expect(remove.getAttribute("aria-disabled")).toBe("true");
+    expect(description(remove)).toBe("Claude is still writing the tour");
+    await userEvent.click(remove);
+    expect(screen.queryByRole("dialog", { name: "Remove AI review" })).toBeNull();
+    expect(screen.queryByText("The tour is ready")).toBeNull();
+
+    // It arrives in place, enabled, said once; the review doesn't land again.
+    setView(tourAnalysisView);
+    await waitFor(() =>
+      expect(
+        layoutSwitch().getByRole("button", { name: "Tour" }).hasAttribute("aria-disabled"),
+      ).toBe(false),
+    );
+    expect(screen.getByText("The tour is ready").closest("[role=status]")).not.toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Remove AI review…" }).getAttribute("aria-disabled"),
+    ).not.toBe("true");
+    await act(async () => {});
+    watch.disconnect();
+    expect(landings.filter((phase) => phase === "measure")).toHaveLength(1);
+  });
+
+  it("says in the Overview that the flow is being written, and draws it in place when it comes", async () => {
+    const ran = tourAnalysisView.analysis;
+    const { setView } = renderReview({
+      view: {
+        ...fixture,
+        analysis: {
+          ...ran,
+          stages: { ...ran.stages, steps: "running" },
+          steps: null,
+          dataFlow: null,
+        },
+      },
+    });
+    await loaded();
+    await userEvent.click(layoutSwitch().getByRole("button", { name: "Overview" }));
+    expect(noDataFlow()?.textContent).toBe("How data moves through this change is being written.");
+    expect(overviewBox()).toBeTruthy();
+
+    setView(tourAnalysisView);
+    await waitFor(() => expect(dataFlowRegion()).toBeTruthy());
+    expect(noDataFlow()).toBeNull();
+    expect(layoutIs("overview")).toBe(true);
+  });
+
+  it.each([
+    ["fails", { stage: "steps" as const, code: "model-error", message: "Overloaded" }, "failed"],
+    ["leaves too few steps", null, "done"],
+  ] as const)("goes from the switch when the tour %s", async (_, stepsError, status) => {
+    const ran = tourAnalysisView.analysis;
+    const { setView } = renderReview({
+      view: {
+        ...fixture,
+        analysis: { ...ran, stages: { ...ran.stages, steps: "running" }, steps: null },
+      },
+    });
+    await loaded();
+    expect(layoutSwitch().getByRole("button", { name: "Tour" })).toBeTruthy();
+    setView({
+      ...fixture,
+      analysis: { ...ran, stages: { ...ran.stages, steps: status }, steps: [], stepsError },
+    });
+    await waitFor(() => expect(layoutSwitch().queryByRole("button", { name: "Tour" })).toBeNull());
+    expect(screen.queryByText("The tour is ready")).toBeNull();
   });
 
   it("isn't a layout without a tour, where the overview is shown in its place", async () => {

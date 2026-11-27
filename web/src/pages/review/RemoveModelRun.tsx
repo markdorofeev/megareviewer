@@ -1,32 +1,61 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { RemovedModelRun } from "../../../../contracts/index.ts";
 import type { AnalysisId } from "../../../../src/domain/review/index.ts";
 import { errorMessage, useApi, useMutation } from "../../api/index.ts";
 import { DANGER } from "../../review/shell/banners.ts";
 import { Button } from "../../ui/button.tsx";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../../ui/tooltip.tsx";
 import { Dialog } from "./Dialog.tsx";
 
-/** Takes Claude's run off the analysis, after asking, so the passes can be tried again. */
+/**
+ * Takes Claude's run off the analysis, after asking, so the passes can be tried again. While
+ * something of the run still runs it's disabled, and says why.
+ */
 export const RemoveModelRun = ({
   analysisId,
   family,
+  blocked = null,
   onRemoved,
 }: {
   readonly analysisId: AnalysisId;
   /** Who made the run's points: "Claude". */
   readonly family: string;
+  /** Why it can't be removed yet. */
+  readonly blocked?: string | null;
   /** With the analysis as it is without the run. */
   readonly onRemoved: (removed: RemovedModelRun) => void;
 }) => {
   const { client } = useApi();
   const remove = useMutation(client.removeModelRun);
   const [asking, setAsking] = useState(false);
+  const blockedId = useId();
 
   return (
     <>
-      <Button variant="ghost" size="xs" onClick={() => setAsking(true)}>
-        Remove AI review…
-      </Button>
+      <Tooltip disabled={blocked === null}>
+        <TooltipTrigger
+          render={
+            <Button
+              variant="ghost"
+              size="xs"
+              disabled={blocked !== null}
+              focusableWhenDisabled
+              aria-describedby={blocked === null ? undefined : blockedId}
+              onClick={() => setAsking(true)}
+            />
+          }
+        >
+          Remove AI review…
+        </TooltipTrigger>
+        <TooltipContent side="top" align="end">
+          {blocked}
+        </TooltipContent>
+      </Tooltip>
+      {blocked !== null && (
+        <span id={blockedId} hidden>
+          {blocked}
+        </span>
+      )}
       {asking && (
         <Dialog
           title="Remove AI review"
