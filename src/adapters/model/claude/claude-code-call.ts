@@ -1,9 +1,14 @@
 import type { PassError } from "../../../application/ports/index.ts";
-import type { HarnessRead, ModelError } from "../../../domain/review/index.ts";
+import type { HarnessRead, ModelError, ModelSession } from "../../../domain/review/index.ts";
 import { err, ok, type Result } from "../../../domain/shared/index.ts";
 import { readerFailed, readTooMuch, roundsUsedUp } from "../shared/errors.ts";
 import { fromClaudeCodeRun, lockdownProblem, notLockedDown } from "./claude-code-errors.ts";
-import { type ClaudeCodeResult, parseClaudeCodeStream, parseInit } from "./claude-code-output.ts";
+import {
+  type ClaudeCodeResult,
+  parseClaudeCodeStream,
+  parseInit,
+  parseSession,
+} from "./claude-code-output.ts";
 import { parseReads, readOutside } from "./claude-code-reads.ts";
 import {
   claudeCodeOutputLimit,
@@ -25,6 +30,8 @@ export interface StructuredAnswer {
   readonly models: readonly string[];
   /** What it read of the harness; none without the read tool. */
   readonly reads: readonly HarnessRead[];
+  /** Its turns, the answers Claude Code refused and the searches that found nothing. */
+  readonly session: ModelSession;
 }
 
 /** A failure that's the reading's, which the pass can be run again without. */
@@ -94,19 +101,20 @@ export const runStructuredCall = async (
   }
 
   const reads = readable === null ? [] : parseReads(ran.lines, cwd, new Set(readable.keys()));
+  const session = parseSession(ran.lines);
   if (lockdown !== null) {
     const problem = notLockedDown(lockdown);
     return err(readable === null ? problem : readerFailed(problem.message));
   }
   if (outside !== null) {
-    return err({ ...readerFailed(`The pass was stopped: ${outside}.`), reads });
+    return err({ ...readerFailed(`The pass was stopped: ${outside}.`), reads, session });
   }
   const stream = parseClaudeCodeStream(ran.lines);
   const failure = fromClaudeCodeRun(ran, stream, claudeCodeOutputLimit(call.model));
   if (failure !== null) {
-    if (readable === null) return err(failure);
+    if (readable === null) return err({ ...failure, session });
     const reading = readingFailure(failure, stream.result?.subtype ?? null, reads);
-    return err({ ...(reading ?? failure), reads });
+    return err({ ...(reading ?? failure), reads, session });
   }
   // A run with an answer but no init event was never checked for tools.
   if (stream.init === null || stream.result === null) {
@@ -119,5 +127,6 @@ export const runStructuredCall = async (
     version: stream.init.version,
     models: [...new Set([...started, ...stream.models])],
     reads,
+    session,
   });
 };

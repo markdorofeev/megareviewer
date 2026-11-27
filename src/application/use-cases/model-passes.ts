@@ -155,6 +155,7 @@ const callChecked = async <T>(
     const found = result.ok ? [...problems, ...result.value.notes] : [];
     if (result.ok) usage.push({ ...result.value.usage, startedAt, durationMs });
     const reads = (result.ok ? result.value.reads : result.error.reads) ?? [];
+    const session = result.ok ? result.value.session : result.error.session;
     modelCalls.push({
       pass,
       attempt: number,
@@ -164,6 +165,7 @@ const callChecked = async <T>(
       problems: found,
       error: result.ok ? null : { kind: result.error.kind, message: result.error.message },
       reads,
+      ...(session === undefined ? {} : { session }),
     });
     if (!result.ok) {
       logger.warn("Model call failed", {

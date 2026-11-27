@@ -1,6 +1,9 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import type { ModelCall } from "../../../../src/domain/review/index.ts";
+import {
+  type ModelCall,
+  ModelCall as ModelCallSchema,
+} from "../../../../src/domain/review/index.ts";
 import { fixtureAnalysisView } from "../../../dev/fixtures/index.ts";
 import { chronological, formatOffset, ModelCalls } from "./ModelCalls.tsx";
 
@@ -71,6 +74,36 @@ describe("ModelCalls", () => {
     expect(row?.textContent).toContain(
       "Readharness/docs/rules.mdharness/ARCHITECTURE.md, lines 27–69Refused/etc/hosts",
     );
+  });
+
+  it("says how many turns a Claude Code session took, what it refused and what found nothing", () => {
+    const session: ModelCall = {
+      ...failed,
+      pass: "findings",
+      outcome: "ok",
+      error: null,
+      session: {
+        turns: 2,
+        refusals: ["Output does not match required schema: /severity: must be equal to one of"],
+        emptySearches: [{ pattern: "tenant_id", path: "harness/docs" }],
+      },
+    };
+    const once: ModelCall = {
+      ...session,
+      attempt: 2,
+      session: { turns: 1, refusals: [], emptySearches: [] },
+    };
+    render(<ModelCalls calls={[session, once]} option={null} />);
+    fireEvent.click(screen.getByRole("button", { name: "Run details…" }));
+    const [, first, second] = within(screen.getByRole("dialog")).getAllByRole("row");
+    expect(first?.textContent).toContain(
+      "2 turns of the modelAnswers Claude Code refusedOutput does not match required schema: /severity: must be equal to one ofSearched and found nothingtenant_id in harness/docs",
+    );
+    expect(second?.textContent).toBe("Findings · again+0:004.0 s✓ Answered");
+  });
+
+  it("parses a call stored before sessions were recorded, and says nothing of one", () => {
+    expect(ModelCallSchema.parse(failed)).not.toHaveProperty("session");
   });
 
   it("shows nothing before Claude has run", () => {

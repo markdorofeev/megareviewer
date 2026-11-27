@@ -16,6 +16,7 @@ import type {
   Intent,
   IntentDraft,
   ModelError,
+  ModelSession,
   ModelUsage,
   PreferenceKind,
   StepDraft,
@@ -117,10 +118,15 @@ export interface PassOutput<T> {
   readonly usage: ModelUsage;
   /** What the pass read of the harness, in order; none when absent. */
   readonly reads?: readonly HarnessRead[];
+  /** What its session did besides answering, on a transport that says. */
+  readonly session?: ModelSession;
 }
 
-/** Why a pass failed, with what it had read by then. */
-export type PassError = ModelError & { readonly reads?: readonly HarnessRead[] };
+/** Why a pass failed, with what it had read by then and what its session did. */
+export type PassError = ModelError & {
+  readonly reads?: readonly HarnessRead[];
+  readonly session?: ModelSession;
+};
 
 export interface PassOptions {
   /** Validation problems with the previous attempt's output, for the model to fix. */

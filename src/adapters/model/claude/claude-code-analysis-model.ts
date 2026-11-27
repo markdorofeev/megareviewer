@@ -127,8 +127,13 @@ export const createClaudeCodeAnalysisModel = (
         claudeCode: version,
         stopReason: result.stopReason,
       });
-      const { reads } = called.value;
-      return ok({ answer: called.value.answer, usage, ...(reads.length > 0 ? { reads } : {}) });
+      const { reads, session } = called.value;
+      return ok({
+        answer: called.value.answer,
+        usage,
+        session,
+        ...(reads.length > 0 ? { reads } : {}),
+      });
     },
   });
 };

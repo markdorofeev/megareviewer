@@ -1,4 +1,6 @@
 import { z } from "zod";
+import type { EmptySearch, ModelSession } from "../../../domain/review/index.ts";
+import { STRUCTURED_OUTPUT_TOOL } from "./claude-code-request.ts";
 
 const Init = z.object({
   type: z.literal("system"),
@@ -166,4 +168,95 @@ export const parseClaudeCodeStream = (lines: readonly string[]): ClaudeCodeStrea
     }
   }
   return { init, rateLimit, error, result, models: [...models] };
+};
+
+/** One of a model message's events, which come one per content block. */
+const Turn = z.object({
+  type: z.literal("assistant"),
+  message: z.object({ content: z.array(z.unknown()) }),
+});
+
+const ToolUse = z.object({
+  type: z.literal("tool_use"),
+  id: z.string(),
+  name: z.string(),
+  input: z.unknown(),
+});
+
+const ToolResult = z.object({
+  type: z.literal("tool_result"),
+  tool_use_id: z.string(),
+  is_error: z.boolean().optional(),
+  content: z.union([z.string(), z.array(z.object({ text: z.string().optional() }).loose())]),
+});
+
+const ToolResults = z.object({
+  type: z.literal("user"),
+  message: z.object({ content: z.array(z.unknown()) }),
+  tool_use_result: z.unknown().optional(),
+});
+
+const SearchInput = z.object({ pattern: z.string().optional(), path: z.string().optional() });
+
+/** A Grep's result that found nothing, in either of its modes. */
+const FoundNothing = z.union([
+  z.object({ mode: z.literal("files_with_matches"), numFiles: z.literal(0) }),
+  z.object({ mode: z.literal("content"), content: z.literal("") }),
+]);
+
+/** What the record keeps of the model's or Claude Code's words. */
+export const MAX_RECORDED = 300;
+
+const cut = (text: string): string =>
+  text.length > MAX_RECORDED ? `${text.slice(0, MAX_RECORDED - 1)}…` : text;
+
+const textOf = (content: z.infer<typeof ToolResult>["content"]): string =>
+  typeof content === "string" ? content : content.flatMap((block) => block.text ?? []).join("");
+
+/**
+ * What a session did besides its answer: the model's turns, each answer Claude Code refused, and
+ * each search that showed no lines, which the reads don't record.
+ */
+export const parseSession = (lines: readonly string[]): ModelSession => {
+  // A turn is the model's events up to the tool results that answer them, however many content
+  // blocks, partial events or parallel tool uses it has.
+  let turns = 0;
+  let inTurn = false;
+  const uses = new Map<string, z.infer<typeof ToolUse>>();
+  const refusals: string[] = [];
+  const emptySearches: EmptySearch[] = [];
+  for (const line of lines) {
+    const event = json(line);
+    const turn = Turn.safeParse(event);
+    if (turn.success && !AssistantError.safeParse(event).success) {
+      if (!inTurn) turns += 1;
+      inTurn = true;
+      for (const block of turn.data.message.content) {
+        const use = ToolUse.safeParse(block);
+        if (use.success) uses.set(use.data.id, use.data);
+      }
+      continue;
+    }
+    const results = ToolResults.safeParse(event);
+    if (!results.success) continue;
+    inTurn = false;
+    for (const block of results.data.message.content) {
+      const result = ToolResult.safeParse(block);
+      const use = result.success ? uses.get(result.data.tool_use_id) : undefined;
+      if (!result.success || use === undefined) continue;
+      if (use.name === STRUCTURED_OUTPUT_TOOL && result.data.is_error === true) {
+        refusals.push(cut(textOf(result.data.content)));
+      }
+      const search = SearchInput.safeParse(use.input);
+      if (use.name === "Grep" && search.success) {
+        if (FoundNothing.safeParse(results.data.tool_use_result).success) {
+          emptySearches.push({
+            pattern: cut(search.data.pattern ?? ""),
+            path: cut(search.data.path ?? "."),
+          });
+        }
+      }
+    }
+  }
+  return { turns, refusals, emptySearches };
 };

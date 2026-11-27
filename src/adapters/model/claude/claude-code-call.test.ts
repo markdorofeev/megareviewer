@@ -63,6 +63,31 @@ describe("runStructuredCall", () => {
     },
   );
 
+  // The spike's streams (evals/spikes/schema-refusal/), replayed through the same lockdown.
+  it("reads an answer Claude Code refused once, and what the session did, as the spike saw it", async () => {
+    const fake = createFakeRunClaude(() => recordedLines("refused"));
+    const answered = await runStructuredCall(fake.run, call);
+    expect(fake.calls[0]?.result.killed).toBeNull();
+    if (!answered.ok) throw new Error(answered.error.message);
+    expect(answered.value.answer).toEqual({ verdict: "no", note: "second" });
+    expect(answered.value.session).toEqual({
+      turns: 2,
+      refusals: [
+        'Output does not match required schema: /verdict: must be equal to one of the allowed values: ["yes","no"]',
+      ],
+      emptySearches: [],
+    });
+  });
+
+  it("still stops the spike's refused session when it has a tool it shouldn't", async () => {
+    const [init = "", ...rest] = recordedLines("refused");
+    const tooled = JSON.stringify({ ...JSON.parse(init), tools: ["StructuredOutput", "Bash"] });
+    const fake = createFakeRunClaude(() => [tooled, ...rest]);
+    const answered = await runStructuredCall(fake.run, call);
+    expect(fake.calls[0]?.result.killed).toBe("rejected");
+    expect(answered.ok).toBe(false);
+  });
+
   it("fails an answer without the session's first event", async () => {
     const fake = createFakeRunClaude(() => recordedLines("intent").slice(1));
     const answered = await runStructuredCall(fake.run, call);
@@ -97,6 +122,21 @@ describe("runStructuredCall", () => {
         "work/harness/docs/plan.md": "# Plan",
       });
       expect(answered.value.reads).toHaveLength(7);
+    });
+
+    it("records the spike's searches that found nothing, inside its directory", async () => {
+      const fake = createFakeRunClaude(() => recordedLines("empty-search"));
+      const answered = await runStructuredCall(fake.run, reading);
+      expect(fake.calls[0]?.result.killed).toBeNull();
+      if (!answered.ok) throw new Error(answered.error.message);
+      expect(answered.value.session).toEqual({
+        turns: 3,
+        refusals: [],
+        emptySearches: [
+          { pattern: "zebra", path: "." },
+          { pattern: "zebra", path: "." },
+        ],
+      });
     });
 
     it("stops a session on a read outside its directory, before its answer, and says what it read", async () => {
