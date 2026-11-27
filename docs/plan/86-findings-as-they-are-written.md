@@ -1,6 +1,6 @@
 # Stage 86: Findings as they're written
 
-**Status:** Not started
+**Status:** In progress (on claude/ai-review-performance-ideas-dc16b0)
 **Depends on:** 83, 84, 85
 **Owns:** the partial answer in `PassOptions` and the transports that have one (`src/adapters/model/claude/`); reading complete items out of a partial answer, in `src/domain/review/`; the progress event in `src/application/events/`, `src/adapters/http/` and `contracts/`; the bar's running state in `web/src/pages/review/ClaudeElement.tsx`; this stage's text in DESIGN.md and ARCHITECTURE.md
 
