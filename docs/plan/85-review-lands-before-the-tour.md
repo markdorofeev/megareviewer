@@ -1,6 +1,6 @@
 # Stage 85: The review lands before the tour
 
-**Status:** Not started
+**Status:** In progress (on claude/ai-review-performance-ideas-dc16b0)
 **Depends on:** 84
 **Owns:** the end of a run in `src/application/use-cases/run-pipeline.ts` (the tracker's `finishModel` and a write for the steps pass); `inProgress`, `following` and a predicate for the review's own passes in `src/domain/review/analysis.ts`; Remove AI review's refusal; the run's states in `web/src/pages/review/ReviewPage.tsx`, `ClaudeElement.tsx`, `LayoutSwitch.tsx`, `useLanding.ts` and `data-flow.ts`; the fake server's run in `e2e/`; this stage's text in DESIGN.md and ARCHITECTURE.md
 
