@@ -1,9 +1,10 @@
 import { z } from "zod";
-import { FindingDraft } from "../../../application/ports/index.ts";
-import { DataFlow, Intent, StepDraft } from "../../../domain/review/index.ts";
+import { DataFlow, FindingDraft, IntentDraft, StepDraft } from "../../../domain/review/index.ts";
 
+// The drafts check only what the sent schema says: the rest is checked item by item after the
+// parse, so one wrong value costs its item and not the answer.
 const REVIEW_VARIANTS = [
-  z.object({ pass: z.literal("intent"), intent: Intent }),
+  z.object({ pass: z.literal("intent"), intent: IntentDraft }),
   z.object({ pass: z.literal("findings"), findings: z.array(FindingDraft) }),
 ] as const;
 
@@ -32,8 +33,11 @@ export type PassAnswer = z.infer<typeof PassAnswer>;
 
 type JsonSchema = { readonly [key: string]: unknown };
 
-/** Keywords structured outputs enforce. Anything else (pattern, minLength) is checked by Zod. */
-const KEPT = new Set([
+/**
+ * Keywords structured outputs enforce, and all the drafts' schemas check. Anything else (pattern,
+ * minLength) the model is never told, so it's checked after the parse, on the item it's in.
+ */
+export const KEPT: ReadonlySet<string> = new Set([
   "type",
   "properties",
   "required",

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
+  KEPT,
   PASS_ANSWER_FORMAT,
   PassAnswer,
   passAnswerFormat,
@@ -84,11 +85,20 @@ describe("the answer format", () => {
         ],
       },
     });
+    // A ref that isn't one of the run's is the checks' to drop, with the finding kept.
     expect(
       PassAnswer.safeParse({
         answer: {
           pass: "findings",
           findings: [{ ...finding, guidance: { ref: "REVIEW.md", effect: "raised" } }],
+        },
+      }).success,
+    ).toBe(true);
+    expect(
+      PassAnswer.safeParse({
+        answer: {
+          pass: "findings",
+          findings: [{ ...finding, guidance: { ref: "p1", effect: "flagged" } }],
         },
       }).success,
     ).toBe(false);
@@ -168,7 +178,7 @@ describe("the answer format of a run with the tour", () => {
     expect(passAnswerFormat(true)).toBe(TOUR_PASS_ANSWER_FORMAT);
   });
 
-  it("parses a steps answer, and refuses a step without an excerpt", () => {
+  it("parses a steps answer, and leaves a step without an excerpt for the checks", () => {
     const step = {
       sentence: "A token is saved",
       excerpts: [{ hunkId: "h_0123456789abcdef", side: "new", startLine: 1, line: 4 }],
@@ -181,7 +191,21 @@ describe("the answer format of a run with the tour", () => {
     expect(
       PassAnswer.safeParse({ answer: { pass: "steps", steps: [{ ...step, excerpts: [] }] } })
         .success,
-    ).toBe(false);
+    ).toBe(true);
+  });
+
+  // graal #15134's steps pass, 26 Nov: "must match pattern" at answer.steps[3].excerpts[1].hunkId
+  // threw away the other steps and ran the pass again.
+  it("parses a steps answer whose one excerpt names a malformed hunk", () => {
+    const excerpt = { hunkId: "h_0123456789abcdef", side: "new", startLine: 1, line: 4 };
+    const steps = [0, 1, 2, 3].map((at) => ({
+      sentence: `Step ${at + 1}`,
+      excerpts: at === 3 ? [excerpt, { ...excerpt, hunkId: "h_0123456789abcde" }] : [excerpt],
+    }));
+    const parsed = PassAnswer.parse({ answer: { pass: "steps", steps } }).answer;
+    expect(parsed.pass === "steps" && parsed.steps[3]?.excerpts[1]?.hunkId).toBe(
+      "h_0123456789abcde",
+    );
   });
 
   it("parses the data flow a steps answer has, and asks for it in the schema", () => {
@@ -199,5 +223,44 @@ describe("the answer format of a run with the tour", () => {
       '"required":["pass","steps","flow"]',
     );
     expect(JSON.stringify(PASS_ANSWER_FORMAT.schema)).not.toContain("stations");
+  });
+});
+
+/** Every keyword of `schema` with where it is, below the keys of `properties`. */
+const keywords = (schema: unknown, at = ""): { at: string; keyword: string; value: unknown }[] => {
+  if (Array.isArray(schema)) return schema.flatMap((one, index) => keywords(one, `${at}/${index}`));
+  if (!isObject(schema)) return [];
+  return Object.entries(schema).flatMap(([keyword, value]) =>
+    keyword === "properties" && isObject(value)
+      ? Object.entries(value).flatMap(([name, property]) => keywords(property, `${at}.${name}`))
+      : [{ at, keyword, value }, ...keywords(value, `${at}/${keyword}`)],
+  );
+};
+
+/** What the JSON schema says that checks nothing: annotations, and the bounds of `int()`. */
+const checksNothing = ({ keyword, value }: { keyword: string; value: unknown }): boolean =>
+  ["$schema", "readOnly", "default", "examples", "additionalProperties", "oneOf"].includes(
+    keyword,
+  ) ||
+  ((keyword === "minimum" || keyword === "maximum") &&
+    Math.abs(Number(value)) === Number.MAX_SAFE_INTEGER);
+
+describe("the answer schema the server parses with", () => {
+  // A constraint the sent schema drops is a rule the model was never given: it's checked item by
+  // item after the parse (validateFindings, validateSteps, validateHunkReferences,
+  // checkGuidanceMark), so one wrong value costs that item, not the answer. A pattern or a length
+  // added to a draft fails here: check it there instead.
+  it("checks nothing the sent schema leaves out", () => {
+    const json = z.toJSONSchema(PassAnswer, { reused: "inline", io: "output" });
+    const dropped = keywords(json).filter((one) => !KEPT.has(one.keyword) && !checksNothing(one));
+    expect(dropped).toEqual([]);
+  });
+
+  it("fails that check for a pattern on a draft", () => {
+    const patterned = z.object({ hunkId: z.string().regex(/^h_/) });
+    const dropped = keywords(z.toJSONSchema(patterned)).filter(
+      (one) => !KEPT.has(one.keyword) && !checksNothing(one),
+    );
+    expect(dropped).toEqual([{ at: ".hunkId", keyword: "pattern", value: "^h_" }]);
   });
 });

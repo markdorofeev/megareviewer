@@ -1,16 +1,18 @@
 import { z } from "zod";
-import { type FileChange, type Hunk, HunkId, hunkHasLine } from "../diff/index.ts";
+import { type FileChange, type Hunk, HunkId } from "../diff/index.ts";
 import { Guardrail, StoredGuardrail } from "./guardrail.ts";
 import { type Intent, IntentMismatchKind } from "./intent.ts";
-import { PointLines } from "./point-lines.ts";
+import { DraftLines, linesOn, PointLines } from "./point-lines.ts";
 import {
   type Guidance,
   GuidanceEffect,
   GuidanceMark,
+  GuidanceMarkDraft,
   PreferenceId,
   resolveGuidanceMark,
 } from "./preference.ts";
 import { Timestamp } from "./primitives.ts";
+import { hunkNamed, nearHunkId } from "./validation.ts";
 
 export { PointLines };
 
@@ -64,6 +66,31 @@ export const Finding = z
   })
   .readonly();
 export type Finding = z.infer<typeof Finding>;
+
+/**
+ * A finding as the model writes it, checked only for what the sent schema says: its hunk, lines,
+ * title, mismatch and mark are checked finding by finding, by `validateFindings` and
+ * `checkGuidanceMark`. The server numbers them, and the guardrail call marks them.
+ */
+export const FindingDraft = z
+  .object({
+    title: z.string(),
+    explanation: z.string(),
+    lines: DraftLines,
+    type: FindingType.default("logic"),
+    severity: Severity.default("major"),
+    suggestion: z.array(z.string()).readonly().nullable().default(null),
+    // The example is an annotation, which keeps Zod writing this field as `anyOf`, as it did
+    // while it had a pattern, so the sent schema is unchanged.
+    mismatch: z
+      .string()
+      .meta({ examples: ["m1"] })
+      .nullable()
+      .default(null),
+    guidance: GuidanceMarkDraft.nullable().default(null),
+  })
+  .readonly();
+export type FindingDraft = z.infer<typeof FindingDraft>;
 
 /**
  * A finding's ID, or "m1" for the first intent mismatch. Reviews stored while risks and decisions
@@ -225,18 +252,24 @@ export const pointsOf = (analysis: PointsInput): Point[] => {
   return [...findings, ...mismatches];
 };
 
-/** What can be wrong with a finding the model wrote. */
+/** What can be wrong with a finding the model wrote. A hunk or mismatch is as the model wrote it. */
 export type FindingProblem =
-  | { readonly kind: "unknown-hunk"; readonly index: number; readonly hunkId: HunkId }
-  | { readonly kind: "lines-outside"; readonly index: number; readonly hunkId: HunkId }
+  | { readonly kind: "unknown-hunk"; readonly index: number; readonly hunkId: string }
+  | { readonly kind: "lines-outside"; readonly index: number; readonly hunkId: string }
   | { readonly kind: "blank"; readonly index: number; readonly field: "title" }
   /** A suggestion on base-side lines, which a comment can't replace. */
   | { readonly kind: "suggestion-old-side"; readonly index: number }
-  | { readonly kind: "unknown-mismatch"; readonly index: number; readonly mismatch: MismatchId };
+  | { readonly kind: "unknown-mismatch"; readonly index: number; readonly mismatch: string };
 
 /** Problems that cost a finding only its suggestion or mismatch, not its place. */
 export const strippable = (problem: FindingProblem): boolean =>
   problem.kind === "suggestion-old-side" || problem.kind === "unknown-mismatch";
+
+/** The intent's mismatch a finding names, when it's one of the `mismatches` the intent has. */
+const mismatchNamed = (mismatch: string | null, mismatches: number): MismatchId | null => {
+  const parsed = MismatchId.safeParse(mismatch);
+  return parsed.success && Number(parsed.data.slice(1)) <= mismatches ? parsed.data : null;
+};
 
 /**
  * Whether a draft finding names a hunk of the PR and lines that hunk shows, with a title, a
@@ -245,25 +278,71 @@ export const strippable = (problem: FindingProblem): boolean =>
  * card shows in full anyway.
  */
 export const validateFindings = (
-  findings: readonly Omit<Finding, "id" | "guardrail">[],
+  findings: readonly FindingDraft[],
   hunks: ReadonlyMap<HunkId, Hunk>,
   mismatches = 0,
 ): FindingProblem[] =>
   findings.flatMap((finding, index): FindingProblem[] => {
     const problems: FindingProblem[] = [];
     if (finding.title.trim() === "") problems.push({ kind: "blank", index, field: "title" });
-    const { hunkId, side, startLine, line } = finding.lines;
-    const hunk = hunks.get(hunkId);
+    const { hunkId, side } = finding.lines;
+    const hunk = hunkNamed(hunkId, hunks);
     if (hunk === undefined) problems.push({ kind: "unknown-hunk", index, hunkId });
-    else if (!hunkHasLine(hunk, side, startLine) || !hunkHasLine(hunk, side, line)) {
+    else if (linesOn(finding.lines, hunk) === null) {
       problems.push({ kind: "lines-outside", index, hunkId });
     }
     if (finding.suggestion !== null && side === "old") {
       problems.push({ kind: "suggestion-old-side", index });
     }
     const mismatch = finding.mismatch;
-    if (mismatch !== null && Number(mismatch.slice(1)) > mismatches) {
+    if (mismatch !== null && mismatchNamed(mismatch, mismatches) === null) {
       problems.push({ kind: "unknown-mismatch", index, mismatch });
     }
     return problems;
   });
+
+/**
+ * A draft as the finding it is, on the analysis's hunk and with the mismatch it names, or none
+ * when the intent has no such mismatch; null when its hunk or lines aren't the analysis's, or its
+ * title is blank.
+ */
+export const findingOf = (
+  draft: FindingDraft,
+  hunks: ReadonlyMap<HunkId, Hunk>,
+  mismatches: number,
+): Omit<Finding, "id" | "guardrail"> | null => {
+  const hunk = hunkNamed(draft.lines.hunkId, hunks);
+  const lines = hunk === undefined ? null : linesOn(draft.lines, hunk);
+  if (lines === null || draft.title.trim() === "") return null;
+  return { ...draft, lines, mismatch: mismatchNamed(draft.mismatch, mismatches) };
+};
+
+/** A finding whose hunk reference the server read as the hunk it nearly names. */
+export interface MendedFinding {
+  readonly index: number;
+  readonly from: string;
+  readonly to: HunkId;
+}
+
+/**
+ * The findings with each on no hunk of the analysis put on the one it nearly names, when that
+ * hunk shows its lines (see `nearHunkId`).
+ */
+export const mendFindingHunks = (
+  findings: readonly FindingDraft[],
+  hunks: ReadonlyMap<HunkId, Hunk>,
+): { readonly findings: FindingDraft[]; readonly mended: MendedFinding[] } => {
+  const mended: MendedFinding[] = [];
+  const mendedFindings = findings.map((finding, index) => {
+    const { lines } = finding;
+    if (hunkNamed(lines.hunkId, hunks) !== undefined) return finding;
+    const to = nearHunkId(lines.hunkId, hunks.keys(), (id) => {
+      const hunk = hunks.get(id);
+      return hunk !== undefined && linesOn(lines, hunk) !== null;
+    });
+    if (to === null) return finding;
+    mended.push({ index, from: lines.hunkId, to });
+    return { ...finding, lines: { ...lines, hunkId: to } };
+  });
+  return { findings: mendedFindings, mended };
+};

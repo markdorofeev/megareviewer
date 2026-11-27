@@ -197,6 +197,10 @@ export type GuidanceEffect = z.infer<typeof GuidanceEffect>;
 export const GuidanceMark = z.object({ ref: GuidanceRef, effect: GuidanceEffect }).readonly();
 export type GuidanceMark = z.infer<typeof GuidanceMark>;
 
+/** A mark as the model writes it: any ref, until `checkGuidanceMark` finds it among the run's. */
+export const GuidanceMarkDraft = z.object({ ref: z.string(), effect: GuidanceEffect }).readonly();
+export type GuidanceMarkDraft = z.infer<typeof GuidanceMarkDraft>;
+
 const scopeKey = (scope: PreferenceScope): string =>
   scope.kind === "global" ? "global" : `${scope.repo.host}/${scope.repo.owner}/${scope.repo.repo}`;
 

@@ -15,7 +15,7 @@ import {
   smallFeaturePublication,
 } from "../../application/testing/index.ts";
 import { loadHarness } from "../../application/use-cases/index.ts";
-import { CommentKey, harnessPlan, SignalKey } from "../../domain/review/index.ts";
+import { CommentKey, harnessPlan, intentOf, SignalKey } from "../../domain/review/index.ts";
 import {
   createFakeApp,
   failingIntentOnce,
@@ -234,7 +234,7 @@ describe("failingIntentOnce", () => {
     expect(intent.ok).toBe(true);
     if (!intent.ok) return;
     await model.checkSize(input);
-    await model.findings(input, intent.value.value);
+    await model.findings(input, intentOf(intent.value.value, new Set()));
     await model.steps(input);
     expect(model.version).toBe(inner.version);
     expect(inner.calls.map((call) => call.pass)).toEqual([

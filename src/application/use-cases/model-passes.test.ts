@@ -409,3 +409,133 @@ describe("a step whose two excerpts show the same lines", () => {
     expect(outcome.ok && outcome.value.map((kept) => kept.id)).toEqual(["t1", "t2", "t3"]);
   });
 });
+
+describe("an answer wrong in one place", () => {
+  const deps = () => ({
+    logger: new RecordingLogger(),
+    clock: new FixedClock("2026-11-27T10:00:00Z"),
+  });
+  const on = (one: Hunk, startLine: number, line: number, hunkId: string = one.id) => ({
+    hunkId,
+    side: "new" as const,
+    startLine,
+    line,
+  });
+  // One character short of the test file's hunk.
+  const nearTests = tests.id.slice(0, -1);
+  const far = "h_zzzzzzzzzzzzzzzz";
+  const fourSteps = (last: string) => [
+    { sentence: "A receipt route", excerpts: [on(route, 2, 2)] },
+    { sentence: "An export route", excerpts: [on(route, 3, 3)] },
+    { sentence: "Another user's order is a 404", excerpts: [on(tests, 1, 4)] },
+    {
+      sentence: "Non-admins are said to be rejected",
+      excerpts: [on(route, 3, 3), on(tests, 6, 10, last)],
+    },
+  ];
+
+  // graal #15134's steps pass, 26 Nov: one hunk ID at steps[3].excerpts[1] that didn't match the
+  // pattern threw the whole answer away and ran the pass again.
+  it("reads a hunk ID that nearly names a hunk as that hunk, with no second call", async () => {
+    const model = new FakeAnalysisModel();
+    model.script("steps", ok(fourSteps(nearTests)));
+    const { outcome, modelCalls } = await runSteps(
+      model,
+      input,
+      { hunks, mechanical: new Set() },
+      NO_FLOW,
+      deps(),
+    );
+    expect(modelCalls).toHaveLength(1);
+    expect(modelCalls[0]?.outcome).toBe("problems");
+    expect(modelCalls[0]?.problems).toEqual([
+      `Step 4's excerpt 2 named ${nearTests}, read as ${tests.id}, the one hunk it nearly names`,
+    ]);
+    if (!outcome.ok) throw new Error(outcome.error.message);
+    expect(outcome.value.at(-1)?.excerpts).toEqual([on(route, 3, 3), on(tests, 6, 10)]);
+  });
+
+  it("names a hunk ID that names none, retries as before, and keeps every other step", async () => {
+    const model = new FakeAnalysisModel();
+    model.script("steps", ok(fourSteps(far)), ok(fourSteps(far)));
+    const { outcome, modelCalls } = await runSteps(
+      model,
+      input,
+      { hunks, mechanical: new Set() },
+      NO_FLOW,
+      deps(),
+    );
+    const problem = `Step 4's excerpt 2 rests on ${far}, which isn't a hunk of this pull request.`;
+    expect(model.callsTo("steps")[1]?.options?.feedback).toEqual([problem]);
+    expect(modelCalls.map((call) => call.problems)).toEqual([[problem], [problem]]);
+    if (!outcome.ok) throw new Error(outcome.error.message);
+    expect(outcome.value.map((step) => step.excerpts)).toEqual([
+      [on(route, 2, 2)],
+      [on(route, 3, 3)],
+      [on(tests, 1, 4)],
+      [on(route, 3, 3)],
+    ]);
+  });
+
+  const finding = (hunkId: string, line = 2): FindingDraft => ({
+    title: "Serves another user's receipt",
+    explanation: "The query has no owner filter.",
+    lines: { hunkId, side: "new", startLine: line, line },
+    type: "logic",
+    severity: "major",
+    suggestion: null,
+    mismatch: null,
+    guidance: null,
+  });
+
+  it("yields the good findings beside one on a malformed hunk, which the problem names", async () => {
+    const model = new FakeAnalysisModel();
+    model.script(
+      "findings",
+      ok([finding(route.id), finding("not-a-hunk"), finding(tests.id, 3)]),
+      err({ kind: "invalid-output", message: "No answer" }),
+    );
+    const { outcome, modelCalls } = await findingsOf(model);
+    expect(modelCalls[0]?.problems).toEqual([
+      "Finding 2 rests on not-a-hunk, which isn't a hunk of this pull request.",
+    ]);
+    expect(modelCalls).toHaveLength(2);
+    if (!outcome.ok) throw new Error(outcome.error.message);
+    expect(outcome.value.map((one) => [one.id, one.lines.hunkId])).toEqual([
+      ["f1", route.id],
+      ["f2", tests.id],
+    ]);
+  });
+
+  it("mends a finding's near miss with no second call, but not one whose lines that hunk lacks", async () => {
+    const model = new FakeAnalysisModel();
+    model.script("findings", ok([finding(nearTests, 3)]));
+    const mended = await findingsOf(model);
+    expect(mended.modelCalls).toHaveLength(1);
+    expect(mended.outcome.ok && mended.outcome.value[0]?.lines.hunkId).toBe(tests.id);
+
+    const unfit = new FakeAnalysisModel();
+    unfit.script("findings", ok([finding(nearTests, 40)]), ok([finding(nearTests, 40)]));
+    const left = await findingsOf(unfit);
+    expect(left.modelCalls).toHaveLength(2);
+    expect(left.outcome.ok && left.outcome.value).toEqual([]);
+  });
+
+  it("mends a mismatch's near miss with no second call, and drops one that names nothing", async () => {
+    const model = new FakeAnalysisModel();
+    const mismatch = (...hunkIds: string[]) => ({
+      ...smallFeatureIntent,
+      mismatches: [{ kind: "unrequested" as const, description: "Exports customers", hunkIds }],
+    });
+    model.script("intent", ok(mismatch(nearTests)));
+    const mended = await runIntent(model, input, required, deps());
+    expect(mended.modelCalls).toHaveLength(1);
+    expect(mended.outcome.ok && mended.outcome.value.mismatches[0]?.hunkIds).toEqual([tests.id]);
+
+    const lost = new FakeAnalysisModel();
+    lost.script("intent", ok(mismatch(route.id, far)), ok(mismatch(route.id, far)));
+    const dropped = await runIntent(lost, input, required, deps());
+    expect(dropped.modelCalls).toHaveLength(2);
+    expect(dropped.outcome.ok && dropped.outcome.value.mismatches[0]?.hunkIds).toEqual([route.id]);
+  });
+});

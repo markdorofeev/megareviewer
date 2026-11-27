@@ -2,6 +2,7 @@ import type {
   DataFlow,
   HarnessRead,
   Intent,
+  IntentDraft,
   ModelError,
   ModelPass,
   ModelUsage,
@@ -19,7 +20,7 @@ import type {
 } from "../ports/index.ts";
 
 export interface PassValues {
-  intent: Intent;
+  intent: IntentDraft;
   findings: FindingDraft[];
   steps: StepDraft[];
 }
@@ -100,7 +101,7 @@ export class FakeAnalysisModel implements AnalysisModel {
   async intent(
     input: AnalysisInput,
     options?: PassOptions,
-  ): Promise<Result<PassOutput<Intent>, PassError>> {
+  ): Promise<Result<PassOutput<IntentDraft>, PassError>> {
     return this.answer("intent", input, options, () => {
       const { description } = input.pullRequest;
       const sources = [

@@ -119,9 +119,14 @@ export {
 export {
   InferredIntent,
   Intent,
+  IntentDraft,
   IntentMismatch,
+  IntentMismatchDraft,
   IntentMismatchKind,
   IntentSourceKind,
+  intentOf,
+  type MendedMismatch,
+  mendMismatchHunks,
   StatedIntent,
   Ticket,
 } from "./intent.ts";
@@ -139,10 +144,14 @@ export {
 } from "./model-option.ts";
 export {
   Finding,
+  FindingDraft,
   FindingId,
   type FindingProblem,
   FindingType,
+  findingOf,
+  type MendedFinding,
   MismatchId,
+  mendFindingHunks,
   Point,
   PointId,
   PointLines,
@@ -155,6 +164,7 @@ export {
   validateFindings,
 } from "./point.ts";
 export { PointKind } from "./point-kind.ts";
+export { DraftLines, linesOn } from "./point-lines.ts";
 export {
   canEnable,
   checkGuidanceMark,
@@ -163,6 +173,7 @@ export {
   Guidance,
   GuidanceEffect,
   GuidanceMark,
+  GuidanceMarkDraft,
   GuidanceRef,
   GuidelineFile,
   GuidelinePath,
@@ -243,7 +254,9 @@ export { pointSignalKey, postedSignalKey, publishedSignalKey } from "./signal-ke
 export {
   keptSteps,
   MAX_STEPS,
+  type MendedExcerpt,
   MIN_STEPS,
+  mendStepHunks,
   Step,
   type StepContext,
   StepDraft,
@@ -274,4 +287,4 @@ export {
   type TableAlign,
 } from "./thread-body.ts";
 export { extractTicketKeys } from "./ticket-keys.ts";
-export { validateHunkReferences } from "./validation.ts";
+export { hunkNamed, knownHunkId, nearHunkId, validateHunkReferences } from "./validation.ts";

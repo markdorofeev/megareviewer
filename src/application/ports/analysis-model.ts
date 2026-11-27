@@ -1,4 +1,3 @@
-import type { z } from "zod";
 import type {
   CallGraphHint,
   FileStatus,
@@ -7,19 +6,20 @@ import type {
   MechanicalProof,
   UnchangedUse,
 } from "../../domain/diff/index.ts";
-import {
-  type Commit,
-  type DataFlow,
-  Finding,
-  type GuidanceRef,
-  type HarnessHeading,
-  type HarnessRead,
-  type Intent,
-  type ModelError,
-  type ModelUsage,
-  type PreferenceKind,
-  type StepDraft,
-  type Ticket,
+import type {
+  Commit,
+  DataFlow,
+  FindingDraft,
+  GuidanceRef,
+  HarnessHeading,
+  HarnessRead,
+  Intent,
+  IntentDraft,
+  ModelError,
+  ModelUsage,
+  PreferenceKind,
+  StepDraft,
+  Ticket,
 } from "../../domain/review/index.ts";
 import type { Result } from "../../domain/shared/index.ts";
 
@@ -139,12 +139,9 @@ export interface PassOptions {
   readonly withoutReader?: boolean;
 }
 
-// Output schemas of the passes whose shape isn't a domain type as is. Model output is untrusted
-// input: the adapter parses it with these before returning it.
-
-/** A finding as the model writes it; the server numbers them, and the guardrail call marks them. */
-export const FindingDraft = Finding.unwrap().omit({ id: true, guardrail: true }).readonly();
-export type FindingDraft = z.infer<typeof FindingDraft>;
+// The passes' drafts are the domain's: model output is untrusted input, which the adapter parses
+// with them, for only what the sent schema says, before returning it.
+export { FindingDraft } from "../../domain/review/index.ts";
 
 /** What the steps pass answers: the tour's steps, and the data flow or none. */
 export interface TourDraft {
@@ -162,7 +159,7 @@ export interface AnalysisModel {
   intent(
     input: AnalysisInput,
     options?: PassOptions,
-  ): Promise<Result<PassOutput<Intent>, PassError>>;
+  ): Promise<Result<PassOutput<IntentDraft>, PassError>>;
   /** Reads the intent's answer, to name the mismatch a finding shows; null when it has none. */
   findings(
     input: AnalysisInput,
