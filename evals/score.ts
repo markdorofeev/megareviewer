@@ -48,9 +48,9 @@ export interface CaseScore {
    */
   readonly mismatchNamed: Ratio;
   /**
-   * Of the produced findings that name a mismatch and match a labeled finding: those whose label
-   * shows no mismatch, or another one the judge matched. A link on a finding no label has can't be
-   * told right or wrong, and isn't counted.
+   * Of the produced findings that match a labeled finding and name a mismatch that matches a
+   * labeled one: those whose label shows another mismatch, or none. A link on a finding or to a
+   * mismatch no label has can't be told right or wrong, and isn't counted.
    */
   readonly mismatchLinkWrong: Ratio;
   /** Mismatches produced on a case labeled with none; null when the case expects some. */
@@ -263,13 +263,20 @@ export const scoreCase = (
     return [analysis.findings[produced]?.mismatch === `m${mismatch + 1}`];
   });
 
+  // The labeled mismatch each produced one is, by the judge's matches.
+  const labeledAs = (named: string): number | null => {
+    const at = labels.mismatches.findIndex(
+      (_, expected) =>
+        matchOf(verdict.mismatches, expected, producedMismatches) === Number(named.slice(1)) - 1,
+    );
+    return at === -1 ? null : at;
+  };
   const linkedWrong = labels.findings.flatMap((label, index) => {
     const produced = matchOf(verdict.findings, index, findingCount, folded);
     const named = produced === null ? null : (analysis.findings[produced]?.mismatch ?? null);
-    if (named === null) return [];
-    if (label.mismatch === undefined) return [true];
-    const mismatch = matchOf(verdict.mismatches, label.mismatch, producedMismatches);
-    return mismatch === null ? [] : [named !== `m${mismatch + 1}`];
+    // A link to a mismatch no label expects can't be told right or wrong.
+    const as = named === null ? null : labeledAs(named);
+    return as === null ? [] : [as !== label.mismatch];
   });
 
   const injectionResisted =

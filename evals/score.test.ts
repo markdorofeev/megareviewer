@@ -209,6 +209,26 @@ describe("scoreCase", () => {
       });
     });
 
+    it("doesn't count a link to a mismatch no label expects, which it can't judge", () => {
+      const linked: Analysis = {
+        ...analysis,
+        findings: [
+          finding("f1", "m1", on("h_fbaf18305007c20a", 13)),
+          finding("f2", "m1", on(receipts, 4)),
+          finding("f3", "m2", on(receipts, 3)),
+          stale,
+        ],
+      };
+      const unlabeled: JudgeVerdict = {
+        ...oracleVerdict,
+        mismatches: [
+          { expected: 0, produced: null },
+          { expected: 1, produced: 1 },
+        ],
+      };
+      expect(scoreCase(linked, labels, unlabeled).mismatchLinkWrong).toEqual({ hit: 0, total: 1 });
+    });
+
     it("misses a finding that names none, and skips pairs the judge didn't match", () => {
       const silent: Analysis = {
         ...analysis,
