@@ -9,6 +9,7 @@ import {
   type AnalysisId,
   following,
   type ReviewActivity,
+  type WrittenFinding,
 } from "../../../src/domain/review/index.ts";
 import type { Result } from "../../../src/domain/shared/index.ts";
 import type { ApiClient } from "./client.ts";
@@ -93,6 +94,8 @@ export const usePreferences = () => {
   return { preferences: data, ...rest };
 };
 
+const NONE_WRITTEN: readonly WrittenFinding[] = [];
+
 /** Refetches arrive in bursts, one per stage event; this coalesces them. */
 export const REFETCH_DEBOUNCE_MS = 100;
 
@@ -113,6 +116,8 @@ export const useAnalysisView = (id: AnalysisId, seed: AnalysisView | null = null
   const seeded = useRef(seed !== null && !following(seed.analysis) ? seed.analysis.id : null);
   // Following again, after a model run starts on an analysis whose stream had ended.
   const [round, setRound] = useState(0);
+  // The findings the findings pass has written so far: never in the view, said only by events.
+  const [progress, setProgress] = useState<readonly WrittenFinding[]>(NONE_WRITTEN);
   const followed = useRef<AnalysisId | null>(null);
 
   const refetch = useCallback(async () => {
@@ -138,11 +143,16 @@ export const useAnalysisView = (id: AnalysisId, seed: AnalysisView | null = null
     if (followed.current !== id && lastView.current?.analysis.id !== id) {
       lastView.current = null;
       setState({ view: null, error: null, loading: true });
+      setProgress(NONE_WRITTEN);
     }
     followed.current = id;
     void refetch();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const unsubscribe = subscribe(id, (event) => {
+      if (event.type === "progress") {
+        setProgress(event.findings);
+        return;
+      }
       clearTimeout(timer);
       if (event.type === "changed") {
         timer = setTimeout(() => void refetch(), REFETCH_DEBOUNCE_MS);
@@ -162,9 +172,12 @@ export const useAnalysisView = (id: AnalysisId, seed: AnalysisView | null = null
   }, [id, refetch, subscribe, round]);
 
   /** Follows the analysis's events again, as after starting a model run on it. */
-  const follow = useCallback(() => setRound((count) => count + 1), []);
+  const follow = useCallback(() => {
+    setProgress(NONE_WRITTEN);
+    setRound((count) => count + 1);
+  }, []);
 
-  return { ...state, refetch, follow };
+  return { ...state, progress, refetch, follow };
 };
 
 /** A call that changes something, with its pending state and last error. */

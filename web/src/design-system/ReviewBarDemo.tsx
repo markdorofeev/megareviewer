@@ -9,6 +9,7 @@ import {
   type PointState,
   type ReviewThread,
   type ThreadId,
+  type WrittenFinding,
 } from "../../../src/domain/review/index.ts";
 import {
   fixtureModelOptions,
@@ -16,7 +17,12 @@ import {
   opencodeModelOptions,
 } from "../../dev/fixtures/index.ts";
 import { cn } from "../lib/utils.ts";
-import { ClaudeElement, type ClaudeRun, type Narrowing } from "../pages/review/ClaudeElement.tsx";
+import {
+  ClaudeElement,
+  type ClaudeRun,
+  type Narrowing,
+  WrittenList,
+} from "../pages/review/ClaudeElement.tsx";
 import { barButtons } from "../pages/review/header-buttons.ts";
 import { LayoutSwitch, type TourSwitch } from "../pages/review/LayoutSwitch.tsx";
 import type { Layout } from "../pages/review/model.ts";
@@ -44,6 +50,17 @@ const MORE_POINTS: readonly Point[] = [
     mismatch: null,
   },
   ...POINTS.slice(1),
+];
+
+/** Findings as the findings pass has written them so far, one of each severity. */
+const WRITTEN: readonly WrittenFinding[] = [
+  { title: "Retries a charge after it succeeded", type: "logic", severity: "blocking" },
+  {
+    title: "Gives up after the fifth attempt without saying why",
+    type: "contract",
+    severity: "major",
+  },
+  { title: "Logs the whole request at debug level", type: "logic", severity: "minor" },
 ];
 
 /** The PR's threads in the page's order: two open, one resolved, across two files. */
@@ -80,6 +97,7 @@ const BarDemo = ({
   isAuthor = false,
   stale = false,
   tour,
+  written = [],
 }: {
   readonly label: string;
   readonly run?: ClaudeRun;
@@ -103,6 +121,8 @@ const BarDemo = ({
   readonly stale?: boolean;
   /** With the layout switch, and its Tour button in this state. */
   readonly tour?: TourSwitch;
+  /** While Claude runs, the findings written so far. */
+  readonly written?: readonly WrittenFinding[];
 }) => {
   const [current, setCurrent] = useState<PointId | null>(start);
   const [layout, setLayout] = useState<Layout>("map");
@@ -134,6 +154,7 @@ const BarDemo = ({
               analysis={run}
               choice={choice}
               running={running}
+              written={written}
               starting={false}
               error={null}
               points={points}
@@ -286,6 +307,22 @@ export const ReviewBarStates = (): ReactNode => (
       running
       hairline="running"
     />
+    <BarDemo
+      label="While Claude writes its findings: how many so far, which opens them as written"
+      run={DESIGN_RUN}
+      points={[]}
+      running
+      hairline="running"
+      written={WRITTEN}
+    />
+    <div className="flex flex-col gap-1">
+      <span className="text-caption text-muted-foreground">
+        What it opens: the findings as Claude wrote them, as text, with nothing to go to
+      </span>
+      <div className="max-w-xl rounded-xl bg-popover p-2.5 text-ui text-popover-foreground ring-1 ring-foreground/10">
+        <WrittenList findings={WRITTEN} family="Claude" />
+      </div>
+    </div>
     <BarDemo label="Before the first step: the count, and Start" />
     <BarDemo label="Mid-list" start={PointId.parse("f2")} />
     <BarDemo

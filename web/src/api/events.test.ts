@@ -7,7 +7,7 @@ const id = fixtureAnalysisView.analysis.id;
 class FakeEventStream implements EventStream {
   readyState = 0;
   closed = false;
-  private readonly listeners = new Map<string, (() => void)[]>();
+  private readonly listeners = new Map<string, ((event: { readonly data?: unknown }) => void)[]>();
 
   readonly url: string;
 
@@ -15,7 +15,7 @@ class FakeEventStream implements EventStream {
     this.url = url;
   }
 
-  addEventListener(type: string, listener: () => void) {
+  addEventListener(type: string, listener: (event: { readonly data?: unknown }) => void) {
     this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
   }
 
@@ -24,9 +24,9 @@ class FakeEventStream implements EventStream {
     this.readyState = 2;
   }
 
-  emit(type: string, readyState = this.readyState) {
+  emit(type: string, readyState = this.readyState, data?: string) {
     this.readyState = readyState;
-    for (const listener of this.listeners.get(type) ?? []) listener();
+    for (const listener of this.listeners.get(type) ?? []) listener({ data });
   }
 }
 
@@ -86,5 +86,14 @@ describe("subscribeToAnalysis", () => {
     const { stream, unsubscribe } = subscribe();
     unsubscribe();
     expect(stream.closed).toBe(true);
+  });
+
+  it("passes on the findings written so far, and nothing for data it can't read", () => {
+    const { events, stream } = subscribe();
+    const findings = [{ title: "Drops a promise", type: "logic", severity: "major" }];
+    stream.emit("progress", 1, JSON.stringify({ findings }));
+    stream.emit("progress", 1, "{not json");
+    stream.emit("progress", 1, JSON.stringify({ findings: [{ title: 1 }] }));
+    expect(events).toEqual([{ type: "progress", findings }]);
   });
 });

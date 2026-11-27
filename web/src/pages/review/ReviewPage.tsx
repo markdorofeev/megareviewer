@@ -26,6 +26,7 @@ import {
   type ReviewThread,
   reviewInProgress,
   type ThreadId,
+  type WrittenFinding,
 } from "../../../../src/domain/review/index.ts";
 import { errorMessage, useAnalysisView, useApi, useMutation, useStatus } from "../../api/index.ts";
 import { Link } from "../../app/Link.tsx";
@@ -162,7 +163,7 @@ const ReviewLoader = ({
   readonly seed: AnalysisView | null;
   readonly restart: (seed?: AnalysisView | null) => void;
 }) => {
-  const { view, error, refetch, follow } = useAnalysisView(analysisId, seed);
+  const { view, error, refetch, follow, progress } = useAnalysisView(analysisId, seed);
   if (view === null) {
     if (error?.code === "not-found") {
       return (
@@ -189,7 +190,9 @@ const ReviewLoader = ({
     }
     return <ReviewSkeleton />;
   }
-  return <Review view={view} refetch={refetch} follow={follow} restart={restart} />;
+  return (
+    <Review view={view} refetch={refetch} follow={follow} restart={restart} written={progress} />
+  );
 };
 
 const ReviewSkeleton = () => (
@@ -232,6 +235,7 @@ const PAGE_SHORTCUTS: readonly ShortcutId[] = [
   "help",
 ];
 const NO_UNCHANGED: readonly UnchangedCallers[] = [];
+const NONE_WRITTEN: readonly WrittenFinding[] = [];
 
 /**
  * The analysis the page shows: the live one, except while Claude runs, when it stays as it was
@@ -286,11 +290,14 @@ const Review = ({
   refetch,
   follow,
   restart,
+  written,
 }: {
   readonly view: AnalysisView;
   readonly refetch: () => Promise<void>;
   readonly follow: () => void;
   readonly restart: (seed?: AnalysisView | null) => void;
+  /** The findings the findings pass has written so far, as the model wrote them. */
+  readonly written: readonly WrittenFinding[];
 }) => {
   const { client } = useApi();
   const { status } = useStatus();
@@ -1466,6 +1473,7 @@ const Review = ({
             analysis={live}
             choice={modelChoice}
             running={landing.running}
+            written={modelRunning ? written : NONE_WRITTEN}
             starting={runModel.pending}
             error={
               runModel.error !== null

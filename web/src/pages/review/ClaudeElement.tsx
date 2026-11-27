@@ -1,4 +1,6 @@
 import {
+  BugIcon,
+  ChevronDownIcon,
   InfoIcon,
   Loader2Icon,
   LockIcon,
@@ -17,7 +19,10 @@ import {
   modelFamily,
   modelRunnable,
   type Point,
+  type WrittenFinding,
 } from "../../../../src/domain/review/index.ts";
+
+const NONE_WRITTEN: readonly WrittenFinding[] = [];
 
 /** What the model's element reads of an analysis: how far its run got, on what, and how it ended. */
 export type ClaudeRun = Pick<
@@ -40,11 +45,14 @@ export const stillEnding = (
       ? `${family} is still looking for checks that could catch its findings`
       : null;
 
+import { SEVERITY_STATUS } from "../../lib/status.ts";
 import { cn, cssVars } from "../../lib/utils.ts";
 import { Button } from "../../ui/button.tsx";
+import { Popover, PopoverContent, PopoverTrigger } from "../../ui/popover.tsx";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../../ui/tooltip.tsx";
 import { ModelMenu } from "./ModelMenu.tsx";
 import type { ModelChoice } from "./model-choice.ts";
+import { SeverityChip } from "./PointCard.tsx";
 import { harnessLine } from "./useHarness.ts";
 
 /** What the pager walks, when not every finding: the findings of a type, or the PR's threads. */
@@ -121,6 +129,8 @@ const AiSplit = ({
   locked = false,
   disabled = false,
   busy = null,
+  written = null,
+  name = null,
   slot,
   onClick,
 }: {
@@ -138,6 +148,10 @@ const AiSplit = ({
   readonly disabled?: boolean;
   /** Claude is running: what a screen reader hears of it. */
   readonly busy?: string | null;
+  /** While busy, what the button opens: the findings written so far. */
+  readonly written?: ReactNode;
+  /** The label's words in full, for its accessible name where the label hides some. */
+  readonly name?: string | null;
   readonly slot: string;
   readonly onClick?: () => void;
 }) => {
@@ -159,29 +173,56 @@ const AiSplit = ({
       )}
     />
   );
+  const opens = busy !== null && written !== null;
   return (
     // biome-ignore lint/a11y/useSemanticElements: a split button's two halves, not a form's fields.
     <span role="group" aria-label="AI review" className="flex shrink-0 items-center">
-      <Tooltip disabled={note === null}>
-        <TooltipTrigger render={button}>
-          <Icon
-            aria-hidden="true"
-            className={cn(busy !== null && "animate-spin motion-reduce:animate-none")}
-          />
-          {label}
-        </TooltipTrigger>
-        <TooltipContent side="bottom" align="start">
-          {locked && <InfoIcon aria-hidden="true" className="size-3.5 shrink-0" />}
-          {detail === null ? (
-            note
-          ) : (
-            <span className="flex flex-col gap-0.5">
-              <span>{note}</span>
-              <span>{detail}</span>
-            </span>
-          )}
-        </TooltipContent>
-      </Tooltip>
+      {opens ? (
+        <Popover>
+          <PopoverTrigger
+            render={
+              <Button
+                variant={variant}
+                size={size}
+                data-slot={slot}
+                aria-label={`${name ?? ""}, show them`}
+                className="rounded-r-none border-r-0"
+              />
+            }
+          >
+            <Icon aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
+            {label}
+            <ChevronDownIcon aria-hidden="true" className="size-3.5 text-muted-foreground" />
+          </PopoverTrigger>
+          <PopoverContent
+            align="start"
+            className="max-h-[min(28rem,calc(100dvh-var(--review-bar-h,3.25rem)-1rem))] w-[min(36rem,calc(100vw-2rem))] overflow-y-auto"
+          >
+            {written}
+          </PopoverContent>
+        </Popover>
+      ) : (
+        <Tooltip disabled={note === null}>
+          <TooltipTrigger render={button}>
+            <Icon
+              aria-hidden="true"
+              className={cn(busy !== null && "animate-spin motion-reduce:animate-none")}
+            />
+            {label}
+          </TooltipTrigger>
+          <TooltipContent side="bottom" align="start">
+            {locked && <InfoIcon aria-hidden="true" className="size-3.5 shrink-0" />}
+            {detail === null ? (
+              note
+            ) : (
+              <span className="flex flex-col gap-0.5">
+                <span>{note}</span>
+                <span>{detail}</span>
+              </span>
+            )}
+          </TooltipContent>
+        </Tooltip>
+      )}
       {/* The tooltip is for the eye; a screen reader reads the same words as the description. */}
       {note !== null && (
         <span id={descriptionId} hidden>
@@ -202,6 +243,50 @@ const AiSplit = ({
     </span>
   );
 };
+
+/**
+ * The findings the findings pass has written so far, in the answer's order, as text: they're the
+ * model's words before megareviewer's checks, and their cards land with the review.
+ */
+export const WrittenList = ({
+  findings,
+  family,
+}: {
+  readonly findings: readonly WrittenFinding[];
+  readonly family: string;
+}) => {
+  const titleId = useId();
+  return (
+    <div data-slot="written-findings" className="flex flex-col gap-1.5">
+      <p id={titleId} className="text-caption text-muted-foreground">
+        As {family} writes them, not checked yet: they land with the review.
+      </p>
+      <ol aria-label="Findings written so far" className="flex flex-col">
+        {findings.map((finding, index) => (
+          <li
+            // The list only grows while it's written, and starts again from empty.
+            // biome-ignore lint/suspicious/noArrayIndexKey: the answer's order is the identity here.
+            key={index}
+            className="flex min-h-7 items-center gap-2 px-2 py-1"
+          >
+            <BugIcon
+              aria-hidden="true"
+              className={cn("size-3.5 shrink-0", SEVERITY_TEXT[finding.severity])}
+            />
+            <SeverityChip severity={finding.severity} />
+            <span className="min-w-0 flex-1">{finding.title}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+};
+
+const SEVERITY_TEXT = {
+  blocking: "text-severity-blocker",
+  major: "text-severity-major",
+  minor: "text-severity-minor",
+} as const satisfies Record<WrittenFinding["severity"], string>;
 
 /** The passes whose results aren't in, and why, when a run ended early. */
 const missingNote = (analysis: ClaudeRun): string | null => {
@@ -227,6 +312,7 @@ export const ClaudeElement = ({
   analysis,
   choice,
   running,
+  written = NONE_WRITTEN,
   starting,
   error,
   points,
@@ -245,6 +331,8 @@ export const ClaudeElement = ({
   /** The models the reviewer can choose, and the one Request AI review runs. */
   readonly choice: ModelChoice;
   readonly running: boolean;
+  /** While it runs, the findings written so far, which its label counts. */
+  readonly written?: readonly WrittenFinding[];
   readonly starting: boolean;
   /** Why the last request to start it was refused. */
   readonly error: string | null;
@@ -295,15 +383,29 @@ export const ClaudeElement = ({
   const passes = MODEL_STAGES;
   const done = passes.filter((stage) => analysis.stages[stage] === "done").length;
   const ending = stillEnding(analysis, family);
+  const count = written.length;
   const split = running ? (
     <AiSplit
       choice={choice}
       variant="ai-quiet"
       compact
       icon={Loader2Icon}
-      label={`Reviewing · ${done} of ${passes.length}`}
+      label={
+        count === 0 ? (
+          `Reviewing · ${done} of ${passes.length}`
+        ) : (
+          // Below 640px the count alone; a screen reader hears it all.
+          <>
+            <span className="max-sm:sr-only">Reviewing · </span>
+            <span className="tabular">{count}</span>
+            <span className="max-sm:sr-only"> {count === 1 ? "finding" : "findings"} so far</span>
+          </>
+        )
+      }
+      name={`Reviewing · ${count} ${count === 1 ? "finding" : "findings"} so far`}
       note={null}
       busy={`${family} is reading this PR, ${done} of ${passes.length} passes done`}
+      written={count === 0 ? null : <WrittenList findings={written} family={family} />}
       slot="claude-running"
     />
   ) : reanalyze !== null ? (

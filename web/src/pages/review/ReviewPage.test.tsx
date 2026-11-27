@@ -229,6 +229,57 @@ describe("ReviewPage states", () => {
     expect(progress.textContent).not.toContain("files");
   });
 
+  it("counts the findings written so far in the bar, lists them as written, and lands as before", async () => {
+    const { setView, emit } = renderReview({
+      view: { ...fixture, analysis: analysisInProgress(analysis, 3) },
+    });
+    await loaded();
+    expect(within(reviewBar()).getByRole("button", { name: /^Reviewing · 1 of 2$/ })).toBeTruthy();
+    const written = [
+      {
+        title: "Any signed-in user can read every customer's receipt",
+        type: "contract",
+        severity: "blocking",
+      },
+      { title: "Retries a charge after it succeeded", type: "logic", severity: "minor" },
+    ] as const;
+    act(() => emit(id, { type: "progress", findings: written }));
+    const label = await within(reviewBar()).findByRole("button", {
+      name: "Reviewing · 2 findings so far, show them",
+    });
+    // Nothing is announced per finding: the run's status says the passes, as before.
+    expect(
+      within(reviewBar())
+        .getAllByRole("status")
+        .map((status) => status.textContent)
+        .filter((text) => text !== ""),
+    ).toEqual(["Claude is reading this PR, 1 of 2 passes done"]);
+    await userEvent.click(label);
+    const list = await screen.findByRole("list", { name: "Findings written so far" });
+    expect(
+      within(list)
+        .getAllByRole("listitem")
+        .map((row) => row.textContent),
+    ).toEqual([
+      "■blockingAny signed-in user can read every customer's receipt",
+      "●minorRetries a charge after it succeeded",
+    ]);
+    expect(within(list).queryByRole("button")).toBeNull();
+    expect(screen.getByText(/not checked yet/)).toBeTruthy();
+    await userEvent.keyboard("{Escape}");
+
+    // A retry starts the list again: the label is the passes' count.
+    act(() => emit(id, { type: "progress", findings: [] }));
+    expect(
+      await within(reviewBar()).findByRole("button", { name: /^Reviewing · 1 of 2$/ }),
+    ).toBeTruthy();
+    // The code doesn't change until the run ends, and then lands.
+    expect(screen.queryByRole("article", { name: FINDING })).toBeNull();
+    setView(fixture);
+    await waitFor(() => expect(addToReview(FINDING).hasAttribute("disabled")).toBe(false));
+    expect(within(reviewBar()).queryByRole("button", { name: /findings so far/ })).toBeNull();
+  });
+
   it("follows Claude's run in the header, and changes the code only once it ends", async () => {
     const { setView } = renderReview({
       view: { ...fixture, analysis: analysisInProgress(analysis, 2) },
