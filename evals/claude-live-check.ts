@@ -28,12 +28,7 @@ import {
   smallFeatureInput,
 } from "../src/application/testing/index.ts";
 import { findMechanicalProofs, parseUnifiedDiff } from "../src/domain/diff/index.ts";
-import {
-  type HarnessRead,
-  harnessCopy,
-  harnessOutline,
-  intentOf,
-} from "../src/domain/review/index.ts";
+import { type HarnessRead, harnessCopy, harnessOutline } from "../src/domain/review/index.ts";
 import { areaDocument } from "./documents.ts";
 
 const print = (text: string): void => {
@@ -225,8 +220,7 @@ const check = async (model: AnalysisModel, name: string, input: AnalysisInput) =
   if (!steps.ok) throw new Error(`${name} steps: ${steps.error.message}`);
   report(name, "steps", steps.value);
 
-  const hunks = new Set(input.files.flatMap((file) => file.hunks.map((hunk) => hunk.id)));
-  const findings = await model.findings(input, intentOf(intent.value.value, hunks));
+  const findings = await model.findings(input);
   if (!findings.ok) throw new Error(`${name} findings: ${findings.error.message}`);
   report(name, "findings", findings.value);
 

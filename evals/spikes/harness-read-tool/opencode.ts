@@ -386,7 +386,7 @@ const CASES: Record<string, () => Promise<unknown>> = {
     const request = opencodeRequest(
       "intent",
       renderInput(smallFeatureInput),
-      passMessage("intent", null, undefined),
+      passMessage("intent", undefined),
       MODEL,
     );
     const server = await start([DENY]);

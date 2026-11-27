@@ -3,7 +3,6 @@ import {
   describeAnalysisModelContract,
   RecordingLogger,
   smallFeatureInput,
-  smallFeatureIntent,
 } from "../../../application/testing/index.ts";
 import type { ModelBilling, ModelErrorKind, ModelPass } from "../../../domain/review/index.ts";
 import type { Effort } from "../shared/effort.ts";
@@ -128,7 +127,7 @@ describe("ClaudeCodeAnalysisModel", () => {
     const { model, calls } = modelWith(recorded, { effort: "medium" });
     expect(model.version).toMatch(/^claude-code\/claude-haiku-5-5@medium\/p\d+$/);
     await model.intent(smallFeatureInput);
-    await model.findings(smallFeatureInput, smallFeatureIntent);
+    await model.findings(smallFeatureInput);
     const efforts = calls.map((call) => call.args[call.args.indexOf("--effort") + 1]);
     expect(efforts).toEqual(["medium", "medium"]);
   });
@@ -161,7 +160,7 @@ describe("ClaudeCodeAnalysisModel", () => {
   it("runs every pass with the same system prompt file, which holds the PR data", async () => {
     const { model, calls } = modelWith();
     await model.intent(smallFeatureInput);
-    await model.findings(smallFeatureInput, smallFeatureIntent);
+    await model.findings(smallFeatureInput);
     await model.steps(smallFeatureInput);
     expect(calls).toHaveLength(3);
     const prompts = calls.map((call) => call.options.files?.[SYSTEM_PROMPT_FILE]);
@@ -170,7 +169,7 @@ describe("ClaudeCodeAnalysisModel", () => {
     expect(calls[1]?.options.stdin).toMatch(/^Task: findings\./m);
     expect(calls.map((call) => call.options.stdin?.includes("<earlier_results>"))).toEqual([
       false,
-      true,
+      false,
       false,
     ]);
   });
@@ -178,7 +177,7 @@ describe("ClaudeCodeAnalysisModel", () => {
   it("puts the reviewer's guidance in that file, before the PR, the same for every pass", async () => {
     const { model, calls } = modelWith();
     await model.intent(guidedInput);
-    await model.findings(guidedInput, smallFeatureIntent);
+    await model.findings(guidedInput);
     const prompts = calls.map((call) => call.options.files?.[SYSTEM_PROMPT_FILE] ?? "");
     expect(prompts[0]).toMatch(GUIDANCE_BLOCK);
     expect(prompts[0]).toContain("</reviewer_guidance>\n<pull_request_data>\n<pull_request>");
@@ -186,7 +185,7 @@ describe("ClaudeCodeAnalysisModel", () => {
   });
 
   it("returns the guidance a finding names, and null for one that names none", async () => {
-    const result = await modelWith().model.findings(guidedInput, smallFeatureIntent);
+    const result = await modelWith().model.findings(guidedInput);
     if (!result.ok) throw new Error(result.error.message);
     expect(result.value.value.map((finding) => finding.guidance)).toEqual([
       { ref: "p1", effect: "raised" },

@@ -31,32 +31,32 @@ describe("the replayed model's scenarios", () => {
   });
 
   it("finds nothing", async () => {
-    const findings = await model("nothing-found").findings(smallFeatureInput, null);
+    const findings = await model("nothing-found").findings(smallFeatureInput);
     expect(findings.ok && findings.value.value).toEqual([]);
   });
 
   it("makes 40 points, to test the list, Next and the tree", async () => {
-    const result = await model("many").findings(smallFeatureInput, null);
+    const result = await model("many").findings(smallFeatureInput);
     expect(result.ok && result.value.value).toHaveLength(40);
   });
 
   it("reaches the plan's limit after the intent, with when it resets", async () => {
     const limited = model("limit-after-intent");
     expect((await limited.intent(smallFeatureInput)).ok).toBe(true);
-    const findings = await limited.findings(smallFeatureInput, null);
+    const findings = await limited.findings(smallFeatureInput);
     expect(!findings.ok && findings.error).toMatchObject({ kind: "rate-limited" });
     expect(!findings.ok && findings.error.message).toContain("resets at");
   });
 
   it("declines the findings pass", async () => {
-    const result = await model("refusal").findings(smallFeatureInput, null);
+    const result = await model("refusal").findings(smallFeatureInput);
     expect(!result.ok && result.error.kind).toBe("refusal");
   });
 
   it("answers badly once, then well when the retry says what was wrong", async () => {
     const flaky = model("invalid-then-ok");
-    const first = await flaky.findings(smallFeatureInput, null);
-    const retry = await flaky.findings(smallFeatureInput, null, {
+    const first = await flaky.findings(smallFeatureInput);
+    const retry = await flaky.findings(smallFeatureInput, {
       feedback: ["Finding 1's lines"],
     });
     expect(first.ok && first.value.value[0]?.lines.startLine).toBe(100_000);

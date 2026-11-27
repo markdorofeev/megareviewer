@@ -191,7 +191,7 @@ export const failingIntentOnce = (model: AnalysisModel, url: string): AnalysisMo
         message: "The fake model fails this PR's first intent pass. Try again.",
       });
     },
-    findings: (input, intent, options) => model.findings(input, intent, options),
+    findings: (input, options) => model.findings(input, options),
     steps: (input, options) => model.steps(input, options),
   };
 };

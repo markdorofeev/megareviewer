@@ -13,7 +13,6 @@ import type {
   GuidanceRef,
   HarnessHeading,
   HarnessRead,
-  Intent,
   IntentDraft,
   ModelError,
   ModelSession,
@@ -166,10 +165,9 @@ export interface AnalysisModel {
     input: AnalysisInput,
     options?: PassOptions,
   ): Promise<Result<PassOutput<IntentDraft>, PassError>>;
-  /** Reads the intent's answer, to name the mismatch a finding shows; null when it has none. */
+  /** Reads no other pass's answer, so it starts once the PR is in the cache. */
   findings(
     input: AnalysisInput,
-    intent: Intent | null,
     options?: PassOptions,
   ): Promise<Result<PassOutput<FindingDraft[]>, PassError>>;
   /**

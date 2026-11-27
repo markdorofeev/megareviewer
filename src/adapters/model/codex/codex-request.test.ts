@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { smallFeatureInput, smallFeatureIntent } from "../../../application/testing/index.ts";
+import { smallFeatureInput } from "../../../application/testing/index.ts";
 import { MODEL_STAGES, ModelPass } from "../../../domain/review/index.ts";
 import { fnv1a64 } from "../../../domain/shared/index.ts";
 import { passMessage } from "../shared/prompts/passes.ts";
@@ -19,7 +19,7 @@ const requests = (model = "gpt-6-luna", tour = false) =>
     codexRequest(
       pass,
       renderInput(smallFeatureInput),
-      passMessage(pass, pass === "findings" ? smallFeatureIntent : null, ["problem"]),
+      passMessage(pass, ["problem"]),
       model,
       tour ? { tour } : {},
     ),

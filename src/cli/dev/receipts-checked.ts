@@ -89,7 +89,6 @@ export const checkedFindings = (input: AnalysisInput): FindingDraft[] => {
       type: "logic",
       severity: "major",
       suggestion: null,
-      mismatch: null,
       guidance: null,
     },
   ];

@@ -68,7 +68,7 @@ export const createClaudeAnalysisModel = (options: ClaudeAnalysisModelOptions): 
       const request = passRequest(
         "intent",
         renderInput(input),
-        passMessage("intent", null, undefined, input),
+        passMessage("intent", undefined, input),
         model,
         input.harness !== null,
       );
@@ -86,13 +86,13 @@ export const createClaudeAnalysisModel = (options: ClaudeAnalysisModelOptions): 
         : ok({ inputTokens });
     },
 
-    async runPass(pass, given, intent, passOptions) {
+    async runPass(pass, given, passOptions) {
       const input = passOptions?.withoutReader === true ? { ...given, harness: null } : given;
       const { harness } = input;
       const request = passRequest(
         pass,
         renderInput(input),
-        passMessage(pass, intent, passOptions?.feedback, input),
+        passMessage(pass, passOptions?.feedback, input),
         model,
         harness !== null,
       );

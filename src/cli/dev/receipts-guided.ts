@@ -114,7 +114,6 @@ export const guidedFindings = (input: AnalysisInput): FindingDraft[] => {
       type: "logic",
       severity: "major",
       suggestion: null,
-      mismatch: null,
       guidance: markOf(input, LOOK_FOR, "raised"),
     },
     {
@@ -125,7 +124,6 @@ export const guidedFindings = (input: AnalysisInput): FindingDraft[] => {
       type: "contract",
       severity: "major",
       suggestion: null,
-      mismatch: null,
       guidance: markOf(input, "REVIEW.md", "raised"),
     },
     {
@@ -140,7 +138,6 @@ export const guidedFindings = (input: AnalysisInput): FindingDraft[] => {
       type: "logic",
       severity: "minor",
       suggestion: null,
-      mismatch: null,
       guidance: markOf(input, DONT_FLAG, "left-out"),
     },
   ];

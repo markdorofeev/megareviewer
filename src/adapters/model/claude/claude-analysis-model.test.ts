@@ -4,7 +4,6 @@ import {
   describeAnalysisModelContract,
   RecordingLogger,
   smallFeatureInput,
-  smallFeatureIntent,
 } from "../../../application/testing/index.ts";
 import { type ModelErrorKind, ModelPass } from "../../../domain/review/index.ts";
 import { GUIDANCE_BLOCK, withGuidance } from "../shared/fixtures/guidance.ts";
@@ -53,7 +52,7 @@ const runPass = (pass: ModelPass, answer: FixtureAnswer, feedback?: readonly str
       ? model.intent(smallFeatureInput, options)
       : pass === "steps"
         ? model.steps(smallFeatureInput, options)
-        : model.findings(smallFeatureInput, smallFeatureIntent, options);
+        : model.findings(smallFeatureInput, options);
   return { ...setup, result };
 };
 
@@ -73,7 +72,7 @@ describe("ClaudeAnalysisModel", () => {
 
   it("returns the guidance a finding names, and null for one that names none", async () => {
     const { model } = modelWith(recorded());
-    const findings = await model.findings(guidedInput, smallFeatureIntent);
+    const findings = await model.findings(guidedInput);
     if (!findings.ok) throw new Error(findings.error.message);
     expect(findings.value.value.map((finding) => finding.guidance)).toEqual([
       { ref: "p1", effect: "raised" },
@@ -84,7 +83,7 @@ describe("ClaudeAnalysisModel", () => {
   it("sends the reviewer's guidance before the PR, in the cached block every pass shares", async () => {
     const { model, requests } = modelWith(recorded());
     await model.intent(guidedInput);
-    await model.findings(guidedInput, smallFeatureIntent);
+    await model.findings(guidedInput);
     const blocks = requests.map((request) => request.body.messages[0]?.content[0]?.text ?? "");
     expect(blocks[0]).toMatch(GUIDANCE_BLOCK);
     expect(blocks[0]?.startsWith("<reviewer_guidance>")).toBe(true);
@@ -102,7 +101,7 @@ describe("ClaudeAnalysisModel", () => {
     const runAllPasses = async () => {
       const { model, requests } = modelWith(recorded());
       await model.intent(smallFeatureInput);
-      await model.findings(smallFeatureInput, smallFeatureIntent);
+      await model.findings(smallFeatureInput);
       await model.steps(smallFeatureInput, { tour: true });
       return requests;
     };
@@ -192,7 +191,7 @@ describe("ClaudeAnalysisModel", () => {
       expect(task.endsWith(JSON.stringify(passSchema("steps")))).toBe(true);
     });
 
-    it("asks each pass for its own task, and only the findings with the intent's answer", async () => {
+    it("asks each pass for its own task, and none with another pass's answer", async () => {
       const requests = await runAllPasses();
       const instructions = requests.map(
         (request) => request.body.messages[2]?.content[0]?.text ?? "",
@@ -204,7 +203,7 @@ describe("ClaudeAnalysisModel", () => {
       ]);
       expect(instructions.map((text) => text.includes("<earlier_results>"))).toEqual([
         false,
-        true,
+        false,
         false,
       ]);
     });
@@ -372,12 +371,12 @@ describe("ClaudeAnalysisModel", () => {
 
     const findingsWith = async (
       answers: readonly FixtureAnswer[],
-      options?: Parameters<ReturnType<typeof modelWith>["model"]["findings"]>[2],
+      options?: Parameters<ReturnType<typeof modelWith>["model"]["findings"]>[1],
     ) => {
       const setup = modelWith({ passes: { findings: answers } });
       return {
         ...setup,
-        result: await setup.model.findings(reading, smallFeatureIntent, options),
+        result: await setup.model.findings(reading, options),
       };
     };
 
@@ -602,7 +601,7 @@ describe("ClaudeAnalysisModel", () => {
     it("sends every pass the same tool before the same PR, the steps pass too", async () => {
       const { model, requests } = modelWith(recorded());
       await model.intent(reading);
-      await model.findings(reading, smallFeatureIntent);
+      await model.findings(reading);
       await model.steps(reading, { tour: true });
       expect(requests).toHaveLength(3);
       const prefix = ({ body }: RecordedRequest) => {

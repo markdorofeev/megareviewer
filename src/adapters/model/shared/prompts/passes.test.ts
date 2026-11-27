@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { smallFeatureInput, smallFeatureIntent } from "../../../../application/testing/index.ts";
+import { smallFeatureInput } from "../../../../application/testing/index.ts";
 import { FindingType, InferredIntent, ModelPass } from "../../../../domain/review/index.ts";
 import { fnv1a64 } from "../../../../domain/shared/index.ts";
 import { guidance, linkedGuidance, withHarness } from "../fixtures/guidance.ts";
@@ -91,16 +91,16 @@ describe("what guidance adds to a task", () => {
 
   it("is nothing on a run without any", () => {
     for (const pass of ModelPass.options) {
-      const task = passMessage(pass, null, undefined, smallFeatureInput);
+      const task = passMessage(pass, undefined, smallFeatureInput);
       expect(task).toBe(PASS_INSTRUCTIONS[pass]);
-      expect(passMessage(pass, null, undefined)).toBe(task);
+      expect(passMessage(pass, undefined)).toBe(task);
     }
   });
 
   it("tells the intent task, and no other, that a rule isn't what was asked for", () => {
     for (const given of [withPreferences, withFiles, reading, withHarness(smallFeatureInput)]) {
       for (const pass of ModelPass.options) {
-        const message = passMessage(pass, null, undefined, given);
+        const message = passMessage(pass, undefined, given);
         expect(message.includes(notIntent)).toBe(pass === "intent");
         expect(message.startsWith(PASS_INSTRUCTIONS[pass])).toBe(true);
       }
@@ -110,7 +110,7 @@ describe("what guidance adds to a task", () => {
   it("asks every pass to keep refs out of what the reviewer reads", () => {
     for (const given of [withPreferences, withFiles, reading]) {
       for (const pass of ModelPass.options) {
-        expect(passMessage(pass, null, undefined, given)).toContain(
+        expect(passMessage(pass, undefined, given)).toContain(
           "name a guideline file by its path in the repository, and a preference by what it says",
         );
       }
@@ -119,38 +119,39 @@ describe("what guidance adds to a task", () => {
 
   it("asks every pass but the intent to read first, where there's something to read", () => {
     for (const pass of ModelPass.options) {
-      const asks = passMessage(pass, null, undefined, reading).includes(READ_FIRST);
+      const asks = passMessage(pass, undefined, reading).includes(READ_FIRST);
       expect(asks).toBe(pass !== "intent");
-      expect(passMessage(pass, null, undefined, withFiles)).not.toContain(READ_FIRST);
+      expect(passMessage(pass, undefined, withFiles)).not.toContain(READ_FIRST);
     }
   });
 
   it("is versioned: the transports' fingerprints have no guided run without something to read", () => {
     const messages = [withPreferences, withFiles].map((given) =>
-      ModelPass.options.map((pass) => passMessage(pass, null, undefined, given)),
+      ModelPass.options.map((pass) => passMessage(pass, undefined, given)),
     );
     expect(
       fnv1a64(JSON.stringify(messages)),
       "A run with guidance sends something else. Bump every transport's prompt version.",
-    ).toBe("0c759218b2e2d4c3");
+    ).toBe("b4bb5adcb654f35d");
   });
 
   it("comes before the problems with an earlier answer", () => {
-    expect(passMessage("findings", null, ["h_1 is missing"], reading)).toMatch(
+    expect(passMessage("findings", ["h_1 is missing"], reading)).toMatch(
       /Then answer\.\n\nYour previous answer had these problems: h_1 is missing\. Fix them\.$/,
     );
   });
 });
 
 describe("passMessage", () => {
-  it("gives findings the intent's summary and mismatches by ID", () => {
-    const message = passMessage("findings", smallFeatureIntent, undefined);
-    expect(message).toContain(`Inferred: ${smallFeatureIntent.inferred.summary}`);
-    expect(message).toMatch(/^- m1 unrequested: /m);
+  it("gives findings no other pass's answer, and asks for no mismatch", () => {
+    const message = passMessage("findings", undefined);
+    expect(message.startsWith("Task: findings.")).toBe(true);
+    expect(message).not.toContain("<earlier_results>");
+    expect(PASS_INSTRUCTIONS.findings).not.toMatch(/^- mismatch:/m);
   });
 
   it("gives the intent task nothing earlier, and the previous attempt's problems last", () => {
-    const message = passMessage("intent", null, ["h_1 doesn't exist"]);
+    const message = passMessage("intent", ["h_1 doesn't exist"]);
     expect(message.startsWith("Task: intent.")).toBe(true);
     expect(
       message.endsWith("Your previous answer had these problems: h_1 doesn't exist. Fix them."),

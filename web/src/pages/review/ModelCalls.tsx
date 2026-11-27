@@ -20,6 +20,7 @@ import { formatDuration, guidanceRead, runName } from "./UsageFooter.tsx";
 const PASS_NAMES: Readonly<Record<ModelCallName, string>> = {
   intent: "Intent",
   findings: "Findings",
+  links: "Links",
   risk: "Risk",
   decisions: "Decisions",
   guardrails: "Guardrails",

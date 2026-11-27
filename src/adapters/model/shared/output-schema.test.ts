@@ -72,7 +72,6 @@ describe("the answer format", () => {
       type: "contract",
       severity: "blocking",
       suggestion: null,
-      mismatch: null,
     };
     const answer = (findings: unknown[]) =>
       PassAnswer.parse({ answer: { pass: "findings", findings } });

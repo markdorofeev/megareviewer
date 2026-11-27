@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { smallFeatureInput, smallFeatureIntent } from "../../../application/testing/index.ts";
+import { smallFeatureInput } from "../../../application/testing/index.ts";
 import { MODEL_STAGES, ModelPass } from "../../../domain/review/index.ts";
 import { fnv1a64 } from "../../../domain/shared/index.ts";
 import { withHarness } from "../shared/fixtures/guidance.ts";
@@ -27,15 +27,9 @@ const haiku = { providerID: "anthropic", id: "claude-haiku-5-5" };
 /** The review's passes, or every pass, the steps pass among them. */
 const requests = (passes: readonly ModelPass[] = MODEL_STAGES) =>
   passes.map((pass) =>
-    opencodeRequest(
-      pass,
-      renderInput(smallFeatureInput),
-      passMessage(pass, pass === "findings" ? smallFeatureIntent : null, ["problem"]),
-      haiku,
-      {
-        variants: ["none", "low", "medium", "high", "xhigh", "max"],
-      },
-    ),
+    opencodeRequest(pass, renderInput(smallFeatureInput), passMessage(pass, ["problem"]), haiku, {
+      variants: ["none", "low", "medium", "high", "xhigh", "max"],
+    }),
   );
 
 describe("opencodeRequest", () => {
@@ -120,7 +114,7 @@ describe("variantFor", () => {
 });
 
 describe("opencodeConfig", () => {
-  it("defines the passes' agent, the suggestion's and the guardrail call's, each denying every tool last", () => {
+  it("defines the passes' agent and one for each call of its own, each denying every tool last", () => {
     const config = opencodeConfig();
     expect(config.agents).toEqual({
       megareviewer: expect.objectContaining({
@@ -136,6 +130,11 @@ describe("opencodeConfig", () => {
       "megareviewer-guardrails": expect.objectContaining({
         mode: "primary",
         system: expect.stringContaining("could be caught by a check instead"),
+        permissions: [{ action: "*", resource: "*", effect: "deny" }],
+      }),
+      "megareviewer-links": expect.objectContaining({
+        mode: "primary",
+        system: expect.stringContaining("read each problem of a pull request once"),
         permissions: [{ action: "*", resource: "*", effect: "deny" }],
       }),
     });
@@ -167,7 +166,7 @@ describe("prompt version", () => {
       opencodeRequest(
         pass,
         renderInput(smallFeatureInput),
-        passMessage(pass, null, undefined, withHarness(smallFeatureInput)),
+        passMessage(pass, undefined, withHarness(smallFeatureInput)),
         haiku,
         { harness },
       ),

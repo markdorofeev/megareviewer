@@ -110,12 +110,11 @@ describe("a ref of the run's guidance in text the reviewer reads", () => {
           type: "logic",
           severity: "major",
           suggestion: ["const g2 = 1;"],
-          mismatch: null,
           guidance: mark,
         },
       ]),
     );
-    const { outcome } = await runFindings(model, input, null, hunks, deps(), guidance);
+    const { outcome } = await runFindings(model, input, hunks, deps(), guidance);
     if (!outcome.ok) throw new Error(outcome.error.message);
     expect(outcome.value).toMatchObject([
       { title: clean, explanation: clean, suggestion: ["const g2 = 1;"], guidance: mark },
@@ -226,10 +225,9 @@ const misplaced: FindingDraft = {
   type: "logic",
   severity: "major",
   suggestion: null,
-  mismatch: null,
   guidance: null,
 };
-const findingsOf = (model: FakeAnalysisModel) => runFindings(model, input, null, hunks, passDeps());
+const findingsOf = (model: FakeAnalysisModel) => runFindings(model, input, hunks, passDeps());
 
 describe("a pass with the read tool", () => {
   it("records what its call read, and what it was refused", async () => {
@@ -320,7 +318,6 @@ describe("a guidance mark on a file left for a pass to read", () => {
     type: "logic" as const,
     severity: "major" as const,
     suggestion: null,
-    mismatch: null,
     guidance: { ref, effect: "raised" as const },
   });
   const marks = async (...reads: HarnessRead[][]) => {
@@ -328,7 +325,7 @@ describe("a guidance mark on a file left for a pass to read", () => {
     model.script("findings", ok(["g1", "g2", "g3"].map(findingMarked)));
     model.scriptReads("findings", ...reads);
     const deps = passDeps();
-    const { outcome } = await runFindings(model, input, null, hunks, deps, guidance);
+    const { outcome } = await runFindings(model, input, hunks, deps, guidance);
     if (!outcome.ok) throw new Error("the findings pass answered");
     return {
       refs: outcome.value.map((finding) => finding.guidance?.ref ?? null),
@@ -484,7 +481,6 @@ describe("an answer wrong in one place", () => {
     type: "logic",
     severity: "major",
     suggestion: null,
-    mismatch: null,
     guidance: null,
   });
 

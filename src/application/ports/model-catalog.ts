@@ -1,6 +1,7 @@
 import type { ModelOptionId, ModelOptions } from "../../domain/review/index.ts";
 import type { AnalysisModel } from "./analysis-model.ts";
 import type { GuardrailAdvisor } from "./guardrail-advisor.ts";
+import type { MismatchLinker } from "./mismatch-linker.ts";
 import type { PreferenceSuggester } from "./preference-suggester.ts";
 
 /** Every model option the reviewer's machine can or could run, and the passes on one of them. */
@@ -19,4 +20,6 @@ export interface ModelCatalog {
   suggester(optionId: ModelOptionId): PreferenceSuggester | null;
   /** The call that asks whether a check could catch a comment, as `suggester`. */
   advisor(optionId: ModelOptionId): GuardrailAdvisor | null;
+  /** The call that says which finding shows which mismatch, as `advisor`. */
+  linker(optionId: ModelOptionId): MismatchLinker | null;
 }

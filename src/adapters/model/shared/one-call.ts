@@ -5,13 +5,13 @@ import type { Effort } from "./effort.ts";
 type JsonSchema = { readonly [key: string]: unknown };
 
 /**
- * A model call of its own, apart from the passes: the suggestion of preferences, or the guardrail
- * call of a model run. It shares no cache with them, so it has its own instructions, schema and words, and
+ * A model call of its own, apart from the passes: the suggestion of preferences, or the link or
+ * guardrail call of a model run. It shares no cache with them, so it has its own instructions, schema and words, and
  * runs under each transport's lockdown with its data in one message.
  */
 export interface OneCall<T> {
   /** opencode runs each as an agent of its own, named by this. */
-  readonly name: "suggestion" | "guardrails";
+  readonly name: "suggestion" | "guardrails" | "links";
   readonly systemPrompt: string;
   readonly format: { readonly type: "json_schema"; readonly schema: JsonSchema };
   readonly effort: Effort;

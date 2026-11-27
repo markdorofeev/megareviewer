@@ -1,6 +1,7 @@
 import type { ModelPass } from "../../../domain/review/index.ts";
 import { type Effort, PASS_EFFORT } from "../shared/effort.ts";
 import { GUARDRAIL_CALL } from "../shared/guardrail-call.ts";
+import { LINK_CALL } from "../shared/link-call.ts";
 import type { OneCall } from "../shared/one-call.ts";
 import { passText } from "../shared/prompted-answer.ts";
 import { SYSTEM_PROMPT } from "../shared/prompts/system.ts";
@@ -13,10 +14,13 @@ export const AGENT = "megareviewer";
 export const SUGGEST_AGENT = "megareviewer-suggest";
 /** The agent the guardrail call runs as, for the same reason. */
 export const GUARDRAILS_AGENT = "megareviewer-guardrails";
+/** The agent the link call runs as, for the same reason. */
+export const LINKS_AGENT = "megareviewer-links";
 
 const AGENT_OF: Readonly<Record<OneCall<unknown>["name"], string>> = {
   suggestion: SUGGEST_AGENT,
   guardrails: GUARDRAILS_AGENT,
+  links: LINKS_AGENT,
 };
 /** Given at creation, so opencode doesn't spend a call naming the session. */
 export const SESSION_TITLE = "megareviewer";
@@ -52,6 +56,10 @@ export const opencodeConfig = (): Record<string, unknown> => ({
     [GUARDRAILS_AGENT]: agent(
       "megareviewer's marks of the checks that could catch a review's findings",
       GUARDRAIL_CALL.systemPrompt,
+    ),
+    [LINKS_AGENT]: agent(
+      "megareviewer's pairs of a review's findings and the intent mismatches they show",
+      LINK_CALL.systemPrompt,
     ),
   },
   share: "disabled",

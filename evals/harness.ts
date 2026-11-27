@@ -4,6 +4,7 @@ import type {
   AnalysisModel,
   CodeParser,
   Logger,
+  MismatchLinker,
 } from "../src/application/ports/index.ts";
 import {
   FakeGitHost,
@@ -40,6 +41,8 @@ export const quietLogger = (onProblem: (line: string) => void = () => {}): Logge
 
 export interface AnalyzeOptions {
   readonly model: AnalysisModel;
+  /** The run's link call; none without it, which links nothing. */
+  readonly linker?: MismatchLinker;
   readonly parser: CodeParser;
   readonly logger: Logger;
   /** The whole analysis, from start to complete or failed. */
@@ -73,9 +76,9 @@ const recordingInput = (model: AnalysisModel) => {
       keep(given);
       return model.intent(given, options);
     },
-    findings: (given, intent, options) => {
+    findings: (given, options) => {
       keep(given);
-      return model.findings(given, intent, options);
+      return model.findings(given, options);
     },
     steps: (given, options) => {
       keep(given);
@@ -123,6 +126,7 @@ export const analyzeCase = async (
       tickets: new FakeTicketSource({ tickets: fixture.tickets }),
       models: new FakeModelCatalog({
         model: recorded.model,
+        ...(options.linker === undefined ? {} : { linker: options.linker }),
         options: [fakeModelOption({ via: "the eval's model" })],
       }),
       store,

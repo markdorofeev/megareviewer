@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { smallFeatureInput, smallFeatureIntent } from "../../../application/testing/index.ts";
+import { smallFeatureInput } from "../../../application/testing/index.ts";
 import { MODEL_STAGES, ModelPass } from "../../../domain/review/index.ts";
 import { fnv1a64 } from "../../../domain/shared/index.ts";
 import { withHarness } from "../shared/fixtures/guidance.ts";
@@ -29,7 +29,7 @@ const requests = (model: string = HAIKU, tour = false) =>
     claudeCodeRequest(
       pass,
       renderInput(smallFeatureInput),
-      passMessage(pass, pass === "findings" ? smallFeatureIntent : null, ["problem"]),
+      passMessage(pass, ["problem"]),
       model,
       tour,
     ),
@@ -117,12 +117,7 @@ describe("Claude Code request", () => {
       claudeCodeRequest(
         pass,
         renderInput(smallFeatureInput),
-        passMessage(
-          pass,
-          pass === "findings" ? smallFeatureIntent : null,
-          ["problem"],
-          withHarness(smallFeatureInput),
-        ),
+        passMessage(pass, ["problem"], withHarness(smallFeatureInput)),
         HAIKU,
         false,
         readable,

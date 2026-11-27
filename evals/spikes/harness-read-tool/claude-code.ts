@@ -438,13 +438,11 @@ const CASES: Record<string, () => Promise<void>> = {
       ["cache-3-findings-no-read", "findings", "high", ""],
     ] as const) {
       const fixture = makeFixture();
-      const { events } = await run(
-        name,
-        fixture,
-        system,
-        prefix + passMessage(pass, null, undefined),
-        { ...PRODUCT_READ, effort, schema: passAnswerFormat(false).schema },
-      );
+      const { events } = await run(name, fixture, system, prefix + passMessage(pass, undefined), {
+        ...PRODUCT_READ,
+        effort,
+        schema: passAnswerFormat(false).schema,
+      });
       for (const usage of requests(events)) console.log(`  request ${usage}`);
       fixture.remove();
     }

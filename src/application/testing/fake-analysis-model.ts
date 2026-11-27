@@ -1,7 +1,6 @@
 import type {
   DataFlow,
   HarnessRead,
-  Intent,
   IntentDraft,
   ModelError,
   ModelPass,
@@ -122,7 +121,6 @@ export class FakeAnalysisModel implements AnalysisModel {
 
   async findings(
     input: AnalysisInput,
-    _intent: Intent | null,
     options?: PassOptions,
   ): Promise<Result<PassOutput<FindingDraft[]>, PassError>> {
     return this.answer("findings", input, options, () =>
@@ -140,7 +138,6 @@ export class FakeAnalysisModel implements AnalysisModel {
           type: "logic" as const,
           severity: "major" as const,
           suggestion: null,
-          mismatch: null,
           guidance: null,
         }));
       }),

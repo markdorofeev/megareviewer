@@ -6,7 +6,6 @@ import {
   describeAnalysisModelContract,
   RecordingLogger,
   smallFeatureInput,
-  smallFeatureIntent,
 } from "../../../application/testing/index.ts";
 import type { ModelErrorKind } from "../../../domain/review/index.ts";
 import { ok } from "../../../domain/shared/index.ts";
@@ -105,7 +104,7 @@ describe("OpencodeAnalysisModel", () => {
   it("runs every pass as megareviewer's agent, the PR in the same entry, each at its effort", async () => {
     const { model, calls } = modelWith();
     await model.intent(smallFeatureInput);
-    await model.findings(smallFeatureInput, smallFeatureIntent);
+    await model.findings(smallFeatureInput);
     await model.steps(smallFeatureInput);
 
     const created = calls.filter((call) => call.method === "POST" && call.path === "/api/session");
@@ -123,7 +122,7 @@ describe("OpencodeAnalysisModel", () => {
 
     const prompts = calls.filter((call) => call.path.endsWith("/prompt"));
     expect(JSON.stringify(prompts[1]?.body)).toMatch(/Task: findings\./);
-    expect(JSON.stringify(prompts[1]?.body)).toContain("<earlier_results>");
+    expect(JSON.stringify(prompts[1]?.body)).not.toContain("<earlier_results>");
     expect(JSON.stringify(prompts[1]?.body)).toContain('\\"const\\":\\"findings\\"');
     expect(JSON.stringify(prompts[1]?.body)).not.toContain('\\"const\\":\\"intent\\"');
     expect(JSON.stringify(prompts[2]?.body)).not.toContain("<earlier_results>");
@@ -131,7 +130,7 @@ describe("OpencodeAnalysisModel", () => {
 
   it("puts the reviewer's guidance in the PR's entry, before the PR, and asks for its mark", async () => {
     const { model, calls } = modelWith();
-    await model.findings(guidedInput, smallFeatureIntent);
+    await model.findings(guidedInput);
     await model.intent(guidedInput);
     const entries = calls
       .filter((call) => call.path.endsWith(`/entries/${PR_ENTRY}-00`))
@@ -183,7 +182,7 @@ describe("OpencodeAnalysisModel", () => {
           : message,
       ),
     );
-    const result = await modelWith(() => marked).model.findings(guidedInput, smallFeatureIntent);
+    const result = await modelWith(() => marked).model.findings(guidedInput);
     if (!result.ok) throw new Error(result.error.message);
     expect(result.value.value.map((finding) => finding.guidance)).toEqual([
       { ref: "p1", effect: "raised" },
@@ -385,7 +384,7 @@ describe("OpencodeAnalysisModel", () => {
     it("gives every pass one directory, gone afterwards, and leave to read each file by name", async () => {
       const { model, calls } = modelWith();
       await model.intent(input);
-      await Promise.all([model.findings(input, null), model.steps(input)]);
+      await Promise.all([model.findings(input), model.steps(input)]);
 
       const sessions = sessionsOf(calls).map((body) => Created.parse(body));
       expect(sessions).toHaveLength(3);

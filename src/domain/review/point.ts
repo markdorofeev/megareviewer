@@ -69,8 +69,9 @@ export type Finding = z.infer<typeof Finding>;
 
 /**
  * A finding as the model writes it, checked only for what the sent schema says: its hunk, lines,
- * title, mismatch and mark are checked finding by finding, by `validateFindings` and
- * `checkGuidanceMark`. The server numbers them, and the guardrail call marks them.
+ * title and mark are checked finding by finding, by `validateFindings` and `checkGuidanceMark`.
+ * The server numbers them, the link call says which mismatch each shows, and the guardrail call
+ * marks them.
  */
 export const FindingDraft = z
   .object({
@@ -80,13 +81,6 @@ export const FindingDraft = z
     type: FindingType.default("logic"),
     severity: Severity.default("major"),
     suggestion: z.array(z.string()).readonly().nullable().default(null),
-    // The example is an annotation, which keeps Zod writing this field as `anyOf`, as it did
-    // while it had a pattern, so the sent schema is unchanged.
-    mismatch: z
-      .string()
-      .meta({ examples: ["m1"] })
-      .nullable()
-      .default(null),
     guidance: GuidanceMarkDraft.nullable().default(null),
   })
   .readonly();
@@ -258,29 +252,20 @@ export type FindingProblem =
   | { readonly kind: "lines-outside"; readonly index: number; readonly hunkId: string }
   | { readonly kind: "blank"; readonly index: number; readonly field: "title" }
   /** A suggestion on base-side lines, which a comment can't replace. */
-  | { readonly kind: "suggestion-old-side"; readonly index: number }
-  | { readonly kind: "unknown-mismatch"; readonly index: number; readonly mismatch: string };
+  | { readonly kind: "suggestion-old-side"; readonly index: number };
 
-/** Problems that cost a finding only its suggestion or mismatch, not its place. */
+/** Problems that cost a finding only its suggestion, not its place. */
 export const strippable = (problem: FindingProblem): boolean =>
-  problem.kind === "suggestion-old-side" || problem.kind === "unknown-mismatch";
-
-/** The intent's mismatch a finding names, when it's one of the `mismatches` the intent has. */
-const mismatchNamed = (mismatch: string | null, mismatches: number): MismatchId | null => {
-  const parsed = MismatchId.safeParse(mismatch);
-  return parsed.success && Number(parsed.data.slice(1)) <= mismatches ? parsed.data : null;
-};
+  problem.kind === "suggestion-old-side";
 
 /**
- * Whether a draft finding names a hunk of the PR and lines that hunk shows, with a title, a
- * suggestion only for head-side lines and a mismatch the intent has. Text over the prompt's limits
- * isn't a problem: a retry for it cost a whole findings pass, about two minutes, for words the
- * card shows in full anyway.
+ * Whether a draft finding names a hunk of the PR and lines that hunk shows, with a title and a
+ * suggestion only for head-side lines. Text over the prompt's limits isn't a problem: a retry for
+ * it cost a whole findings pass, about two minutes, for words the card shows in full anyway.
  */
 export const validateFindings = (
   findings: readonly FindingDraft[],
   hunks: ReadonlyMap<HunkId, Hunk>,
-  mismatches = 0,
 ): FindingProblem[] =>
   findings.flatMap((finding, index): FindingProblem[] => {
     const problems: FindingProblem[] = [];
@@ -294,27 +279,21 @@ export const validateFindings = (
     if (finding.suggestion !== null && side === "old") {
       problems.push({ kind: "suggestion-old-side", index });
     }
-    const mismatch = finding.mismatch;
-    if (mismatch !== null && mismatchNamed(mismatch, mismatches) === null) {
-      problems.push({ kind: "unknown-mismatch", index, mismatch });
-    }
     return problems;
   });
 
 /**
- * A draft as the finding it is, on the analysis's hunk and with the mismatch it names, or none
- * when the intent has no such mismatch; null when its hunk or lines aren't the analysis's, or its
- * title is blank.
+ * A draft as the finding it is, on the analysis's hunk, with no mismatch until the link call says
+ * which it shows; null when its hunk or lines aren't the analysis's, or its title is blank.
  */
 export const findingOf = (
   draft: FindingDraft,
   hunks: ReadonlyMap<HunkId, Hunk>,
-  mismatches: number,
 ): Omit<Finding, "id" | "guardrail"> | null => {
   const hunk = hunkNamed(draft.lines.hunkId, hunks);
   const lines = hunk === undefined ? null : linesOn(draft.lines, hunk);
   if (lines === null || draft.title.trim() === "") return null;
-  return { ...draft, lines, mismatch: mismatchNamed(draft.mismatch, mismatches) };
+  return { ...draft, lines, mismatch: null };
 };
 
 /** A finding whose hunk reference the server read as the hunk it nearly names. */

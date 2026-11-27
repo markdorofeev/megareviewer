@@ -47,7 +47,6 @@ const answered = async (
         type: "logic",
         severity: "major",
         suggestion: null,
-        mismatch: null,
         guidance: marks.get(index) ?? null,
       },
     ];

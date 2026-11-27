@@ -484,6 +484,7 @@ export const createAnalysisRunner = (deps: AppDeps) => {
           model: chosen.value.runner,
           option: runOptionOf(chosen.value.option),
           advisor: deps.models.advisor(chosen.value.option.id),
+          linker: deps.models.linker(chosen.value.option.id),
           tour,
         })
           .catch((error: unknown) => {

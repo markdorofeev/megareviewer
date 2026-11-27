@@ -179,7 +179,7 @@ export const createReplayAnalysisModel = (
           mismatches: [{ kind: "missing", description: "x", hunkIds: ["h_ffffffffffffffff"] }],
         }),
       ),
-    findings: (_input, _intent, passOptions) =>
+    findings: (_input, passOptions) =>
       play("findings", passOptions, findingsOf, () =>
         findingsOf(recording.passes.findings.answer).map((finding) => ({
           ...finding,

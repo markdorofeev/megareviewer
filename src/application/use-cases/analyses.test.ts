@@ -6,7 +6,6 @@ import {
   following,
   type HostError,
   inProgress,
-  MismatchId,
   MODEL_STAGES,
   type ModelError,
   type ModelOption,
@@ -36,6 +35,7 @@ import {
   FakeHarnessSource,
   FakeLocalCheckout,
   FakeLocalCheckouts,
+  FakeMismatchLinker,
   FakeModelCatalog,
   FakeRepositoryCopies,
   FakeTicketSource,
@@ -91,6 +91,7 @@ const setup = (
     clock?: FixedClock;
     /** The PRs GitHub has; every fixture unless given. */
     fixtures?: readonly PullRequestFixture[];
+    linker?: FakeMismatchLinker;
   } = {},
 ) => {
   const clock = options.clock ?? new FixedClock("2026-10-21T09:00:00Z");
@@ -107,6 +108,7 @@ const setup = (
   const models = new FakeModelCatalog({
     model,
     ...(options.modelOptions === undefined ? {} : { options: options.modelOptions }),
+    ...(options.linker === undefined ? {} : { linker: options.linker }),
   });
   const store = new RecordingStore();
   const preferences = new InMemoryPreferenceStore();
@@ -416,15 +418,20 @@ describe("the analysis pipeline", () => {
     expect(analysis.warnings).toHaveLength(1);
   });
 
-  it("starts the steps once the intent's answer begins, findings once it ends", async () => {
+  it("starts the findings and the steps once the intent's answer begins", async () => {
     const clock = new FixedClock("2026-10-21T09:00:00Z");
+    const findingsCalled = Promise.withResolvers<void>();
     const stepsCalled = Promise.withResolvers<void>();
     const model = new (class extends FakeAnalysisModel {
       override async intent(input: AnalysisInput, options?: PassOptions) {
         options?.onAnswering?.();
-        await stepsCalled.promise;
+        await Promise.all([findingsCalled.promise, stepsCalled.promise]);
         clock.advance(7_300);
         return super.intent(input, options);
+      }
+      override async findings(input: AnalysisInput, options?: PassOptions) {
+        findingsCalled.resolve();
+        return super.findings(input, options);
       }
       override async steps(input: AnalysisInput, options?: PassOptions) {
         stepsCalled.resolve();
@@ -437,10 +444,10 @@ describe("the analysis pipeline", () => {
     const startOf = (pass: string) =>
       Date.parse(analysis.usage.find((usage) => usage.pass === pass)?.startedAt ?? "");
     expect(startOf("steps") - startOf("intent")).toBe(0);
-    expect(startOf("findings") - startOf("intent")).toBe(7_300);
+    expect(startOf("findings") - startOf("intent")).toBe(0);
   });
 
-  it("starts the steps at the intent's end when the transport can't tell when its answer began", async () => {
+  it("starts them at the intent's end when the transport can't tell when its answer began", async () => {
     const clock = new FixedClock("2026-10-21T09:00:00Z");
     const model = new (class extends FakeAnalysisModel {
       override async intent(input: AnalysisInput, options?: PassOptions) {
@@ -454,6 +461,7 @@ describe("the analysis pipeline", () => {
     const startOf = (pass: string) =>
       Date.parse(analysis.usage.find((usage) => usage.pass === pass)?.startedAt ?? "");
     expect(startOf("steps") - startOf("intent")).toBe(7_300);
+    expect(startOf("findings") - startOf("intent")).toBe(7_300);
   });
 
   it("traces every model call: why a pass ran again, and why one failed", async () => {
@@ -759,40 +767,89 @@ describe("the analysis pipeline", () => {
       type: "logic" as const,
       severity: "major" as const,
       suggestion: ["fixed();"],
-      mismatch: null,
       guidance: null,
     });
 
-    it("names the intent's mismatch a finding shows, from the intent it read", async () => {
+    const caching = () =>
+      ok({
+        stated: null,
+        inferred: { summary: "Adds receipts.", behaviorChanges: [] },
+        mismatches: [
+          { kind: "unrequested" as const, description: "Caches receipts.", hunkIds: [hunk.id] },
+        ],
+      });
+
+    it("names the intent's mismatch a finding shows, as the link call says", async () => {
       const model = new FakeAnalysisModel();
-      model.script(
-        "intent",
-        ok({
-          stated: null,
-          inferred: { summary: "Adds receipts.", behaviorChanges: [] },
-          mismatches: [
-            { kind: "unrequested", description: "Caches receipts.", hunkIds: [hunk.id] },
-          ],
-        }),
-      );
-      model.script("findings", ok([{ ...onLine("new"), mismatch: MismatchId.parse("m1") }]));
-      const { analyze } = setup({ model });
+      model.script("intent", caching());
+      model.script("findings", ok([onLine("new")]));
+      const linker = new FakeMismatchLinker({
+        answer: { links: [{ finding: "f1", mismatch: "m1" }] },
+      });
+      const { analyze } = setup({ model, linker });
       const analysis = await analyze();
       expect(analysis.findings.map((finding) => finding.mismatch)).toEqual(["m1"]);
+      expect(linker.calls).toHaveLength(1);
+      expect(analysis.modelCalls.map((call) => call.pass)).toContain("links");
+      expect(analysis.usage.map((usage) => usage.pass)).toContain("links");
+      expect(model.callsTo("findings")[0]?.options?.feedback).toBeUndefined();
     });
 
-    it("keeps a finding wrong only in its suggestion or mismatch, without them", async () => {
+    it("ends the findings' stage only once the link call has answered", async () => {
       const model = new FakeAnalysisModel();
-      const drafts = [{ ...onLine("new"), suggestion: null, mismatch: MismatchId.parse("m9") }];
-      model.script("findings", ok(drafts), ok(drafts));
-      const { analyze } = setup({ model });
-      const analysis = await analyze();
-      expect(model.callsTo("findings")[1]?.options).toEqual({
-        feedback: ["Finding 1 names m9, which isn't one of the intent's mismatches."],
+      model.script("intent", caching());
+      model.script("findings", ok([onLine("new")]));
+      const linker = new FakeMismatchLinker({
+        answer: { links: [{ finding: "f1", mismatch: "m1" }] },
       });
-      expect(analysis.findings).toEqual([
-        { ...drafts[0], id: "f1", suggestion: null, mismatch: null },
-      ]);
+      const release = linker.hold();
+      const { analyze, useCases, stored, done, doneCount } = setup({
+        model,
+        linker,
+        modelEnabled: false,
+      });
+      const { id } = await analyze();
+      const before = doneCount(id);
+      const ran = await useCases.runModel(id);
+      if (!ran.ok) throw new Error(ran.error.message);
+      for (let tick = 0; linker.calls.length === 0 && tick < 100; tick++) {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      }
+      const waiting = await stored(id);
+      expect(waiting.stages.intent).toBe("done");
+      expect(waiting.stages.findings).toBe("running");
+      expect(waiting.findings).toEqual([]);
+      release();
+      await done(id, before + 1);
+      const landed = await stored(id);
+      expect(landed.stages.findings).toBe("done");
+      expect(landed.findings.map((finding) => finding.mismatch)).toEqual(["m1"]);
+    });
+
+    it("lands complete, each mismatch its own point, when the link call fails", async () => {
+      const model = new FakeAnalysisModel();
+      model.script("intent", caching());
+      model.script("findings", ok([onLine("new")]));
+      const linker = new FakeMismatchLinker();
+      linker.script(err(modelError("overloaded", "Overloaded")));
+      const { analyze } = setup({ model, linker });
+      const analysis = await analyze();
+      expect(analysis.modelError).toBeNull();
+      expect(analysis.stages.findings).toBe("done");
+      expect(analysis.findings.map((finding) => finding.mismatch)).toEqual([null]);
+      expect(analysis.modelCalls.find((call) => call.pass === "links")?.outcome).toBe("failed");
+    });
+
+    it("makes no link call without a mismatch, or without a finding", async () => {
+      const linker = new FakeMismatchLinker();
+      const noMismatch = new FakeAnalysisModel();
+      noMismatch.script("findings", ok([onLine("new")]));
+      await setup({ model: noMismatch, linker }).analyze();
+      const noFinding = new FakeAnalysisModel();
+      noFinding.script("intent", caching());
+      noFinding.script("findings", ok([]));
+      await setup({ model: noFinding, linker }).analyze();
+      expect(linker.calls).toEqual([]);
     });
 
     it("still runs the findings when the intent pass fails, with no mismatch to name", async () => {
@@ -815,7 +872,7 @@ describe("the analysis pipeline", () => {
       expect(model.callsTo("findings")[1]?.options?.feedback).toEqual([
         `Finding 1's lines aren't lines ${hunk.id} shows on that side.`,
       ]);
-      expect(analysis.findings).toEqual([{ ...onLine("new"), id: "f1" }]);
+      expect(analysis.findings).toEqual([{ ...onLine("new"), id: "f1", mismatch: null }]);
       expect(analysis.warnings).toEqual([]);
       expect(logger.entries.map((entry) => entry.message)).toContain("Dropped invalid findings");
     });
@@ -854,7 +911,7 @@ describe("the analysis pipeline", () => {
       const { analyze } = setup({ model });
       const analysis = await analyze();
       expect(model.callsTo("findings")).toHaveLength(1);
-      expect(analysis.findings).toEqual([{ ...long, id: "f1" }]);
+      expect(analysis.findings).toEqual([{ ...long, id: "f1", mismatch: null }]);
     });
   });
 

@@ -24,6 +24,7 @@ import {
   createRunOpencode,
   DEFAULT_CODEX_MODEL,
   DEFAULT_MODEL,
+  linkerOn,
   MIN_CLAUDE_CODE_VERSION,
   MIN_CODEX_VERSION,
   MIN_OPENCODE_VERSION,
@@ -509,6 +510,11 @@ export const createModelCatalog = (options: ModelCatalogOptions): ModelCatalog =
     advisor(optionId) {
       const runs = running(optionId);
       return runs === null ? null : advisorOn(runs.provider.oneCall(runs.modelId, runs.status));
+    },
+
+    linker(optionId) {
+      const runs = running(optionId);
+      return runs === null ? null : linkerOn(runs.provider.oneCall(runs.modelId, runs.status));
     },
   };
 };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AnalysisInput } from "../../../application/ports/index.ts";
-import { smallFeatureInput, smallFeatureIntent } from "../../../application/testing/index.ts";
+import { smallFeatureInput } from "../../../application/testing/index.ts";
 import { MODEL_STAGES, type ModelPass } from "../../../domain/review/index.ts";
 import { fnv1a64 } from "../../../domain/shared/index.ts";
 import { withHarness } from "../shared/fixtures/guidance.ts";
@@ -32,7 +32,7 @@ const fingerprint = (
         passRequest(
           pass,
           renderInput(input),
-          passMessage(pass, pass === "findings" ? smallFeatureIntent : null, ["problem"], input),
+          passMessage(pass, ["problem"], input),
           "claude-haiku-5-5",
           reads,
         ),

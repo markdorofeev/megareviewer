@@ -14,7 +14,7 @@ import { claudeCodeRequest } from "../../../src/adapters/model/claude/claude-cod
 import { claudeEnv } from "../../../src/adapters/model/claude/run-claude.ts";
 import { passMessage } from "../../../src/adapters/model/shared/prompts/passes.ts";
 import { renderInput } from "../../../src/adapters/model/shared/render-input.ts";
-import { smallFeatureInput, smallFeatureIntent } from "../../../src/application/testing/index.ts";
+import { smallFeatureInput } from "../../../src/application/testing/index.ts";
 import type { ModelPass } from "../../../src/domain/review/index.ts";
 
 const MODEL = "claude-sonnet-5-5";
@@ -42,7 +42,7 @@ const start = (
   const request = claudeCodeRequest(
     pass,
     renderInput(smallFeatureInput),
-    passMessage(pass, pass === "findings" ? smallFeatureIntent : null, undefined),
+    passMessage(pass, undefined),
     MODEL,
   );
   const dir = mkdtempSync(join(tmpdir(), "cache-signal-"));

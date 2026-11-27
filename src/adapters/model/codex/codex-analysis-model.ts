@@ -99,7 +99,7 @@ export const createCodexAnalysisModel = (options: CodexAnalysisModelOptions): An
 
     async checkSize(input) {
       const inputTokens = estimateTokens(
-        codexInstructions(renderInput(input)) + passMessage("intent", null, undefined, input),
+        codexInstructions(renderInput(input)) + passMessage("intent", undefined, input),
       );
       logger.debug("Estimated the input", { inputTokens, maxInputTokens });
       return inputTokens > maxInputTokens
@@ -107,11 +107,11 @@ export const createCodexAnalysisModel = (options: CodexAnalysisModelOptions): An
         : ok({ inputTokens });
     },
 
-    async runPass(pass, input, intent, passOptions) {
+    async runPass(pass, input, passOptions) {
       const request = codexRequest(
         pass,
         renderInput(input),
-        passMessage(pass, intent, passOptions?.feedback, input),
+        passMessage(pass, passOptions?.feedback, input),
         model,
         {
           ...(options.efforts === undefined ? {} : { efforts: options.efforts }),

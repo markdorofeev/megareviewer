@@ -7,11 +7,13 @@ import {
 import type {
   AnalysisModel,
   GuardrailAdvisor,
+  MismatchLinker,
   ModelCatalog,
   PreferenceSuggester,
 } from "../ports/index.ts";
 import { FakeAnalysisModel } from "./fake-analysis-model.ts";
 import { FakeGuardrailAdvisor } from "./fake-guardrail-advisor.ts";
+import { FakeMismatchLinker } from "./fake-mismatch-linker.ts";
 import { FakePreferenceSuggester } from "./fake-preference-suggester.ts";
 
 /** Sonnet 5.5 on Claude Code, available: the catalog's one option unless given others. */
@@ -43,6 +45,7 @@ export class FakeModelCatalog implements ModelCatalog {
   readonly model: (optionId: ModelOptionId) => AnalysisModel | null;
   readonly suggester: (optionId: ModelOptionId) => PreferenceSuggester | null;
   readonly advisor: (optionId: ModelOptionId) => GuardrailAdvisor | null;
+  readonly linker: (optionId: ModelOptionId) => MismatchLinker | null;
   asked = 0;
   private current: readonly ModelOption[];
   private readonly defaultModel: string | null;
@@ -52,6 +55,7 @@ export class FakeModelCatalog implements ModelCatalog {
       readonly model?: AnalysisModel;
       readonly suggester?: PreferenceSuggester | null;
       readonly advisor?: GuardrailAdvisor | null;
+      readonly linker?: MismatchLinker | null;
       readonly options?: readonly ModelOption[];
       readonly defaultModel?: string;
     } = {},
@@ -67,6 +71,8 @@ export class FakeModelCatalog implements ModelCatalog {
     this.suggester = (optionId) => (runs(optionId) ? suggester : null);
     const advisor = options.advisor === undefined ? new FakeGuardrailAdvisor() : options.advisor;
     this.advisor = (optionId) => (runs(optionId) ? advisor : null);
+    const linker = options.linker === undefined ? new FakeMismatchLinker() : options.linker;
+    this.linker = (optionId) => (runs(optionId) ? linker : null);
   }
 
   /** Replaces the options, as signing in or out would. */

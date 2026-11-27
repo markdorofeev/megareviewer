@@ -1,6 +1,5 @@
 import { type AnalysisInput, NO_GUIDANCE } from "../../../../application/ports/index.ts";
-import type { Intent, ModelPass } from "../../../../domain/review/index.ts";
-import { escapeText } from "../render-input.ts";
+import type { ModelPass } from "../../../../domain/review/index.ts";
 
 /** What each pass asks for. Sent after the cached PR data, so changing one doesn't cost a cache. */
 export const PASS_INSTRUCTIONS: Readonly<Record<ModelPass, string>> = {
@@ -43,7 +42,6 @@ Plain isn't vague: still name the exact function, value, input and result.
 - type: "logic", "contract" or "architecture", as above.
 - severity: "blocking" when it must be fixed before merging (data exposed or lost, a security hole, a crash on a normal path), "major" when it's wrong but bounded, "minor" when it's worth fixing but the change works without it.
 - suggestion: when the fix is a change to those same lines, the lines that replace startLine to line, whole, with their indentation; only for side "new". null when the fix is elsewhere, longer than a few lines, or you aren't sure of it.
-- mismatch: when the finding is one of the intent's mismatches shown in the code, its ID ("m1"), so the reviewer reads it once. Otherwise null.
 - guidance: null, unless the reviewer's guidance shaped the finding; then its ref ("p1", "g1") and the effect. "raised": you found it checking for what a look-for preference or a guideline file names. Check the code for each of them, even for something this task otherwise leaves out, and still list only what the code shows: never a finding made up to satisfy a preference. "left-out": a dont-flag preference or a guideline file says to leave out what the finding is about. Report it all the same, whatever its severity: the reviewer sees it folded, with the rule that covers it.
 
 Order them by how much they matter, most first. At most 10. Findings marked "left-out" come after the others and outside that limit, at most 5 of them.`,
@@ -75,22 +73,6 @@ Then, in flow, say how data moves through the change, as you'd draw it on a whit
 Two neighboring stations are joined in the code: one calls the other, names it or sends it a request. When the change moves no data along a path of at least two stations, as a refactoring, a configuration change or a single function doesn't, answer flow with null.`,
 };
 
-const ids = (hunkIds: readonly string[]): string =>
-  hunkIds.length === 0 ? "" : ` (${hunkIds.join(", ")})`;
-
-const renderIntent = (intent: Intent): string[] => [
-  "<intent>",
-  `Stated: ${intent.stated === null ? "none" : escapeText(intent.stated.summary)}`,
-  `Inferred: ${escapeText(intent.inferred.summary)}`,
-  ...intent.inferred.behaviorChanges.map((change) => `- ${escapeText(change)}`),
-  ...(intent.mismatches.length === 0 ? [] : ["Mismatches:"]),
-  ...intent.mismatches.map(
-    (mismatch, index) =>
-      `- m${index + 1} ${mismatch.kind}: ${escapeText(mismatch.description)}${ids(mismatch.hunkIds)}`,
-  ),
-  "</intent>",
-];
-
 /** Beside the intent task, which would otherwise take a broken rule for something nobody asked for. */
 const RULES_ARENT_INTENT =
   "The reviewer's guidance isn't what was asked for: code that breaks a preference, or a rule of a guideline file or of a document one links, is the findings task's and never a mismatch. Only the description, tickets, commits and branch say what was asked.";
@@ -111,7 +93,7 @@ const isGuided = ({ guidance, harness }: GivenGuidance): boolean =>
 
 /**
  * What's added to the task on a run with guidance, and on one with something to read. The others
- * wait for the intent, so it isn't asked to read.
+ * wait for the intent's cache write, so it isn't asked to read.
  */
 const guided = (pass: ModelPass, given: GivenGuidance): string[] => [
   ...(isGuided(given) ? ["", ...(pass === "intent" ? [RULES_ARENT_INTENT, ""] : []), NO_REFS] : []),
@@ -119,29 +101,18 @@ const guided = (pass: ModelPass, given: GivenGuidance): string[] => [
 ];
 
 /**
- * The pass's own message: the intent's answer when the pass reads it (model output, so escaped
- * like PR content), the instruction, what guidance adds to it, and what was wrong with the previous
- * attempt, if anything.
+ * The pass's own message: the instruction, what guidance adds to it, and what was wrong with the
+ * previous attempt, if anything. No pass reads another's answer, so each can start once the PR is
+ * in the cache.
  */
 export const passMessage = (
   pass: ModelPass,
-  intent: Intent | null,
   feedback: readonly string[] | undefined,
   given: GivenGuidance = NOTHING_GIVEN,
 ): string => {
-  const earlier =
-    intent === null
-      ? []
-      : [
-          "Results of the earlier tasks on this pull request:",
-          "<earlier_results>",
-          ...renderIntent(intent),
-          "</earlier_results>",
-          "",
-        ];
   const problems =
     feedback === undefined || feedback.length === 0
       ? []
       : ["", `Your previous answer had these problems: ${feedback.join("; ")}. Fix them.`];
-  return [...earlier, PASS_INSTRUCTIONS[pass], ...guided(pass, given), ...problems].join("\n");
+  return [PASS_INSTRUCTIONS[pass], ...guided(pass, given), ...problems].join("\n");
 };

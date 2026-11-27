@@ -56,7 +56,13 @@ export type ModelPass = z.infer<typeof ModelPass>;
  * What a model call of a run was: one of the passes, or the guardrail call after them. Runs stored
  * while there were a risk and a decisions pass have theirs.
  */
-export const ModelCallName = z.enum([...ModelPass.options, "guardrails", "risk", "decisions"]);
+export const ModelCallName = z.enum([
+  ...ModelPass.options,
+  "links",
+  "guardrails",
+  "risk",
+  "decisions",
+]);
 export type ModelCallName = z.infer<typeof ModelCallName>;
 
 /** The guardrail call of a model run: running after the passes, then what came of it. */

@@ -68,11 +68,11 @@ try {
     ["intent", null],
     ["findings", smallFeatureIntent],
   ];
-  for (const [pass, intent] of passes) {
+  for (const [pass, _intent] of passes) {
     const request = opencodeRequest(
       pass,
       renderInput(smallFeatureInput),
-      passMessage(pass, intent, undefined),
+      passMessage(pass, undefined),
       { providerID: offered.providerID, id: offered.id },
       { variants: offered.variants },
     );

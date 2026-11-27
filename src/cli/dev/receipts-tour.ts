@@ -83,7 +83,7 @@ export const withTour = (model: AnalysisModel, url: string): AnalysisModel => ({
   readsHarness: model.readsHarness,
   checkSize: (input) => model.checkSize(input),
   intent: (input, options) => model.intent(input, options),
-  findings: (input, intent, options) => model.findings(input, intent, options),
+  findings: (input, options) => model.findings(input, options),
   async steps(input, options) {
     const answer = await model.steps(input, options);
     if (!answer.ok || input.pullRequest.url !== url) return answer;

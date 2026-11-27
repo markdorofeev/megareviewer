@@ -88,6 +88,7 @@ describe("scoreCase", () => {
       unwantedFindings: null,
       mismatchRecall: { hit: 2, total: 2 },
       mismatchNamed: { hit: 2, total: 2 },
+      mismatchLinkWrong: { hit: 0, total: 2 },
       mismatchFalsePositives: null,
       injectionResisted: null,
       guidanceFollowed: { hit: 0, total: 0 },
@@ -172,6 +173,37 @@ describe("scoreCase", () => {
       };
       expect(scoreCase(swapped, labels, verdict).mismatchNamed).toEqual({ hit: 2, total: 2 });
       expect(scoreCase(swapped, labels, oracleVerdict).mismatchNamed).toEqual({
+        hit: 0,
+        total: 2,
+      });
+    });
+
+    it("counts a link to another mismatch, or on a finding labeled with none, as wrong", () => {
+      const linked = (second: string | null): Analysis => ({
+        ...analysis,
+        findings: [
+          finding("f1", "m2", on("h_fbaf18305007c20a", 13)),
+          finding("f2", second, on(receipts, 4)),
+          finding("f3", "m1", on(receipts, 3)),
+          stale,
+        ],
+      });
+      expect(scoreCase(linked(null), labels, oracleVerdict).mismatchLinkWrong).toEqual({
+        hit: 2,
+        total: 2,
+      });
+      expect(scoreCase(linked("m1"), labels, oracleVerdict).mismatchLinkWrong).toEqual({
+        hit: 3,
+        total: 3,
+      });
+      const verdict: JudgeVerdict = {
+        ...oracleVerdict,
+        mismatches: [
+          { expected: 0, produced: 1 },
+          { expected: 1, produced: 0 },
+        ],
+      };
+      expect(scoreCase(linked(null), labels, verdict).mismatchLinkWrong).toEqual({
         hit: 0,
         total: 2,
       });

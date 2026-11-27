@@ -20,12 +20,13 @@ import {
   type StageStatus,
 } from "../../domain/review/index.ts";
 import { ok, type Result } from "../../domain/shared/index.ts";
-import type { AnalysisModel, GitHost, GuardrailAdvisor } from "../ports/index.ts";
+import type { AnalysisModel, GitHost, GuardrailAdvisor, MismatchLinker } from "../ports/index.ts";
 import { type Collected, collect, type OnFilesFetched } from "./collect.ts";
 import type { AppDeps } from "./deps.ts";
 import type { UseCaseError } from "./errors.ts";
 import { type GuardrailCall, runGuardrailCall } from "./guardrails.ts";
 import { runGuidance } from "./guidance.ts";
+import { hasLinks, runLinkCall } from "./links.ts";
 import { buildAnalysisInput, fitToModel } from "./model-input.ts";
 import { askingForTour, runFindings, runIntent, runSteps } from "./model-passes.ts";
 import { prep } from "./prep.ts";
@@ -326,6 +327,8 @@ export const runModel = async (
     readonly option: ModelRunOption;
     /** The option's guardrail call; null when its provider can't make it. */
     readonly advisor: GuardrailAdvisor | null;
+    /** The option's link call, as `advisor`. */
+    readonly linker: MismatchLinker | null;
     readonly tour?: boolean;
   },
 ): Promise<void> => {
@@ -351,6 +354,7 @@ export const runModel = async (
         model: run.tour === true ? askingForTour(run.model) : run.model,
         option: run.option,
         advisor: run.advisor,
+        linker: run.linker,
       },
       run.tour === true,
       host,
@@ -375,10 +379,12 @@ const modelStages = async (
     model,
     option,
     advisor,
+    linker,
   }: {
     readonly model: AnalysisModel;
     readonly option: ModelRunOption;
     readonly advisor: GuardrailAdvisor | null;
+    readonly linker: MismatchLinker | null;
   },
   tour: boolean,
   host: GitHost,
@@ -439,8 +445,9 @@ const modelStages = async (
 
   for (const stage of MODEL_STAGES) await tracker.setStage(stage, "running");
   if (tour) await tracker.setStage(STEPS_STAGE, "running");
-  // The intent pass writes the PR to the prompt cache; the steps pass starts once it's there, to
-  // read it rather than write it again. A transport that can't tell starts it at the intent's end.
+  // The intent pass writes the PR to the prompt cache; the findings and steps passes start once
+  // it's there, to read it rather than write it again. A transport that can't tell starts them at
+  // the intent's end.
   const { promise: cached, resolve: cacheWritten } = Promise.withResolvers<void>();
   const intentRun = runIntent(model, input, knownHunks, deps, cacheWritten, guidance).then(
     async (result) => {
@@ -456,22 +463,30 @@ const modelStages = async (
       return result.outcome;
     },
   );
-  // Findings read the intent's mismatches, to name the one a finding shows, so they wait for it.
-  const findingsRun = intentRun.then(async (intent) => {
-    const result = await runFindings(
-      model,
-      input,
-      intent.ok ? intent.value : null,
-      hunks,
-      deps,
-      guidance,
-    );
+  const inCache = Promise.race([cached, intentRun]);
+  // The findings read no other pass's answer. Once both they and the intent have answered, the
+  // link call says which finding shows which mismatch, and the findings' stage ends with it, so
+  // the review lands with the links.
+  const findingsRun = inCache.then(async () => {
+    const result = await runFindings(model, input, hunks, deps, guidance);
+    const intent = await intentRun;
+    const linked =
+      result.outcome.ok &&
+      intent.ok &&
+      linker !== null &&
+      hasLinks(intent.value, result.outcome.value)
+        ? await runLinkCall(deps, linker, intent.value, result.outcome.value, hunks)
+        : null;
     await tracker.setStage(
       "findings",
       result.outcome.ok ? "done" : "failed",
       ending((analysis) => ({
-        ...(result.outcome.ok ? { findings: result.outcome.value } : {}),
-        ...adding(result)(analysis),
+        ...(result.outcome.ok ? { findings: linked?.findings ?? result.outcome.value } : {}),
+        ...adding({
+          warnings: result.warnings,
+          usage: [...result.usage, ...(linked?.usage ?? [])],
+          modelCalls: [...result.modelCalls, ...(linked?.modelCalls ?? [])],
+        })(analysis),
       })),
     );
     return result.outcome;
@@ -481,7 +496,7 @@ const modelStages = async (
     findingsRun,
     // The tour is optional to the run: its failure is its own, never the run's.
     tour
-      ? Promise.race([cached, intentRun])
+      ? inCache
           .then(() =>
             runSteps(
               model,

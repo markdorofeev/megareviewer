@@ -302,20 +302,17 @@ describe("validateFindings", () => {
     ]);
   });
 
-  it("names a suggestion on old-side lines and a mismatch the intent doesn't have", () => {
+  it("names a suggestion on old-side lines, which costs the finding only its suggestion", () => {
     const onOld = {
       ...finding(),
       lines: { hunkId: receiptsHunk.id, side: "old" as const, startLine: 9, line: 9 },
       suggestion: ["x();"],
     };
-    const problems = validateFindings(
-      [onOld, { ...finding(), mismatch: MismatchId.parse("m2") }],
-      hunks,
-      1,
-    );
+    const problems = validateFindings([onOld], hunks);
     expect(problems).toContainEqual({ kind: "suggestion-old-side", index: 0 });
-    expect(problems).toContainEqual({ kind: "unknown-mismatch", index: 1, mismatch: "m2" });
-    expect(problems.filter((problem) => problem.index === 1).every(strippable)).toBe(true);
+    expect(
+      problems.filter((problem) => problem.kind === "suggestion-old-side").every(strippable),
+    ).toBe(true);
   });
 
   it("names what the sent schema doesn't check as the model wrote it, finding by finding", () => {
@@ -328,35 +325,30 @@ describe("validateFindings", () => {
           { ...finding(), title: "" },
           finding({ startLine: 0, line: 0 }),
           finding({ startLine: 11, line: 9 }),
-          { ...finding(), mismatch: "M1" },
         ],
         hunks,
-        1,
       ),
     ).toEqual([
       { kind: "unknown-hunk", index: 1, hunkId: "h_not-a-hunk" },
       { kind: "blank", index: 2, field: "title" },
       { kind: "lines-outside", index: 3, hunkId: receiptsHunk.id },
       { kind: "lines-outside", index: 4, hunkId: receiptsHunk.id },
-      { kind: "unknown-mismatch", index: 5, mismatch: "M1" },
     ]);
   });
 });
 
 describe("findingOf", () => {
   const hunks = new Map([[receiptsHunk.id, receiptsHunk]]);
-  const { id: _, guardrail: __, ...draft } = finding();
+  const { id: _, guardrail: __, mismatch: ___, ...draft } = finding();
 
-  it("puts a draft on the analysis's hunk, with a mismatch the intent has", () => {
-    expect(findingOf({ ...draft, mismatch: "m1" }, hunks, 1)).toEqual({ ...draft, mismatch: "m1" });
-    expect(findingOf({ ...draft, mismatch: "m2" }, hunks, 1)).toEqual({ ...draft, mismatch: null });
-    expect(findingOf({ ...draft, mismatch: "x1" }, hunks, 1)).toEqual({ ...draft, mismatch: null });
+  it("puts a draft on the analysis's hunk, with no mismatch until the link call's", () => {
+    expect(findingOf(draft, hunks)).toEqual({ ...draft, mismatch: null });
   });
 
   it("is null for a draft on no hunk, on lines it doesn't show, or without a title", () => {
-    expect(findingOf({ ...draft, lines: { ...draft.lines, hunkId: "h_x" } }, hunks, 0)).toBeNull();
-    expect(findingOf({ ...draft, lines: { ...draft.lines, line: 99 } }, hunks, 0)).toBeNull();
-    expect(findingOf({ ...draft, title: " " }, hunks, 0)).toBeNull();
+    expect(findingOf({ ...draft, lines: { ...draft.lines, hunkId: "h_x" } }, hunks)).toBeNull();
+    expect(findingOf({ ...draft, lines: { ...draft.lines, line: 99 } }, hunks)).toBeNull();
+    expect(findingOf({ ...draft, title: " " }, hunks)).toBeNull();
   });
 });
 

@@ -29,11 +29,11 @@ const rendered = `${renderInput(smallFeatureInput)}\n<!-- ${Date.now()} ${"fille
 const log: unknown[] = [];
 
 const run = async (pass: "intent" | "findings", tools: boolean) => {
-  const task = `Before answering, call read_harness_file once with path docs/notes.md.\n\n${passMessage(pass, null, undefined)}`;
+  const task = `Before answering, call read_harness_file once with path docs/notes.md.\n\n${passMessage(pass, undefined)}`;
   const request = passRequest(
     pass,
     rendered,
-    tools ? task : passMessage(pass, null, undefined),
+    tools ? task : passMessage(pass, undefined),
     "claude-haiku-5-5",
   );
   const messages = [...request.messages];

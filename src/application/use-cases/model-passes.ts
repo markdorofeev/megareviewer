@@ -306,8 +306,6 @@ const FINDING_FEEDBACK = (problem: FindingProblem): string => {
       return `${finding} has a blank title.`;
     case "suggestion-old-side":
       return `${finding} suggests a change for "-" lines; a suggestion replaces only new-side lines, so give none or rest the finding on new-side lines.`;
-    case "unknown-mismatch":
-      return `${finding} names ${problem.mismatch}, which isn't one of the intent's mismatches.`;
   }
 };
 
@@ -319,40 +317,38 @@ const findingTexts: Rewrite<FindingDraft[]> = (drafts, text) =>
   }));
 
 /**
- * Findings on lines the PR's hunks show, each with the intent's mismatch it shows, if any; the
- * intent is null when its pass failed. One still invalid after the retry is dropped and logged,
- * not shown: the reviewer can't act on the model's mistake. One wrong only in its suggestion,
- * mismatch or guidance mark keeps its place without them.
+ * Findings on lines the PR's hunks show, with no mismatch until the link call says which each
+ * shows. One still invalid after the retry is dropped and logged, not shown: the reviewer can't act
+ * on the model's mistake. One wrong only in its suggestion or guidance mark keeps its place without
+ * them.
  */
 export const runFindings = async (
   model: AnalysisModel,
   input: AnalysisInput,
-  intent: Intent | null,
   hunks: ReadonlyMap<HunkId, Hunk>,
   deps: PassDeps,
   guidance: Guidance | null = null,
 ): Promise<PassResult<Finding[]>> => {
-  const mismatches = intent?.mismatches.length ?? 0;
   const mendHunks = (drafts: FindingDraft[]): Mended<FindingDraft[]> => {
     const { findings, mended } = mendFindingHunks(drafts, hunks);
     return { value: findings, notes: mended.map((one) => readAs(`Finding ${one.index + 1}`, one)) };
   };
   const { outcome, usage, modelCalls } = await callChecked(
     "findings",
-    (options) => model.findings(input, intent, options),
+    (options) => model.findings(input, options),
     mendBoth(mendHunks, refsOutOf(guidance, input, findingTexts)),
-    (drafts) => validateFindings(drafts, hunks, mismatches).map(FINDING_FEEDBACK),
+    (drafts) => validateFindings(drafts, hunks).map(FINDING_FEEDBACK),
     deps,
   );
   if (!outcome.ok) return { outcome, usage, modelCalls, warnings: [] };
   const drafts = outcome.value.value;
-  const problems = validateFindings(drafts, hunks, mismatches);
+  const problems = validateFindings(drafts, hunks);
   const invalid = new Set(problems.filter((one) => !strippable(one)).map((one) => one.index));
   if (invalid.size > 0) deps.logger.warn("Dropped invalid findings", { count: invalid.size });
   const stripped = (index: number, kind: FindingProblem["kind"]) =>
     problems.some((one) => one.index === index && one.kind === kind);
   const kept = drafts.flatMap((draft, index) => {
-    const finding = invalid.has(index) ? null : findingOf(draft, hunks, mismatches);
+    const finding = invalid.has(index) ? null : findingOf(draft, hunks);
     if (finding === null) return [];
     return [
       {
@@ -381,7 +377,7 @@ export const askingForTour = (model: AnalysisModel): AnalysisModel => ({
   readsHarness: model.readsHarness,
   checkSize: (input) => model.checkSize(input),
   intent: (input, options) => model.intent(input, { ...options, tour: true }),
-  findings: (input, intent, options) => model.findings(input, intent, { ...options, tour: true }),
+  findings: (input, options) => model.findings(input, { ...options, tour: true }),
   steps: (input, options) => model.steps(input, { ...options, tour: true }),
 });
 
