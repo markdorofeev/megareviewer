@@ -1,6 +1,6 @@
 # Stage 83: An answer that's wrong in one place costs that place
 
-**Status:** In progress (branch claude/ai-review-performance-ideas-dc16b0)
+**Status:** Done on `claude/ai-review-performance-ideas-dc16b0` (`a0e4b21`, `0a581e0`, `0942629`, `6739d2e`, `45a3317`, and the commit that marks it done). `pnpm check`: 230 test files, 4,643 passed, 6 skipped, no dependency violations.
 **Depends on:** 68, 79
 **Owns:** how a pass's answer is parsed, in `src/adapters/model/shared/pass-model.ts` and `output-schema.ts`; the drafts' hunk references in `src/domain/review/` and `src/application/ports/analysis-model.ts`; their checks in `src/application/use-cases/model-passes.ts` and the domain's `validate*` functions; what a Claude Code session did, in `src/adapters/model/claude/claude-code-call.ts` and `claude-code-output.ts`; `ModelCall`'s new fields and their lines in `web/src/pages/review/ModelCalls.tsx`; `evals/spikes/schema-refusal/`; this stage's text in ARCHITECTURE.md
 
@@ -41,12 +41,12 @@ This stage writes them into ARCHITECTURE.md, each with its alternative.
 
 ## Definition of done
 
-- [ ] An answer with one malformed hunk ID among good items yields the good items, a problem naming the bad value, and no second call unless the existing rules ask for one.
-- [ ] A near-miss ID is mended only with exactly one candidate and, for findings and excerpts, lines that hunk shows; tests cover two candidates, none, and lines that don't fit.
-- [ ] The test over `KEPT` fails when a new pattern is added to a draft without a per-item check.
-- [ ] Run details shows turns, refusals and empty searches for a Claude Code call; an analysis stored before parses without them.
-- [ ] The lockdown is what it was: the init check, the tool list, the read-outside kill. A test replays the spike's stream through it.
-- [ ] No prompt, schema or fingerprint changed; `pnpm check` passes.
+- [x] An answer with one malformed hunk ID among good items yields the good items, a problem naming the bad value, and no second call unless the existing rules ask for one.
+- [x] A near-miss ID is mended only with exactly one candidate and, for findings and excerpts, lines that hunk shows; tests cover two candidates, none, and lines that don't fit.
+- [x] The test over `KEPT` fails when a new pattern is added to a draft without a per-item check.
+- [x] Run details shows turns, refusals and empty searches for a Claude Code call; an analysis stored before parses without them.
+- [x] The lockdown is what it was: the init check, the tool list, the read-outside kill. A test replays the spike's stream through it.
+- [x] No prompt, schema or fingerprint changed; `pnpm check` passes.
 
 ## Out of scope
 
@@ -54,3 +54,25 @@ This stage writes them into ARCHITECTURE.md, each with its alternative.
 - The API, Codex and opencode sessions' records. Their answers go through the same per-item parsing.
 
 ## Notes for later stages
+
+### What the spike found
+
+`evals/spikes/schema-refusal/RESULTS.md` has it with the streams. On Claude Code 2.1.303:
+
+- **A refusal** is the `StructuredOutput` tool use with the answer in full in its `input`, then a `user` event whose `tool_result` has `is_error: true` and the reason as its content ("Output does not match required schema: /verdict: must be equal to one of the allowed values"), then the model's next turn. So the refused answer is on the stream before the refusal, and the last decision stands.
+- **A turn's own usage is on the stream only with `--include-partial-messages`.** Without it an assistant event's `usage` has the turn's input and cache counts, right, but the output tokens it started with: 4 and 1 where the session wrote 292. With it, each turn ends with a `message_delta` whose usage is final, and the turns add up to the `result` exactly; the refused turn's comes right after its refusal, before the next turn starts. The flag is in the arguments the Claude Code fingerprints hash, so this stage doesn't add it: a session is stopped only when every turn has its final usage, which today is never. **Stage 84's `--include-partial-messages` turns the stop on**, with no other change; `watchRefusals` already skips the text deltas. The fingerprint tests will move with the flag unless 84 leaves partial events out of what they hash.
+- **`num_turns` isn't the model's turns:** 3 for 2 messages, 4 for 3. A turn is counted as the model's events up to the tool results that answer them, which holds without message IDs: `evals/record-claude-code.ts` strips them from the recorded fixtures.
+- **A search that finds nothing** answers "No files found" (`numFiles: 0`) or "No matches found" (`content: ""`). `parseReads` records one with no path as a read of `.`, and one on a single harness file in `files_with_matches` mode as nothing; the Evidence above takes an empty search to record no read, which holds only for the second. The 256 s call is still unexplained: the record that says which it was starts with this stage.
+
+### Where the code differs from this doc
+
+- **The sent schema is byte for byte what it was,** which the fingerprints hold. The mismatch field lost its pattern, and Zod writes a plain nullable string as `type: ["string","null"]` where the patterned one was `anyOf`; an `examples` annotation keeps it `anyOf`. A field that loses a constraint later may need the same.
+- **More than hunk IDs moved to the checks.** The keywords outside `KEPT` were a hunk ID's pattern (intent, findings, excerpts), `minLength` on a finding's title and a step's sentence, positive line numbers, one or two excerpts, and the patterns of a finding's mismatch and guidance ref; `PointLines`' refinement, a start not after the end, too, which no keyword shows. Each is a problem on its item: `blank` and `excerpts` are new `StepProblem` kinds, a reversed or non-positive range is `lines-outside`, a malformed mismatch is `unknown-mismatch` and a malformed ref a mark `checkGuidanceMark` drops. The test over `KEPT` fails on any constraint in the parse schema, a pattern or a length, rather than on one without a check: a check is item by item and can't be read off the schema.
+- **A near miss toward a mechanical hunk** is mended if that hunk shows the lines, and then fails as `mechanical`, which the retry is told, as before.
+- **Turns in Run details** show only above one, since every call takes one; the record always has the count.
+- **The session record** is `ModelCall.session`: `turns`, `refusals`, `emptySearches` and `stopped`, absent on other transports and on calls stored before.
+
+### For stage 84
+
+- Every `runStructuredCall` that passes `takes` can now stop early on a stream with partial events; the guardrail and suggestion calls pass none. The cache signal can read `message_start` beside the watch in the same `onLine`; `watchRefusals.see` returns early for the deltas, so the extra lines cost a regex each.
+- `parseSession` and `watchRefusals` both count turns at tool-result boundaries; partial `stream_event` lines aren't assistant events and don't start a turn.
