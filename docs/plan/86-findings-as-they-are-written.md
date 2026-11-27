@@ -41,3 +41,26 @@ This stage writes them into DESIGN.md and ARCHITECTURE.md, each with its alterna
 - Showing the model's thinking.
 
 ## Notes for later stages
+
+### What was measured
+
+- **The spike** (`evals/spikes/partial-answer/RESULTS.md`), two findings calls on small-feature through Claude Code 2.1.303 on Sonnet 5.5: as megareviewer ran it, the StructuredOutput call's input came whole, its 198 chunks within the last 24 ms of a 3.3 s answer, so there was nothing to show while it was written. With `CLAUDE_CODE_ENABLE_FINE_GRAINED_TOOL_STREAMING=1` it came in 103 chunks over 3.5 s, and the three findings closed at 8.07, 9.28 and 10.21 s against a result at 10.34 s.
+- **Two live runs on delphi-code #2**, Sonnet 5.5 through Claude Code with the variable on, from the page: each found one finding, and the bar said "1 finding so far" 0.1 s before the findings' stage ended (by the event stream, 48.09 s against 48.21 s, and 51.66 s against 51.78 s). The findings calls took 46.4 and 49.7 s, 5,889 and 6,157 output tokens, 3 turns each, harness reads among them, and no refusal. Of the steps calls, one in the second run was refused by Claude Code's validator, a step with no excerpts, which stage 83's path stopped and took, and megareviewer's checks then retried; the others had none. On this PR the findings pass thinks for most of its time and writes little, so the stage gains almost nothing there.
+
+### Where the code differs from this doc
+
+- **Claude Code needs a setting to stream.** The doc assumed the StructuredOutput input arrived as it's written; it arrives whole unless `CLAUDE_CODE_ENABLE_FINE_GRAINED_TOOL_STREAMING` is set, which adds `eager_input_streaming` to the tool definition sent to the API. The passes set it (`STREAMED_ANSWER_ENV`, one value and one test, so turning it off is one change), the one-calls don't. It's a request change no eval has measured; the coordinator chose to build on it and ask the user about an eval run. The fingerprints hash the request's environment too, so they moved, and `CLAUDE_CODE_PROMPT_VERSION` went from 21 to 22. `RunCommandOptions.env` adds to a run's environment for it.
+- **The latest list is kept by the events module** (`latestProgress`), not the runner: the route reads it when a stream opens, and it's dropped when the findings' stage ends or the run's `done` is sent.
+- **The contracts have no version number.** The change is additive: a new `progress` event that a client not listening for it ignores. It's in stage 02's change log.
+- **The fake model always delivers its answer in pieces** when given `onPartial`, 48 characters more at a time, and can hold a pass once its answer is written (`hold(pass)`); the fake server's `/__fake/hold-findings` and `/__fake/release-findings` use it, which a scenario's replay can't.
+- **The bar's label is the running split's main button,** enabled while it has findings to open, with the model menu beside it still disabled; its accessible name is "Reviewing · 3 findings so far, show them". The screen reader's status line still says only the passes.
+- **Each title is mended with the run's refs,** as the doc said, through `findingsSoFar`, from the same names a landed finding's are.
+
+### Still open in this slice
+
+- **An eval run with fine-grained tool streaming on**, so its answers' validity and the passes' turns and refusals can be compared with stage 84's report. Until then two live runs are all there is: no refusal in the findings calls, one schema refusal in a steps call.
+- **The API transport's streaming is tested on a replayed stream only;** no live API call was made in this stage.
+- From stage 84: delphi-code #2's findings went from 0, 1 and 1 to 0, 0 and 0 across its live runs, which it left for the next live check; this stage's two found 1 and 1.
+- From stage 85: the tour's arrival holding the top line is covered by a unit test only, since on the fake server's page nothing moves either way.
+- From stage 83: a field that loses a constraint from the sent schema may need the `examples` annotation the mismatch field got, to stay byte for byte what it was.
+- Outside these stages but in their docs: the Overview's data flow has no design-system example and no e2e spec yet (ARCHITECTURE.md, "The overview as the data flow").
