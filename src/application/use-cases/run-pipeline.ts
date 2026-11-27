@@ -494,7 +494,11 @@ const modelStages = async (
   // link call says which finding shows which mismatch, and the findings' stage ends with it, so
   // the review lands with the links.
   const findingsRun = inCache.then(async () => {
-    const result = await runFindings(model, input, hunks, deps, guidance);
+    // The findings written so far, said and not stored: they're the model's words before the checks.
+    const analysisId = tracker.current.id;
+    const result = await runFindings(model, input, hunks, deps, guidance, (findings) =>
+      deps.events.emit(analysisId, { type: "progress", findings }),
+    );
     const intent = await intentRun;
     const linked =
       result.outcome.ok &&

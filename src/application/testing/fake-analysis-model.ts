@@ -39,6 +39,9 @@ const estimateTokens = (input: AnalysisInput): number =>
 
 const filesToReview = (input: AnalysisInput) => input.files.filter((file) => file.hunks.length > 0);
 
+/** How many characters more of an answer each partial gives. */
+const PARTIAL_STEP = 48;
+
 /**
  * Returns scripted answers per pass, in order, and derives plausible ones from the input
  * when none are left: a finding on the first added line of each file.
@@ -155,6 +158,22 @@ export class FakeAnalysisModel implements AnalysisModel {
     return ok({ ...answered.value, value: { steps: answered.value.value, flow } });
   }
 
+  private readonly held: Record<ModelPass, Promise<void> | null> = {
+    intent: null,
+    findings: null,
+    steps: null,
+  };
+
+  /** Holds every call of `pass`, once its answer is written, until the returned function is called. */
+  hold(pass: ModelPass): () => void {
+    const { promise, resolve } = Promise.withResolvers<void>();
+    this.held[pass] = promise;
+    return () => {
+      this.held[pass] = null;
+      resolve();
+    };
+  }
+
   private async answer<P extends ModelPass>(
     pass: P,
     input: AnalysisInput,
@@ -165,6 +184,16 @@ export class FakeAnalysisModel implements AnalysisModel {
     options?.onAnswering?.();
     const answer = this.scripts[pass].shift() ?? ok(derive());
     if (!answer.ok) return answer;
+    if (options?.onPartial !== undefined) {
+      // As a transport that streams delivers it: the answer's text, a few characters more each time.
+      const text = JSON.stringify({ pass, [pass]: answer.value });
+      options.onPartial("");
+      for (let end = PARTIAL_STEP; end < text.length; end += PARTIAL_STEP) {
+        options.onPartial(text.slice(0, end));
+      }
+      options.onPartial(text);
+    }
+    if (this.held[pass] !== null) await this.held[pass];
     const usage: ModelUsage = {
       pass,
       inputTokens: estimateTokens(input),

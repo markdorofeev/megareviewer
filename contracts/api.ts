@@ -33,6 +33,7 @@ import {
   ThreadComment,
   ThreadId,
   ThreadList,
+  WrittenFinding,
 } from "../src/domain/review/index.ts";
 
 /** Every /api request carries the session token in this header. */
@@ -139,10 +140,21 @@ export const PublishRequest = z
   .readonly();
 export type PublishRequest = z.infer<typeof PublishRequest>;
 
-// Server-sent events. The client refetches the analysis view on each one.
+// Server-sent events. The client refetches the analysis view on each but `progress`.
 
 export const AnalysisUpdatedEvent = z.object({ stage: StageName, status: StageStatus }).readonly();
 export type AnalysisUpdatedEvent = z.infer<typeof AnalysisUpdatedEvent>;
+
+/**
+ * The findings the findings pass has written so far, sent as the list grows, and empty when a retry
+ * starts it again; a stream that opens while the pass runs starts with the latest. Their words are
+ * the model's before megareviewer checked them: the view never has them, and the client refetches
+ * nothing on this one.
+ */
+export const AnalysisProgressEvent = z
+  .object({ findings: z.array(WrittenFinding).readonly() })
+  .readonly();
+export type AnalysisProgressEvent = z.infer<typeof AnalysisProgressEvent>;
 
 /** Sent once the analysis is complete or failed. */
 export const AnalysisDoneEvent = z.object({}).readonly();

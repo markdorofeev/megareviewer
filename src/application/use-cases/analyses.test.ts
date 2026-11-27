@@ -135,6 +135,7 @@ const setup = (
       }
     },
     subscribe: inner.subscribe,
+    latestProgress: inner.latestProgress,
   };
 
   const useCases = createUseCases(
@@ -208,6 +209,7 @@ const setup = (
     harnessStore,
     logger,
     emitted,
+    events,
     useCases,
     done,
     doneCount,
@@ -323,8 +325,13 @@ describe("the analysis pipeline", () => {
       "intent",
     ]);
 
+    // The findings written so far are said between these; "the findings written so far" has them.
     const updates = emitted.flatMap(({ event }) =>
-      event.type === "updated" ? [`${event.stage}:${event.status}`] : [event.type],
+      event.type === "updated"
+        ? [`${event.stage}:${event.status}`]
+        : event.type === "progress"
+          ? []
+          : [event.type],
     );
     expect(updates).toEqual([
       "collect:running",
@@ -2142,6 +2149,94 @@ describe("runModel", () => {
   });
 });
 
+describe("the findings written so far", () => {
+  const progressOf = (emitted: readonly { event: AnalysisEvent }[], from: number) =>
+    emitted
+      .slice(from)
+      .flatMap(({ event }) =>
+        event.type === "progress" ? [event.findings.map((one) => one.title)] : [],
+      );
+
+  it("are sent as each closes, never stored, and end with the findings' stage", async () => {
+    const ready = setup({ modelEnabled: false });
+    const analysis = await ready.analyze();
+    const from = ready.emitted.length;
+    const after = await ready.runModel(analysis.id);
+
+    const titles = after.findings.map((one) => one.title);
+    expect(titles).toHaveLength(3);
+    expect(progressOf(ready.emitted, from)).toEqual(
+      titles.map((_, index) => titles.slice(0, index + 1)),
+    );
+    const kinds = ready.emitted
+      .slice(from)
+      .map(({ event }) =>
+        event.type === "updated" ? `${event.stage}:${event.status}` : event.type,
+      );
+    // Never the run's end: done comes once, after the findings' stage.
+    expect(kinds.filter((kind) => kind === "done")).toHaveLength(1);
+    expect(kinds.lastIndexOf("progress")).toBeLessThan(kinds.indexOf("findings:done"));
+    expect(JSON.stringify(after)).not.toContain('"progress"');
+  });
+
+  it("start again, empty, when the pass is tried again", async () => {
+    const model = new FakeAnalysisModel();
+    const unknown = {
+      title: "Serves a stale receipt",
+      explanation: "Keyed by order ID alone.",
+      lines: { hunkId: unknownHunk, side: "new" as const, startLine: 1, line: 1 },
+      type: "logic" as const,
+      severity: "major" as const,
+      suggestion: null,
+      guidance: null,
+    };
+    model.script("findings", ok([unknown]), ok([]));
+    const ready = setup({ modelEnabled: false, model });
+    const analysis = await ready.analyze();
+    const from = ready.emitted.length;
+    await ready.runModel(analysis.id);
+    expect(progressOf(ready.emitted, from)).toEqual([["Serves a stale receipt"], []]);
+  });
+
+  it("leave out a finding a Don't flag preference leaves out, and send nothing until one closes", async () => {
+    const model = new FakeAnalysisModel();
+    const [hunk] = smallFeatureFiles.flatMap((file) => file.hunks);
+    const line = hunk?.lines.find((one) => one.kind === "add")?.newLine ?? 1;
+    const draft = {
+      title: "Names a helper badly",
+      explanation: "x",
+      lines: { hunkId: hunk?.id ?? "", side: "new" as const, startLine: line, line },
+      type: "logic" as const,
+      severity: "minor" as const,
+      suggestion: null,
+      guidance: { ref: "p1", effect: "left-out" as const },
+    };
+    model.script("findings", ok([draft]));
+    const ready = setup({ modelEnabled: false, model });
+    const analysis = await ready.analyze();
+    const from = ready.emitted.length;
+    await ready.runModel(analysis.id);
+    expect(progressOf(ready.emitted, from)).toEqual([]);
+  });
+
+  it("are kept for a stream that opens while they're written, and gone at the findings' end", async () => {
+    const model = new FakeAnalysisModel();
+    const release = model.hold("findings");
+    const ready = setup({ modelEnabled: false, model });
+    const analysis = await ready.analyze();
+    const ran = await ready.useCases.runModel(analysis.id);
+    if (!ran.ok) throw new Error(ran.error.message);
+    for (let turn = 0; turn < 50 && model.callsTo("findings").length === 0; turn++) {
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    for (let turn = 0; turn < 10; turn++) await new Promise((resolve) => setImmediate(resolve));
+    expect(ready.events.latestProgress(analysis.id)).toHaveLength(3);
+    release();
+    await ready.done(analysis.id, 2);
+    expect(ready.events.latestProgress(analysis.id)).toBeNull();
+  });
+});
+
 describe("a run with the tour", () => {
   const codeOnly = async (model = new FakeAnalysisModel()) => {
     const ready = setup({ modelEnabled: false, model });
@@ -2355,12 +2450,14 @@ describe("a run with the tour", () => {
     return { model, release, started: () => started };
   };
 
-  /** The run's events since `from`, as "stage:status" and "done". */
+  /** The run's events since `from`, as "stage:status" and "done", without the findings so far. */
   const eventsFrom = (emitted: readonly { event: AnalysisEvent }[], from: number) =>
     emitted
       .slice(from)
-      .map(({ event }) =>
-        event.type === "updated" ? `${event.stage}:${event.status}` : event.type,
+      .flatMap(({ event }) =>
+        event.type === "progress"
+          ? []
+          : [event.type === "updated" ? `${event.stage}:${event.status}` : event.type],
       );
 
   it("lands the review before a steps pass that ends last, and says done once, after it", async () => {

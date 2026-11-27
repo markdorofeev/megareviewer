@@ -147,7 +147,7 @@ export {
 export {
   closedFindings,
   findingsSoFar,
-  type WrittenFinding,
+  WrittenFinding,
 } from "./partial-findings.ts";
 export {
   Finding,

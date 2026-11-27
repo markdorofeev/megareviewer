@@ -8,6 +8,7 @@ import {
   FindingId,
   type FindingProblem,
   findingOf,
+  findingsSoFar,
   type Guidance,
   type GuidanceMark,
   HARNESS_ROOT,
@@ -34,6 +35,7 @@ import {
   validateFindings,
   validateHunkReferences,
   validateSteps,
+  type WrittenFinding,
   withoutRefs,
 } from "../../domain/review/index.ts";
 import { err, ok, type Result } from "../../domain/shared/index.ts";
@@ -322,20 +324,44 @@ const findingTexts: Rewrite<FindingDraft[]> = (drafts, text) =>
  * on the model's mistake. One wrong only in its suggestion or guidance mark keeps its place without
  * them.
  */
+/**
+ * Says the findings written so far each time the list changes: as the answer streams, each one
+ * that closes, and an empty list when another call of the pass starts it again.
+ */
+const reportingProgress = (
+  onProgress: (findings: readonly WrittenFinding[]) => void,
+  names: RefNames,
+): ((options?: PassOptions) => PassOptions) => {
+  let shown = "[]";
+  const report = (findings: readonly WrittenFinding[]) => {
+    const now = JSON.stringify(findings);
+    if (now === shown) return;
+    shown = now;
+    onProgress(findings);
+  };
+  return (options) => {
+    report([]);
+    return { ...options, onPartial: (text) => report(findingsSoFar(text, names)) };
+  };
+};
+
 export const runFindings = async (
   model: AnalysisModel,
   input: AnalysisInput,
   hunks: ReadonlyMap<HunkId, Hunk>,
   deps: PassDeps,
   guidance: Guidance | null = null,
+  onProgress: ((findings: readonly WrittenFinding[]) => void) | null = null,
 ): Promise<PassResult<Finding[]>> => {
+  const streamed =
+    onProgress === null ? null : reportingProgress(onProgress, proseRefs(guidance, input));
   const mendHunks = (drafts: FindingDraft[]): Mended<FindingDraft[]> => {
     const { findings, mended } = mendFindingHunks(drafts, hunks);
     return { value: findings, notes: mended.map((one) => readAs(`Finding ${one.index + 1}`, one)) };
   };
   const { outcome, usage, modelCalls } = await callChecked(
     "findings",
-    (options) => model.findings(input, options),
+    (options) => model.findings(input, streamed === null ? options : streamed(options)),
     mendBoth(mendHunks, refsOutOf(guidance, input, findingTexts)),
     (drafts) => validateFindings(drafts, hunks).map(FINDING_FEEDBACK),
     deps,

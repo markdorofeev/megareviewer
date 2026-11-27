@@ -1,5 +1,6 @@
 import { type RefNames, withoutRefs } from "./guidance-refs.ts";
-import { FindingDraft } from "./point.ts";
+import { z } from "zod";
+import { FindingDraft, FindingType, Severity } from "./point.ts";
 
 /** What the scanner expects next. */
 type Expect = "value" | "key-or-end" | "key" | "colon" | "after";
@@ -164,11 +165,10 @@ const lastNonSpace = (text: string, at: number): number => {
 };
 
 /** A finding as the bar lists it while the findings pass writes: the model's words, unchecked. */
-export interface WrittenFinding {
-  readonly title: string;
-  readonly type: FindingDraft["type"];
-  readonly severity: FindingDraft["severity"];
-}
+export const WrittenFinding = z
+  .object({ title: z.string(), type: FindingType, severity: Severity })
+  .readonly();
+export type WrittenFinding = z.infer<typeof WrittenFinding>;
 
 /**
  * The findings the bar counts from a partial answer: those whole in it, but the ones a Don't flag
