@@ -1043,3 +1043,31 @@ for (const [size, viewport] of [
     expect(reachedComments, "the comments take the focus").toBe(true);
   });
 }
+
+test("counts the findings Claude has written so far, lists them as written, then lands them", async ({
+  page,
+  server,
+}) => {
+  await server.request.post("/__fake/hold-findings");
+  await openReview(page, PR.smallFeature, SMALL_FEATURE_TITLE, false);
+  await page.getByRole("button", { name: "Request AI review" }).click();
+
+  const so = page.getByRole("button", { name: "Reviewing · 3 findings so far, show them" });
+  await expect(so).toBeVisible();
+  await so.click();
+  const list = page.getByRole("list", { name: "Findings written so far" });
+  await expect(list.getByRole("listitem")).toHaveText([
+    /Check config\/app\.yaml$/,
+    /Check src\/routes\/orders\.ts$/,
+    /Check src\/services\/receipts\.ts$/,
+  ]);
+  await expect(page.getByText(/not checked yet/)).toBeVisible();
+  // Nothing has landed: the cards come with the review.
+  await expect(findingOn(page, "src/routes/orders.ts").card).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  await server.request.post("/__fake/release-findings");
+  await landed(page);
+  await expect(so).toHaveCount(0);
+  await expect(findingOn(page, "src/routes/orders.ts").card).toBeVisible();
+});

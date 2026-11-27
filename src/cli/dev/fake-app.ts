@@ -213,6 +213,8 @@ export const controlRoutes = (options: {
   readonly threads: readonly FakeReviewThreads[];
   readonly copies: FakeRepositoryCopies;
   readonly tour: TourHold;
+  /** The fake model, which a scenario's replay takes the place of. */
+  readonly model: FakeAnalysisModel | null;
   readonly sessionToken: string;
   readonly allowedHosts: readonly string[];
 }): Hono => {
@@ -225,6 +227,7 @@ export const controlRoutes = (options: {
     timingSafeEqual(Buffer.from(given), expected);
 
   let releaseDownloads = () => {};
+  let releaseFindings = () => {};
 
   return new Hono()
     .use(async (c, next) => {
@@ -261,6 +264,16 @@ export const controlRoutes = (options: {
     })
     .post("/release-downloads", (c) => {
       releaseDownloads();
+      return c.json({});
+    })
+    .post("/hold-findings", (c) => {
+      if (options.model === null)
+        return c.json(badRequest("A scenario's replay can't be held"), 400);
+      releaseFindings = options.model.hold("findings");
+      return c.json({});
+    })
+    .post("/release-findings", (c) => {
+      releaseFindings();
       return c.json({});
     })
     .post("/hold-tour", (c) => {
@@ -319,6 +332,7 @@ export const createFakeApp = async (options: {
 }): Promise<FakeApp> => {
   const clock = systemClock;
   const tour = new TourHold();
+  const fakeModel = new FakeAnalysisModel({ readsHarness: true });
   const copies = new FakeRepositoryCopies({
     commits: downloadedCommits,
     downloadFolder: options.download === true ? "/home/lee/.megareviewer/repos" : null,
@@ -367,10 +381,7 @@ export const createFakeApp = async (options: {
             withFindings(
               withFindings(
                 options.scenario === undefined
-                  ? failingIntentOnce(
-                      new FakeAnalysisModel({ readsHarness: true }),
-                      intentFailsOnce.pullRequest.url,
-                    )
+                  ? failingIntentOnce(fakeModel, intentFailsOnce.pullRequest.url)
                   : createReplayAnalysisModel(recording, { scenario: options.scenario }),
                 receiptsGuided.pullRequest.url,
                 guidedFindings,
@@ -422,6 +433,7 @@ export const createFakeApp = async (options: {
         threads: [threads.github, threads.bitbucket],
         copies,
         tour,
+        model: options.scenario === undefined ? fakeModel : null,
         sessionToken: composition.sessionToken,
         allowedHosts: allowedHosts(port),
       });
