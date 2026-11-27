@@ -67,7 +67,8 @@ const Reads = ({ reads }: { readonly reads: readonly HarnessRead[] }) => {
 
 /**
  * What a call's session did besides answering: more than the one turn a call takes, each answer
- * Claude Code refused and why, and each search that found nothing, which no read records.
+ * Claude Code refused and why, whether megareviewer took one and stopped the session, and each
+ * search that found nothing, which no read records.
  */
 const Session = ({ session }: { readonly session: ModelSession }) => (
   <>
@@ -86,6 +87,11 @@ const Session = ({ session }: { readonly session: ModelSession }) => (
             </li>
           ))}
         </ul>
+      </div>
+    )}
+    {session.stopped && (
+      <div className="mt-1 text-muted-foreground">
+        Stopped there: megareviewer's own checks took the refused answer
       </div>
     )}
     {session.emptySearches.length > 0 && (

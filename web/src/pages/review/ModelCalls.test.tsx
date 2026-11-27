@@ -86,12 +86,13 @@ describe("ModelCalls", () => {
         turns: 2,
         refusals: ["Output does not match required schema: /severity: must be equal to one of"],
         emptySearches: [{ pattern: "tenant_id", path: "harness/docs" }],
+        stopped: false,
       },
     };
     const once: ModelCall = {
       ...session,
       attempt: 2,
-      session: { turns: 1, refusals: [], emptySearches: [] },
+      session: { turns: 1, refusals: [], emptySearches: [], stopped: false },
     };
     render(<ModelCalls calls={[session, once]} option={null} />);
     fireEvent.click(screen.getByRole("button", { name: "Run details…" }));
@@ -100,6 +101,27 @@ describe("ModelCalls", () => {
       "2 turns of the modelAnswers Claude Code refusedOutput does not match required schema: /severity: must be equal to one ofSearched and found nothingtenant_id in harness/docs",
     );
     expect(second?.textContent).toBe("Findings · again+0:004.0 s✓ Answered");
+  });
+
+  it("says when megareviewer took an answer Claude Code refused and stopped the session", () => {
+    const stopped: ModelCall = {
+      ...failed,
+      outcome: "ok",
+      error: null,
+      session: {
+        turns: 1,
+        refusals: ["root: must have required property 'note'"],
+        emptySearches: [],
+        stopped: true,
+      },
+    };
+    render(<ModelCalls calls={[stopped]} option={null} />);
+    fireEvent.click(screen.getByRole("button", { name: "Run details…" }));
+    expect(
+      within(screen.getByRole("dialog")).getByText(
+        "Stopped there: megareviewer's own checks took the refused answer",
+      ),
+    ).toBeTruthy();
   });
 
   it("parses a call stored before sessions were recorded, and says nothing of one", () => {

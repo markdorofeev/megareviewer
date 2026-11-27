@@ -8,6 +8,8 @@ import {
   parseClaudeCodeStream,
   parseInit,
   parseSession,
+  type TakenAnswer,
+  watchRefusals,
 } from "./claude-code-output.ts";
 import { parseReads, readOutside } from "./claude-code-reads.ts";
 import {
@@ -16,6 +18,7 @@ import {
   type StructuredCall,
   structuredCallRequest,
 } from "./claude-code-request.ts";
+import { costUsd, HIGHEST_PRICE, PRICES } from "./pricing.ts";
 import type { ClaudeRun, RunClaude } from "./run-claude.ts";
 
 const ASSISTANT_EVENT = /^\{"type":"assistant"/;
@@ -49,16 +52,42 @@ const readingFailure = (
   return null;
 };
 
+/** The result of a session stopped for an answer it refused: its turns' usage, each priced alone. */
+const takenResult = (model: string, { answer, turns }: TakenAnswer): ClaudeCodeResult => {
+  const price = PRICES[model] ?? HIGHEST_PRICE;
+  const sum = (count: (turn: TakenAnswer["turns"][number]) => number) =>
+    turns.reduce((total, turn) => total + count(turn), 0);
+  return {
+    subtype: "stopped-on-refusal",
+    isError: false,
+    text: "",
+    structuredOutput: answer,
+    stopReason: null,
+    apiErrorStatus: null,
+    costUsd: sum((turn) => costUsd(price, turn)),
+    inputTokens: sum((turn) => turn.inputTokens),
+    cacheReadTokens: sum((turn) => turn.cacheReadTokens),
+    cacheWriteTokens: sum((turn) => turn.cacheWriteTokens),
+    outputTokens: sum((turn) => turn.outputTokens),
+  };
+};
+
 /**
  * Runs one structured call through Claude Code. Its session is checked on its first event, before
  * the model answers: anything but the StructuredOutput tool, an MCP server, or on a plan an API
  * key in use stops it, so PR text never reaches anything that runs. A call with something to read
  * has Claude Code's reader too, and is stopped on a read outside its directory. `onAnswering` is
  * called on the model's first message, which comes once it has read the prompt and so cached it.
+ * An answer Claude Code refuses that `takes` accepts stops the session once its turn's usage is
+ * on the stream, and is the answer: megareviewer's checks decide, not Claude Code's validator.
  */
 export const runStructuredCall = async (
   run: RunClaude,
-  call: StructuredCall & { readonly onPlan: boolean; readonly onAnswering?: () => void },
+  call: StructuredCall & {
+    readonly onPlan: boolean;
+    readonly onAnswering?: () => void;
+    readonly takes?: (answer: unknown) => boolean;
+  },
 ): Promise<Result<StructuredAnswer, PassError>> => {
   const request = structuredCallRequest(call);
   const readable = call.readable ?? null;
@@ -67,6 +96,9 @@ export const runStructuredCall = async (
   let outside: string | null = null;
   let checked = false;
   let answering = false;
+  const refusals = call.takes === undefined ? null : watchRefusals(call.takes);
+  // Set from the stream's callback, so a holder: TypeScript would narrow a `let` to null.
+  const stop: { taken: TakenAnswer | null } = { taken: null };
   const starting = run(request.args, {
     stdin: request.stdin,
     files: request.files,
@@ -76,6 +108,10 @@ export const runStructuredCall = async (
     },
     onLine(line) {
       if (checked) {
+        if (refusals?.see(line) === true) {
+          stop.taken = refusals.taken();
+          return "stop";
+        }
         if (!ASSISTANT_EVENT.test(line)) return "continue";
         if (!answering) {
           answering = true;
@@ -110,6 +146,18 @@ export const runStructuredCall = async (
     return err({ ...readerFailed(`The pass was stopped: ${outside}.`), reads, session });
   }
   const stream = parseClaudeCodeStream(ran.lines);
+  const { taken } = stop;
+  if (taken !== null && stream.init !== null) {
+    const started = stream.init.model === null ? [] : [stream.init.model];
+    return ok({
+      answer: taken.answer,
+      result: takenResult(call.model, taken),
+      version: stream.init.version,
+      models: [...new Set([...started, ...stream.models])],
+      reads,
+      session: { ...session, stopped: true },
+    });
+  }
   const failure = fromClaudeCodeRun(ran, stream, claudeCodeOutputLimit(call.model));
   if (failure !== null) {
     if (readable === null) return err({ ...failure, session });

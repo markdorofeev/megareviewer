@@ -7,6 +7,7 @@ import {
   type SyntheticRun,
   syntheticLines,
 } from "./fixtures/fake-run-claude.ts";
+import { costUsd, HIGHEST_PRICE, PRICES } from "./pricing.ts";
 
 const call = {
   model: "claude-opus-5-5",
@@ -76,14 +77,52 @@ describe("runStructuredCall", () => {
         'Output does not match required schema: /verdict: must be equal to one of the allowed values: ["yes","no"]',
       ],
       emptySearches: [],
+      stopped: false,
     });
+  });
+
+  it("stops a session whose refused answer the caller's checks take, and prices its turn", async () => {
+    const fake = createFakeRunClaude(() => recordedLines("refused-partial"));
+    const answered = await runStructuredCall(fake.run, {
+      ...call,
+      model: "claude-haiku-5-5",
+      takes: () => true,
+    });
+    expect(fake.calls[0]?.result.killed).toBe("rejected");
+    if (!answered.ok) throw new Error(answered.error.message);
+    const tokens = {
+      inputTokens: 2,
+      cacheReadTokens: 826,
+      cacheWriteTokens: 363,
+      outputTokens: 171,
+    };
+    expect(answered.value.answer).toEqual({ verdict: "maybe", note: "first" });
+    expect(answered.value.result).toMatchObject({
+      ...tokens,
+      costUsd: costUsd(PRICES["claude-haiku-5-5"] ?? HIGHEST_PRICE, tokens),
+    });
+    expect(answered.value.session).toMatchObject({ turns: 1, stopped: true });
+    expect(answered.value.session.refusals).toHaveLength(1);
+    expect(answered.value.version).toBe("2.1.303");
+  });
+
+  it.each([
+    ["the checks refuse it too", "refused-partial", false],
+    ["the stream has no turn's usage", "refused", true],
+  ] as const)("lets a refused session answer again when %s", async (_, name, takes) => {
+    const fake = createFakeRunClaude(() => recordedLines(name));
+    const answered = await runStructuredCall(fake.run, { ...call, takes: () => takes });
+    expect(fake.calls[0]?.result.killed).toBeNull();
+    if (!answered.ok) throw new Error(answered.error.message);
+    expect(answered.value.answer).toEqual({ verdict: "no", note: "second" });
+    expect(answered.value.session.stopped).toBe(false);
   });
 
   it("still stops the spike's refused session when it has a tool it shouldn't", async () => {
     const [init = "", ...rest] = recordedLines("refused");
     const tooled = JSON.stringify({ ...JSON.parse(init), tools: ["StructuredOutput", "Bash"] });
     const fake = createFakeRunClaude(() => [tooled, ...rest]);
-    const answered = await runStructuredCall(fake.run, call);
+    const answered = await runStructuredCall(fake.run, { ...call, takes: () => true });
     expect(fake.calls[0]?.result.killed).toBe("rejected");
     expect(answered.ok).toBe(false);
   });
@@ -136,6 +175,7 @@ describe("runStructuredCall", () => {
           { pattern: "zebra", path: "." },
           { pattern: "zebra", path: "." },
         ],
+        stopped: false,
       });
     });
 

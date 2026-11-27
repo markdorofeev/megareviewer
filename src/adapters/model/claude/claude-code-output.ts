@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { EmptySearch, ModelSession } from "../../../domain/review/index.ts";
 import { STRUCTURED_OUTPUT_TOOL } from "./claude-code-request.ts";
+import type { TokenCounts } from "./pricing.ts";
 
 const Init = z.object({
   type: z.literal("system"),
@@ -258,5 +259,86 @@ export const parseSession = (lines: readonly string[]): ModelSession => {
       }
     }
   }
-  return { turns, refusals, emptySearches };
+  return { turns, refusals, emptySearches, stopped: false };
+};
+
+/** The end of a turn, with its final usage, which only a session with partial events has. */
+const TurnEnd = z.object({
+  type: z.literal("stream_event"),
+  event: z.object({
+    type: z.literal("message_delta"),
+    usage: z.object({
+      input_tokens: Count,
+      cache_read_input_tokens: Count.default(0),
+      cache_creation_input_tokens: Count.default(0),
+      output_tokens: Count,
+    }),
+  }),
+});
+
+const PARTIAL = /^\{"type":"stream_event"/;
+
+/** An answer Claude Code refused that megareviewer's own checks take, and what its turns used. */
+export interface TakenAnswer {
+  readonly answer: unknown;
+  /** Each turn's final usage, the refused one's last. */
+  readonly turns: readonly TokenCounts[];
+}
+
+/**
+ * Watches a session's lines for an answer Claude Code refused and `takes` accepts, and says when
+ * the session can stop: once the refused turn has ended and every turn so far has its final usage.
+ * Without partial events no turn has one, so a session is never stopped and answers as it would.
+ */
+export const watchRefusals = (takes: (answer: unknown) => boolean) => {
+  let turns = 0;
+  let inTurn = false;
+  const ends: TokenCounts[] = [];
+  const answers = new Map<string, unknown>();
+  let taken: { readonly answer: unknown } | null = null;
+  return {
+    /** Whether the session can stop after this line. */
+    see(line: string): boolean {
+      // Most of a session with partial events is deltas of its text.
+      if (PARTIAL.test(line) && !line.includes('"message_delta"')) return false;
+      const event = json(line);
+      const turn = Turn.safeParse(event);
+      if (turn.success && !AssistantError.safeParse(event).success) {
+        if (!inTurn) turns += 1;
+        inTurn = true;
+        for (const block of turn.data.message.content) {
+          const use = ToolUse.safeParse(block);
+          if (use.success && use.data.name === STRUCTURED_OUTPUT_TOOL) {
+            answers.set(use.data.id, use.data.input);
+          }
+        }
+        return false;
+      }
+      const results = ToolResults.safeParse(event);
+      if (results.success) {
+        inTurn = false;
+        for (const block of results.data.message.content) {
+          const result = ToolResult.safeParse(block);
+          if (!result.success || result.data.is_error !== true || taken !== null) continue;
+          const { tool_use_id: id } = result.data;
+          if (answers.has(id) && takes(answers.get(id))) taken = { answer: answers.get(id) };
+        }
+      }
+      const end = TurnEnd.safeParse(event);
+      if (end.success) {
+        const { usage } = end.data.event;
+        ends.push({
+          inputTokens: usage.input_tokens,
+          cacheReadTokens: usage.cache_read_input_tokens,
+          cacheWriteTokens: usage.cache_creation_input_tokens,
+          outputTokens: usage.output_tokens,
+        });
+      }
+      return taken !== null && turns > 0 && ends.length === turns && !inTurn;
+    },
+    /** The answer the session was stopped for, once `see` has said it can stop. */
+    taken(): TakenAnswer | null {
+      return taken === null ? null : { answer: taken.answer, turns: ends };
+    },
+  };
 };

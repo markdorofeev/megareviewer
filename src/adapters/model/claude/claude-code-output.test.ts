@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { MAX_RECORDED, parseClaudeCodeStream, parseSession } from "./claude-code-output.ts";
+import {
+  MAX_RECORDED,
+  parseClaudeCodeStream,
+  parseSession,
+  watchRefusals,
+} from "./claude-code-output.ts";
 import { recordedLines } from "./fixtures/fake-run-claude.ts";
 
 describe("parseClaudeCodeStream", () => {
@@ -56,6 +61,7 @@ describe("parseSession", () => {
       turns: 1,
       refusals: [],
       emptySearches: [],
+      stopped: false,
     });
   });
 
@@ -66,6 +72,7 @@ describe("parseSession", () => {
         'Output does not match required schema: /verdict: must be equal to one of the allowed values: ["yes","no"]',
       ],
       emptySearches: [],
+      stopped: false,
     };
     expect(parseSession(recordedLines("refused"))).toEqual(refused);
     expect(parseSession(recordedLines("refused-partial"))).toEqual(refused);
@@ -79,6 +86,7 @@ describe("parseSession", () => {
         { pattern: "zebra", path: "." },
         { pattern: "zebra", path: "." },
       ],
+      stopped: false,
     });
   });
 
@@ -95,5 +103,45 @@ describe("parseSession", () => {
 
   it("counts no turn for an error Claude Code made up", () => {
     expect(parseSession(recordedLines("not-signed-in")).turns).toBe(0);
+  });
+});
+
+describe("watchRefusals", () => {
+  const stopAt = (lines: readonly string[], takes: (answer: unknown) => boolean) => {
+    const watch = watchRefusals(takes);
+    const at = lines.findIndex((line) => watch.see(line));
+    return { at, line: lines[at], taken: watch.taken() };
+  };
+
+  it("stops right after the refused turn's final usage, with that turn's usage", () => {
+    const lines = recordedLines("refused-partial");
+    const { at, line, taken } = stopAt(lines, () => true);
+    expect(line).toContain('"message_delta"');
+    expect(lines.slice(0, at).some((one) => one.includes("does not match required schema"))).toBe(
+      true,
+    );
+    expect(lines.slice(0, at).some((one) => one.includes('"note":"second"'))).toBe(false);
+    expect(taken).toEqual({
+      answer: { verdict: "maybe", note: "first" },
+      turns: [{ inputTokens: 2, cacheReadTokens: 826, cacheWriteTokens: 363, outputTokens: 171 }],
+    });
+  });
+
+  it("never stops for a refused answer the checks don't take", () => {
+    const seen: unknown[] = [];
+    const { at } = stopAt(recordedLines("refused-partial"), (answer) => {
+      seen.push(answer);
+      return false;
+    });
+    expect(at).toBe(-1);
+    expect(seen).toEqual([{ verdict: "maybe", note: "first" }]);
+  });
+
+  it("never stops a session without partial events, which has no turn's final usage", () => {
+    expect(stopAt(recordedLines("refused"), () => true).at).toBe(-1);
+  });
+
+  it("never stops for an answer Claude Code took", () => {
+    expect(stopAt(recordedLines("intent"), () => true).at).toBe(-1);
   });
 });

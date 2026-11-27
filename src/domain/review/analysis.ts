@@ -107,6 +107,8 @@ export const ModelSession = z
     /** Why Claude Code refused each answer it refused, cut to its first 300 characters. */
     refusals: z.array(z.string()).readonly(),
     emptySearches: z.array(EmptySearch).readonly(),
+    /** Stopped after a refusal, its refused answer taken: megareviewer's checks accepted it. */
+    stopped: z.boolean().default(false),
   })
   .readonly();
 export type ModelSession = z.infer<typeof ModelSession>;
