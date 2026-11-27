@@ -182,6 +182,8 @@ export const createAnalysisRunner = (deps: AppDeps) => {
   const inFlight = new Map<AnalysisId, Promise<void>>();
   /** Model runs about to start, between being in flight and saying so on the analysis. */
   const starting = new Set<AnalysisId>();
+  /** The model runs among those in flight. */
+  const modelRuns = new Map<AnalysisId, Promise<void>>();
   /** Callers on their way to a complete analysis, so they're read once. */
   const bringing = new Map<AnalysisId, Promise<void>>();
   /** Changes to a complete analysis being written: moments, where a run takes minutes. */
@@ -439,10 +441,10 @@ export const createAnalysisRunner = (deps: AppDeps) => {
     ): Promise<Result<{ analysisId: AnalysisId }, UseCaseError>> {
       let analysis = await deps.store.getAnalysis(id);
       if (analysis === null) return err(appError("not-found", `No analysis ${id}`));
-      const running = inFlight.get(id);
-      if (running !== undefined) {
+      // A run that has announced its end but not left the map yet, or a removal of one that has,
+      // which waits for it in turn.
+      for (let running = inFlight.get(id); running !== undefined; running = inFlight.get(id)) {
         if (inProgress(analysis) || starting.has(id)) return ok({ analysisId: id });
-        // A run that has announced its end but not left the map yet.
         await running;
         analysis = await deps.store.getAnalysis(id);
         if (analysis === null) return err(appError("not-found", `No analysis ${id}`));
@@ -468,9 +470,11 @@ export const createAnalysisRunner = (deps: AppDeps) => {
       const { promise: run, resolve: ended } = Promise.withResolvers<void>();
       const end = () => {
         inFlight.delete(id);
+        modelRuns.delete(id);
         ended();
       };
       inFlight.set(id, run);
+      modelRuns.set(id, run);
       starting.add(id);
       try {
         // Callers being added are written first, and the run starts from the analysis with them.
@@ -517,6 +521,9 @@ export const createAnalysisRunner = (deps: AppDeps) => {
       if (!hasModelRun(opened)) {
         return err(appError("bad-request", "No model has analyzed this pull request"));
       }
+      // A run that has announced its end but not left the map yet.
+      const ending = modelRuns.get(id);
+      if (ending !== undefined && !following(opened)) await ending;
       // No await from here on until the removal is in the map, so a model run can't start meanwhile.
       if (inFlight.has(id)) {
         return err(appError("analysis-not-complete", "The analysis isn't complete yet"));

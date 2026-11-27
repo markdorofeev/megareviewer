@@ -339,6 +339,9 @@ const RUN_STAGES = [...MODEL_STAGES, STEPS_STAGE] as const;
 export const runStages = (analysis: Pick<Analysis, "stages">): readonly StageName[] =>
   analysis.stages.steps === "skipped" ? MODEL_STAGES : RUN_STAGES;
 
+const unfinished = (status: StageStatus | undefined) =>
+  status === "running" || status === "pending";
+
 /** The stages with each model stage's status, the steps pass's too, replaced by `next` of it. */
 export const mapModelStages = (
   stages: Analysis["stages"],
@@ -358,9 +361,15 @@ export const mapModelStages = (
 export const inProgress = (analysis: Pick<Analysis, "status" | "stages">): boolean =>
   analysis.status === "running" ||
   (analysis.status === "complete" &&
-    RUN_STAGES.some(
-      (stage) => analysis.stages[stage] === "running" || analysis.stages[stage] === "pending",
-    ));
+    RUN_STAGES.some((stage) => unfinished(analysis.stages[stage])));
+
+/**
+ * The review's own passes, the intent and the findings, are still to end on a complete analysis.
+ * The run's review lands when they have; the steps pass can still be writing the tour.
+ */
+export const reviewInProgress = (analysis: Pick<Analysis, "status" | "stages">): boolean =>
+  analysis.status === "complete" &&
+  MODEL_STAGES.some((stage) => unfinished(analysis.stages[stage]));
 
 /**
  * Whether its events still stream: it's in progress, its run's guardrail call is running, or the

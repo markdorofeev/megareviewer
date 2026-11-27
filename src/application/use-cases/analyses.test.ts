@@ -32,6 +32,7 @@ import {
   FakeAnalysisModel,
   FakeCodeParser,
   FakeGitHost,
+  FakeGuardrailAdvisor,
   FakeHarnessSource,
   FakeLocalCheckout,
   FakeLocalCheckouts,
@@ -92,6 +93,7 @@ const setup = (
     /** The PRs GitHub has; every fixture unless given. */
     fixtures?: readonly PullRequestFixture[];
     linker?: FakeMismatchLinker;
+    advisor?: FakeGuardrailAdvisor;
   } = {},
 ) => {
   const clock = options.clock ?? new FixedClock("2026-10-21T09:00:00Z");
@@ -109,6 +111,7 @@ const setup = (
     model,
     ...(options.modelOptions === undefined ? {} : { options: options.modelOptions }),
     ...(options.linker === undefined ? {} : { linker: options.linker }),
+    ...(options.advisor === undefined ? {} : { advisor: options.advisor }),
   });
   const store = new RecordingStore();
   const preferences = new InMemoryPreferenceStore();
@@ -2327,6 +2330,177 @@ describe("a run with the tour", () => {
     expect(removed.value.analysis.steps).toBeNull();
     expect(removed.value.analysis.dataFlow).toBeNull();
     expect(removed.value.analysis.stages.steps).toBe("skipped");
+  });
+
+  /** Resolves once `test` holds, checked after each turn of the event loop. */
+  const settled = async (test: () => boolean) => {
+    for (let turn = 0; turn < 200 && !test(); turn++) {
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    expect(test()).toBe(true);
+  };
+
+  /** The model, with its steps pass held until `release`, or ending in `outcome` when given. */
+  const heldSteps = (crash = false) => {
+    const { promise: released, resolve: release } = Promise.withResolvers<void>();
+    let started = false;
+    const model = new (class extends FakeAnalysisModel {
+      override async steps(input: AnalysisInput, options?: PassOptions) {
+        started = true;
+        await released;
+        if (crash) throw new Error("A bug in the steps pass");
+        return super.steps(input, options);
+      }
+    })();
+    return { model, release, started: () => started };
+  };
+
+  /** The run's events since `from`, as "stage:status" and "done". */
+  const eventsFrom = (emitted: readonly { event: AnalysisEvent }[], from: number) =>
+    emitted
+      .slice(from)
+      .map(({ event }) =>
+        event.type === "updated" ? `${event.stage}:${event.status}` : event.type,
+      );
+
+  it("lands the review before a steps pass that ends last, and says done once, after it", async () => {
+    const held = heldSteps();
+    const advisor = new FakeGuardrailAdvisor();
+    const ready = setup({ modelEnabled: false, model: held.model, advisor });
+    const analysis = await ready.analyze();
+    held.model.script("steps", ok(tourOf(analysis)));
+    const from = ready.emitted.length;
+    const ran = await ready.useCases.runModel(analysis.id, undefined, true);
+    if (!ran.ok) throw new Error(ran.error.message);
+
+    // The review, and the guardrail call after it, end while the tour is still being written.
+    await settled(() => ready.store.saves.at(-1)?.guardrails === "done");
+    const landed = await ready.stored(analysis.id);
+    expect(held.started()).toBe(true);
+    expect(landed.stages).toMatchObject({ intent: "done", findings: "done", steps: "running" });
+    expect(landed.findings).toHaveLength(3);
+    expect(landed.modelError).toBeNull();
+    expect(advisor.calls).toHaveLength(1);
+    expect(eventsFrom(ready.emitted, from)).toEqual([
+      "intent:running",
+      "findings:running",
+      "steps:running",
+      "intent:done",
+      "findings:done",
+      // The review's end and the guardrail call's, announced as updates while the tour is written.
+      "findings:done",
+      "findings:done",
+    ]);
+
+    held.release();
+    await ready.done(analysis.id, 2);
+    const after = await ready.stored(analysis.id);
+    expect(after.stages.steps).toBe("done");
+    expect(after.steps).toHaveLength(3);
+    // Nothing of the review is lost to the tour's write.
+    expect(after.findings).toEqual(landed.findings);
+    expect(after.guardrails).toBe("done");
+    expect(after.usage.map((usage) => usage.pass)).toEqual([
+      "intent",
+      "findings",
+      "guardrails",
+      "steps",
+    ]);
+    expect(eventsFrom(ready.emitted, from).slice(-2)).toEqual(["steps:done", "done"]);
+    expect(ready.doneCount(analysis.id)).toBe(2);
+  });
+
+  it("refuses to take a run off, or run it again, while its tour is being written", async () => {
+    const held = heldSteps();
+    const ready = setup({ modelEnabled: false, model: held.model });
+    const analysis = await ready.analyze();
+    const ran = await ready.useCases.runModel(analysis.id, undefined, true);
+    if (!ran.ok) throw new Error(ran.error.message);
+    await settled(() => ready.store.saves.at(-1)?.guardrails === "done");
+
+    const removed = await ready.useCases.removeModelRun(analysis.id);
+    expect(removed.ok).toBe(false);
+    // Asked again, the run already going is joined, not started twice.
+    const again = await ready.useCases.runModel(analysis.id, undefined, true);
+    expect(again.ok).toBe(true);
+    held.release();
+    await ready.done(analysis.id, 2);
+    expect(held.model.callsTo("intent")).toHaveLength(1);
+    expect((await ready.stored(analysis.id)).stages.steps).toBe("done");
+  });
+
+  it("fails only the tour when its pass crashes after the review has landed", async () => {
+    const held = heldSteps(true);
+    const ready = setup({ modelEnabled: false, model: held.model });
+    const analysis = await ready.analyze();
+    const ran = await ready.useCases.runModel(analysis.id, undefined, true);
+    if (!ran.ok) throw new Error(ran.error.message);
+    await settled(() => ready.store.saves.at(-1)?.guardrails === "done");
+    held.release();
+    await ready.done(analysis.id, 2);
+
+    const after = await ready.stored(analysis.id);
+    expect(after.stages).toMatchObject({ intent: "done", findings: "done", steps: "failed" });
+    expect(after.modelError).toBeNull();
+    expect(after.stepsError?.code).toBe("internal");
+    expect(after.findings).toHaveLength(3);
+    expect(ready.doneCount(analysis.id)).toBe(2);
+  });
+
+  it.each([
+    ["ends first", ok([]), ["steps:done"]],
+    ["fails first", err(modelError("overloaded", "Overloaded")), ["steps:failed"]],
+  ] as const)("says what it said before when the steps pass %s", async (_, answer, ending) => {
+    const stepsEnded = Promise.withResolvers<void>();
+    const model = new (class extends FakeAnalysisModel {
+      override async steps(input: AnalysisInput, options?: PassOptions) {
+        const result = await super.steps(input, options);
+        // Ended once its write is in, before the findings answer.
+        setImmediate(stepsEnded.resolve);
+        return result;
+      }
+      override async findings(input: AnalysisInput, options?: PassOptions) {
+        await stepsEnded.promise;
+        for (let turn = 0; turn < 20; turn++) await new Promise((done) => setImmediate(done));
+        return super.findings(input, options);
+      }
+    })();
+    model.script("steps", answer);
+    const ready = setup({ modelEnabled: false, model });
+    const analysis = await ready.analyze();
+    const from = ready.emitted.length;
+    const after = await ready.runModel(analysis.id, undefined, true);
+
+    expect(eventsFrom(ready.emitted, from)).toEqual([
+      "intent:running",
+      "findings:running",
+      "steps:running",
+      "intent:done",
+      ...ending,
+      "findings:done",
+      // The passes' end, announced as an update while the guardrail call runs; its end is done.
+      "findings:done",
+      "done",
+    ]);
+    expect(after.modelError).toBeNull();
+    expect(after.stages.findings).toBe("done");
+    expect(ready.doneCount(analysis.id)).toBe(2);
+  });
+
+  it("fails only the tour when a stop leaves it being written beside the guardrail call", async () => {
+    const { analysis, useCases, store, clock } = await codeOnly();
+    await store.saveAnalysis({
+      ...analysis,
+      stages: { ...analysis.stages, intent: "done", findings: "done", steps: "running" },
+      guardrails: "running",
+    });
+    clock.advance(1000);
+    expect(await useCases.recoverInterruptedAnalyses()).toBe(1);
+    const recovered = await store.getAnalysis(analysis.id);
+    expect(recovered?.stages).toMatchObject({ intent: "done", findings: "done", steps: "failed" });
+    expect(recovered?.guardrails).toBe("failed");
+    expect(recovered?.modelError).toBeNull();
+    expect(recovered?.stepsError?.code).toBe("interrupted");
   });
 
   it("fails only the tour when a step leaves it being written", async () => {
