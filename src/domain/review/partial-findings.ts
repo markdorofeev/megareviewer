@@ -1,5 +1,5 @@
-import { type RefNames, withoutRefs } from "./guidance-refs.ts";
 import { z } from "zod";
+import { type RefNames, withoutRefs } from "./guidance-refs.ts";
 import { FindingDraft, FindingType, Severity } from "./point.ts";
 
 /** What the scanner expects next. */
