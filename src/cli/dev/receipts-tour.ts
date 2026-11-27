@@ -75,10 +75,40 @@ const FLOW: DataFlow = {
 };
 
 /**
- * The model, but receipts-tour's steps pass answers with its tour and its data flow, after the
- * model's own time.
+ * Holds receipts-tour's steps pass while held, so its tour arrives after the review has landed:
+ * the fake server's `/__fake/hold-tour` and `/__fake/release-tour`.
  */
-export const withTour = (model: AnalysisModel, url: string): AnalysisModel => ({
+export class TourHold {
+  private held: Promise<void> | null = null;
+  private release: () => void = () => {};
+
+  hold(): void {
+    if (this.held !== null) return;
+    const { promise, resolve } = Promise.withResolvers<void>();
+    this.held = promise;
+    this.release = resolve;
+  }
+
+  /** Lets the passes held, and the ones after, through. */
+  let(): void {
+    this.held = null;
+    this.release();
+  }
+
+  async wait(): Promise<void> {
+    if (this.held !== null) await this.held;
+  }
+}
+
+/**
+ * The model, but receipts-tour's steps pass answers with its tour and its data flow, after the
+ * model's own time and whatever `hold` holds it for.
+ */
+export const withTour = (
+  model: AnalysisModel,
+  url: string,
+  hold: TourHold = new TourHold(),
+): AnalysisModel => ({
   version: model.version,
   readsHarness: model.readsHarness,
   checkSize: (input) => model.checkSize(input),
@@ -87,6 +117,7 @@ export const withTour = (model: AnalysisModel, url: string): AnalysisModel => ({
   async steps(input, options) {
     const answer = await model.steps(input, options);
     if (!answer.ok || input.pullRequest.url !== url) return answer;
+    await hold.wait();
     return ok({ ...answer.value, value: { steps: stepsOf(input), flow: FLOW } });
   },
 });

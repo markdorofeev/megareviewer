@@ -58,7 +58,7 @@ import { checkedAdvisor, checkedFindings, receiptsChecked } from "./receipts-che
 import { downloadedCommits, receiptsDownloaded } from "./receipts-downloaded.ts";
 import { guidedFindings, receiptsGuided } from "./receipts-guided.ts";
 import { fakeHarnessSources, receiptsHarness } from "./receipts-harness.ts";
-import { receiptsTour, withTour } from "./receipts-tour.ts";
+import { receiptsTour, TourHold, withTour } from "./receipts-tour.ts";
 import { receiptsTyped, typedFindings } from "./receipts-typed.ts";
 import { withFindings } from "./with-findings.ts";
 
@@ -212,6 +212,7 @@ export const controlRoutes = (options: {
   readonly bitbucket: FakeGitHost;
   readonly threads: readonly FakeReviewThreads[];
   readonly copies: FakeRepositoryCopies;
+  readonly tour: TourHold;
   readonly sessionToken: string;
   readonly allowedHosts: readonly string[];
 }): Hono => {
@@ -262,6 +263,14 @@ export const controlRoutes = (options: {
       releaseDownloads();
       return c.json({});
     })
+    .post("/hold-tour", (c) => {
+      options.tour.hold();
+      return c.json({});
+    })
+    .post("/release-tour", (c) => {
+      options.tour.let();
+      return c.json({});
+    })
     .post("/set-head", async (c) => {
       const body = SetHeadRequest.safeParse(await c.req.json().catch(() => null));
       if (!body.success) {
@@ -309,6 +318,7 @@ export const createFakeApp = async (options: {
   readonly download?: boolean;
 }): Promise<FakeApp> => {
   const clock = systemClock;
+  const tour = new TourHold();
   const copies = new FakeRepositoryCopies({
     commits: downloadedCommits,
     downloadFolder: options.download === true ? "/home/lee/.megareviewer/repos" : null,
@@ -372,6 +382,7 @@ export const createFakeApp = async (options: {
             typedFindings,
           ),
           receiptsTour.pullRequest.url,
+          tour,
         ),
         options.modelAvailable !== false,
       ),
@@ -410,6 +421,7 @@ export const createFakeApp = async (options: {
         bitbucket,
         threads: [threads.github, threads.bitbucket],
         copies,
+        tour,
         sessionToken: composition.sessionToken,
         allowedHosts: allowedHosts(port),
       });

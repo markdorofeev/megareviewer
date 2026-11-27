@@ -116,3 +116,69 @@ for (const theme of ["light", "dark"] as const) {
     await expect(page.getByRole("dialog", { name: "Publish review" })).toContainText("Why here?");
   });
 }
+
+test("lands the review before a tour written after it, which comes in without moving the code", async ({
+  page,
+  server,
+}) => {
+  await server.request.post("/__fake/hold-tour");
+  await openReview(page, PR.receiptsTour, TITLE);
+
+  // The review has landed; the tour's button keeps its place, disabled, and says why.
+  const layouts = page.getByRole("group", { name: "Layout" });
+  const tour = layouts.getByRole("button", { name: "Tour" });
+  await expect(tour).toHaveAttribute("aria-disabled", "true");
+  await expect(tour).toHaveAccessibleDescription("Claude is still writing the tour");
+  await tour.hover();
+  await expect(
+    page.locator("[data-slot=tooltip-content][data-open]", {
+      hasText: "Claude is still writing the tour",
+    }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Re-run" })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+  await expect(page.getByRole("button", { name: "Tour · 3 steps" })).toHaveCount(0);
+
+  // The code, read further down, stays where it is when the tour comes, and the review doesn't
+  // land again.
+  const changes = page.getByRole("region", { name: "Changes" });
+  const line = changes.locator("[role=row][data-line]", { hasText: "cache.set(order.id" });
+  // The landing's cards have taken their size once the page's height holds still.
+  const height = () => page.evaluate(() => document.documentElement.scrollHeight);
+  await expect
+    .poll(async () => {
+      const before = await height();
+      await page.waitForTimeout(250);
+      return (await height()) === before;
+    })
+    .toBe(true);
+  await line.evaluate((row) => row.scrollIntoView({ block: "center" }));
+  await page.evaluate(() => {
+    const root = document.querySelector("[data-slot=review-page]");
+    const left: string[] = [];
+    Reflect.set(window, "landingsLeft", left);
+    new MutationObserver((records) => {
+      for (const record of records) left.push(record.oldValue ?? "");
+    }).observe(root ?? document.body, {
+      attributes: true,
+      attributeFilter: ["data-landing"],
+      attributeOldValue: true,
+    });
+  });
+  const top = (await line.boundingBox())?.y ?? Number.NaN;
+
+  await server.request.post("/__fake/release-tour");
+  await expect(tour).not.toHaveAttribute("aria-disabled", "true");
+  await expect(layouts.getByRole("status")).toHaveText("The tour is ready");
+  await expect(page.getByRole("button", { name: "Tour · 3 steps" })).toBeVisible();
+  expect(Math.abs(((await line.boundingBox())?.y ?? Number.NaN) - top)).toBeLessThan(1);
+  expect(await page.evaluate(() => Reflect.get(window, "landingsLeft"))).toEqual([]);
+
+  await tour.click();
+  await expect(layout(page)).toHaveAttribute("data-layout", "tour");
+  await expect(
+    page.getByRole("region", { name: "Tour steps" }).getByRole("heading", { name: /^Step \d/ }),
+  ).toHaveCount(3);
+});
