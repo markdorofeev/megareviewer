@@ -127,6 +127,38 @@ describe("runStructuredCall", () => {
     expect(answered.ok).toBe(false);
   });
 
+  it("says the answer has begun at the response's start, before its first message", async () => {
+    const seen: string[] = [];
+    const fake = createFakeRunClaude(() => recordedLines("refused-partial"));
+    const run: typeof fake.run = (args, options = {}) =>
+      fake.run(args, {
+        ...options,
+        onLine(line) {
+          seen.push(line);
+          return options.onLine?.(line) ?? "continue";
+        },
+      });
+    let at = -1;
+    const answered = await runStructuredCall(run, {
+      ...call,
+      onAnswering: () => {
+        at = seen.length - 1;
+      },
+    });
+    expect(answered.ok).toBe(true);
+    expect(seen[at]).toMatch(/^\{"type":"stream_event","event":\{"type":"message_start"/);
+    expect(seen.slice(0, at).some((line) => line.startsWith('{"type":"assistant"'))).toBe(false);
+    expect(flag(fake.calls[0]?.args ?? [], "--include-partial-messages")).toBeUndefined();
+    expect(fake.calls[0]?.args).toContain("--include-partial-messages");
+  });
+
+  it("still says it at the first message on a stream without partial events", async () => {
+    let answering = 0;
+    const fake = createFakeRunClaude(() => recordedLines("intent"));
+    await runStructuredCall(fake.run, { ...call, onAnswering: () => (answering += 1) });
+    expect(answering).toBe(1);
+  });
+
   it("fails an answer without the session's first event", async () => {
     const fake = createFakeRunClaude(() => recordedLines("intent").slice(1));
     const answered = await runStructuredCall(fake.run, call);
@@ -177,6 +209,21 @@ describe("runStructuredCall", () => {
         ],
         stopped: false,
       });
+    });
+
+    it("stops a read outside its directory among partial events, as without them", async () => {
+      const partial = (line: string) =>
+        line.startsWith('{"type":"assistant"')
+          ? [
+              JSON.stringify({ type: "stream_event", event: { type: "message_start" } }),
+              JSON.stringify({ type: "stream_event", event: { type: "content_block_delta" } }),
+              line,
+            ]
+          : [line];
+      const fake = createFakeRunClaude(() => recordedLines("read-outside").flatMap(partial));
+      const answered = await runStructuredCall(fake.run, reading);
+      expect(fake.calls[0]?.result.killed).toBe("rejected");
+      expect(answered).toMatchObject({ ok: false, error: { kind: "reader" } });
     });
 
     it("stops a session on a read outside its directory, before its answer, and says what it read", async () => {

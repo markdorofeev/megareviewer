@@ -102,6 +102,8 @@ export const claudeCodeArgs = (
   "--output-format",
   "stream-json",
   "--verbose",
+  // The response's start, the cache signal, and each turn's own usage are only in partial events.
+  "--include-partial-messages",
 ];
 
 /** One locked-down `claude -p`: the system prompt in a file, where it's cached, the message on stdin. */

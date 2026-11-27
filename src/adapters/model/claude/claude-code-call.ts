@@ -22,6 +22,8 @@ import { costUsd, HIGHEST_PRICE, PRICES } from "./pricing.ts";
 import type { ClaudeRun, RunClaude } from "./run-claude.ts";
 
 const ASSISTANT_EVENT = /^\{"type":"assistant"/;
+/** The model's response has started: the prompt is read, and so in the cache. */
+const RESPONSE_STARTED = /^\{"type":"stream_event","event":\{"type":"message_start"/;
 
 export interface StructuredAnswer {
   /** Validated by Claude Code against the schema; still untrusted. */
@@ -77,7 +79,8 @@ const takenResult = (model: string, { answer, turns }: TakenAnswer): ClaudeCodeR
  * the model answers: anything but the StructuredOutput tool, an MCP server, or on a plan an API
  * key in use stops it, so PR text never reaches anything that runs. A call with something to read
  * has Claude Code's reader too, and is stopped on a read outside its directory. `onAnswering` is
- * called on the model's first message, which comes once it has read the prompt and so cached it.
+ * called when the model's response starts, its first `message_start`, once it has read the prompt
+ * and so cached it; on a stream without partial events, at its first message.
  * An answer Claude Code refuses that `takes` accepts stops the session once its turn's usage is
  * on the stream, and is the answer: megareviewer's checks decide, not Claude Code's validator.
  */
@@ -112,11 +115,13 @@ export const runStructuredCall = async (
           stop.taken = refusals.taken();
           return "stop";
         }
-        if (!ASSISTANT_EVENT.test(line)) return "continue";
+        const started = RESPONSE_STARTED.test(line);
+        if (!started && !ASSISTANT_EVENT.test(line)) return "continue";
         if (!answering) {
           answering = true;
           call.onAnswering?.();
         }
+        if (started) return "continue";
         outside = readable === null ? null : readOutside(line, cwd);
         return outside === null ? "continue" : "stop";
       }
