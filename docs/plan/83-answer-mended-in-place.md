@@ -1,6 +1,6 @@
 # Stage 83: An answer that's wrong in one place costs that place
 
-**Status:** Not started
+**Status:** In progress (branch claude/ai-review-performance-ideas-dc16b0)
 **Depends on:** 68, 79
 **Owns:** how a pass's answer is parsed, in `src/adapters/model/shared/pass-model.ts` and `output-schema.ts`; the drafts' hunk references in `src/domain/review/` and `src/application/ports/analysis-model.ts`; their checks in `src/application/use-cases/model-passes.ts` and the domain's `validate*` functions; what a Claude Code session did, in `src/adapters/model/claude/claude-code-call.ts` and `claude-code-output.ts`; `ModelCall`'s new fields and their lines in `web/src/pages/review/ModelCalls.tsx`; `evals/spikes/schema-refusal/`; this stage's text in ARCHITECTURE.md
 
