@@ -1,6 +1,6 @@
 # Stage 84: Findings beside the intent
 
-**Status:** Not started
+**Status:** In progress (branch claude/ai-review-performance-ideas-dc16b0)
 **Depends on:** 83
 **Owns:** the order of the passes in `src/application/use-cases/run-pipeline.ts`; the findings pass's input in `model-passes.ts`, `src/application/ports/analysis-model.ts` and `src/adapters/model/shared/prompts/passes.ts`; the cache signal in `src/adapters/model/claude/claude-code-call.ts` and `claude-code-request.ts`; the link call in `src/adapters/model/shared/` and each transport's one-call runner; `ModelCallName`; the mismatch link's metric in `evals/`; `evals/spikes/cache-signal/`; this stage's text in DESIGN.md and ARCHITECTURE.md
 
