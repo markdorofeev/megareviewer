@@ -5,7 +5,7 @@ import {
   RecordingLogger,
   smallFeatureInput,
 } from "../../../application/testing/index.ts";
-import { type ModelErrorKind, ModelPass } from "../../../domain/review/index.ts";
+import { closedFindings, type ModelErrorKind, ModelPass } from "../../../domain/review/index.ts";
 import { GUIDANCE_BLOCK, withGuidance } from "../shared/fixtures/guidance.ts";
 import { passSchema } from "../shared/prompted-answer.ts";
 import { createClaudeAnalysisModel } from "./claude-analysis-model.ts";
@@ -68,6 +68,21 @@ describe("ClaudeAnalysisModel", () => {
     });
     expect(result.ok).toBe(true);
     expect(answering).toBe(1);
+  });
+
+  it("tells the answer's text so far as it streams, from which the findings close one by one", async () => {
+    const seen: string[] = [];
+    const result = await modelWith(recorded()).model.findings(smallFeatureInput, {
+      onPartial: (text) => seen.push(text),
+    });
+    if (!result.ok) throw new Error(result.error.message);
+    expect(seen.length).toBeGreaterThan(2);
+    for (const [at, text] of seen.entries()) {
+      if (at > 0) expect(text.startsWith(seen[at - 1] ?? "")).toBe(true);
+    }
+    const counts = seen.map((text) => closedFindings(text).length);
+    expect(counts.at(-1)).toBe(result.value.value.length);
+    expect(new Set(counts).size).toBeGreaterThan(1);
   });
 
   it("returns the guidance a finding names, and null for one that names none", async () => {

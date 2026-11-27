@@ -97,6 +97,15 @@ const recordedIntentText = () => {
 };
 
 describe("OpencodeAnalysisModel", () => {
+  it("tells nothing of the answer before it's whole", async () => {
+    const seen: string[] = [];
+    const result = await modelWith().model.findings(smallFeatureInput, {
+      onPartial: (text) => seen.push(text),
+    });
+    expect(result.ok).toBe(true);
+    expect(seen).toEqual([]);
+  });
+
   it("has a version of its own that names the provider and model", () => {
     expect(modelWith().model.version).toMatch(/^opencode\/anthropic\/claude-haiku-5-5\/p\d+$/);
   });

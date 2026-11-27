@@ -103,6 +103,15 @@ describe("CodexAnalysisModel", () => {
     expect(calls[0]?.options.files?.[SCHEMA_FILE]).toContain('"enum":["raised","left-out"]');
   });
 
+  it("tells nothing of the answer before it's whole", async () => {
+    const seen: string[] = [];
+    const result = await modelWith().model.findings(smallFeatureInput, {
+      onPartial: (text) => seen.push(text),
+    });
+    expect(result.ok).toBe(true);
+    expect(seen).toEqual([]);
+  });
+
   it("reads a finding recorded before there was guidance as having none", async () => {
     const result = await modelWith().model.findings(smallFeatureInput);
     if (!result.ok) throw new Error(result.error.message);

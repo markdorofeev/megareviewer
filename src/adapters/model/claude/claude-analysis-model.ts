@@ -107,6 +107,7 @@ export const createClaudeAnalysisModel = (options: ClaudeAnalysisModelOptions): 
         err(reads.length > 0 ? { ...error, reads } : error);
 
       let total: ApiUsage | null = null;
+      let written = "";
       for (;;) {
         let message: Message;
         try {
@@ -114,8 +115,14 @@ export const createClaudeAnalysisModel = (options: ClaudeAnalysisModelOptions): 
           message = await client.beta.messages
             .stream(afterReading(request, rounds))
             .on("streamEvent", (event) => {
-              if (event.type === "message_start" && rounds.length === 0) {
-                passOptions?.onAnswering?.();
+              if (event.type === "message_start") {
+                if (rounds.length === 0) passOptions?.onAnswering?.();
+                // The answer is the last round's text: each round starts it again.
+                written = "";
+              }
+              if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
+                written += event.delta.text;
+                passOptions?.onPartial?.(written);
               }
             })
             .finalMessage();

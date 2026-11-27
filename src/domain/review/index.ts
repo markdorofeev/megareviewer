@@ -145,6 +145,11 @@ export {
   runOptionOf,
 } from "./model-option.ts";
 export {
+  closedFindings,
+  findingsSoFar,
+  type WrittenFinding,
+} from "./partial-findings.ts";
+export {
   Finding,
   FindingDraft,
   FindingId,

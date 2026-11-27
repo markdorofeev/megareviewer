@@ -136,6 +136,12 @@ export interface PassOptions {
    */
   readonly onAnswering?: () => void;
   /**
+   * Called with the answer's text so far as the model writes it, each time more of it comes; a new
+   * answer in the same call, after one refused, starts again from nothing. A transport that gets
+   * the answer only whole doesn't call it.
+   */
+  readonly onPartial?: (text: string) => void;
+  /**
    * The run asked for the tour. Every pass of such a run answers through the schema that has the
    * steps pass's variant too, so that they share one cache; a run without the tour sends the two.
    */

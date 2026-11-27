@@ -26,6 +26,8 @@ export interface RunCommandOptions {
   readonly onStart?: (cwd: string) => void;
   /** Called with each line of stdout as it comes; "stop" kills the process. */
   readonly onLine?: (line: string) => "continue" | "stop";
+  /** Added to the environment the settings make, for this run. */
+  readonly env?: Readonly<Record<string, string>>;
 }
 
 /**
@@ -87,7 +89,7 @@ const run = (
     const { signal } = settings;
     const child = spawn(settings.command, [...args], {
       cwd,
-      env: settings.env(process.env),
+      env: { ...settings.env(process.env), ...options.env },
       stdio: ["pipe", "pipe", "pipe"],
     });
     const lines: string[] = [];

@@ -10,7 +10,9 @@ import { renderInput } from "../shared/render-input.ts";
 import {
   claudeCodePassArgs,
   claudeCodeRequest,
+  STREAMED_ANSWER_ENV,
   SYSTEM_PROMPT_FILE,
+  structuredCallRequest,
 } from "./claude-code-request.ts";
 import { CLAUDE_MODELS } from "./models.ts";
 import {
@@ -100,6 +102,20 @@ describe("Claude Code request", () => {
       `The Claude Code request changed. Bump CLAUDE_CODE_PROMPT_VERSION in version.ts (now ` +
         `${CLAUDE_CODE_PROMPT_VERSION}) and set CLAUDE_CODE_FINGERPRINT to "${current}".`,
     ).toBe(CLAUDE_CODE_FINGERPRINT);
+  });
+
+  it("streams every pass's answer as it's written, and no one-call's", () => {
+    // Turning it off is this one value: the answer then comes whole, and the bar counts nothing.
+    expect(STREAMED_ANSWER_ENV).toEqual({ CLAUDE_CODE_ENABLE_FINE_GRAINED_TOOL_STREAMING: "1" });
+    for (const request of requests(HAIKU, true)) expect(request.env).toBe(STREAMED_ANSWER_ENV);
+    const oneCall = structuredCallRequest({
+      model: HAIKU,
+      effort: "medium",
+      systemPrompt: "Link them.",
+      schema: { type: "object" },
+      message: "Data",
+    });
+    expect(oneCall.env).toBeUndefined();
   });
 
   it("is versioned with the tour too", () => {

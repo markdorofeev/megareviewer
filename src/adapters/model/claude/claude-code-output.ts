@@ -342,3 +342,50 @@ export const watchRefusals = (takes: (answer: unknown) => boolean) => {
     },
   };
 };
+
+const AnswerStart = z.object({
+  type: z.literal("stream_event"),
+  event: z.object({
+    type: z.literal("content_block_start"),
+    index: z.number(),
+    content_block: z.object({ type: z.literal("tool_use"), name: z.string() }),
+  }),
+});
+
+const AnswerDelta = z.object({
+  type: z.literal("stream_event"),
+  event: z.object({
+    type: z.literal("content_block_delta"),
+    index: z.number(),
+    delta: z.object({ type: z.literal("input_json_delta"), partial_json: z.string() }),
+  }),
+});
+
+/**
+ * Follows the StructuredOutput call's input as partial events deliver it, telling `onPartial` the
+ * answer so far each time it grows. A new call, after one Claude Code refused, starts again from
+ * nothing. Claude Code streams it as it's written only with fine-grained tool streaming on; without
+ * it, the chunks come in a burst once the answer is whole.
+ */
+export const watchAnswer = (onPartial: (text: string) => void) => {
+  let index: number | null = null;
+  let text = "";
+  return (line: string): void => {
+    if (!PARTIAL.test(line)) return;
+    if (line.includes('"content_block_start"')) {
+      const start = AnswerStart.safeParse(json(line));
+      if (!start.success || start.data.event.content_block.name !== STRUCTURED_OUTPUT_TOOL) return;
+      index = start.data.event.index;
+      text = "";
+      onPartial(text);
+      return;
+    }
+    if (index === null || !line.includes('"input_json_delta"')) return;
+    const delta = AnswerDelta.safeParse(json(line));
+    if (!delta.success || delta.data.event.index !== index) return;
+    const added = delta.data.event.delta.partial_json;
+    if (added === "") return;
+    text += added;
+    onPartial(text);
+  };
+};

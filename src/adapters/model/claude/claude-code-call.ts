@@ -9,6 +9,7 @@ import {
   parseInit,
   parseSession,
   type TakenAnswer,
+  watchAnswer,
   watchRefusals,
 } from "./claude-code-output.ts";
 import { parseReads, readOutside } from "./claude-code-reads.ts";
@@ -89,6 +90,8 @@ export const runStructuredCall = async (
   call: StructuredCall & {
     readonly onPlan: boolean;
     readonly onAnswering?: () => void;
+    /** Told the answer so far as it's written: see `PassOptions.onPartial`. */
+    readonly onPartial?: (text: string) => void;
     readonly takes?: (answer: unknown) => boolean;
   },
 ): Promise<Result<StructuredAnswer, PassError>> => {
@@ -100,17 +103,20 @@ export const runStructuredCall = async (
   let checked = false;
   let answering = false;
   const refusals = call.takes === undefined ? null : watchRefusals(call.takes);
+  const answer = call.onPartial === undefined ? null : watchAnswer(call.onPartial);
   // Set from the stream's callback, so a holder: TypeScript would narrow a `let` to null.
   const stop: { taken: TakenAnswer | null } = { taken: null };
   const starting = run(request.args, {
     stdin: request.stdin,
     files: request.files,
     ...(request.workDir === undefined ? {} : { workDir: request.workDir }),
+    ...(request.env === undefined ? {} : { env: request.env }),
     onStart(dir) {
       cwd = dir;
     },
     onLine(line) {
       if (checked) {
+        answer?.(line);
         if (refusals?.see(line) === true) {
           stop.taken = refusals.taken();
           return "stop";

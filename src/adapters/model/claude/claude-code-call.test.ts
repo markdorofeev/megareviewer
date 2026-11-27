@@ -64,6 +64,28 @@ describe("runStructuredCall", () => {
     },
   );
 
+  it("tells the answer so far as its chunks come, and each new answer from nothing", async () => {
+    const fake = createFakeRunClaude(() => recordedLines("findings-streamed"));
+    const seen: string[] = [];
+    const answered = await runStructuredCall(fake.run, {
+      ...call,
+      onPartial: (text) => seen.push(text),
+    });
+    if (!answered.ok) throw new Error(answered.error.message);
+    expect(seen[0]).toBe("");
+    expect(seen.length).toBe(104);
+    expect(JSON.parse(seen.at(-1) ?? "")).toEqual(answered.value.answer);
+    for (const [at, text] of seen.entries()) {
+      if (at > 0) expect(text.startsWith(seen[at - 1] ?? "")).toBe(true);
+    }
+
+    const again = createFakeRunClaude(() => recordedLines("refused-partial"));
+    const refused: string[] = [];
+    await runStructuredCall(again.run, { ...call, onPartial: (text) => refused.push(text) });
+    expect(refused.filter((text) => text === "")).toHaveLength(2);
+    expect(refused.at(-1)).toBe('{"verdict": "no", "note": "second"}');
+  });
+
   // The spike's streams (evals/spikes/schema-refusal/), replayed through the same lockdown.
   it("reads an answer Claude Code refused once, and what the session did, as the spike saw it", async () => {
     const fake = createFakeRunClaude(() => recordedLines("refused"));
