@@ -18,6 +18,8 @@ import {
 import { cn } from "../lib/utils.ts";
 import { ClaudeElement, type ClaudeRun, type Narrowing } from "../pages/review/ClaudeElement.tsx";
 import { barButtons } from "../pages/review/header-buttons.ts";
+import { LayoutSwitch, type TourSwitch } from "../pages/review/LayoutSwitch.tsx";
+import type { Layout } from "../pages/review/model.ts";
 import { PointStepper } from "../pages/review/PointStepper.tsx";
 import { type HairlineState, ReviewBar } from "../pages/review/ReviewBar.tsx";
 import { ThreadStepper, threadChip } from "../pages/review/ThreadStepper.tsx";
@@ -77,6 +79,7 @@ const BarDemo = ({
   pending = 0,
   isAuthor = false,
   stale = false,
+  tour,
 }: {
   readonly label: string;
   readonly run?: ClaudeRun;
@@ -98,8 +101,11 @@ const BarDemo = ({
   readonly isAuthor?: boolean;
   /** The PR has new commits since the analysis. */
   readonly stale?: boolean;
+  /** With the layout switch, and its Tour button in this state. */
+  readonly tour?: TourSwitch;
 }) => {
   const [current, setCurrent] = useState<PointId | null>(start);
+  const [layout, setLayout] = useState<Layout>("map");
   const [thread, setThread] = useState<ThreadId | null>(startThread);
   const choice = useDemoChoice(models);
   const [narrowed, setNarrowed] = useState<Narrowing | null>(narrowedAt);
@@ -112,6 +118,11 @@ const BarDemo = ({
       {/* The page's root gives the bar its height. */}
       <div className="relative rounded-lg border px-3 [--review-bar-h:3.25rem]">
         <ReviewBar
+          layout={
+            tour === undefined ? null : (
+              <LayoutSwitch layout={layout} tour={tour} onChange={setLayout} />
+            )
+          }
           title={PULL_REQUEST.title}
           stuck={stuck}
           hairline={hairline}
@@ -340,6 +351,23 @@ export const ReviewBarStates = (): ReactNode => (
       label="The reviewer's own PR: Approve is disabled, and says why"
       start={PointId.parse("f1")}
       isAuthor
+    />
+    <BarDemo
+      label="The layouts, without a tour: no run asked for one, or it couldn't be written"
+      tour={null}
+      start={PointId.parse("f1")}
+    />
+    <BarDemo
+      label="The review has landed and the tour is still being written: its button keeps its place, disabled, and says why on hover or focus, as Re-run does"
+      run={{ ...RAN, stages: { ...RAN.stages, steps: "running" } }}
+      tour="writing"
+      start={PointId.parse("f1")}
+    />
+    <BarDemo
+      label="The tour has arrived: the Tour layout is a click away"
+      run={{ ...RAN, stages: { ...RAN.stages, steps: "done" } }}
+      tour="ready"
+      start={PointId.parse("f1")}
     />
     <BarDemo label="Stuck to the top: the title first" stuck start={PointId.parse("f1")} />
     <BarDemo label="Published" published start={PointId.parse("f1")} />
