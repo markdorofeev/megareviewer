@@ -27,7 +27,7 @@ Code, UI and docs use these names, and only these names, for these concepts. A n
 | Mechanical proof | Deterministic evidence that a hunk is mechanical: generated, whitespace, rename, move or formatting |
 | Intent | Stated intent (description, tickets), inferred intent (code: what it does), and the mismatches between them |
 | Finding | Something that looks wrong, on the lines of a hunk that show it, with a type and a severity |
-| Finding type | What a finding is about: *logic*, the code does the wrong thing; *contract*, the change breaks or exposes something outside the PR; *architecture*, it's built in the wrong place or way for the code the PR shows |
+| Finding type | What a finding is about: *logic*, the code does the wrong thing; *contract*, the change breaks or exposes something outside the PR; *architecture*, it's built in the wrong place or way for the code the PR shows; *convention*, it goes against a rule of the repository's, one a guideline file states or the code the PR shows keeps |
 | Point | What the model asks the reviewer to look at: a finding, or an intent mismatch no finding names, with the hunk and lines it rests on |
 | Point state | What the reviewer did with a point: *open* (nothing, which means fine), *raised* or *dismissed* |
 | Verdict | What the published review says: approve, request changes or comment. The reviewer picks it |

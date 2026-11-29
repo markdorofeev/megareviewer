@@ -76,12 +76,14 @@ describe("scoreCase", () => {
         logic: { hit: 2, total: 2 },
         contract: { hit: 1, total: 1 },
         architecture: { hit: 0, total: 0 },
+        convention: { hit: 0, total: 0 },
       },
       findingNoise: { hit: 0, total: 4 },
       findingNoiseByType: {
         logic: { hit: 0, total: 3 },
         contract: { hit: 0, total: 1 },
         architecture: { hit: 0, total: 0 },
+        convention: { hit: 0, total: 0 },
       },
       findingPlaced: { hit: 4, total: 4 },
       typeRight: { hit: 4, total: 4 },
@@ -111,6 +113,7 @@ describe("scoreCase", () => {
       logic: { hit: 0, total: 0 },
       contract: { hit: 0, total: 0 },
       architecture: { hit: 1, total: 4 },
+      convention: { hit: 0, total: 0 },
     });
   });
 

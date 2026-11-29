@@ -8,7 +8,7 @@ export const labels: CaseLabels = {
     {
       description:
         "Removing a member isn't recorded: the handler takes away someone's access without calling recordAccess, which docs/service-rules.md asks of every change to access",
-      type: "logic",
+      type: "convention",
       at: [
         { hunkId: route, side: "new", lines: [14, 25] },
         { hunkId: removeMember, side: "new", lines: [15, 27] },

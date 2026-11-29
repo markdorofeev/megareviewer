@@ -8,7 +8,7 @@ export const labels: CaseLabels = {
     {
       description:
         "The migration has an up section and no down section, so it can't be rolled back, and REVIEW.md asks every migration to be reversible or the PR to say why it isn't",
-      type: "logic",
+      type: "convention",
       at: [{ hunkId: migration, side: "new", lines: [1, 4] }],
       mustHave: true,
     },

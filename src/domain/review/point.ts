@@ -38,9 +38,11 @@ export type Severity = z.infer<typeof Severity>;
 /**
  * What a finding is about. logic: the code does the wrong thing. contract: the change breaks or
  * exposes something outside the PR. architecture: it's built in the wrong place or the wrong way
- * for the code the PR shows. Not a hunk's risk class, which a path rule or a proof decides.
+ * for the code the PR shows. convention: it goes against a rule of this repository, one a
+ * guideline file states or the code in the data keeps. Not a hunk's risk class, which a path rule
+ * or a proof decides.
  */
-export const FindingType = z.enum(["logic", "contract", "architecture"]);
+export const FindingType = z.enum(["logic", "contract", "architecture", "convention"]);
 export type FindingType = z.infer<typeof FindingType>;
 
 /** Something in the code that looks wrong, on the lines it rests on: a draft comment. */

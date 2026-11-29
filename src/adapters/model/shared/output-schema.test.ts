@@ -102,7 +102,7 @@ describe("the answer format", () => {
     for (const node of findings) {
       expect(isObject(node.properties) && node.properties.type).toEqual({
         type: "string",
-        enum: ["logic", "contract", "architecture"],
+        enum: ["logic", "contract", "architecture", "convention"],
       });
       expect(node.required).toContain("type");
     }

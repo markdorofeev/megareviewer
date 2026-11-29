@@ -164,7 +164,7 @@ export const smallFeatureInput: AnalysisInput = {
 const key: AnalysisKey = {
   ref: pullRequest.ref,
   headSha: pullRequest.headSha,
-  pipelineVersion: "24",
+  pipelineVersion: "25",
 };
 
 export const smallFeatureIntent: Intent = {

@@ -2,9 +2,27 @@ import { z } from "zod";
 import { ModelPass } from "../src/domain/review/index.ts";
 import { type ArmSummary, type HarnessRun, newlyMissed, summarizeArm } from "./harness-score.ts";
 import { READERS, type Reader } from "./reader.ts";
-import { type CaseScore, type Ratio, type Summary, summarize } from "./score.ts";
+import {
+  type ByType,
+  byType,
+  type CaseScore,
+  type Ratio,
+  type Summary,
+  summarize,
+} from "./score.ts";
 
 const RatioSchema = z.object({ hit: z.number(), total: z.number() });
+
+/** A results file written before a type existed has no ratio of it. */
+const withEveryType = (score: CaseScore): CaseScore => {
+  const filled = (ratios: Partial<ByType>) =>
+    byType((type) => ratios[type] ?? { hit: 0, total: 0 });
+  return {
+    ...score,
+    findingRecallByType: filled(score.findingRecallByType),
+    findingNoiseByType: filled(score.findingNoiseByType),
+  };
+};
 
 const Harness = z.object({
   harnessFollowed: RatioSchema,
@@ -45,7 +63,10 @@ export const ArmFile = z.object({
       error: z.string().nullable(),
       cost: z.object({ modelUsd: z.number(), judgeUsd: z.number(), latencyS: z.number() }),
       // Written by the code that reads it, so its shape is run.ts's own.
-      score: z.custom<CaseScore>((value) => typeof value === "object" && value !== null).nullable(),
+      score: z
+        .custom<CaseScore>((value) => typeof value === "object" && value !== null)
+        .transform(withEveryType)
+        .nullable(),
       harness: Harness.nullable(),
       spend: Spend.nullable(),
     }),

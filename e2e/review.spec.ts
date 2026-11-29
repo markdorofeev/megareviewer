@@ -899,7 +899,7 @@ test("ranks findings by severity, says each one's type and narrows the pager to 
   const title = bar.locator("[data-slot=stepper-title]");
   const position = bar.getByRole("button", { name: /, show all$/ });
   const next = bar.getByRole("button", { name: "Next finding" });
-  await expect(position).toHaveAccessibleName("3 findings, show all");
+  await expect(position).toHaveAccessibleName("4 findings, show all");
   await bar.getByRole("button", { name: "Start" }).click();
   await expect(title).toHaveText("■Any client can send ten times the requests");
   const card = page.getByRole("article", { name: "Any client can send ten times the requests" });
@@ -910,6 +910,15 @@ test("ranks findings by severity, says each one's type and narrows the pager to 
   await expect(title).toHaveText(/Formats prices beside the code that already does$/);
   await next.click();
   await expect(title).toHaveText(/Receipts are never removed from memory$/);
+  await next.click();
+  await expect(title).toHaveText(
+    /Reads the clock itself, where REVIEW.md asks for it to be passed in$/,
+  );
+  await expect(
+    page
+      .getByRole("article", { name: /^Reads the clock itself/ })
+      .locator("[data-slot=finding-type]"),
+  ).toHaveText(/convention/);
 
   // A type is picked in the list, which narrows what the arrows walk without moving the page.
   const settled = async () => {
@@ -926,7 +935,7 @@ test("ranks findings by severity, says each one's type and narrows the pager to 
   };
   await settled();
   await position.click();
-  const list = page.getByRole("dialog", { name: "3 findings from Claude" });
+  const list = page.getByRole("dialog", { name: "4 findings from Claude" });
   const scrolled = await settled();
   await list.getByRole("button", { name: "≡ architecture 1" }).click();
   await expect(list.getByRole("list", { name: "Findings" }).getByRole("listitem")).toHaveCount(1);
@@ -939,8 +948,8 @@ test("ranks findings by severity, says each one's type and narrows the pager to 
   await expect(position).toHaveAccessibleName("Architecture finding 1 of 1, show all");
   await expect(position).toHaveText("1 of 1 architecture");
   await position.click();
-  await list.getByRole("button", { name: "All 3" }).click();
-  await expect(position).toHaveAccessibleName("Finding 2 of 3, show all");
+  await list.getByRole("button", { name: "All 4" }).click();
+  await expect(position).toHaveAccessibleName("Finding 2 of 4, show all");
 });
 
 /** Turns on the Display menu's Overview switch, off by default, before the page loads. */

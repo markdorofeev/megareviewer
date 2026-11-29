@@ -7,7 +7,7 @@ const ref = { ...smallFeature.pullRequest.ref, number: 108 };
 
 /**
  * small-feature again, on the fake server only: the shared fixture is every test's and every
- * eval's. Its AI review has a finding of each type, one of each severity.
+ * eval's. Its AI review has a finding of each type, and one of each severity.
  */
 export const receiptsTyped: PullRequestFixture = {
   ...smallFeature,
@@ -28,6 +28,7 @@ export const typedFindings = (input: AnalysisInput): FindingDraft[] => {
   if (route === undefined || receipts === undefined || limit === undefined) return [];
   const cache = lineOf(receipts, "const cache = new Map");
   const format = lineOf(receipts, "const formatCents");
+  const clock = lineOf(receipts, "export function renderReceipt");
   const perMinute = lineOf(limit, "perMinute");
   const shared = { suggestion: null, mismatch: null, guidance: null };
   return [
@@ -56,6 +57,15 @@ export const typedFindings = (input: AnalysisInput): FindingDraft[] => {
       lines: { hunkId: receipts.id, side: "new", startLine: format, line: format },
       type: "architecture",
       severity: "major",
+      ...shared,
+    },
+    {
+      title: "Reads the clock itself, where REVIEW.md asks for it to be passed in",
+      explanation:
+        "`renderReceipt` falls back to `Date.now()`; REVIEW.md asks every function that uses the time to take it as an argument.",
+      lines: { hunkId: receipts.id, side: "new", startLine: clock, line: clock },
+      type: "convention",
+      severity: "minor",
       ...shared,
     },
   ];

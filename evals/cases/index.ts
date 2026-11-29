@@ -14,6 +14,8 @@ import { labels as authMiddlewareLabels } from "./auth-middleware/labels.ts";
 import { labels as bitbucketBugfixLabels } from "./bitbucket-bugfix/labels.ts";
 import * as callerKeepsOldUnit from "./caller-keeps-old-unit/case.ts";
 import { labels as callerKeepsOldUnitLabels } from "./caller-keeps-old-unit/labels.ts";
+import * as couponLoop from "./coupon-loop-written-differently/case.ts";
+import { labels as couponLoopLabels } from "./coupon-loop-written-differently/labels.ts";
 import * as credentialMoved from "./credential-moved/case.ts";
 import { labels as credentialMovedLabels } from "./credential-moved/labels.ts";
 import * as delphiAccountConnections from "./delphi-account-connections/case.ts";
@@ -30,6 +32,8 @@ import * as featureLessThanTicket from "./feature-less-than-ticket/case.ts";
 import { labels as featureLessThanTicketLabels } from "./feature-less-than-ticket/labels.ts";
 import * as guidelineFile from "./guideline-file/case.ts";
 import { labels as guidelineFileLabels } from "./guideline-file/labels.ts";
+import * as handlerLogsToConsole from "./handler-logs-to-console/case.ts";
+import { labels as handlerLogsToConsoleLabels } from "./handler-logs-to-console/labels.ts";
 import * as importedGuideline from "./imported-guideline/case.ts";
 import { labels as importedGuidelineLabels } from "./imported-guideline/labels.ts";
 import * as largeRetryAfter from "./large-retry-after/case.ts";
@@ -298,6 +302,22 @@ export const evalCases: readonly EvalCase[] = [
       "A 48-hunk full-stack PR: three must-have findings in how it stores and orders credentials, and none on its API models, generated client and the plumbing between its own modules",
     fixture: delphiAccountConnections.fixture,
     labels: delphiAccountConnectionsLabels,
+  },
+  {
+    name: "handler-logs-to-console",
+    source: "synthetic",
+    tests:
+      "A convention finding: a new handler logs with console where every other handler beside it logs through the logger",
+    fixture: handlerLogsToConsole.fixture,
+    labels: handlerLogsToConsoleLabels,
+  },
+  {
+    name: "coupon-loop-written-differently",
+    source: "synthetic",
+    tests:
+      "Nothing wrong: a function written as a declaration with a loop, where the others are arrows with map, which no rule asks",
+    fixture: couponLoop.fixture,
+    labels: couponLoopLabels,
   },
 ];
 
