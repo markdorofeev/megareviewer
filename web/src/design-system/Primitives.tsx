@@ -227,14 +227,14 @@ export const Primitives = () => (
           <DialogTrigger render={<Button variant="outline" />}>Dialog</DialogTrigger>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Publish review</DialogTitle>
+              <DialogTitle>Submit review</DialogTitle>
               <DialogDescription>
                 Posts 2 comments and requests changes on the pull request.
               </DialogDescription>
             </DialogHeader>
             <DialogFooter>
               <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
-              <Button>Publish</Button>
+              <Button>Submit review</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>

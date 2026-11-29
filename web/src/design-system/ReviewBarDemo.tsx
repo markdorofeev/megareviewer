@@ -1,4 +1,3 @@
-import { CircleCheckIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import {
   MODEL_STAGES,
@@ -7,6 +6,7 @@ import {
   type Point,
   PointId,
   type PointState,
+  type ReviewerVerdict,
   type ReviewThread,
   type ThreadId,
 } from "../../../src/domain/review/index.ts";
@@ -15,15 +15,13 @@ import {
   lockedModelOptions,
   opencodeModelOptions,
 } from "../../dev/fixtures/index.ts";
-import { cn } from "../lib/utils.ts";
 import { ClaudeElement, type ClaudeRun, type Narrowing } from "../pages/review/ClaudeElement.tsx";
 import { barButtons } from "../pages/review/header-buttons.ts";
 import { PointStepper } from "../pages/review/PointStepper.tsx";
 import { type HairlineState, ReviewBar } from "../pages/review/ReviewBar.tsx";
+import { SubmitButtons } from "../pages/review/SubmitButtons.tsx";
 import { ThreadStepper, threadChip } from "../pages/review/ThreadStepper.tsx";
 import { threadSteps } from "../pages/review/thread-steps.ts";
-import { Button } from "../ui/button.tsx";
-import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip.tsx";
 import { DESIGN_RUN, POINTS, PULL_REQUEST, THREADS, useDemoChoice } from "./fixtures.ts";
 
 /** The point card's points and a second finding, so the stepper has more than one to walk. */
@@ -71,7 +69,7 @@ const BarDemo = ({
   models = fixtureModelOptions,
   hairline = null,
   stuck = false,
-  published = false,
+  verdict = null,
   threads = [],
   startThread = null,
   pending = 0,
@@ -89,7 +87,8 @@ const BarDemo = ({
   readonly models?: ModelOptions;
   readonly hairline?: HairlineState | null;
   readonly stuck?: boolean;
-  readonly published?: boolean;
+  /** The reviewer's verdict on the host, after a review submitted from the page. */
+  readonly verdict?: ReviewerVerdict | null;
   /** The PR's threads, in the page's order. */
   readonly threads?: readonly ReviewThread[];
   readonly startThread?: ThreadId | null;
@@ -116,7 +115,13 @@ const BarDemo = ({
           stuck={stuck}
           hairline={hairline}
           verdict={
-            published ? { kind: "published", url: `${PULL_REQUEST.url}#pullrequestreview-1` } : null
+            verdict === null
+              ? null
+              : {
+                  kind: verdict,
+                  url: `${PULL_REQUEST.url}#pullrequestreview-1`,
+                  posted: verdict === "approved" ? 0 : 2,
+                }
           }
           claude={
             <ClaudeElement
@@ -169,6 +174,7 @@ const BarDemo = ({
               pending={pending}
               isAuthor={isAuthor}
               stale={stale}
+              verdict={verdict}
             />
           }
         />
@@ -177,63 +183,36 @@ const BarDemo = ({
   );
 };
 
-/** Approve and Publish, filled as the page fills them. */
+/** Approve and Submit review, filled as the page fills them. */
 const Verdicts = ({
   run,
   running,
   pending,
   isAuthor,
   stale,
+  verdict,
 }: {
   readonly run: ClaudeRun;
   readonly running: boolean;
   readonly pending: number;
   readonly isAuthor: boolean;
   readonly stale: boolean;
-}) => {
-  const bar = barButtons({
-    aiDone: MODEL_STAGES.every((stage) => run.stages[stage] === "done"),
-    running,
-    pending,
-    isAuthor,
-    stale,
-    verdict: null,
-  });
-  return bar.order.map((which) =>
-    which === "approve" ? (
-      <Tooltip key="approve" disabled={bar.approve.disabledReason === null}>
-        <TooltipTrigger
-          render={
-            <Button
-              variant={bar.approve.filled ? "approve" : "outline"}
-              disabled={bar.approve.disabledReason !== null}
-              focusableWhenDisabled
-            />
-          }
-        >
-          <CircleCheckIcon
-            aria-hidden="true"
-            className={cn(!bar.approve.filled && "text-review-approved")}
-          />
-          Approve
-        </TooltipTrigger>
-        <TooltipContent side="bottom" align="end">
-          {bar.approve.disabledReason}
-        </TooltipContent>
-      </Tooltip>
-    ) : (
-      <Button key="publish" variant={bar.publish.filled ? "default" : "outline"}>
-        Publish review…
-        {bar.publish.count > 0 && (
-          <span className="tabular rounded-full bg-primary-foreground px-1.5 text-caption text-primary">
-            {bar.publish.count}
-            <span className="sr-only"> to post</span>
-          </span>
-        )}
-      </Button>
-    ),
-  );
-};
+  readonly verdict: ReviewerVerdict | null;
+}) => (
+  <SubmitButtons
+    buttons={barButtons({
+      aiDone: MODEL_STAGES.every((stage) => run.stages[stage] === "done"),
+      running,
+      pending,
+      isAuthor,
+      stale,
+      verdict,
+    })}
+    onApprove={() => undefined}
+    onRevoke={() => undefined}
+    onSubmit={() => undefined}
+  />
+);
 
 /** The bar under the header in each state a reviewer sees it in, and the stepper's. */
 export const ReviewBarStates = (): ReactNode => (
@@ -256,7 +235,7 @@ export const ReviewBarStates = (): ReactNode => (
       models={opencodeModelOptions}
     />
     <BarDemo
-      label="Claude couldn't finish: Try again, in outline beside Publish"
+      label="Claude couldn't finish: Try again, in outline beside Approve"
       run={{
         ...DESIGN_RUN,
         stages: { ...DESIGN_RUN.stages, intent: "failed" },
@@ -327,7 +306,7 @@ export const ReviewBarStates = (): ReactNode => (
       startThread="PRRT_open"
     />
     <BarDemo
-      label="Comments pending: Publish is the filled button, with their count"
+      label="Comments pending: Submit review is the filled button, with their count, and approving is in its menu"
       start={PointId.parse("f1")}
       pending={2}
     />
@@ -346,6 +325,21 @@ export const ReviewBarStates = (): ReactNode => (
       stuck
       start={PointId.parse("f1")}
     />
-    <BarDemo label="Published" published start={PointId.parse("f1")} />
+    <BarDemo
+      label="After comments: Commented, and the comments that went with the review"
+      verdict="commented"
+      start={PointId.parse("f1")}
+    />
+    <BarDemo
+      label="Approved: Revoke approval alone until a comment waits"
+      verdict="approved"
+      start={PointId.parse("f1")}
+    />
+    <BarDemo
+      label="Approved with a new comment: Submit review comes back beside Revoke"
+      verdict="approved"
+      pending={1}
+      start={PointId.parse("f1")}
+    />
   </div>
 );

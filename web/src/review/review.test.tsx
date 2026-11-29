@@ -203,7 +203,7 @@ describe("FilePath", () => {
 describe("ReviewSubmitPanel", () => {
   it("offers only a comment on the author's own PR", () => {
     render(<ReviewSubmitPanel pending={[]} canApprove={false} onSubmit={() => undefined} />);
-    fireEvent.click(screen.getByRole("button", { name: /Publish/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Submit review/ }));
     expect(screen.getAllByText("Not on your own pull request.")).toHaveLength(2);
   });
 });

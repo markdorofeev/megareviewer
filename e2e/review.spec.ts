@@ -40,6 +40,18 @@ const openReview = async (page: Page, url: string, title: string, claude = true)
 };
 
 /** The fake model's finding on a file: its card, and the folded line it becomes. */
+/** Opens the dialog from the bar: Submit review… while comments wait, else a verdict in its menu. */
+const openSubmit = async (page: Page, item?: string) => {
+  const bar = page.locator("[data-slot=review-bar]");
+  if (item === undefined) {
+    await bar.getByRole("button", { name: /^Submit review…/ }).click();
+  } else {
+    await bar.getByRole("button", { name: "Other verdicts" }).click();
+    await page.getByRole("menuitem", { name: item }).click();
+  }
+  return page.getByRole("dialog", { name: "Submit review" });
+};
+
 const findingOn = (page: Page, path: string) => {
   const title = `Check ${path}`;
   return {
@@ -116,7 +128,7 @@ test("analyzes a PR picked from the list", async ({ page }) => {
     page.getByRole("heading", { name: "Fix crash when refunding store-credit orders", level: 1 }),
   ).toBeVisible();
   await analyzeWithClaude(page);
-  await expect(page.getByRole("button", { name: /^Publish review…/ })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Other verdicts" })).toBeEnabled();
 });
 
 test("the map shows the files in path order", async ({ page }) => {
@@ -353,8 +365,7 @@ test.describe("the bar, with many of Claude's points", () => {
     await expect(title).toBeHidden();
     await page.setViewportSize({ width: 1280, height: 720 });
 
-    await bar.getByRole("button", { name: /^Publish review…/ }).click();
-    await expect(page.getByRole("dialog", { name: "Publish review" })).toBeVisible();
+    await expect(await openSubmit(page, "Comment…")).toBeVisible();
   });
 });
 
@@ -401,14 +412,14 @@ test("publishes exactly what the preview shows, once, then approves in another r
   await field.fill("Scope this to the order's owner.");
   await changes.getByRole("button", { name: "Add to review", exact: true }).click();
 
-  await page.getByRole("button", { name: /^Publish review…/ }).click();
-  const dialog = page.getByRole("dialog", { name: "Publish review" });
+  const dialog = await openSubmit(page, "Request changes…");
   await expect(dialog.getByText(/^src\/routes\/orders\.ts:/)).toBeVisible();
-  await dialog.getByRole("button", { name: "Request changes", exact: true }).click();
-  await dialog.getByRole("button", { name: "Publish 1 comment and request changes" }).click();
+  await dialog.getByRole("button", { name: "Submit 1 comment and request changes" }).click();
   await expect(dialog).toBeHidden();
   // The bar says the reviewer's verdict, as the host now has it.
-  await expect(page.locator("[data-slot=your-verdict]")).toHaveText("Changes requested");
+  await expect(page.locator("[data-slot=your-verdict]")).toHaveText(
+    "Changes requested · 1 comment posted",
+  );
 
   const [attempt, ...others] = await publishAttempts(server);
   expect(others).toEqual([]);
@@ -432,10 +443,10 @@ test("publishes exactly what the preview shows, once, then approves in another r
   ).toBeVisible();
 
   // Once the author fixed it, the reviewer approves, in a review of its own.
-  await page.getByRole("button", { name: /^Publish review…/ }).click();
+  await openSubmit(page, "Comment…");
   await expect(dialog.getByText(/^Your earlier review is on the pull request\./)).toBeVisible();
   await dialog.getByRole("button", { name: "Approve", exact: true }).click();
-  await dialog.getByRole("button", { name: "Publish and approve" }).click();
+  await dialog.getByRole("button", { name: "Submit and approve" }).click();
   await expect(dialog).toBeHidden();
   const approval = (await publishAttempts(server)).at(-1);
   expect(approval?.publication.verdict).toBe("approve");
@@ -452,9 +463,8 @@ test("a publish that fails part-way posts only the rest on retry", async ({ page
   const armed = await server.request.post("/__fake/fail-publish-comment", { data: { n: 3 } });
   expect(armed.ok()).toBe(true);
 
-  await page.getByRole("button", { name: /^Publish review…/ }).click();
-  const dialog = page.getByRole("dialog", { name: "Publish review" });
-  await dialog.getByRole("button", { name: "Publish 2 comments" }).click();
+  const dialog = await openSubmit(page);
+  await dialog.getByRole("button", { name: "Submit 2 comments" }).click();
   await expect(dialog.getByRole("alert")).toContainText("Retrying is safe");
   await dialog.getByRole("button", { name: "Retry" }).click();
   await expect(dialog).toBeHidden();
@@ -478,7 +488,7 @@ test("Claude's failure leaves the review, says why, and tries again", async ({ p
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(failure).toBeHidden();
   await expect(page.getByText(/^(From the code|Does what was asked):$/)).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Publish review…/ })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Other verdicts" })).toBeEnabled();
 });
 
 test("a PR with new commits offers Re-analyze, publishing asks first, and Approve approves", async ({
@@ -499,14 +509,13 @@ test("a PR with new commits offers Re-analyze, publishing asks first, and Approv
   const bar = page.locator("[data-slot=review-bar]");
   await expect(bar.getByRole("button", { name: "Re-analyze · new commits" })).toBeVisible();
 
-  await page.getByRole("button", { name: /^Publish review…/ }).click();
-  const dialog = page.getByRole("dialog", { name: "Publish review" });
+  const dialog = await openSubmit(page, "Comment…");
   await dialog.getByRole("textbox", { name: "Summary" }).fill("One question.");
-  await dialog.getByRole("button", { name: "Publish the summary" }).click();
-  await expect(dialog.getByRole("alert")).toContainText("Publish anyway?");
+  await dialog.getByRole("button", { name: "Submit the summary" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Submit anyway?");
   expect(await publishAttempts(server)).toEqual([]);
 
-  await dialog.getByRole("button", { name: "Publish anyway" }).click();
+  await dialog.getByRole("button", { name: "Submit anyway" }).click();
   await expect(dialog).toBeHidden();
   expect(await publishAttempts(server)).toHaveLength(1);
 
@@ -971,8 +980,8 @@ test.describe("without the model", () => {
       "src/routes/orders.ts",
     );
 
-    // The verdict is the reviewer's own, so Publish is there with or without a comment.
-    await expect(page.getByRole("button", { name: /^Publish review…/ })).toBeVisible();
+    // The verdict is the reviewer's own, so a review can be submitted with or without a comment.
+    await expect(page.getByRole("button", { name: "Other verdicts" })).toBeVisible();
     const changes = page.getByRole("region", { name: "Changes" });
     const number = changes.getByRole("button", { name: /^Comment on line \d+$/ }).first();
     const line = await number.textContent();
@@ -980,10 +989,9 @@ test.describe("without the model", () => {
     await changes.getByRole("textbox", { name: `Comment on line ${line}` }).fill("Why this?");
     await changes.getByRole("button", { name: "Add to review", exact: true }).click();
 
-    await page.getByRole("button", { name: /^Publish review…/ }).click();
-    const dialog = page.getByRole("dialog", { name: "Publish review" });
+    const dialog = await openSubmit(page);
     await dialog.getByLabel("Summary").fill("One question.");
-    await dialog.getByRole("button", { name: "Publish 1 comment" }).click();
+    await dialog.getByRole("button", { name: "Submit 1 comment" }).click();
     await expect(dialog).toBeHidden();
     const [attempt] = await publishAttempts(server);
     expect(attempt?.outcome).toBe("published");
@@ -1060,7 +1068,7 @@ for (const width of [720, 1024, 1440]) {
     const overflows = () =>
       page.evaluate("document.documentElement.scrollWidth > window.innerWidth");
     expect(await overflows()).toBe(false);
-    await expect(page.getByRole("button", { name: /^Publish review…/ })).toBeInViewport();
+    await expect(page.getByRole("group", { name: "Submit review" })).toBeInViewport();
     await page
       .getByRole("group", { name: "Layout" })
       .getByRole("button", { name: "Overview" })
@@ -1094,7 +1102,7 @@ for (const [size, viewport] of [
   ["phone width", { width: 390, height: 844 }],
   ["200% zoom", { width: 720, height: 450 }],
 ] as const) {
-  test(`the publish dialog fits ${size}, its comments scrolling inside it`, async ({ page }) => {
+  test(`the submit dialog fits ${size}, its comments scrolling inside it`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await openReview(page, PR.smallFeature, SMALL_FEATURE_TITLE, false);
     const analysisId = new URL(page.url()).pathname.split("/").at(-1) ?? "";
@@ -1103,16 +1111,14 @@ for (const [size, viewport] of [
       JSON.stringify(longComments()),
     ] as const);
     await page.reload();
-    await page.getByRole("button", { name: /^Publish review…/ }).click();
-
-    const dialog = page.getByRole("dialog");
+    const dialog = await openSubmit(page);
     const comments = dialog.getByRole("list", { name: "Comments" });
     await expect(comments.getByRole("listitem")).toHaveCount(6);
     // All but the comments is in view at once, without scrolling the dialog.
     for (const control of [
       dialog.getByRole("group", { name: "Verdict" }),
       dialog.getByRole("textbox", { name: "Summary" }),
-      dialog.getByRole("button", { name: /^Publish|^Approve|^Request changes/ }).last(),
+      dialog.getByRole("button", { name: /^Submit/ }).last(),
     ]) {
       await expect(control).toBeInViewport({ ratio: 1 });
     }

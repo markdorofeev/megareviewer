@@ -28,7 +28,7 @@ export const Screens = () => (
     <Screen title="A file's diff, with a comment being written">
       <DiffScreen />
     </Screen>
-    <Screen title="Publishing the review">
+    <Screen title="Submitting the review">
       <PublishScreen />
     </Screen>
   </div>
@@ -57,7 +57,7 @@ const OverviewScreen = () => {
         }
         tabs={TABS}
         activeTab="files"
-        actions={<Button>Publish</Button>}
+        actions={<Button>Submit review</Button>}
       />
       <div className="grid gap-4 p-4 lg:grid-cols-[16rem_1fr]">
         <FileTree
@@ -114,7 +114,7 @@ const DiffScreen = () => {
         additions={81}
         deletions={56}
         status={VERDICT_STATUS.pending}
-        actions={<Button size="sm">Publish</Button>}
+        actions={<Button size="sm">Submit review</Button>}
       />
       <div className="flex flex-col gap-3 p-4">
         <div className="flex flex-wrap items-center gap-2">
@@ -166,12 +166,12 @@ const PublishScreen = () => (
       additions={81}
       deletions={56}
       status={VERDICT_STATUS.rejected}
-      actions={<Button size="sm">Publish</Button>}
+      actions={<Button size="sm">Submit review</Button>}
     />
     <div className="flex justify-end bg-surface-subtle p-4">
       <div className="w-full max-w-[420px] rounded-xl bg-popover p-4 text-popover-foreground shadow-md ring-1 ring-foreground/10">
         <ReviewSubmitForm
-          title={<h2 className="text-heading font-semibold">Publish review</h2>}
+          title={<h2 className="text-heading font-semibold">Submit review</h2>}
           pending={PENDING_COMMENTS}
           canApprove
           defaultVerdict="request_changes"

@@ -175,6 +175,18 @@ const lineRow = (card: HTMLElement, label: string) => {
   if (row === undefined) throw new Error(`no row for ${label}`);
   return row;
 };
+/** Opens the dialog from the bar: Submit review… while comments wait, else the menu's Comment…. */
+const openSubmit = async (item?: string) => {
+  const bar = within(reviewBar());
+  const submit = bar.queryByRole("button", { name: /^Submit review…/ });
+  if (item === undefined && submit !== null) {
+    await userEvent.click(submit);
+  } else {
+    await userEvent.click(bar.getByRole("button", { name: "Other verdicts" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: item ?? "Comment…" }));
+  }
+  return screen.findByRole("dialog", { name: "Submit review" });
+};
 const comesBefore = (a: Element, b: Element) =>
   (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
 const RETRIES = /Retries the tax service back to back/;
@@ -692,10 +704,9 @@ describe("the PR's standing in the header", () => {
     await loaded();
     await screen.findByRole("button", { name: /^CI: 12 of 12/ });
     const before = statusReads(requests);
-    await userEvent.click(screen.getByRole("button", { name: /^Publish review/ }));
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await openSubmit();
     await userEvent.click(within(dialog).getByRole("button", { name: "Approve" }));
-    await userEvent.click(within(dialog).getByRole("button", { name: "Publish and approve" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Submit and approve" }));
     await waitFor(() => expect(statusReads(requests)).toBe(before + 1));
   });
 });
@@ -1079,7 +1090,7 @@ describe("points", () => {
     expect(draft.severity).toBeUndefined();
     // The card folds above the draft that holds it now.
     expect(pointCard(FINDING).textContent).toContain("In your review, below");
-    expect(within(mainArea()).getByText("Draft · posts with your review")).toBeTruthy();
+    expect(within(mainArea()).getByText("Draft · posts when you submit the review")).toBeTruthy();
   });
 
   it("come back as a card when the draft that held them is discarded", async () => {
@@ -1166,7 +1177,7 @@ describe("points", () => {
     await userEvent.click(pointButton("Edit", RETRIES));
     await userEvent.click(within(mainArea()).getByRole("button", { name: "Cancel" }));
     expect(window.localStorage.getItem(`megareviewer:hunk-comments:${id}`)).toBe("[]");
-    expect(within(mainArea()).queryByText("Draft · posts with your review")).toBeNull();
+    expect(within(mainArea()).queryByText("Draft · posts when you submit the review")).toBeNull();
     expect(addToReview(RETRIES)).toBeTruthy();
     await waitFor(() =>
       expect(putRequests(requests).at(-1)).toMatchObject({
@@ -1414,8 +1425,8 @@ describe("points", () => {
       },
     });
     await loaded();
-    expect(screen.getByRole("link", { name: "Published" }).getAttribute("href")).toBe(receipt.url);
-    expect(screen.getByRole("button", { name: /^Publish review…/ })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Submitted" }).getAttribute("href")).toBe(receipt.url);
+    expect(within(reviewBar()).getByRole("button", { name: "Other verdicts" })).toBeTruthy();
     expect(pointCard(FINDING).dataset.state).toBe("raised");
     expect(addToReview(FINDING).hasAttribute("disabled")).toBe(true);
   });
@@ -2050,14 +2061,13 @@ describe("without the model", () => {
     expect(screen.queryByRole("article")).toBeNull();
   });
 
-  it("offers Publish, since the reviewer's own verdict is a review in itself", async () => {
+  it("offers a review, since the reviewer's own verdict is a review in itself", async () => {
     renderReview({ view: { ...withoutModel, isAuthor: true } });
     await loaded();
     // It's in the bar, in reach wherever the page is scrolled, and counts what will post.
-    const publish = screen.getByRole("button", { name: /^Publish review…/ });
-    expect(publish.dataset.slot).toBe("publish-button");
-    expect(reviewBar().contains(publish)).toBe(true);
-    expect(publish.textContent).not.toContain("to post");
+    expect(within(reviewBar()).queryByRole("button", { name: /^Submit review…/ })).toBeNull();
+    expect(await openSubmit()).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
     window.localStorage.setItem(
       `megareviewer:hunk-comments:${id}`,
@@ -2066,7 +2076,7 @@ describe("without the model", () => {
     renderReview({ view: { ...withoutModel, isAuthor: true } });
     await loaded();
     expect(
-      screen.getAllByRole("button", { name: /^Publish review…/ }).at(-1)?.textContent,
+      screen.getAllByRole("button", { name: /^Submit review…/ }).at(-1)?.textContent,
     ).toContain("1 to post");
   });
 
@@ -2132,11 +2142,10 @@ describe("comments on hunks", () => {
     });
     expect(field.value).toBe("Why this?");
 
-    await userEvent.click(screen.getByRole("button", { name: /^Publish review…/ }));
-    const dialog = await screen.findByRole("dialog", { name: "Publish review" });
+    const dialog = await openSubmit();
     expect(await within(dialog).findByText("Why this?")).toBeTruthy();
     expect(within(dialog).queryByRole("radio")).toBeNull();
-    await userEvent.click(within(dialog).getByRole("button", { name: "Publish 1 comment" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Submit 1 comment" }));
     // The view here is fixed, so it never turns published; the request is what matters.
     await waitFor(() =>
       expect(
@@ -2212,8 +2221,7 @@ describe("comments on hunks", () => {
 
 describe("publishing", () => {
   const openDialog = async () => {
-    await userEvent.click(screen.getByRole("button", { name: /^Publish review…/ }));
-    const dialog = await screen.findByRole("dialog", { name: "Publish review" });
+    const dialog = await openSubmit();
     await waitFor(() => expect(within(dialog).queryByText("Reading the comments…")).toBeNull());
     return dialog;
   };
@@ -2244,7 +2252,7 @@ describe("publishing", () => {
     const dialog = await openDialog();
     await userEvent.click(within(dialog).getByRole("button", { name: "Request changes" }));
     await userEvent.click(
-      within(dialog).getByRole("button", { name: "Publish and request changes" }),
+      within(dialog).getByRole("button", { name: "Submit and request changes" }),
     );
     expect(await screen.findByRole("link", { name: "Changes requested" })).toBeTruthy();
     expect(
@@ -2255,7 +2263,7 @@ describe("publishing", () => {
   /** Picks Approve and publishes: with nothing to say, an approval is the review. */
   const approve = async (dialog: HTMLElement) => {
     await userEvent.click(within(dialog).getByRole("button", { name: "Approve" }));
-    await userEvent.click(within(dialog).getByRole("button", { name: "Publish and approve" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Submit and approve" }));
   };
 
   it("publishes, closes and shows the link to the review", async () => {
@@ -2281,7 +2289,7 @@ describe("publishing", () => {
     await loaded();
     const first = await openDialog();
     await userEvent.type(within(first).getByLabelText("Summary"), "One question first.");
-    await userEvent.click(within(first).getByRole("button", { name: "Publish the summary" }));
+    await userEvent.click(within(first).getByRole("button", { name: "Submit the summary" }));
     expect(await screen.findByRole("link", { name: "Commented" })).toBeTruthy();
 
     const second = await openDialog();
@@ -2301,7 +2309,7 @@ describe("publishing", () => {
     renderReview();
     await loaded();
     const dialog = await openDialog();
-    const publish = within(dialog).getByRole("button", { name: "Publish the summary" });
+    const publish = within(dialog).getByRole("button", { name: "Submit the summary" });
     expect(publish.hasAttribute("disabled")).toBe(true);
     expect(publish.getAttribute("aria-describedby")).not.toBeNull();
     expect(
@@ -2311,7 +2319,7 @@ describe("publishing", () => {
     ).toBeTruthy();
     await userEvent.click(within(dialog).getByRole("button", { name: "Approve" }));
     expect(
-      within(dialog).getByRole("button", { name: "Publish and approve" }).hasAttribute("disabled"),
+      within(dialog).getByRole("button", { name: "Submit and approve" }).hasAttribute("disabled"),
     ).toBe(false);
     expect(within(dialog).queryByText(/^Nothing to post yet/)).toBeNull();
   });
@@ -2329,7 +2337,7 @@ describe("publishing", () => {
     }
     expect(within(dialog).getByText(/^You opened this pull request/)).toBeTruthy();
     await userEvent.type(within(dialog).getByLabelText("Summary"), "Notes for reviewers.");
-    await userEvent.click(within(dialog).getByRole("button", { name: "Publish the summary" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Submit the summary" }));
     await waitFor(() =>
       expect(
         requests.find((request) => request.url === `${viewPath}/publication`)?.body,
@@ -2352,9 +2360,9 @@ describe("publishing", () => {
     const dialog = await openDialog();
     await approve(dialog);
     expect(
-      await within(dialog).findByText("This PR changed since the analysis. Publish anyway?"),
+      await within(dialog).findByText("This PR changed since the analysis. Submit anyway?"),
     ).toBeTruthy();
-    await userEvent.click(within(dialog).getByRole("button", { name: "Publish anyway" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Submit anyway" }));
     expect(await screen.findByRole("link", { name: "Approved" })).toBeTruthy();
     const publishes = requests.filter((request) => request.url === `${viewPath}/publication`);
     const publicationId = expect.stringMatching(/^[0-9a-f-]{36}$/);
@@ -2400,15 +2408,22 @@ describe("publishing", () => {
 
 describe("the bar's verdicts", () => {
   const approveButton = () => within(reviewBar()).getByRole("button", { name: "Approve" });
-  const publishButton = () => within(reviewBar()).getByRole("button", { name: /^Publish review…/ });
+  const submitButton = () => within(reviewBar()).getByRole("button", { name: /^Submit review…/ });
+  const menuButton = () => within(reviewBar()).getByRole("button", { name: "Other verdicts" });
 
   it("fills Approve once Claude's run is done and nothing waits, and approves at once", async () => {
     const { requests } = renderReview();
     await loaded();
     expect(approveButton().className).toContain("bg-review-approved");
-    expect(publishButton().className).toContain("border-border");
-    // The main action is last.
-    expect(comesBefore(publishButton(), approveButton())).toBe(true);
+    expect(within(reviewBar()).queryByRole("button", { name: /^Submit review…/ })).toBeNull();
+    // The other verdicts are in the menu beside it, each opening the dialog.
+    expect(comesBefore(approveButton(), menuButton())).toBe(true);
+    await userEvent.click(menuButton());
+    expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent)).toEqual([
+      "Request changes…",
+      "Comment…",
+    ]);
+    await userEvent.keyboard("{Escape}");
 
     await userEvent.click(approveButton());
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -2437,23 +2452,30 @@ describe("the bar's verdicts", () => {
     ).toMatchObject({ allowStale: true, hunkComments: [], verdict: "approve" });
   });
 
-  it("fills Publish while comments wait, and approving leaves them for the next review", async () => {
+  it("makes Submit review the main action while comments wait, and approving takes them along", async () => {
     const { requests } = renderReview();
     await loaded();
     await userEvent.click(addToReview(FINDING));
-    expect(publishButton().className).toContain("bg-primary");
-    expect(publishButton().textContent).toContain("1 to post");
-    expect(approveButton().className).not.toContain("bg-review-approved");
-    expect(comesBefore(approveButton(), publishButton())).toBe(true);
+    expect(submitButton().className).toContain("bg-primary");
+    expect(submitButton().textContent).toContain("1 to post");
+    // Approving at once would leave the comment behind, so it isn't offered.
+    expect(within(reviewBar()).queryByRole("button", { name: "Approve" })).toBeNull();
 
-    await userEvent.click(approveButton());
-    expect(await within(reviewBar()).findByRole("link", { name: "Approved" })).toBeTruthy();
+    const dialog = await openSubmit("Approve with 1 comment…");
     expect(
-      requests.find((request) => request.url === `${viewPath}/publication`)?.body,
-    ).toMatchObject({ hunkComments: [], verdict: "approve" });
-    expect(window.localStorage.getItem(`megareviewer:hunk-comments:${id}`)).toContain(
-      "Any signed-in user can read",
+      within(dialog).getByRole("button", { name: "Approve" }).getAttribute("aria-pressed"),
+    ).toBe("true");
+    await waitFor(() => expect(within(dialog).queryByText("Reading the comments…")).toBeNull());
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Submit 1 comment and approve" }),
     );
+    const verdict = await within(reviewBar()).findByRole("link", { name: /^Approved/ });
+    expect(verdict.textContent).toBe("Approved · 1 comment posted");
+    const body = z
+      .object({ verdict: z.string(), hunkComments: z.array(z.unknown()) })
+      .parse(requests.find((request) => request.url === `${viewPath}/publication`)?.body);
+    expect(body.verdict).toBe("approve");
+    expect(body.hunkComments).toHaveLength(1);
   });
 
   it("turns Approve into Revoke approval while the reviewer's approval stands, and back", async () => {
@@ -2480,17 +2502,17 @@ describe("the bar's verdicts", () => {
     const revoke = await within(reviewBar()).findByRole("button", { name: "Revoke approval" });
     expect(revoke.getAttribute("aria-disabled")).toBeNull();
     expect(revoke.className).not.toContain("bg-review-approved");
-    // An approval is the whole review: no Publish, and no link, since it wasn't sent from here.
+    // An approval is the whole review: nothing to submit, and no link, since it wasn't sent from here.
     const verdict = () => reviewBar().querySelector("[data-slot=your-verdict]");
     expect(verdict()?.textContent).toBe("Approved");
     expect(verdict()?.querySelector("a")).toBeNull();
-    expect(within(reviewBar()).queryByRole("button", { name: /^Publish review…/ })).toBeNull();
+    expect(within(reviewBar()).queryByRole("group", { name: "Submit review" })).toBeNull();
 
     await userEvent.click(revoke);
     const approve = await within(reviewBar()).findByRole("button", { name: "Approve" });
     expect(approve.getAttribute("aria-disabled")).not.toBe("true");
     expect(verdict()).toBeNull();
-    expect(within(reviewBar()).getByRole("button", { name: /^Publish review…/ })).toBeTruthy();
+    expect(menuButton()).toBeTruthy();
     expect(
       requests.filter(
         (request) => request.method === "DELETE" && request.url === `${viewPath}/approval`,
@@ -2498,7 +2520,7 @@ describe("the bar's verdicts", () => {
     ).toHaveLength(1);
   });
 
-  it("brings Publish back beside Revoke approval once a comment waits", async () => {
+  it("brings Submit review back beside Revoke approval once a comment waits", async () => {
     renderReview({
       respond: (request) =>
         request.url === statusPath
@@ -2511,8 +2533,12 @@ describe("the bar's verdicts", () => {
     await loaded();
     const revoke = await within(reviewBar()).findByRole("button", { name: "Revoke approval" });
     await userEvent.click(addToReview(FINDING));
-    expect(publishButton().className).toContain("bg-primary");
-    expect(comesBefore(revoke, publishButton())).toBe(true);
+    expect(submitButton().className).toContain("bg-primary");
+    expect(comesBefore(revoke, submitButton())).toBe(true);
+    await userEvent.click(menuButton());
+    expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent)).toEqual([
+      "Request changes…",
+    ]);
   });
 
   it("says the reviewer requested changes, and doesn't fill Approve after it", async () => {
@@ -2578,7 +2604,7 @@ describe("the bar's verdicts", () => {
     });
     await loaded();
     expect(approveButton().className).not.toContain("bg-review-approved");
-    expect(publishButton().className).toContain("border-border");
+    expect(menuButton().className).toContain("border-border");
     expect(reviewBar().textContent).toContain("No AI review yetFind bugs across 7 files");
     expect(
       within(reviewBar()).getByRole("button", { name: "Request AI review" }).className,

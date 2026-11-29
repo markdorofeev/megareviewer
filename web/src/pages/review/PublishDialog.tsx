@@ -26,14 +26,14 @@ const VERDICTS: readonly { readonly value: PublicationVerdict; readonly label: s
 const POSTED = "whitespace-pre-wrap wrap-anywhere";
 
 /**
- * What the button posts, the verdict last: "Publish 2 comments", "Publish and approve", "Publish 2
- * comments and request changes", or "Publish the summary" when that's all a comment says. It never
+ * What the button posts, the verdict last: "Submit 2 comments", "Submit and approve", "Submit 2
+ * comments and request changes", or "Submit the summary" when that's all a comment says. It never
  * reads "Approve" alone, which would be the name of the verdict's own button too.
  */
-export const publishLabel = (verdict: PublicationVerdict, count: number): string => {
+export const submitLabel = (verdict: PublicationVerdict, count: number): string => {
   const what = count === 0 ? "" : ` ${count} ${count === 1 ? "comment" : "comments"}`;
-  if (verdict === "comment") return what === "" ? "Publish the summary" : `Publish${what}`;
-  return `Publish${what} and ${verdict === "approve" ? "approve" : "request changes"}`;
+  if (verdict === "comment") return what === "" ? "Submit the summary" : `Submit${what}`;
+  return `Submit${what} and ${verdict === "approve" ? "approve" : "request changes"}`;
 };
 
 /**
@@ -41,13 +41,14 @@ export const publishLabel = (verdict: PublicationVerdict, count: number): string
  * button that says what it posts. Nothing is posted that isn't shown here: the summary goes as
  * written. An author can only comment, as hosts don't let them approve their own PR, and the
  * dialog says so where the choice is. Each time it opens it's a review of its own, so once one is
- * published the next is another, with its own verdict.
+ * submitted the next is another, with its own verdict, which starts as the one it was opened on.
  */
 export const PublishDialog = ({
   analysisId,
   hunkComments,
   isAuthor,
   published,
+  verdict: opensOn = "comment",
   onClose,
   onPublished,
 }: {
@@ -57,14 +58,23 @@ export const PublishDialog = ({
   readonly isAuthor: boolean;
   /** A review was published from this analysis already, so this one is another. */
   readonly published: boolean;
+  /** The verdict it opens on: the bar's menu item that opened it. */
+  readonly verdict?: PublicationVerdict;
   readonly onClose: () => void;
-  /** With the verdict it posted, which is a comment on the reviewer's own PR. */
-  readonly onPublished: (receipt: PublicationReceipt, verdict: PublicationVerdict) => void;
+  /**
+   * With the verdict it posted, which is a comment on the reviewer's own PR, and how many line
+   * comments went with it.
+   */
+  readonly onPublished: (
+    receipt: PublicationReceipt,
+    verdict: PublicationVerdict,
+    posted: number,
+  ) => void;
 }) => {
   const { client } = useApi();
   const id = useId();
   const [summary, setSummary] = useState("");
-  const [verdict, setVerdict] = useState<PublicationVerdict>("comment");
+  const [verdict, setVerdict] = useState<PublicationVerdict>(opensOn);
   const [preview, setPreview] = useState<Publication | null>(null);
   const [previewError, setPreviewError] = useState<ApiError | null>(null);
   const [confirmStale, setConfirmStale] = useState(false);
@@ -87,7 +97,8 @@ export const PublishDialog = ({
   }, [analysisId, client, hunkComments]);
 
   const chosen = isAuthor ? "comment" : verdict;
-  const label = publishLabel(chosen, preview?.comments.length ?? hunkComments.length);
+  const count = preview?.comments.length ?? hunkComments.length;
+  const label = submitLabel(chosen, count);
   // A comment with nothing in it: GitHub refuses it, and Bitbucket would post nothing.
   const nothing = preview !== null && isEmptyPublication({ ...preview, verdict: chosen, summary });
 
@@ -102,7 +113,7 @@ export const PublishDialog = ({
       verdict: chosen,
     });
     if (result.ok) {
-      onPublished(result.value, chosen);
+      onPublished(result.value, chosen, count);
     } else if (result.error.code === "stale-analysis") {
       publish.reset();
       setConfirmStale(true);
@@ -111,8 +122,8 @@ export const PublishDialog = ({
 
   return (
     // A column whose comments scroll on their own, so however many and long they are, the verdict,
-    // the summary and Publish stay in view; on a window too short even for those, it all scrolls.
-    <Dialog title="Publish review" onClose={onClose} className="flex flex-col sm:max-w-2xl">
+    // the summary and Submit stay in view; on a window too short even for those, it all scrolls.
+    <Dialog title="Submit review" onClose={onClose} className="flex flex-col sm:max-w-2xl">
       {published && (
         <p className="shrink-0 text-muted-foreground">
           Your earlier review is on the pull request. This one posts as another, with its own
@@ -193,19 +204,19 @@ export const PublishDialog = ({
 
         {confirmStale ? (
           <div className={cn(WARNING, "flex flex-col gap-2")} role="alert">
-            <p>This PR changed since the analysis. Publish anyway?</p>
+            <p>This PR changed since the analysis. Submit anyway?</p>
             <div className="flex justify-end gap-2">
               <Button variant="outline" onClick={() => setConfirmStale(false)}>
                 Cancel
               </Button>
-              <Button onClick={() => void send(true)}>Publish anyway</Button>
+              <Button onClick={() => void send(true)}>Submit anyway</Button>
             </div>
           </div>
         ) : (
           <>
             {publish.error !== null && (
               <div className={DANGER} role="alert">
-                <p>Couldn't publish. {errorMessage(publish.error)}</p>
+                <p>Couldn't submit. {errorMessage(publish.error)}</p>
                 <p className="text-muted-foreground">
                   Retrying is safe: comments that were already posted aren't posted again.
                 </p>
@@ -225,7 +236,7 @@ export const PublishDialog = ({
                 aria-describedby={nothing ? `${id}-nothing` : undefined}
                 onClick={() => void send(allowStale)}
               >
-                {publish.pending ? "Publishing…" : publish.error !== null ? "Retry" : label}
+                {publish.pending ? "Submitting…" : publish.error !== null ? "Retry" : label}
               </Button>
             </div>
           </>
