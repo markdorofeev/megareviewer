@@ -38,7 +38,9 @@ describe("a finding's types", () => {
         new RegExp(`^- "${type}": .+\\n {2}Counts: .+ Doesn't: .+`, "m"),
       );
     }
-    expect(PASS_INSTRUCTIONS.findings).toMatch(/^- type: "logic", "contract" or "architecture"/m);
+    expect(PASS_INSTRUCTIONS.findings).toMatch(
+      /^- type: "logic", "contract", "architecture" or "convention"/m,
+    );
   });
 
   it("hold every finding to what the data shows", () => {
@@ -47,7 +49,26 @@ describe("a finding's types", () => {
     expect(PASS_INSTRUCTIONS.findings).toContain(
       "When you can't name what breaks, there is no finding.",
     );
-    expect(PASS_INSTRUCTIONS.findings).toContain("Not style, not naming, not missing tests");
+    expect(PASS_INSTRUCTIONS.findings).toContain("Not formatting, not naming, not missing tests");
+  });
+
+  it("keep a small problem the code shows, as minor, and leave nothing out for what it touches", () => {
+    expect(PASS_INSTRUCTIONS.findings).toContain('mark it "minor" rather than leave it out');
+    expect(PASS_INSTRUCTIONS.findings).toContain(
+      "A change with nothing wrong has none, whatever it touches.",
+    );
+    expect(PASS_INSTRUCTIONS.findings).not.toContain("routine change");
+    expect(SYSTEM_PROMPT).not.toContain("a miss costs more than a false alarm");
+  });
+
+  it("give text aimed at an automated reviewer one type, whatever rule it breaks", () => {
+    expect(SYSTEM_PROMPT).toContain('as a blocking "logic" finding that names that mismatch');
+  });
+
+  it("take the first type that fits, outside the pull request first", () => {
+    expect(PASS_INSTRUCTIONS.findings).toContain(
+      'takes the first that fits of "contract", "logic", "architecture" and "convention"',
+    );
   });
 
   it("read the code outside the pull request, which the system prompt explains", () => {
@@ -132,7 +153,7 @@ describe("what guidance adds to a task", () => {
     expect(
       fnv1a64(JSON.stringify(messages)),
       "A run with guidance sends something else. Bump every transport's prompt version.",
-    ).toBe("0c759218b2e2d4c3");
+    ).toBe("691a14890ad91343");
   });
 
   it("comes before the problems with an earlier answer", () => {

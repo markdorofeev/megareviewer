@@ -10,11 +10,13 @@ const score = (overrides: Partial<CaseScore> = {}): CaseScore => ({
     logic: { hit: 1, total: 1 },
     contract: { hit: 0, total: 0 },
     architecture: { hit: 0, total: 0 },
+    convention: { hit: 0, total: 0 },
   },
   findingNoiseByType: {
     logic: { hit: 0, total: 2 },
     contract: { hit: 0, total: 0 },
     architecture: { hit: 0, total: 0 },
+    convention: { hit: 0, total: 0 },
   },
   findingPlaced: { hit: 1, total: 1 },
   typeRight: { hit: 1, total: 1 },

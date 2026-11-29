@@ -16,10 +16,11 @@ export interface Ratio {
 
 export type ByType = Readonly<Record<FindingType, Ratio>>;
 
-const byType = (of: (type: FindingType) => Ratio): ByType => ({
+export const byType = (of: (type: FindingType) => Ratio): ByType => ({
   logic: of("logic"),
   contract: of("contract"),
   architecture: of("architecture"),
+  convention: of("convention"),
 });
 
 /**

@@ -40,6 +40,11 @@ export const FINDING_TYPE_STATUS: Readonly<Record<FindingType, StatusStyle>> = {
     glyph: "≡",
     className: "border-border bg-secondary text-foreground",
   },
+  convention: {
+    label: "convention",
+    glyph: "§",
+    className: "border-border bg-secondary text-foreground",
+  },
 };
 
 /** How much Claude thinks a finding matters, while it's Claude's. */

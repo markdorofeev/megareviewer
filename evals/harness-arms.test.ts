@@ -4,7 +4,7 @@ import type { Reader } from "./reader.ts";
 import type { CaseScore } from "./score.ts";
 
 const none = { hit: 0, total: 0 };
-const byType = { logic: none, contract: none, architecture: none };
+const byType = { logic: none, contract: none, architecture: none, convention: none };
 const caseScore = (findingRecall = none): CaseScore => ({
   findingRecall,
   findingRecallByType: byType,

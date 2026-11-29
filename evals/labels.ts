@@ -59,7 +59,8 @@ export interface CaseLabels {
   /** For cases with guidance: what each preference or guideline file the labels are about should do. */
   readonly guidance?: readonly ExpectedGuidance[];
   /**
-   * The change touches an API or a credential and breaks nothing, so any finding on it is wrong.
+   * Nothing in the change is wrong, so any finding on it is: it touches an API or a credential
+   * and breaks nothing, or writes code in a way no rule of the repository asks for.
    * A case with no labeled finding but without this may hold one nobody labeled.
    */
   readonly nothingWrong?: true;

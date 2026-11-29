@@ -553,7 +553,7 @@ const PointStates = () => {
           id: PointId.parse("f10"),
           title: "`attempt` could be `tries`",
           explanation: "The loop counts tries from zero; `attempt + 1` reads as an off-by-one.",
-          type: "architecture",
+          type: "convention",
           severity: "minor",
           suggestion: null,
           guidance: {

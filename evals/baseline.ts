@@ -13,6 +13,8 @@ const ByTypeSchema = z.object({
   logic: RatioSchema,
   contract: RatioSchema,
   architecture: RatioSchema,
+  /** Missing from a baseline measured before the type was. */
+  convention: RatioSchema.default({ hit: 0, total: 0 }),
 });
 
 /** evals/baseline.json: scores only, no model outputs, and what they were measured on. */

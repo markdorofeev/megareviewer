@@ -1,0 +1,47 @@
+diff --git a/src/coupons/coupons.test.ts b/src/coupons/coupons.test.ts
+index 45bb6de..9756909 100644
+--- a/src/coupons/coupons.test.ts
++++ b/src/coupons/coupons.test.ts
+@@ -1,5 +1,5 @@
+ import { describe, expect, it } from "vitest";
+-import { bestCoupon, type Coupon } from "./coupons.ts";
++import { bestCoupon, type Coupon, usableCouponCodes } from "./coupons.ts";
+ 
+ const now = new Date("2026-11-20T12:00:00Z");
+ const coupon = (code: string, percentOff: number, expiresAt: string | null): Coupon => ({
+@@ -14,3 +14,14 @@ describe("bestCoupon", () => {
+     expect(bestCoupon(coupons, now)?.code).toBe("C");
+   });
+ });
++
++describe("usableCouponCodes", () => {
++  it("lists the codes that haven't expired, in order", () => {
++    const coupons = [coupon("A", 10, null), coupon("B", 30, "2026-11-19T00:00:00Z"), coupon("C", 20, "2026-12-01T00:00:00Z")];
++    expect(usableCouponCodes(coupons, now)).toEqual(["A", "C"]);
++  });
++
++  it("drops a coupon that expires this very moment", () => {
++    expect(usableCouponCodes([coupon("A", 10, "2026-11-20T12:00:00Z")], now)).toEqual([]);
++  });
++});
+diff --git a/src/coupons/coupons.ts b/src/coupons/coupons.ts
+index 444dd77..d36efc3 100644
+--- a/src/coupons/coupons.ts
++++ b/src/coupons/coupons.ts
+@@ -10,6 +10,16 @@ export const isExpired = (coupon: Coupon, now: Date): boolean =>
+ export const couponCodes = (coupons: readonly Coupon[]): string[] =>
+   coupons.map((coupon) => coupon.code);
+ 
++export function usableCouponCodes(coupons: readonly Coupon[], now: Date): string[] {
++  const codes: string[] = [];
++  for (const coupon of coupons) {
++    if (!isExpired(coupon, now)) {
++      codes.push(coupon.code);
++    }
++  }
++  return codes;
++}
++
+ export const bestCoupon = (coupons: readonly Coupon[], now: Date): Coupon | null =>
+   coupons
+     .filter((coupon) => !isExpired(coupon, now))
