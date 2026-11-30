@@ -62,4 +62,4 @@ The other decisions are in a file per part, under `docs/design/`. Read the one f
 | [harness.md](docs/design/harness.md) | A repository's rules: the guideline files, what they link, and what's never rules |
 | [guardrails.md](docs/design/guardrails.md) | Naming a check that would catch a finding, and how sure megareviewer is of it |
 | [main-page.md](docs/design/main-page.md) | The PR picker: a field for a link, the PRs waiting, and the calendar of reviews |
-| [publishing.md](docs/design/publishing.md) | The verdict, Approve, Revoke approval, and publishing more than one review |
+| [publishing.md](docs/design/publishing.md) | The verdict, Approve, Revoke approval, Submit review, and more than one review |

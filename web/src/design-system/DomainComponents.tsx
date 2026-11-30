@@ -99,7 +99,7 @@ export const DomainComponents = () => {
             additions={81}
             deletions={56}
             status={VERDICT_STATUS.pending}
-            actions={<Button size="sm">Publish</Button>}
+            actions={<Button size="sm">Submit review</Button>}
           />
         </div>
       </Group>
@@ -193,7 +193,7 @@ export const DomainComponents = () => {
         <DraftDemo />
       </Group>
 
-      <Group title="The review bar: Claude, the stepper through its points, the layout and Publish">
+      <Group title="The review bar: Claude, the stepper through its points, the layout and Submit review">
         <ReviewBarStates />
       </Group>
 
@@ -252,8 +252,8 @@ export const DomainComponents = () => {
               tone="done"
               glyph="✓"
               title="Every finding is in your review"
-              body="Publish the review to post it on the pull request."
-              actions={[{ label: "Publish", onClick: () => undefined }]}
+              body="Submit the review to post it on the pull request."
+              actions={[{ label: "Submit review", onClick: () => undefined }]}
             />
           </Card>
           <Card>

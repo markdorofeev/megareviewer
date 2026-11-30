@@ -640,7 +640,7 @@ const CommentRow = ({
               >
                 {onChange === undefined
                   ? "Posted with your review"
-                  : "Draft · posts with your review"}
+                  : "Draft · posts when you submit the review"}
               </span>
               {range !== null && (
                 <span className="text-caption text-muted-foreground">{range}</span>

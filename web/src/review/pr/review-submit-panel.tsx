@@ -77,15 +77,15 @@ export const ReviewSubmitPanel = ({
   const [open, setOpen] = useState(false);
   const narrow = useSyncExternalStore(subscribeNarrow, isNarrow);
 
-  const trigger = <Button>Publish</Button>;
+  const trigger = <Button>Submit review</Button>;
   const body = (
     <ReviewSubmitForm
       // The title names the dialog, so it's the Sheet's or the Popover's own.
       title={
         narrow ? (
-          <SheetTitle className="text-heading font-semibold">Publish review</SheetTitle>
+          <SheetTitle className="text-heading font-semibold">Submit review</SheetTitle>
         ) : (
-          <PopoverTitle className="text-heading font-semibold">Publish review</PopoverTitle>
+          <PopoverTitle className="text-heading font-semibold">Submit review</PopoverTitle>
         )
       }
       pending={pending}
@@ -228,7 +228,7 @@ export const ReviewSubmitForm = ({
           Cancel
         </Button>
         <Button onClick={() => void submit()} disabled={state === "submitting"}>
-          {state === "submitting" ? "Publishing…" : "Publish"}
+          {state === "submitting" ? "Submitting…" : "Submit review"}
         </Button>
       </div>
     </div>

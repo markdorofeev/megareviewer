@@ -371,7 +371,7 @@ describe("HunkCard", () => {
     const saved = document.querySelector<HTMLElement>("[data-slot=line-comment]");
     if (saved === null) throw new Error("no draft");
     expect(within(saved).queryByRole("textbox")).toBeNull();
-    expect(within(saved).getByText("Draft · posts with your review")).toBeTruthy();
+    expect(within(saved).getByText("Draft · posts when you submit the review")).toBeTruthy();
     expect(saved.querySelector("[data-slot=thread-body]")?.textContent).toBe("Name it count.");
     expect(saved.querySelector("[data-kind=del]")?.textContent).toContain("b");
     expect(saved.querySelector("[data-kind=add]")?.textContent).toContain("count");

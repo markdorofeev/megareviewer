@@ -95,7 +95,7 @@ for (const theme of ["light", "dark"] as const) {
     await page.getByRole("button", { name: /^config\/, step 3/ }).click();
     await expect(page.locator(":focus")).toContainText("Step 3:");
 
-    // A comment on a step's line is a draft of the review, which the map and Publish show.
+    // A comment on a step's line is a draft of the review, which the map and Submit review show.
     const first = steps.locator("[data-slot=tour-step]").first();
     const number = first.getByRole("button", { name: /^Comment on line \d+$/ }).first();
     const line = await number.textContent();
@@ -113,7 +113,7 @@ for (const theme of ["light", "dark"] as const) {
     await expect(layout(page)).toHaveAttribute("data-layout", "tour");
     await expect(page.locator(":focus")).toContainText("Step 2:");
 
-    await page.getByRole("button", { name: /^Publish review…/ }).click();
-    await expect(page.getByRole("dialog", { name: "Publish review" })).toContainText("Why here?");
+    await page.getByRole("button", { name: /^Submit review…/ }).click();
+    await expect(page.getByRole("dialog", { name: "Submit review" })).toContainText("Why here?");
   });
 }

@@ -1,4 +1,4 @@
-import { CircleCheckIcon, FolderTreeIcon, Undo2Icon } from "lucide-react";
+import { FolderTreeIcon } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AnalysisView } from "../../../../contracts/index.ts";
 import {
@@ -20,6 +20,7 @@ import {
   PointId,
   type PointState,
   PublicationId,
+  type PublicationVerdict,
   type PullRequestStatus,
   pointsOf,
   pullRequestUrl,
@@ -56,7 +57,6 @@ import {
 } from "../../review/index.ts";
 import { Button } from "../../ui/button.tsx";
 import { Skeleton } from "../../ui/skeleton.tsx";
-import { Tooltip, TooltipContent, TooltipTrigger } from "../../ui/tooltip.tsx";
 import type { RuleFields } from "../preferences/PreferenceForm.tsx";
 import { scopeOptions, scopePath } from "../preferences/rule.tsx";
 import { failureReason } from "../preferences/view.ts";
@@ -110,6 +110,7 @@ import { RerunModel } from "./RerunModel.tsx";
 import { ReviewBar } from "./ReviewBar.tsx";
 import { ReviewHeader } from "./ReviewHeader.tsx";
 import { StatedIntent } from "./StatedIntent.tsx";
+import { SubmitButtons } from "./SubmitButtons.tsx";
 import { parseBoolean, readSession, useStoredState, writeSession } from "./storage.ts";
 import { ThreadStepper, threadChip } from "./ThreadStepper.tsx";
 import { threadOrder, threadSteps } from "./thread-steps.ts";
@@ -482,7 +483,8 @@ const Review = ({
   // The hunks of a point the reviewer went to.
   const [highlight, setHighlight] = useState<ReadonlySet<PartId>>(new Set());
   const [scrollRequest, setScrollRequest] = useState<ScrollRequest | null>(null);
-  const [publishing, setPublishing] = useState(false);
+  // The verdict the dialog opens on, while it's open.
+  const [submitting, setSubmitting] = useState<PublicationVerdict | null>(null);
   const detailsReturnFocus = useRef(true);
   const [showDetails, setShowDetails] = useState(false);
   // Comments on hunk lines are drafts in this browser until they're published with the review.
@@ -936,7 +938,7 @@ const Review = ({
   };
   // The verdict is the reviewer's own, so a complete analysis can always be published.
   const canPublish = complete;
-  useShortcuts({ close: onEscape }, layout === "map" && !publishing && !showDetails);
+  useShortcuts({ close: onEscape }, layout === "map" && submitting === null && !showDetails);
 
   const prUrl = analysis.pullRequest?.url ?? pullRequestUrl(analysis.key.ref);
   const reanalyze = useMutation(client.startAnalysis);
@@ -946,7 +948,6 @@ const Review = ({
     else navigate(reviewPath(id));
   };
 
-  const openPublish = () => setPublishing(true);
   // The reviewer's verdict on the host, so an approval given on the host's own page counts too.
   // What they just did here stands until the status read after it answers, so the bar follows the
   // click rather than the read, which can fail.
@@ -964,8 +965,11 @@ const Review = ({
   const fresh = justDid !== null && justDid.over === prStatus.status;
   const yourVerdict = fresh ? justDid.verdict : hostVerdict;
   const verdictKnown = fresh || (prStatus.status !== null && view.currentUserId !== null);
-  const did = (verdict: ReviewerVerdict | null) => {
+  // The line comments the review last submitted from the page posted, which the bar says went.
+  const [posted, setPosted] = useState(0);
+  const did = (verdict: ReviewerVerdict | null, postedNow = 0) => {
     setJustDid({ verdict, over: latestStatus.current });
+    setPosted(postedNow);
     prStatus.reload();
   };
   // Approve posts the verdict alone. Its ID stays until the host answers, so a retry after a lost
@@ -1461,81 +1465,17 @@ const Review = ({
         }
         publish={
           canPublish && (
-            <>
-              {bar.order.map((which) =>
-                which === "approve" && bar.approve.revoke ? (
-                  <Button
-                    key="approve"
-                    variant="outline"
-                    data-slot="revoke-approval-button"
-                    disabled={revoke.pending}
-                    onClick={() => void revokeNow()}
-                  >
-                    <Undo2Icon aria-hidden="true" />
-                    <span className="max-md:sr-only">
-                      {revoke.pending ? "Revoking…" : "Revoke approval"}
-                    </span>
-                  </Button>
-                ) : which === "approve" ? (
-                  <Tooltip key="approve" disabled={bar.approve.disabledReason === null}>
-                    <TooltipTrigger
-                      render={
-                        <Button
-                          variant={bar.approve.filled ? "approve" : "outline"}
-                          data-slot="approve-button"
-                          disabled={approve.pending || bar.approve.disabledReason !== null}
-                          focusableWhenDisabled
-                          aria-describedby={
-                            bar.approve.disabledReason === null ? undefined : "approve-reason"
-                          }
-                          onClick={() => void approveNow()}
-                        />
-                      }
-                    >
-                      <CircleCheckIcon
-                        aria-hidden="true"
-                        className={cn(!bar.approve.filled && "text-review-approved")}
-                      />
-                      {/* Below 768px the icon alone; a screen reader still hears the word. */}
-                      <span className="max-md:sr-only">
-                        {approve.pending ? "Approving…" : "Approve"}
-                      </span>
-                    </TooltipTrigger>
-                    <TooltipContent side="bottom" align="end">
-                      {bar.approve.disabledReason}
-                    </TooltipContent>
-                  </Tooltip>
-                ) : (
-                  <Button
-                    key="publish"
-                    variant={bar.publish.filled ? "default" : "outline"}
-                    data-slot="publish-button"
-                    aria-haspopup="dialog"
-                    onClick={() => void openPublish()}
-                  >
-                    {/* Below 1024px "Publish…"; a screen reader hears it all. */}
-                    <span className="max-lg:sr-only">Publish review…</span>
-                    <span aria-hidden="true" className="lg:hidden">
-                      Publish…
-                    </span>
-                    {bar.publish.count > 0 && (
-                      <span className="tabular rounded-full bg-primary-foreground px-1.5 text-caption text-primary">
-                        {bar.publish.count}
-                        <span className="sr-only"> to post</span>
-                      </span>
-                    )}
-                  </Button>
-                ),
-              )}
-              {bar.approve.disabledReason !== null && (
-                <span id="approve-reason" hidden>
-                  {bar.approve.disabledReason}
-                </span>
-              )}
-            </>
+            <SubmitButtons
+              buttons={bar}
+              approving={approve.pending}
+              revoking={revoke.pending}
+              onApprove={() => void approveNow()}
+              onRevoke={() => void revokeNow()}
+              onSubmit={setSubmitting}
+            />
           )
         }
-        verdict={verdictLabel(yourVerdict, verdictKnown, publication)}
+        verdict={verdictLabel(yourVerdict, verdictKnown, publication, posted)}
         hairline={landing.running ? "running" : landing.phase === "landing" ? "finishing" : null}
       />
 
@@ -1770,19 +1710,20 @@ const Review = ({
           onRestart={(seed) => restart(seed)}
         />
       )}
-      {publishing && (
+      {submitting !== null && (
         <PublishDialog
           analysisId={analysisId}
           hunkComments={hunkComments}
           isAuthor={view.isAuthor}
           published={publication !== null}
-          onClose={() => setPublishing(false)}
-          onPublished={(_, verdict) => {
-            setPublishing(false);
+          verdict={submitting}
+          onClose={() => setSubmitting(null)}
+          onPublished={(_, verdict, count) => {
+            setSubmitting(null);
             // The drafts are threads on the host now; read those instead of keeping both.
             setHunkComments(() => []);
             threads.reload();
-            did(verdictAfter(verdict, yourVerdict));
+            did(verdictAfter(verdict, yourVerdict), count);
             void refetch();
           }}
         />
