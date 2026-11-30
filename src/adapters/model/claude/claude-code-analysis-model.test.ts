@@ -132,6 +132,31 @@ describe("ClaudeCodeAnalysisModel", () => {
     expect(efforts).toEqual(["medium", "medium"]);
   });
 
+  it("runs a retry given its previous answer at low effort, with that answer", async () => {
+    const { model, calls } = modelWith();
+    const feedback = ["h_1 isn't a hunk of this pull request."];
+    await model.findings(smallFeatureInput, {
+      feedback,
+      previous: { pass: "findings", findings: [] },
+    });
+    await model.findings(smallFeatureInput, { feedback });
+    expect(calls.map((call) => call.args[call.args.indexOf("--effort") + 1])).toEqual([
+      "low",
+      "high",
+    ]);
+    expect(calls.map((call) => call.options.stdin?.includes("<previous_answer>"))).toEqual([
+      true,
+      false,
+    ]);
+  });
+
+  it("keeps one effort for every pass when asked, a retry's too", async () => {
+    const { model, calls } = modelWith(recorded, { effort: "medium" });
+    const previous = { pass: "findings" as const, findings: [] };
+    await model.findings(smallFeatureInput, { feedback: ["x"], previous });
+    expect(calls[0]?.args[(calls[0]?.args.indexOf("--effort") ?? 0) + 1]).toBe("medium");
+  });
+
   it("warns when Claude Code answers on another model than the one asked for", async () => {
     const asked = modelWith(recorded, { model: "claude-sonnet-5-5" });
     await asked.model.intent(smallFeatureInput);

@@ -1,7 +1,7 @@
 import type { AnalysisModel, Logger } from "../../../application/ports/index.ts";
 import type { ModelBilling, ModelError, ModelUsage } from "../../../domain/review/index.ts";
 import { err, ok, type Result } from "../../../domain/shared/index.ts";
-import type { Effort } from "../shared/effort.ts";
+import { type Effort, retryEffort } from "../shared/effort.ts";
 import { invalidOutput, tooLarge } from "../shared/errors.ts";
 import { createPassModel } from "../shared/pass-model.ts";
 import { passMessage } from "../shared/prompts/passes.ts";
@@ -114,14 +114,15 @@ export const createCodexAnalysisModel = (options: CodexAnalysisModelOptions): An
     },
 
     async runPass(pass, input, passOptions) {
+      const passEffort = effort ?? retryEffort(passOptions);
       const request = codexRequest(
         pass,
         renderInput(input),
-        passMessage(pass, passOptions?.feedback, input),
+        passMessage(pass, passOptions?.feedback, input, passOptions?.previous),
         model,
         {
           ...(options.efforts === undefined ? {} : { efforts: options.efforts }),
-          ...(effort === undefined ? {} : { effort }),
+          ...(passEffort === undefined ? {} : { effort: passEffort }),
           ...(passOptions?.tour === true ? { tour: true } : {}),
         },
       );

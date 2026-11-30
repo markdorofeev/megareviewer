@@ -1,7 +1,7 @@
 import type { AnalysisModel, Logger } from "../../../application/ports/index.ts";
 import type { ModelBilling, ModelUsage } from "../../../domain/review/index.ts";
 import { err, ok } from "../../../domain/shared/index.ts";
-import type { Effort } from "../shared/effort.ts";
+import { type Effort, retryEffort } from "../shared/effort.ts";
 import { tooLarge } from "../shared/errors.ts";
 import { createPassModel, parseAnswer } from "../shared/pass-model.ts";
 import { passMessage } from "../shared/prompts/passes.ts";
@@ -81,9 +81,9 @@ export const createClaudeCodeAnalysisModel = (
       const call = passCall(
         pass,
         renderInput(input),
-        passMessage(pass, passOptions?.feedback, input),
+        passMessage(pass, passOptions?.feedback, input, passOptions?.previous),
         model,
-        effort,
+        effort ?? retryEffort(passOptions),
         passOptions?.tour,
         input.harness?.contents ?? null,
       );

@@ -235,6 +235,21 @@ describe("ClaudeAnalysisModel", () => {
       expect(await instruction()).toMatch(/^Task: findings\.$/m);
       expect(await instruction()).not.toContain("previous answer");
     });
+
+    it("runs a retry given its previous answer at low effort, with that answer", async () => {
+      const { model, requests } = modelWith({ passes: { findings: smallFeature.passes.findings } });
+      await model.findings(smallFeatureInput, {
+        feedback: ["h_1 is not a hunk"],
+        previous: { pass: "findings", findings: [] },
+      });
+      const messages = requests[0]?.body.messages;
+      expect(messages?.[1]).toEqual({
+        role: "system",
+        content: [],
+        output_config: { effort: "low" },
+      });
+      expect(messages?.[2]?.content[0]?.text).toContain("<previous_answer>");
+    });
   });
 
   describe("usage", () => {

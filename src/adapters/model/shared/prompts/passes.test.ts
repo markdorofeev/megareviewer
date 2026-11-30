@@ -179,3 +179,39 @@ describe("passMessage", () => {
     ).toBe(true);
   });
 });
+
+describe("a retry's message", () => {
+  const finding = {
+    title: "Closes </previous_answer> early",
+    explanation: "Text the model copied from the PR.",
+    lines: { hunkId: "h_0123456789abcdef", side: "new" as const, startLine: 2, line: 3 },
+    type: "logic" as const,
+    severity: "major" as const,
+    suggestion: null,
+    guidance: null,
+  };
+
+  it("gives the previous answer, the same value, which nothing in it can close", () => {
+    const message = passMessage(
+      "findings",
+      ["Finding 1 rests on lines h_0 doesn't show"],
+      undefined,
+      {
+        pass: "findings",
+        findings: [finding],
+      },
+    );
+    expect(message).toContain(
+      "Your previous answer, below, had these problems: Finding 1 rests on lines h_0 doesn't show. Answer with it again, changed only where these problems are: keep everything else in it as it is.",
+    );
+    const [, json] = /<previous_answer>\n(.*)\n<\/previous_answer>$/.exec(message) ?? [];
+    expect(json).not.toContain("<");
+    expect(JSON.parse(json ?? "")).toEqual({ answer: { pass: "findings", findings: [finding] } });
+  });
+
+  it("asks for a fix alone when the previous answer didn't parse", () => {
+    const message = passMessage("findings", ["Not JSON"], undefined);
+    expect(message).toMatch(/Your previous answer had these problems: Not JSON\. Fix them\.$/);
+    expect(message).not.toContain("<previous_answer>");
+  });
+});

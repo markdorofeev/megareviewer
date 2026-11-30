@@ -9,3 +9,11 @@ export const PASS_EFFORT: Readonly<Record<ModelPass, Effort>> = {
   findings: "high",
   steps: "medium",
 };
+
+/**
+ * A retry given its previous answer changes it where it's wrong, which takes less thought than
+ * writing it: low, else the pass's own.
+ */
+export const retryEffort = (
+  options: { readonly previous?: unknown } | undefined,
+): Effort | undefined => (options?.previous === undefined ? undefined : "low");

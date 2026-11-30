@@ -127,9 +127,24 @@ export type PassError = ModelError & {
   readonly session?: ModelSession;
 };
 
+/** A pass's answer as the server read it, in the shape the pass answers in. */
+export type PreviousAnswer =
+  | { readonly pass: "intent"; readonly intent: IntentDraft }
+  | { readonly pass: "findings"; readonly findings: readonly FindingDraft[] }
+  | {
+      readonly pass: "steps";
+      readonly steps: readonly StepDraft[];
+      readonly flow: DataFlow | null;
+    };
+
 export interface PassOptions {
   /** Validation problems with the previous attempt's output, for the model to fix. */
   readonly feedback?: readonly string[];
+  /**
+   * The previous attempt's answer, when it parsed, for the model to change only where `feedback`
+   * says. A retry given one runs at low effort.
+   */
+  readonly previous?: PreviousAnswer;
   /**
    * Called once the model has read the input and begun its answer, which is when the input is in
    * the prompt cache. A transport that can't tell doesn't call it.

@@ -48,6 +48,7 @@ import type {
   PassError,
   PassOptions,
   PassOutput,
+  PreviousAnswer,
   TourDraft,
 } from "../ports/index.ts";
 
@@ -143,7 +144,7 @@ interface Answered<T> {
 
 /**
  * Calls a pass, and once more with feedback when its answer is invalid: unparseable, or with
- * problems `check` finds worth a retry. The answer comes back with whatever problems are left, for
+ * problems `check` finds worth a retry, given that answer when it parsed, as mended. The answer comes back with whatever problems are left, for
  * the caller to repair; when the retry fails outright, or has more problems than the first answer,
  * the first is repaired instead. A call
  * whose read tool fails, or that uses up its rounds of reading, is made once more on the prompt
@@ -154,6 +155,8 @@ interface Answered<T> {
 const callChecked = async <T>(
   pass: ModelPass,
   call: PassCall<T>,
+  /** The answer as the pass gives it, for the retry to change. */
+  answerOf: (value: T) => PreviousAnswer,
   mend: (value: T) => Mended<T>,
   check: (value: T) => Checked,
   { logger, clock }: PassDeps,
@@ -234,7 +237,9 @@ const callChecked = async <T>(
   const feedback = first.ok ? first.value.problems : [first.error.message];
 
   logger.info("Retrying a model pass with feedback", { pass, problems: feedback.length });
-  const second = await attempt({ feedback });
+  const second = await attempt(
+    first.ok ? { feedback, previous: answerOf(first.value.value) } : { feedback },
+  );
   if (!first.ok) return { outcome: second, usage, modelCalls };
   if (!second.ok) {
     logger.warn("A model pass retry failed; repairing the first answer", {
@@ -322,6 +327,7 @@ export const runIntent = async (
     "intent",
     (options) =>
       model.intent(input, onAnswering === undefined ? options : { ...options, onAnswering }),
+    (intent) => ({ pass: "intent", intent }),
     mendBoth(mendHunks, refsOutOf(guidance, input, intentTexts)),
     (intent) => retryingAny(unknownIn(intent).map(describeUnknown)),
     deps,
@@ -403,6 +409,7 @@ export const runFindings = async (
   const { outcome, usage, modelCalls } = await callChecked(
     "findings",
     (options) => model.findings(input, streamed === null ? options : streamed(options)),
+    (findings) => ({ pass: "findings", findings }),
     mendBoth(mendHunks, refsOutOf(guidance, input, findingTexts)),
     (drafts) => retryingAny(validateFindings(drafts, hunks).map(FINDING_FEEDBACK)),
     deps,
@@ -541,6 +548,7 @@ export const runSteps = async (
   const { outcome, usage, modelCalls } = await callChecked(
     "steps",
     (options) => model.steps(input, options),
+    ({ steps, flow }) => ({ pass: "steps", steps, flow }),
     mendBoth(mendHunks, refsOutOf(guidance, input, tourTexts)),
     ({ steps, flow }) => {
       const stepProblems = validateSteps(steps, context);

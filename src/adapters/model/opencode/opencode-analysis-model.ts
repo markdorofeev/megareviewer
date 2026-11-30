@@ -8,7 +8,7 @@ import {
 } from "../../../application/ports/index.ts";
 import type { HarnessRead, ModelError, ModelUsage } from "../../../domain/review/index.ts";
 import { err, ok, type Result } from "../../../domain/shared/index.ts";
-import type { Effort } from "../shared/effort.ts";
+import { type Effort, retryEffort } from "../shared/effort.ts";
 import { invalidOutput, readerFailed, roundsUsedUp, tooLarge } from "../shared/errors.ts";
 import { createPassModel } from "../shared/pass-model.ts";
 import { answerJson, passText } from "../shared/prompted-answer.ts";
@@ -252,17 +252,18 @@ export const createOpencodeAnalysisModel = (
 
     async runPass(pass, given, passOptions) {
       const input = passOptions?.withoutReader === true ? { ...given, harness: null } : given;
+      const passEffort = effort ?? retryEffort(passOptions);
       const callWith = (harness: PassHarness | null) =>
         runOpencodeCall(
           client,
           opencodeRequest(
             pass,
             renderInput(input),
-            passMessage(pass, passOptions?.feedback, input),
+            passMessage(pass, passOptions?.feedback, input, passOptions?.previous),
             ref,
             {
               ...(options.variants === undefined ? {} : { variants: options.variants }),
-              ...(effort === undefined ? {} : { effort }),
+              ...(passEffort === undefined ? {} : { effort: passEffort }),
               harness,
             },
           ),

@@ -55,6 +55,8 @@ export const passRequest = (
   message: string,
   model: string = MODEL,
   reads = false,
+  /** Default: the pass's own. */
+  effort?: Effort,
 ): Omit<PassRequest, "stream"> => ({
   model,
   max_tokens: apiLimits(model).maxTokens,
@@ -71,7 +73,7 @@ export const passRequest = (
     {
       role: "system",
       content: [],
-      output_config: { effort: effortFor(claudeModel(model), PASS_EFFORT[pass]) },
+      output_config: { effort: effortFor(claudeModel(model), effort ?? PASS_EFFORT[pass]) },
     },
     { role: "user", content: [{ type: "text", text: passText(pass, message) }] },
   ],

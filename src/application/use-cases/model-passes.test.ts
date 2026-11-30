@@ -689,6 +689,32 @@ describe("a retry's answer", () => {
     guidance: null,
   });
 
+  it("is asked for with the first answer, as the server mended it", async () => {
+    const model = new FakeAnalysisModel();
+    const near = tests.id.slice(0, -1);
+    model.script(
+      "findings",
+      ok([finding(near, "Mended"), finding(far, "Wrong")]),
+      ok([finding(tests.id, "Mended")]),
+    );
+    await findingsOf(model);
+    expect(model.callsTo("findings")[1]?.options?.previous).toEqual({
+      pass: "findings",
+      findings: [finding(tests.id, "Mended"), finding(far, "Wrong")],
+    });
+  });
+
+  it("is asked for without one when the first didn't parse", async () => {
+    const model = new FakeAnalysisModel();
+    model.script(
+      "findings",
+      err({ kind: "invalid-output", message: "Not JSON" }),
+      ok([finding(route.id, "Kept")]),
+    );
+    await findingsOf(model);
+    expect(model.callsTo("findings")[1]?.options).toEqual({ feedback: ["Not JSON"] });
+  });
+
   it("is passed over for the first when it has more problems", async () => {
     const model = new FakeAnalysisModel();
     model.script(

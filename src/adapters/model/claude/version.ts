@@ -5,7 +5,7 @@ import { MODEL } from "./request.ts";
  * change, and set PROMPT_FINGERPRINT to the value the version test prints. The version is part
  * of the analysis cache key, so a stale one would serve analyses made with the old prompts.
  */
-export const PROMPT_VERSION = 25;
+export const PROMPT_VERSION = 26;
 export const PROMPT_FINGERPRINT = "e68ea667b6d3ae23";
 /** The same, of a run with something to read, which the others send nothing of. */
 export const READER_FINGERPRINT = "2e4233b900106259";
@@ -21,7 +21,7 @@ export const VERSION = apiVersion(MODEL);
  * the API's, so an analysis made on one transport isn't served for the other. Bump it as above,
  * with CLAUDE_CODE_FINGERPRINT.
  */
-export const CLAUDE_CODE_PROMPT_VERSION = 23;
+export const CLAUDE_CODE_PROMPT_VERSION = 24;
 export const CLAUDE_CODE_FINGERPRINT = "a42a27952e5f46c2";
 /** The same, of a run with something to read, which the others send nothing of. */
 export const CLAUDE_CODE_READER_FINGERPRINT = "b3b00099bd72984e";

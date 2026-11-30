@@ -1,4 +1,8 @@
-import { type AnalysisInput, NO_GUIDANCE } from "../../../../application/ports/index.ts";
+import {
+  type AnalysisInput,
+  NO_GUIDANCE,
+  type PreviousAnswer,
+} from "../../../../application/ports/index.ts";
 import type { ModelPass } from "../../../../domain/review/index.ts";
 
 /** What each pass asks for. Sent after the cached PR data, so changing one doesn't cost a cache. */
@@ -103,18 +107,39 @@ const guided = (pass: ModelPass, given: GivenGuidance): string[] => [
 ];
 
 /**
+ * The previous answer as JSON, with "<" written as \u003c, the same value, so text the model
+ * copied from the PR can't close the tag around it.
+ */
+const previousJson = (previous: PreviousAnswer): string =>
+  JSON.stringify({ answer: previous }).replaceAll("<", "\\u003c");
+
+/**
+ * What was wrong with the previous attempt. Given the answer too, the retry changes it only where
+ * it's wrong: written again from nothing, it came back with problems of its own.
+ */
+const retryLines = (feedback: readonly string[], previous: PreviousAnswer | undefined): string[] =>
+  previous === undefined
+    ? ["", `Your previous answer had these problems: ${feedback.join("; ")}. Fix them.`]
+    : [
+        "",
+        `Your previous answer, below, had these problems: ${feedback.join("; ")}. Answer with it again, changed only where these problems are: keep everything else in it as it is.`,
+        "<previous_answer>",
+        previousJson(previous),
+        "</previous_answer>",
+      ];
+
+/**
  * The pass's own message: the instruction, what guidance adds to it, and what was wrong with the
- * previous attempt, if anything. No pass reads another's answer, so each can start once the PR is
- * in the cache.
+ * previous attempt, if anything, with that answer when it parsed. No pass reads another's answer,
+ * so each can start once the PR is in the cache.
  */
 export const passMessage = (
   pass: ModelPass,
   feedback: readonly string[] | undefined,
   given: GivenGuidance = NOTHING_GIVEN,
+  previous?: PreviousAnswer,
 ): string => {
   const problems =
-    feedback === undefined || feedback.length === 0
-      ? []
-      : ["", `Your previous answer had these problems: ${feedback.join("; ")}. Fix them.`];
+    feedback === undefined || feedback.length === 0 ? [] : retryLines(feedback, previous);
   return [PASS_INSTRUCTIONS[pass], ...guided(pass, given), ...problems].join("\n");
 };
