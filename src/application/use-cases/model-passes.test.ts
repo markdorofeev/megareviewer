@@ -387,19 +387,20 @@ describe("a step whose two excerpts show the same lines", () => {
     step(on(tests, 6, 10)),
   ];
 
-  it("is what the retry is told, and keeps its first excerpt when the retry says it again", async () => {
+  it("keeps its first excerpt, with no retry", async () => {
     const model = new FakeAnalysisModel();
     model.script("steps", ok(overlapping));
-    model.script("steps", ok(overlapping));
-    const { outcome } = await runSteps(
+    const { outcome, modelCalls } = await runSteps(
       model,
       input,
       { hunks, mechanical: new Set() },
       NO_FLOW,
       passDeps(),
     );
-    expect(model.callsTo("steps")[1]?.options?.feedback).toEqual([
-      "Step 1's two excerpts show some of the same lines. Give one excerpt, or two that share no line.",
+    expect(modelCalls.map((call) => call.problems)).toEqual([
+      [
+        "Step 1's two excerpts show some of the same lines. Give one excerpt, or two that share no line.",
+      ],
     ]);
     if (!outcome.ok) throw new Error(outcome.error.message);
     expect(outcome.value.map((kept) => kept.excerpts)).toEqual([
@@ -424,6 +425,75 @@ describe("a step whose two excerpts show the same lines", () => {
     );
     expect(modelCalls).toHaveLength(1);
     expect(outcome.ok && outcome.value.map((kept) => kept.id)).toEqual(["t1", "t2", "t3"]);
+  });
+});
+
+describe("the steps pass's retry", () => {
+  const on = (one: Hunk, startLine: number, line: number, hunkId?: string) => ({
+    hunkId: hunkId ?? one.id,
+    side: "new" as const,
+    startLine,
+    line,
+  });
+  const far = "h_zzzzzzzzzzzzzzzz";
+  // Its last two steps on `hunkId` when there's one.
+  const tour = (hunkId?: string) => [
+    { sentence: "A receipt route", excerpts: [on(route, 2, 2)] },
+    { sentence: "An export route", excerpts: [on(route, 3, 3, hunkId)] },
+    { sentence: "Another user's order is a 404", excerpts: [on(tests, 1, 4, hunkId)] },
+  ];
+  const [routePath, testsPath] = input.files.map((file) => file.path);
+  const station = (files: readonly (string | undefined)[]) => ({
+    name: "Serve the receipt",
+    when: null,
+    keeps: false,
+    files: files.flatMap((path) => (path === undefined ? [] : [path])),
+    gives: null,
+    shapes: [],
+  });
+  const flowContext = { paths: new Set([routePath, testsPath]), linked: () => true };
+  const steps = (model: FakeAnalysisModel) =>
+    runSteps(model, input, { hunks, mechanical: new Set() }, flowContext, passDeps());
+
+  it("is worth it when repairing would leave fewer than three steps", async () => {
+    const model = new FakeAnalysisModel();
+    model.script("steps", ok(tour(far)), ok(tour()));
+    const { outcome, modelCalls } = await steps(model);
+    expect(model.callsTo("steps")[1]?.options?.feedback).toEqual([
+      `Step 2's excerpt 1 rests on ${far}, which isn't a hunk of this pull request.`,
+      `Step 3's excerpt 1 rests on ${far}, which isn't a hunk of this pull request.`,
+    ]);
+    expect(modelCalls).toHaveLength(2);
+    expect(outcome.ok && outcome.value).toHaveLength(3);
+  });
+
+  it("is worth it when repairing would leave no flow", async () => {
+    const model = new FakeAnalysisModel();
+    model.script("steps", ok(tour()), ok(tour()));
+    model.scriptFlow(
+      { source: null, stations: [station([routePath]), station(["src/elsewhere.ts"])], end: null },
+      { source: null, stations: [station([routePath]), station([testsPath])], end: null },
+    );
+    const { flow, modelCalls } = await steps(model);
+    expect(model.callsTo("steps")[1]?.options?.feedback).toEqual([
+      "Station 2 of the flow lists src/elsewhere.ts, which isn't a changed file of this pull request. Use paths as the data gives them.",
+      "Station 2 of the flow has no changed file of this pull request in files.",
+    ]);
+    expect(modelCalls).toHaveLength(2);
+    expect(flow?.stations).toHaveLength(2);
+  });
+
+  it("isn't made for a flow repairing keeps", async () => {
+    const model = new FakeAnalysisModel();
+    model.script("steps", ok(tour()));
+    model.scriptFlow({
+      source: null,
+      stations: [station([routePath, "src/elsewhere.ts"]), station([testsPath])],
+      end: null,
+    });
+    const { flow, modelCalls } = await steps(model);
+    expect(modelCalls).toHaveLength(1);
+    expect(flow?.stations.map((one) => one.files)).toEqual([[routePath], [testsPath]]);
   });
 });
 
@@ -472,9 +542,9 @@ describe("an answer wrong in one place", () => {
     expect(outcome.value.at(-1)?.excerpts).toEqual([on(route, 3, 3), on(tests, 6, 10)]);
   });
 
-  it("names a hunk ID that names none, retries as before, and keeps every other step", async () => {
+  it("names a hunk ID that names none, and keeps every other step with no retry", async () => {
     const model = new FakeAnalysisModel();
-    model.script("steps", ok(fourSteps(far)), ok(fourSteps(far)));
+    model.script("steps", ok(fourSteps(far)));
     const { outcome, modelCalls } = await runSteps(
       model,
       input,
@@ -483,8 +553,7 @@ describe("an answer wrong in one place", () => {
       deps(),
     );
     const problem = `Step 4's excerpt 2 rests on ${far}, which isn't a hunk of this pull request.`;
-    expect(model.callsTo("steps")[1]?.options?.feedback).toEqual([problem]);
-    expect(modelCalls.map((call) => call.problems)).toEqual([[problem], [problem]]);
+    expect(modelCalls.map((call) => call.problems)).toEqual([[problem]]);
     if (!outcome.ok) throw new Error(outcome.error.message);
     expect(outcome.value.map((step) => step.excerpts)).toEqual([
       [on(route, 2, 2)],

@@ -123,10 +123,26 @@ const refsOutOf = <T>(
   };
 };
 
+/** What the checks found wrong with an answer, which a retry is told, and whether one is worth it. */
+interface Checked {
+  readonly problems: string[];
+  /** False when repairing the answer loses nothing a retry would be likely to save. */
+  readonly retry: boolean;
+}
+
+/** Worth a retry for any problem. */
+const retryingAny = (problems: string[]): Checked => ({ problems, retry: problems.length > 0 });
+
+interface Answered<T> {
+  readonly value: T;
+  readonly problems: string[];
+  readonly retry: boolean;
+}
+
 /**
  * Calls a pass, and once more with feedback when its answer is invalid: unparseable, or with
- * the problems `check` finds. The answer comes back with whatever problems are left, for the
- * caller to repair; when the retry fails outright, the first answer is repaired instead. A call
+ * problems `check` finds worth a retry. The answer comes back with whatever problems are left, for
+ * the caller to repair; when the retry fails outright, the first answer is repaired instead. A call
  * whose read tool fails, or that uses up its rounds of reading, is made once more on the prompt
  * alone, and so is what follows it. Every call is traced, with when it ran, what it read and what
  * came of it: `mend` runs before the checks, and what it mended is among the call's problems without
@@ -136,12 +152,12 @@ const callChecked = async <T>(
   pass: ModelPass,
   call: PassCall<T>,
   mend: (value: T) => Mended<T>,
-  check: (value: T) => string[],
+  check: (value: T) => Checked,
   { logger, clock }: PassDeps,
   /** How many harness files the pass's read tool can open; 0 when it has none. */
   readable: number,
 ): Promise<{
-  outcome: Result<{ value: T; problems: string[] }, ModelError>;
+  outcome: Result<Answered<T>, ModelError>;
   usage: ModelUsage[];
   modelCalls: ModelCall[];
 }> => {
@@ -149,13 +165,13 @@ const callChecked = async <T>(
   const modelCalls: ModelCall[] = [];
   const attemptOnce = async (
     options?: PassOptions,
-  ): Promise<Result<{ value: T; problems: string[] }, ModelError>> => {
+  ): Promise<Result<Answered<T>, ModelError>> => {
     const number = modelCalls.length + 1;
     const startedAt = clock.now();
     const called = await call(options);
     const durationMs = Math.max(0, Date.parse(clock.now()) - Date.parse(startedAt));
     const result = called.ok ? ok({ ...called.value, ...mend(called.value.value) }) : called;
-    const problems = result.ok ? check(result.value.value) : [];
+    const { problems, retry } = result.ok ? check(result.value.value) : retryingAny([]);
     const found = result.ok ? [...problems, ...result.value.notes] : [];
     if (result.ok) usage.push({ ...result.value.usage, startedAt, durationMs });
     const reads = (result.ok ? result.value.reads : result.error.reads) ?? [];
@@ -194,12 +210,12 @@ const callChecked = async <T>(
       problems: found,
       reads: reads.length,
     });
-    return ok({ value: result.value.value, problems });
+    return ok({ value: result.value.value, problems, retry });
   };
   let withoutReader = false;
   const attempt = async (
     options?: PassOptions,
-  ): Promise<Result<{ value: T; problems: string[] }, ModelError>> => {
+  ): Promise<Result<Answered<T>, ModelError>> => {
     if (withoutReader) return attemptOnce({ ...options, withoutReader });
     const result = await attemptOnce(options);
     if (result.ok || result.error.kind !== "reader") return result;
@@ -211,7 +227,7 @@ const callChecked = async <T>(
   const first = await attempt();
   if (!first.ok && first.error.kind !== "invalid-output")
     return { outcome: first, usage, modelCalls };
-  if (first.ok && first.value.problems.length === 0) return { outcome: first, usage, modelCalls };
+  if (first.ok && !first.value.retry) return { outcome: first, usage, modelCalls };
   const feedback = first.ok ? first.value.problems : [first.error.message];
 
   logger.info("Retrying a model pass with feedback", { pass, problems: feedback.length });
@@ -292,7 +308,7 @@ export const runIntent = async (
     (options) =>
       model.intent(input, onAnswering === undefined ? options : { ...options, onAnswering }),
     mendBoth(mendHunks, refsOutOf(guidance, input, intentTexts)),
-    (intent) => unknownIn(intent).map(describeUnknown),
+    (intent) => retryingAny(unknownIn(intent).map(describeUnknown)),
     deps,
     readableIn(input),
   );
@@ -373,7 +389,7 @@ export const runFindings = async (
     "findings",
     (options) => model.findings(input, streamed === null ? options : streamed(options)),
     mendBoth(mendHunks, refsOutOf(guidance, input, findingTexts)),
-    (drafts) => validateFindings(drafts, hunks).map(FINDING_FEEDBACK),
+    (drafts) => retryingAny(validateFindings(drafts, hunks).map(FINDING_FEEDBACK)),
     deps,
     readableIn(input),
   );
@@ -482,11 +498,13 @@ export interface TourResult extends PassResult<Step[]> {
 }
 
 /**
- * The page's tour and the change's data flow: what the model wrote, checked, with one retry for
- * what the checks find in either. After it, what's still wrong is repaired as `keptSteps` and
- * `keptDataFlow` say and logged. An answer of fewer than three steps is no tour: the change is too
- * small for one. An answer the checks leave with fewer than three is no tour either, and the reason
- * is the pass's error, which the page shows. The flow stands or falls by its own checks.
+ * The page's tour and the change's data flow: what the model wrote, checked. What's wrong is
+ * repaired as `keptSteps` and `keptDataFlow` say and logged, and is worth the one retry only when
+ * repairing would leave a tour of fewer than three steps, or no flow, from an answer that had them:
+ * a retry writes the whole answer again, and a second telling of what was right can come back with
+ * new problems. An answer of fewer than three steps is no tour: the change is too small for one. An
+ * answer the checks leave with fewer than three is no tour either, and the reason is the pass's
+ * error, which the page shows. The flow stands or falls by its own checks.
  */
 export const runSteps = async (
   model: AnalysisModel,
@@ -509,10 +527,21 @@ export const runSteps = async (
     "steps",
     (options) => model.steps(input, options),
     mendBoth(mendHunks, refsOutOf(guidance, input, tourTexts)),
-    ({ steps, flow }) => [
-      ...validateSteps(steps, context).map(describeStepProblem),
-      ...flowProblems(flow).map(describeFlowProblem),
-    ],
+    ({ steps, flow }) => {
+      const stepProblems = validateSteps(steps, context);
+      const wrongInFlow = flowProblems(flow);
+      const tourLost =
+        steps.length >= MIN_STEPS && keptSteps(steps, stepProblems, context).length < MIN_STEPS;
+      const flowLost =
+        flow !== null && wrongInFlow.length > 0 && keptDataFlow(flow, flowContext) === null;
+      return {
+        problems: [
+          ...stepProblems.map(describeStepProblem),
+          ...wrongInFlow.map(describeFlowProblem),
+        ],
+        retry: tourLost || flowLost,
+      };
+    },
     deps,
     readableIn(input),
   );
@@ -520,7 +549,7 @@ export const runSteps = async (
   const { steps: drafts, flow: drafted } = outcome.value.value;
   const leftInFlow = flowProblems(drafted);
   if (leftInFlow.length > 0) {
-    deps.logger.warn("Repaired the data flow the checks found wrong after the retry", {
+    deps.logger.warn("Repaired the data flow the checks found wrong", {
       problems: leftInFlow.map(describeFlowProblem),
     });
   }
@@ -528,7 +557,7 @@ export const runSteps = async (
   if (drafts.length < MIN_STEPS) return { outcome: ok([]), usage, modelCalls, warnings: [], flow };
   const problems = validateSteps(drafts, context);
   if (problems.length > 0) {
-    deps.logger.warn("Repaired the steps the checks found wrong after the retry", {
+    deps.logger.warn("Repaired the steps the checks found wrong", {
       problems: problems.map(describeStepProblem),
     });
   }

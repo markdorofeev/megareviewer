@@ -2301,18 +2301,17 @@ describe("a run with the tour", () => {
     expect(model.callsTo("steps")).toHaveLength(1);
   });
 
-  it("tells the model what the checks found once, then repairs what's left", async () => {
+  it("repairs what the checks found, with no retry while three steps are left", async () => {
     const model = new FakeAnalysisModel();
     const { analysis, runModel } = await codeOnly(model);
     const outside = lines(analysis, "src/services/receipts.ts", 30, 31);
     const wrong = [...tourOf(analysis), { sentence: "Past the hunk", excerpts: [outside] }];
-    model.script("steps", ok(wrong), ok(wrong));
+    model.script("steps", ok(wrong));
     const after = await runModel(analysis.id, undefined, true);
-    expect(model.callsTo("steps")[1]?.options?.feedback).toEqual([
-      `Step 4's excerpt 1 has lines ${outside.hunkId} doesn't show on that side.`,
-    ]);
     expect(after.steps).toHaveLength(3);
-    expect(after.modelCalls.filter((call) => call.pass === "steps")).toHaveLength(2);
+    expect(after.modelCalls.filter((call) => call.pass === "steps")).toMatchObject([
+      { problems: [`Step 4's excerpt 1 has lines ${outside.hunkId} doesn't show on that side.`] },
+    ]);
   });
 
   it("is the tour's error, never the run's, when the pass fails or the checks leave too few", async () => {
