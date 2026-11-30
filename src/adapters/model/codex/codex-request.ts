@@ -1,3 +1,4 @@
+import { homedir } from "node:os";
 import { join } from "node:path";
 import type { ModelPass } from "../../../domain/review/index.ts";
 import { type Effort, PASS_EFFORT } from "../shared/effort.ts";
@@ -10,6 +11,34 @@ export const INSTRUCTIONS_FILE = "instructions.md";
 export const SCHEMA_FILE = "schema.json";
 /** The empty directory Codex works in, apart from the files it's given. */
 export const WORK_DIR = "work";
+/**
+ * Codex's home for the run. Codex reads the reviewer's `AGENTS.md` from its home into every prompt,
+ * whatever `--ignore-user-config` and `project_doc_max_bytes` say, and no setting stops it, so a run
+ * has a home of its own that holds the reviewer's sign-in and nothing else of theirs.
+ */
+export const HOME_DIR = "home";
+
+/**
+ * Linked, not copied: Codex writes a refreshed sign-in through the link, so the reviewer's own stays
+ * current, and takes the locks the reviewer's Codex takes. The installation ID keeps every run one
+ * installation.
+ */
+const SIGN_IN_FILES = ["auth.json", "auth.json.lock", "auth.lock", "installation_id"] as const;
+
+/** Where the reviewer signed in to Codex. */
+export const reviewerCodexHome = (
+  env: NodeJS.ProcessEnv = process.env,
+  home: string = homedir(),
+): string =>
+  env.CODEX_HOME === undefined || env.CODEX_HOME === "" ? join(home, ".codex") : env.CODEX_HOME;
+
+const runHome = (codexHome: string) => ({
+  dirs: [WORK_DIR, HOME_DIR],
+  links: Object.fromEntries(
+    SIGN_IN_FILES.map((name) => [`${HOME_DIR}/${name}`, join(codexHome, name)]),
+  ),
+  env: (dir: string) => ({ CODEX_HOME: join(dir, HOME_DIR) }),
+});
 
 /**
  * Every feature that gives the model a tool, as of Codex 0.162.0. Web search is off by setting.
@@ -81,6 +110,8 @@ export interface CodexRequest {
   readonly args: (dir: string) => readonly string[];
   readonly files: Readonly<Record<string, string>>;
   readonly dirs: readonly string[];
+  readonly links: Readonly<Record<string, string>>;
+  readonly env: (dir: string) => Readonly<Record<string, string>>;
   readonly stdin: string;
 }
 
@@ -100,6 +131,8 @@ export const codexRequest = (
     readonly effort?: Effort;
     /** The run asked for the tour: the schema has the steps pass's variant. */
     readonly tour?: boolean;
+    /** Default: the reviewer's. */
+    readonly codexHome?: string;
   } = {},
 ): CodexRequest => {
   const effort = codexEffort(options.efforts ?? [], options.effort ?? PASS_EFFORT[pass]);
@@ -109,7 +142,7 @@ export const codexRequest = (
       [INSTRUCTIONS_FILE]: codexInstructions(renderedInput),
       [SCHEMA_FILE]: JSON.stringify(passAnswerFormat(options.tour).schema),
     },
-    dirs: [WORK_DIR],
+    ...runHome(options.codexHome ?? reviewerCodexHome()),
     stdin: message,
   };
 };
@@ -123,6 +156,7 @@ export const codexOneCallRequest = (
   message: string,
   model: string,
   efforts: readonly string[] = [],
+  codexHome: string = reviewerCodexHome(),
 ): CodexRequest => {
   const effort = codexEffort(efforts, call.effort);
   return {
@@ -131,7 +165,7 @@ export const codexOneCallRequest = (
       [INSTRUCTIONS_FILE]: call.systemPrompt,
       [SCHEMA_FILE]: JSON.stringify(call.format.schema),
     },
-    dirs: [WORK_DIR],
+    ...runHome(codexHome),
     stdin: message,
   };
 };

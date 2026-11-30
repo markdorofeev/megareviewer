@@ -2,9 +2,16 @@ import { describe, expect, it } from "vitest";
 import { smallFeatureInput, smallFeatureIntent } from "../../../application/testing/index.ts";
 import { MODEL_STAGES, ModelPass } from "../../../domain/review/index.ts";
 import { fnv1a64 } from "../../../domain/shared/index.ts";
+import { GUARDRAIL_CALL } from "../shared/guardrail-call.ts";
 import { passMessage } from "../shared/prompts/passes.ts";
 import { renderInput } from "../shared/render-input.ts";
-import { codexRequest, DISABLED_FEATURES, INSTRUCTIONS_FILE } from "./codex-request.ts";
+import {
+  codexOneCallRequest,
+  codexRequest,
+  DISABLED_FEATURES,
+  INSTRUCTIONS_FILE,
+  reviewerCodexHome,
+} from "./codex-request.ts";
 import { codexEffort } from "./models.ts";
 import {
   CODEX_FINGERPRINT,
@@ -21,7 +28,8 @@ const requests = (model = "gpt-6-luna", tour = false) =>
       renderInput(smallFeatureInput),
       passMessage(pass, pass === "findings" ? smallFeatureIntent : null, ["problem"]),
       model,
-      tour ? { tour } : {},
+      // A home of a fixed path, so the fingerprints don't depend on the machine.
+      { codexHome: "/me/.codex", ...(tour ? { tour } : {}) },
     ),
   );
 
@@ -70,6 +78,36 @@ describe("codexRequest", () => {
   });
 });
 
+describe("Codex's home", () => {
+  const signIn = {
+    "home/auth.json": "/me/.codex/auth.json",
+    "home/auth.json.lock": "/me/.codex/auth.json.lock",
+    "home/auth.lock": "/me/.codex/auth.lock",
+    "home/installation_id": "/me/.codex/installation_id",
+  };
+
+  it("is one of the run's own, which links only the reviewer's sign-in, so not their AGENTS.md", () => {
+    const request = codexRequest("intent", "data", "task", "gpt-6-luna", {
+      codexHome: "/me/.codex",
+    });
+    expect(request.dirs).toEqual(["work", "home"]);
+    expect(request.links).toEqual(signIn);
+    expect(request.env("/tmp/run")).toEqual({ CODEX_HOME: "/tmp/run/home" });
+  });
+
+  it("is the same for a call of its own", () => {
+    const call = codexOneCallRequest(GUARDRAIL_CALL, "message", "gpt-6-luna", [], "/me/.codex");
+    expect(call.links).toEqual(signIn);
+    expect(call.env("/tmp/run")).toEqual({ CODEX_HOME: "/tmp/run/home" });
+  });
+
+  it("links the sign-in from CODEX_HOME, else ~/.codex", () => {
+    expect(reviewerCodexHome({ CODEX_HOME: "/work/.codex" }, "/me")).toBe("/work/.codex");
+    expect(reviewerCodexHome({ CODEX_HOME: "" }, "/me")).toBe("/me/.codex");
+    expect(reviewerCodexHome({}, "/me")).toBe("/me/.codex");
+  });
+});
+
 describe("codexEffort", () => {
   it("keeps an effort the model accepts, else takes the nearest, the lower on a tie", () => {
     expect(codexEffort(["low", "medium", "high"], "high")).toBe("high");
@@ -82,7 +120,13 @@ describe("codexEffort", () => {
 describe("prompt version", () => {
   it("is bumped whenever the instructions, rendering, schema or arguments change", () => {
     const current = fnv1a64(
-      JSON.stringify(requests().map((request) => ({ ...request, args: request.args("/tmp/run") }))),
+      JSON.stringify(
+        requests().map((request) => ({
+          ...request,
+          args: request.args("/tmp/run"),
+          env: request.env("/tmp/run"),
+        })),
+      ),
     );
     expect(
       current,
@@ -97,6 +141,7 @@ describe("prompt version", () => {
         requests("gpt-6-luna", true).map((request) => ({
           ...request,
           args: request.args("/tmp/run"),
+          env: request.env("/tmp/run"),
         })),
       ),
     );

@@ -66,6 +66,8 @@ export const runCodexCall = async (
     stdin: request.stdin,
     files: request.files,
     dirs: request.dirs,
+    links: request.links,
+    env: request.env,
     onLine(line) {
       const used = toolCallOf(line);
       if (used !== null) onToolCall?.(used);
