@@ -483,6 +483,57 @@ describe("the steps pass's retry", () => {
     expect(flow?.stations).toHaveLength(2);
   });
 
+  // analytics_backend's run of 27 Nov: a browser's request to a Python route, and a table read
+  // back, were neighbors nothing in the code joins, and the retry told so came back with two.
+  it("never tells a retry of neighbors nothing joins, and keeps them", async () => {
+    const model = new FakeAnalysisModel();
+    model.script("steps", ok(tour(far)), ok(tour()));
+    const apart = {
+      source: null,
+      stations: [station([routePath]), station([testsPath])],
+      end: null,
+    };
+    model.scriptFlow(apart, apart);
+    const { flow, modelCalls } = await runSteps(
+      model,
+      input,
+      { hunks, mechanical: new Set() },
+      { ...flowContext, linked: () => false },
+      passDeps(),
+    );
+    const unjoined =
+      "Nothing the code found joins station 1 of the flow to station 2: none of their files calls, names or requests one of the other's. Kept, its arrow marked not checked.";
+    expect(model.callsTo("steps")[1]?.options?.feedback).not.toContain(unjoined);
+    expect(modelCalls.map((call) => call.problems)).toEqual([
+      [
+        `Step 2's excerpt 1 rests on ${far}, which isn't a hunk of this pull request.`,
+        `Step 3's excerpt 1 rests on ${far}, which isn't a hunk of this pull request.`,
+        unjoined,
+      ],
+      [unjoined],
+    ]);
+    expect(flow?.stations).toHaveLength(2);
+  });
+
+  it("isn't made for neighbors nothing joins alone", async () => {
+    const model = new FakeAnalysisModel();
+    model.script("steps", ok(tour()));
+    model.scriptFlow({
+      source: null,
+      stations: [station([routePath]), station([testsPath])],
+      end: null,
+    });
+    const { modelCalls } = await runSteps(
+      model,
+      input,
+      { hunks, mechanical: new Set() },
+      { ...flowContext, linked: () => false },
+      passDeps(),
+    );
+    expect(modelCalls).toHaveLength(1);
+    expect(modelCalls[0]?.outcome).toBe("problems");
+  });
+
   it("isn't made for a flow repairing keeps", async () => {
     const model = new FakeAnalysisModel();
     model.script("steps", ok(tour()));

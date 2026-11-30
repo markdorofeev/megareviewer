@@ -2373,7 +2373,7 @@ describe("a run with the tour", () => {
     expect(model.callsTo("steps")).toHaveLength(1);
   });
 
-  it("tells the model what's wrong with the flow once, then keeps what the checks pass", async () => {
+  it("keeps what the flow's checks pass, with no retry, and notes neighbors nothing joins", async () => {
     const model = new FakeAnalysisModel();
     const { analysis, runModel } = await codeOnly(model);
     const wrong = {
@@ -2383,12 +2383,13 @@ describe("a run with the tour", () => {
         station("Read the config", ["config/app.yaml", "src/made-up.ts"]),
       ],
     };
-    model.script("steps", ok(tourOf(analysis)), ok(tourOf(analysis)));
-    model.scriptFlow(wrong, wrong);
+    model.script("steps", ok(tourOf(analysis)));
+    model.scriptFlow(wrong);
     const after = await runModel(analysis.id, undefined, true);
-    expect(model.callsTo("steps")[1]?.options?.feedback).toEqual([
+    expect(model.callsTo("steps")).toHaveLength(1);
+    expect(after.modelCalls.find((call) => call.pass === "steps")?.problems).toEqual([
       "Station 3 of the flow lists src/made-up.ts, which isn't a changed file of this pull request. Use paths as the data gives them.",
-      "Nothing in the code joins station 2 of the flow to station 3: none of their files calls, names or requests one of the other's. Order the stations as the data moves, or merge them.",
+      "Nothing the code found joins station 2 of the flow to station 3: none of their files calls, names or requests one of the other's. Kept, its arrow marked not checked.",
     ]);
     expect(after.steps).toHaveLength(3);
     expect(after.dataFlow?.stations.map((one) => one.files)).toEqual([

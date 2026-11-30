@@ -128,6 +128,8 @@ interface Checked {
   readonly problems: string[];
   /** False when repairing the answer loses nothing a retry would be likely to save. */
   readonly retry: boolean;
+  /** Kept on the call and never told: what the checks can't tell is wrong. */
+  readonly unsure?: readonly string[];
 }
 
 /** Worth a retry for any problem. */
@@ -163,16 +165,18 @@ const callChecked = async <T>(
 }> => {
   const usage: ModelUsage[] = [];
   const modelCalls: ModelCall[] = [];
-  const attemptOnce = async (
-    options?: PassOptions,
-  ): Promise<Result<Answered<T>, ModelError>> => {
+  const attemptOnce = async (options?: PassOptions): Promise<Result<Answered<T>, ModelError>> => {
     const number = modelCalls.length + 1;
     const startedAt = clock.now();
     const called = await call(options);
     const durationMs = Math.max(0, Date.parse(clock.now()) - Date.parse(startedAt));
     const result = called.ok ? ok({ ...called.value, ...mend(called.value.value) }) : called;
-    const { problems, retry } = result.ok ? check(result.value.value) : retryingAny([]);
-    const found = result.ok ? [...problems, ...result.value.notes] : [];
+    const {
+      problems,
+      retry,
+      unsure = [],
+    } = result.ok ? check(result.value.value) : retryingAny([]);
+    const found = result.ok ? [...problems, ...unsure, ...result.value.notes] : [];
     if (result.ok) usage.push({ ...result.value.usage, startedAt, durationMs });
     const reads = (result.ok ? result.value.reads : result.error.reads) ?? [];
     const session = result.ok ? result.value.session : result.error.session;
@@ -213,9 +217,7 @@ const callChecked = async <T>(
     return ok({ value: result.value.value, problems, retry });
   };
   let withoutReader = false;
-  const attempt = async (
-    options?: PassOptions,
-  ): Promise<Result<Answered<T>, ModelError>> => {
+  const attempt = async (options?: PassOptions): Promise<Result<Answered<T>, ModelError>> => {
     if (withoutReader) return attemptOnce({ ...options, withoutReader });
     const result = await attemptOnce(options);
     if (result.ok || result.error.kind !== "reader") return result;
@@ -468,7 +470,7 @@ const describeFlowProblem = (problem: DataFlowProblem): string => {
     case "too-many":
       return `${station} is past the seventh. Merge neighboring stations into at most 7.`;
     case "unlinked":
-      return `Nothing in the code joins station ${problem.station + 1} of the flow to station ${problem.next + 1}: none of their files calls, names or requests one of the other's. Order the stations as the data moves, or merge them.`;
+      return `Nothing the code found joins station ${problem.station + 1} of the flow to station ${problem.next + 1}: none of their files calls, names or requests one of the other's. Kept, its arrow marked not checked.`;
   }
 };
 
@@ -529,7 +531,10 @@ export const runSteps = async (
     mendBoth(mendHunks, refsOutOf(guidance, input, tourTexts)),
     ({ steps, flow }) => {
       const stepProblems = validateSteps(steps, context);
-      const wrongInFlow = flowProblems(flow);
+      // The code finds no join across languages or through a store, so neighbors it finds none
+      // between aren't wrong, and a retry told so moved the stations of a flow that was right.
+      const unjoined = flowProblems(flow).filter((problem) => problem.kind === "unlinked");
+      const wrongInFlow = flowProblems(flow).filter((problem) => problem.kind !== "unlinked");
       const tourLost =
         steps.length >= MIN_STEPS && keptSteps(steps, stepProblems, context).length < MIN_STEPS;
       const flowLost =
@@ -540,6 +545,7 @@ export const runSteps = async (
           ...wrongInFlow.map(describeFlowProblem),
         ],
         retry: tourLost || flowLost,
+        unsure: unjoined.map(describeFlowProblem),
       };
     },
     deps,
