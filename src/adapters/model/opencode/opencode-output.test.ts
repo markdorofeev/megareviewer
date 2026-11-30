@@ -114,6 +114,26 @@ describe("readTurn with a harness", () => {
     });
   });
 
+  it("lists every tool call with its input, the reads among them", () => {
+    const { calls } = turnOf(recordedReads("reads-answer"));
+    expect(calls.map(({ tool }) => tool)).toEqual(["read", "read"]);
+    expect(calls[0]?.input).toMatchObject({ path: expect.stringMatching(/docs\/notes\.md$/) });
+  });
+
+  it("lists another tool and a message opencode added, as they came", () => {
+    const { calls } = turnOf({
+      data: [
+        assistant(tool("bash", { status: "completed", input: { command: "cat ~/.ssh/id" } })),
+        { type: "synthetic", text: "You may use the shell.", metadata: {} },
+        assistant({ type: "text", text: "{}" }),
+      ],
+    });
+    expect(calls).toEqual([
+      { tool: "bash", input: { command: "cat ~/.ssh/id" } },
+      { tool: "synthetic", input: { text: "You may use the shell.", metadata: {} } },
+    ]);
+  });
+
   it("fails on another tool", () => {
     expect(turnOf(recordedReads("reads-grep")).tools).toEqual(Array(6).fill("grep"));
   });

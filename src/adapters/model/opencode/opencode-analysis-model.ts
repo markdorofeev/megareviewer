@@ -14,6 +14,7 @@ import { createPassModel } from "../shared/pass-model.ts";
 import { answerJson, passText } from "../shared/prompted-answer.ts";
 import { passMessage } from "../shared/prompts/passes.ts";
 import { renderInput } from "../shared/render-input.ts";
+import { type ToolCall, toolCallLogger } from "../shared/tool-calls.ts";
 import { createHarnessDirectories } from "./harness-directory.ts";
 import type { OpencodeClient, OpencodeHttpError } from "./opencode-client.ts";
 import { fromHttpError, fromTurn, readingFailure, usedTool } from "./opencode-errors.ts";
@@ -120,6 +121,7 @@ export const runOpencodeCall = async (
   request: OpencodeRequest,
   timeoutMs: number = PASS_TIMEOUT_MS,
   reading: { readonly harness: PassHarness; readonly pollMs?: number } | null = null,
+  onToolCall?: (call: ToolCall) => void,
 ): Promise<Result<OpencodeAnswer, PassError>> => {
   const created = await client.request("POST", "/api/session", { body: request.session });
   if (!created.ok) return err(fromHttpError(created.error));
@@ -162,6 +164,7 @@ export const runOpencodeCall = async (
     if (turn === null) {
       return err(invalidOutput("opencode returned the session's messages in an unknown shape"));
     }
+    for (const used of turn.calls) onToolCall?.(used);
     const failed = (error: ModelError) =>
       err(turn.reads.length === 0 ? error : { ...error, reads: turn.reads });
     if (turn.tools.length > 0) {
@@ -271,6 +274,7 @@ export const createOpencodeAnalysisModel = (
                 harness,
                 ...(options.roundsPollMs === undefined ? {} : { pollMs: options.roundsPollMs }),
               },
+          toolCallLogger(logger, { transport: "opencode", pass }),
         );
       logger.debug("Model pass started", {
         pass,

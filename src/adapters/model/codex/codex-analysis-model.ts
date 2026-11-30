@@ -6,8 +6,9 @@ import { invalidOutput, tooLarge } from "../shared/errors.ts";
 import { createPassModel } from "../shared/pass-model.ts";
 import { passMessage } from "../shared/prompts/passes.ts";
 import { renderInput } from "../shared/render-input.ts";
+import { type ToolCall, toolCallLogger } from "../shared/tool-calls.ts";
 import { fromCodexRun, usedTool } from "./codex-errors.ts";
-import { type CodexUsage, parseCodexStream, toolOf } from "./codex-output.ts";
+import { type CodexUsage, parseCodexStream, toolCallOf, toolOf } from "./codex-output.ts";
 import { type CodexRequest, codexInstructions, codexRequest } from "./codex-request.ts";
 import { codexCostUsd, codexModel } from "./models.ts";
 import { createRunCodex, type RunCodex } from "./run-codex.ts";
@@ -53,11 +54,12 @@ export interface CodexAnswer {
 /**
  * Runs one request through Codex. The stream is read as it comes, and the first item that shows a
  * tool kills the process: the answer of a session that used one is never read, so whatever a tool
- * read can't reach the page.
+ * read can't reach the page. `onToolCall` is given that item first.
  */
 export const runCodexCall = async (
   run: RunCodex,
   request: CodexRequest,
+  onToolCall?: (call: ToolCall) => void,
 ): Promise<Result<CodexAnswer, ModelError>> => {
   let tool: string | null = null;
   const ran = await run(request.args, {
@@ -65,6 +67,8 @@ export const runCodexCall = async (
     files: request.files,
     dirs: request.dirs,
     onLine(line) {
+      const used = toolCallOf(line);
+      if (used !== null) onToolCall?.(used);
       tool = toolOf(line);
       return tool === null ? "continue" : "stop";
     },
@@ -125,7 +129,11 @@ export const createCodexAnalysisModel = (options: CodexAnalysisModelOptions): An
         attempt: passOptions?.feedback ? "retry" : "first",
       });
 
-      const called = await runCodexCall(run, request);
+      const called = await runCodexCall(
+        run,
+        request,
+        toolCallLogger(logger, { transport: "codex", pass }),
+      );
       if (!called.ok) {
         logger.warn("Model pass failed", {
           pass,

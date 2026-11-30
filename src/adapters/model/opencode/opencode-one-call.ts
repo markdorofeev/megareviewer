@@ -7,6 +7,7 @@ import { err, ok } from "../../../domain/shared/index.ts";
 import { advisorOn } from "../shared/guardrail-call.ts";
 import type { OneCallAnswer, RunOneCall } from "../shared/one-call.ts";
 import { suggesterOn } from "../shared/suggestion.ts";
+import { toolCallLogger } from "../shared/tool-calls.ts";
 import { runOpencodeCall } from "./opencode-analysis-model.ts";
 import type { OpencodeClient } from "./opencode-client.ts";
 import { opencodeOneCallRequest } from "./opencode-request.ts";
@@ -35,6 +36,8 @@ export const createOpencodeOneCall = (options: OpencodeOneCallOptions): RunOneCa
       client,
       opencodeOneCallRequest(call, message, { providerID, id: model }, options.variants),
       options.timeoutMs,
+      null,
+      toolCallLogger(logger, { transport: "opencode", call: call.name }),
     );
     if (!called.ok) {
       const failure = call.error(called.error);

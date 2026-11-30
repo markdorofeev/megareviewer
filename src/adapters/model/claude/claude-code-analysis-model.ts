@@ -6,6 +6,7 @@ import { tooLarge } from "../shared/errors.ts";
 import { createPassModel } from "../shared/pass-model.ts";
 import { passMessage } from "../shared/prompts/passes.ts";
 import { renderInput } from "../shared/render-input.ts";
+import { toolCallLogger } from "../shared/tool-calls.ts";
 import { runStructuredCall } from "./claude-code-call.ts";
 import { claudeCodeSystemPrompt, passCall } from "./claude-code-request.ts";
 import { readManagedMcpServers } from "./managed-mcp.ts";
@@ -96,6 +97,7 @@ export const createClaudeCodeAnalysisModel = (
         ...call,
         managedMcpServers,
         onPlan: billing === "plan",
+        onToolCall: toolCallLogger(logger, { transport: "claude-code", pass }),
         ...(passOptions?.onAnswering === undefined ? {} : { onAnswering: passOptions.onAnswering }),
       });
       if (!called.ok) {

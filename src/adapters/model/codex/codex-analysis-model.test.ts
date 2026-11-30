@@ -157,6 +157,36 @@ describe("CodexAnalysisModel", () => {
       },
     );
 
+    it("logs the tool call it was stopped on, with what the model gave it", async () => {
+      const { logger } = await intentWith(recordedLines("mcp-call"));
+      const logged = logger.entries.filter((entry) => entry.message === "Model tool call");
+      expect(logged).toEqual([
+        {
+          level: "info",
+          message: "Model tool call",
+          fields: {
+            transport: "codex",
+            pass: "intent",
+            tool: "mcp_tool_call",
+            input: expect.objectContaining({
+              server: "codex",
+              tool: "list_mcp_resources",
+              arguments: {},
+            }),
+          },
+        },
+      ]);
+    });
+
+    it("logs a command's text", async () => {
+      const { logger } = await intentWith(recordedLines("command"));
+      const logged = logger.entries.find((entry) => entry.message === "Model tool call");
+      expect(logged?.fields).toMatchObject({
+        tool: "command_execution",
+        input: { command: expect.stringMatching(/curl/) },
+      });
+    });
+
     it.each<SyntheticRun>(["file-change", "web-search", "unknown-item"])(
       "kills a session with a %s item before its answer",
       async (name) => {

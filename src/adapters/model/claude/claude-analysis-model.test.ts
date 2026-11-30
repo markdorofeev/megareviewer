@@ -461,6 +461,24 @@ describe("ClaudeAnalysisModel", () => {
       ]);
     });
 
+    it("logs each tool call with its input, a refused one too", async () => {
+      const { logger } = await findingsWith([
+        asks({ path: RULES }, { path: "/Users/me/.ssh/id_ed25519" }),
+        smallFeature.passes.findings,
+      ]);
+      expect(
+        logger.entries.filter((entry) => entry.message === "Model tool call").map((e) => e.fields),
+      ).toEqual([
+        { transport: "api", pass: "findings", tool: "read_file", input: { path: RULES } },
+        {
+          transport: "api",
+          pass: "findings",
+          tool: "read_file",
+          input: { path: "/Users/me/.ssh/id_ed25519" },
+        },
+      ]);
+    });
+
     it("takes only the last round's text as the answer", async () => {
       const { result } = await findingsWith([asks({ path: RULES }), errors.messages.malformed]);
       if (result.ok) throw new Error("expected no answer");

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { ToolCall } from "../shared/tool-calls.ts";
 
 const Count = z.number().int().nonnegative();
 
@@ -80,6 +81,14 @@ export const toolOf = (line: string): string | null => {
         ? item.tool
         : null;
   return detail === null ? item.type : `${item.type} (${detail})`;
+};
+
+/** The tool a line shows the model using, with the rest of its item as what it was given. */
+export const toolCallOf = (line: string): ToolCall | null => {
+  const event = Item.safeParse(json(line));
+  if (!event.success) return null;
+  const { type, ...input } = event.data.item;
+  return MODEL_ITEMS.has(type) ? null : { tool: type, input };
 };
 
 /** What a pass's `--json` lines say. Unknown events and fields are ignored. */

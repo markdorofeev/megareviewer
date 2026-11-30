@@ -8,6 +8,7 @@ import { err, ok } from "../../../domain/shared/index.ts";
 import { advisorOn } from "../shared/guardrail-call.ts";
 import type { RunOneCall } from "../shared/one-call.ts";
 import { suggesterOn } from "../shared/suggestion.ts";
+import { toolCallLogger } from "../shared/tool-calls.ts";
 import { runCodexCall } from "./codex-analysis-model.ts";
 import { codexOneCallRequest } from "./codex-request.ts";
 import { codexCostUsd, codexModel } from "./models.ts";
@@ -35,6 +36,7 @@ export const createCodexOneCall = (options: CodexOneCallOptions): RunOneCall => 
     const called = await runCodexCall(
       run,
       codexOneCallRequest(call, message, model, options.efforts),
+      toolCallLogger(logger, { transport: "codex", call: call.name }),
     );
     if (!called.ok) {
       const failure = call.error(called.error);

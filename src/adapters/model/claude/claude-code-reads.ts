@@ -2,6 +2,7 @@ import { realpathSync } from "node:fs";
 import { relative, resolve, sep } from "node:path";
 import { z } from "zod";
 import type { HarnessRead } from "../../../domain/review/index.ts";
+import type { ToolCall } from "../shared/tool-calls.ts";
 import { READ_TOOLS, STRUCTURED_OUTPUT_TOOL } from "./claude-code-request.ts";
 
 const ToolUse = z.object({
@@ -68,6 +69,12 @@ const usesIn = (event: unknown): Use[] => {
     return use.success ? [use.data] : [];
   });
 };
+
+/** The tools a line of the stream shows the model calling, but the one it answers with. */
+export const toolCallsIn = (line: string): ToolCall[] =>
+  usesIn(json(line)).flatMap(({ name, input }) =>
+    name === STRUCTURED_OUTPUT_TOOL ? [] : [{ tool: name, input }],
+  );
 
 /** The path a use of the read tool names; null for one that names none, which is malformed. */
 const pathOf = (use: Use): string | null => {

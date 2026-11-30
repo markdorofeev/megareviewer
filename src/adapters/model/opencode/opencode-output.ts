@@ -1,6 +1,7 @@
 import { relative, resolve, sep } from "node:path";
 import { z } from "zod";
 import type { HarnessRead } from "../../../domain/review/index.ts";
+import type { ToolCall } from "../shared/tool-calls.ts";
 
 /** What opencode says went wrong, on an assistant message or the turn's end. */
 export const OpencodeError = z
@@ -115,6 +116,8 @@ export interface OpencodeTurn {
   readonly tools: readonly string[];
   /** What it read of the harness, and what it was refused, in order. */
   readonly reads: readonly HarnessRead[];
+  /** Every tool it called, and every item or message that wasn't text, in order. */
+  readonly calls: readonly ToolCall[];
   /** How many messages called a tool. */
   readonly rounds: number;
 }
@@ -191,6 +194,24 @@ const readOf = (
   return { read: { path, ...lines, outcome: "read", ...log, chars: text.length }, outside: null };
 };
 
+const ToolItem = z
+  .object({
+    type: z.literal("tool"),
+    name: z.string().optional(),
+    state: z.object({ input: z.unknown().optional() }).loose().optional(),
+  })
+  .loose();
+
+/** A tool item as its name and input, and anything else as its type and the rest of it. */
+const callOf = (entry: { readonly type: string }): ToolCall => {
+  const tool = ToolItem.safeParse(entry);
+  if (tool.success) {
+    return { tool: tool.data.name ?? "a tool", input: tool.data.state?.input ?? null };
+  }
+  const { type, ...input } = entry;
+  return { tool: type, input };
+};
+
 /** The harness's files a message of opencode's own loaded, or null for any other message. */
 const loadedBy = (message: unknown, harness: PassHarness, round: number): HarnessRead[] | null => {
   const loaded = LoadedInstructions.safeParse(message);
@@ -216,6 +237,7 @@ export const readTurn = (
   if (!parsed.success) return null;
   const tools: string[] = [];
   const reads: HarnessRead[] = [];
+  const calls: ToolCall[] = [];
   const answers: z.infer<typeof Assistant>[] = [];
   let rounds = 0;
   let idle: z.infer<typeof Idle> | null = null;
@@ -227,6 +249,7 @@ export const readTurn = (
       if (items.some((item) => item.type === "tool")) rounds += 1;
       for (const item of items) {
         if (item.type === "text" || item.type === "reasoning") continue;
+        calls.push(callOf(item));
         if (item.type !== "tool" || harness === null) {
           tools.push(item.type === "tool" ? (item.name ?? "a tool") : item.type);
           continue;
@@ -245,7 +268,10 @@ export const readTurn = (
     // opencode loads them beside a read, so in the round of the last read.
     const loaded = harness === null ? null : loadedBy(message, harness, Math.max(rounds, 1));
     if (loaded !== null) reads.push(...loaded);
-    else if (!BOOKKEEPING.has(message.type)) tools.push(message.type);
+    else if (!BOOKKEEPING.has(message.type)) {
+      tools.push(message.type);
+      calls.push(callOf(message));
+    }
   }
   if (harness === null && answers.length > 1) tools.push(`${answers.length} steps`);
 
@@ -269,6 +295,7 @@ export const readTurn = (
     interrupted: idle?.outcome === "interrupted",
     tools,
     reads,
+    calls,
     rounds,
   };
 };

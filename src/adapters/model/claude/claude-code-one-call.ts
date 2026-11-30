@@ -8,6 +8,7 @@ import { err, ok } from "../../../domain/shared/index.ts";
 import { advisorOn } from "../shared/guardrail-call.ts";
 import type { OneCall, RunOneCall } from "../shared/one-call.ts";
 import { suggesterOn } from "../shared/suggestion.ts";
+import { toolCallLogger } from "../shared/tool-calls.ts";
 import { runStructuredCall } from "./claude-code-call.ts";
 import type { StructuredCall } from "./claude-code-request.ts";
 import { readManagedMcpServers } from "./managed-mcp.ts";
@@ -53,6 +54,7 @@ export const createClaudeCodeOneCall = (options: ClaudeCodeOneCallOptions): RunO
       ...oneCall(call, message, model),
       managedMcpServers,
       onPlan: billing === "plan",
+      onToolCall: toolCallLogger(logger, { transport: "claude-code", call: call.name }),
     });
     if (!called.ok) {
       const failure = call.error(called.error);

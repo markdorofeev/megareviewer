@@ -210,6 +210,24 @@ describe("ClaudeCodeAnalysisModel", () => {
       expect(calls[1]?.options.stdin).toContain("First go through <readable_files>");
     });
 
+    it("logs each tool call with its input, but the answer's", async () => {
+      const { model, logger } = modelWith(() => withReads);
+      await model.intent(reading);
+      const logged = logger.entries.filter((entry) => entry.message === "Model tool call");
+      expect(logged.length).toBeGreaterThan(0);
+      expect(logged[0]).toEqual({
+        level: "info",
+        message: "Model tool call",
+        fields: {
+          transport: "claude-code",
+          pass: "intent",
+          tool: "Read",
+          input: expect.objectContaining({ file_path: expect.stringContaining("CLAUDE.md") }),
+        },
+      });
+      expect(logged.map((entry) => entry.fields?.tool)).not.toContain("StructuredOutput");
+    });
+
     it("sends what a run without a harness does when run without the reader", async () => {
       const { model, calls } = modelWith();
       const result = await model.intent(reading, { withoutReader: true });

@@ -20,6 +20,7 @@ import { createPassModel } from "../shared/pass-model.ts";
 import { answerJson } from "../shared/prompted-answer.ts";
 import { passMessage } from "../shared/prompts/passes.ts";
 import { renderInput } from "../shared/render-input.ts";
+import { toolCallLogger } from "../shared/tool-calls.ts";
 import { fromSdkError, isRefusedRequest } from "./errors.ts";
 import {
   type ApiUsage,
@@ -102,6 +103,7 @@ export const createClaudeAnalysisModel = (options: ClaudeAnalysisModelOptions): 
       });
 
       const rounds: ReadRound[] = [];
+      const logToolCall = toolCallLogger(logger, { transport: "api", pass });
       const reads: HarnessRead[] = [];
       const failed = (error: ModelError): Result<never, PassError> =>
         err(reads.length > 0 ? { ...error, reads } : error);
@@ -137,6 +139,7 @@ export const createClaudeAnalysisModel = (options: ClaudeAnalysisModelOptions): 
         const used = apiUsage(message, logger);
         total = total === null ? used : addUsage(total, used);
         logger.debug("Model round finished", { pass, round: rounds.length + 1, ...used });
+        for (const { name, input } of toolUses(message)) logToolCall({ tool: name, input });
 
         const reading = harness !== null && message.stop_reason === "tool_use";
         if (reading && rounds.length < MAX_READ_ROUNDS) {

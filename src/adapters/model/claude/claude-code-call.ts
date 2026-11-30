@@ -2,9 +2,10 @@ import type { PassError } from "../../../application/ports/index.ts";
 import type { HarnessRead, ModelError } from "../../../domain/review/index.ts";
 import { err, ok, type Result } from "../../../domain/shared/index.ts";
 import { readerFailed, readTooMuch, roundsUsedUp } from "../shared/errors.ts";
+import type { ToolCall } from "../shared/tool-calls.ts";
 import { fromClaudeCodeRun, lockdownProblem, notLockedDown } from "./claude-code-errors.ts";
 import { type ClaudeCodeResult, parseClaudeCodeStream, parseInit } from "./claude-code-output.ts";
-import { parseReads, readOutside } from "./claude-code-reads.ts";
+import { parseReads, readOutside, toolCallsIn } from "./claude-code-reads.ts";
 import {
   claudeCodeOutputLimit,
   READ_TOOLS,
@@ -47,11 +48,16 @@ const readingFailure = (
  * the model answers: anything but the StructuredOutput tool, an MCP server, or on a plan an API
  * key in use stops it, so PR text never reaches anything that runs. A call with something to read
  * has Claude Code's reader too, and is stopped on a read outside its directory. `onAnswering` is
- * called on the model's first message, which comes once it has read the prompt and so cached it.
+ * called on the model's first message, which comes once it has read the prompt and so cached it,
+ * and `onToolCall` on each tool it calls, as the call arrives, before it's checked.
  */
 export const runStructuredCall = async (
   run: RunClaude,
-  call: StructuredCall & { readonly onPlan: boolean; readonly onAnswering?: () => void },
+  call: StructuredCall & {
+    readonly onPlan: boolean;
+    readonly onAnswering?: () => void;
+    readonly onToolCall?: (call: ToolCall) => void;
+  },
 ): Promise<Result<StructuredAnswer, PassError>> => {
   const request = structuredCallRequest(call);
   const readable = call.readable ?? null;
@@ -74,6 +80,7 @@ export const runStructuredCall = async (
           answering = true;
           call.onAnswering?.();
         }
+        for (const used of toolCallsIn(line)) call.onToolCall?.(used);
         outside = readable === null ? null : readOutside(line, cwd);
         return outside === null ? "continue" : "stop";
       }
