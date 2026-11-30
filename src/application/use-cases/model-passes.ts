@@ -144,7 +144,8 @@ interface Answered<T> {
 /**
  * Calls a pass, and once more with feedback when its answer is invalid: unparseable, or with
  * problems `check` finds worth a retry. The answer comes back with whatever problems are left, for
- * the caller to repair; when the retry fails outright, the first answer is repaired instead. A call
+ * the caller to repair; when the retry fails outright, or has more problems than the first answer,
+ * the first is repaired instead. A call
  * whose read tool fails, or that uses up its rounds of reading, is made once more on the prompt
  * alone, and so is what follows it. Every call is traced, with when it ran, what it read and what
  * came of it: `mend` runs before the checks, and what it mended is among the call's problems without
@@ -234,12 +235,24 @@ const callChecked = async <T>(
 
   logger.info("Retrying a model pass with feedback", { pass, problems: feedback.length });
   const second = await attempt({ feedback });
-  if (second.ok || !first.ok) return { outcome: second, usage, modelCalls };
-  logger.warn("A model pass retry failed; repairing the first answer", {
-    pass,
-    error: second.error.message,
-  });
-  return { outcome: first, usage, modelCalls };
+  if (!first.ok) return { outcome: second, usage, modelCalls };
+  if (!second.ok) {
+    logger.warn("A model pass retry failed; repairing the first answer", {
+      pass,
+      error: second.error.message,
+    });
+    return { outcome: first, usage, modelCalls };
+  }
+  // A retry writes the whole answer again, so it can be wrong in more places than the first.
+  if (second.value.problems.length > first.value.problems.length) {
+    logger.warn("A model pass retry had more problems; repairing the first answer", {
+      pass,
+      first: first.value.problems.length,
+      retry: second.value.problems.length,
+    });
+    return { outcome: first, usage, modelCalls };
+  }
+  return { outcome: second, usage, modelCalls };
 };
 
 /** Whether a mark's file was in the prompt, or left for the pass to read and read by it. */

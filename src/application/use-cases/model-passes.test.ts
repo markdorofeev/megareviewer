@@ -675,3 +675,39 @@ describe("an answer wrong in one place", () => {
     expect(dropped.outcome.ok && dropped.outcome.value.mismatches[0]?.hunkIds).toEqual([route.id]);
   });
 });
+
+describe("a retry's answer", () => {
+  const far = "h_zzzzzzzzzzzzzzzz";
+  const finding = (hunkId: string, title: string): FindingDraft => ({
+    title,
+    explanation: "The query has no owner filter.",
+    lines: { hunkId, side: "new", startLine: 2, line: 2 },
+    type: "logic",
+    severity: "major",
+    suggestion: null,
+    guidance: null,
+  });
+
+  it("is passed over for the first when it has more problems", async () => {
+    const model = new FakeAnalysisModel();
+    model.script(
+      "findings",
+      ok([finding(route.id, "Kept"), finding(far, "Wrong once")]),
+      ok([finding(far, "Wrong"), finding(far, "Wrong again")]),
+    );
+    const { outcome, modelCalls } = await findingsOf(model);
+    expect(modelCalls).toHaveLength(2);
+    expect(outcome.ok && outcome.value.map((one) => one.title)).toEqual(["Kept"]);
+  });
+
+  it("is kept when it has as many problems as the first, or fewer", async () => {
+    const model = new FakeAnalysisModel();
+    model.script(
+      "findings",
+      ok([finding(route.id, "First"), finding(far, "Wrong")]),
+      ok([finding(route.id, "Retry"), finding(far, "Wrong")]),
+    );
+    const { outcome } = await findingsOf(model);
+    expect(outcome.ok && outcome.value.map((one) => one.title)).toEqual(["Retry"]);
+  });
+});
