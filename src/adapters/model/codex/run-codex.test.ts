@@ -41,4 +41,34 @@ describe("runCodex", () => {
     expect(said.work).toEqual([]);
     expect(said.key).toBeNull();
   });
+
+  it("makes the links it's given and adds the environment it names from the directory", async () => {
+    const run = createRunCodex({ command: process.execPath });
+    const result = await run(
+      [
+        "-e",
+        `const fs = require("node:fs");
+         console.log(JSON.stringify({
+           link: fs.readlinkSync("home/auth.json"),
+           home: process.env.CODEX_HOME,
+           cwd: process.cwd(),
+         }));`,
+      ],
+      {
+        dirs: ["home"],
+        links: { "home/auth.json": "/me/.codex/auth.json" },
+        env: (dir) => ({ CODEX_HOME: `${dir}/home` }),
+      },
+    );
+    const said = JSON.parse(result.lines[0] ?? "{}");
+    expect(said.link).toBe("/me/.codex/auth.json");
+    expect(said.home).toBe(`${said.cwd}/home`);
+  });
+
+  it("refuses a link outside the directory", async () => {
+    const run = createRunCodex({ command: process.execPath });
+    await expect(
+      run(["-e", ""], { links: { "../auth.json": "/me/.codex/auth.json" } }),
+    ).rejects.toThrow(/isn't in the directory/);
+  });
 });

@@ -99,6 +99,7 @@ export const runStructuredCall = async (
   },
 ): Promise<Result<StructuredAnswer, PassError>> => {
   const request = structuredCallRequest(call);
+  const { env } = request;
   const readable = call.readable ?? null;
   let cwd = "";
   let lockdown: string | null = null;
@@ -113,7 +114,7 @@ export const runStructuredCall = async (
     stdin: request.stdin,
     files: request.files,
     ...(request.workDir === undefined ? {} : { workDir: request.workDir }),
-    ...(request.env === undefined ? {} : { env: request.env }),
+    ...(env === undefined ? {} : { env: () => env }),
     onStart(dir) {
       cwd = dir;
     },

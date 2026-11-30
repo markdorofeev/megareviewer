@@ -31,6 +31,8 @@ const record = async (name: string, pass: ModelPass, _intent: Intent | null = nu
     stdin: request.stdin,
     files: request.files,
     dirs: request.dirs,
+    links: request.links,
+    env: request.env,
   });
   writeFileSync(new URL(`${name}.jsonl`, OUT), `${ran.lines.join("\n")}\n`);
   console.log(`${name}: exit ${ran.code}, ${ran.lines.length} events`);

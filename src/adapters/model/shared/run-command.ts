@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, sep } from "node:path";
 
@@ -20,14 +20,16 @@ export interface RunCommandOptions {
   readonly files?: Readonly<Record<string, string>>;
   /** Made, empty, in that directory. */
   readonly dirs?: readonly string[];
+  /** Made in that directory, each a symbolic link at its path there to the path it names. */
+  readonly links?: Readonly<Record<string, string>>;
+  /** Added to the child's environment, from the directory. */
+  readonly env?: (dir: string) => Readonly<Record<string, string>>;
   /** Where in that directory the process runs; itself by default. */
   readonly workDir?: string;
   /** Called with where the process runs, before it does. */
   readonly onStart?: (cwd: string) => void;
   /** Called with each line of stdout as it comes; "stop" kills the process. */
   readonly onLine?: (line: string) => "continue" | "stop";
-  /** Added to the environment the settings make, for this run. */
-  readonly env?: Readonly<Record<string, string>>;
 }
 
 /**
@@ -60,18 +62,25 @@ export const createRunCommand = (settings: RunCommandSettings): RunCommand => {
   return async (args, options = {}) => {
     const dir = await realpath(await mkdtemp(join(tmpdir(), settings.prefix)));
     try {
-      for (const name of options.dirs ?? []) await mkdir(join(dir, name), { mode: 0o700 });
-      for (const [name, content] of Object.entries(options.files ?? {})) {
+      const inDir = async (name: string): Promise<string> => {
         const path = join(dir, name);
         if (!path.startsWith(dir + sep)) throw new Error(`${name} isn't in the directory`);
         await mkdir(dirname(path), { recursive: true, mode: 0o700 });
+        return path;
+      };
+      for (const name of options.dirs ?? []) await mkdir(join(dir, name), { mode: 0o700 });
+      for (const [name, content] of Object.entries(options.files ?? {})) {
         // Never over another: two paths can be one file where case doesn't count.
-        await writeFile(path, content, { mode: 0o600, flag: "wx" });
+        await writeFile(await inDir(name), content, { mode: 0o600, flag: "wx" });
+      }
+      for (const [name, target] of Object.entries(options.links ?? {})) {
+        await symlink(target, await inDir(name));
       }
       const resolved = typeof args === "function" ? args(dir) : args;
       const cwd = options.workDir === undefined ? dir : join(dir, options.workDir);
+      const env = { ...settings.env(process.env), ...options.env?.(dir) };
       options.onStart?.(cwd);
-      return await run(settings, resolved, cwd, options, timeoutMs);
+      return await run(settings.command, settings.signal, resolved, cwd, env, options, timeoutMs);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
@@ -79,17 +88,18 @@ export const createRunCommand = (settings: RunCommandSettings): RunCommand => {
 };
 
 const run = (
-  settings: RunCommandSettings,
+  command: string,
+  signal: AbortSignal | undefined,
   args: readonly string[],
   cwd: string,
+  env: Readonly<Record<string, string>>,
   options: RunCommandOptions,
   timeoutMs: number,
 ): Promise<CommandRun> =>
   new Promise((resolve) => {
-    const { signal } = settings;
-    const child = spawn(settings.command, [...args], {
+    const child = spawn(command, [...args], {
       cwd,
-      env: { ...settings.env(process.env), ...options.env },
+      env,
       stdio: ["pipe", "pipe", "pipe"],
     });
     const lines: string[] = [];

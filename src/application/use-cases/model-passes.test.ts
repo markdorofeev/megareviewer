@@ -442,12 +442,13 @@ describe("the steps pass's retry", () => {
     { sentence: "An export route", excerpts: [on(route, 3, 3, hunkId)] },
     { sentence: "Another user's order is a 404", excerpts: [on(tests, 1, 4, hunkId)] },
   ];
-  const [routePath, testsPath] = input.files.map((file) => file.path);
-  const station = (files: readonly (string | undefined)[]) => ({
+  const routePath = route.path;
+  const testsPath = tests.path;
+  const station = (files: string[]) => ({
     name: "Serve the receipt",
     when: null,
     keeps: false,
-    files: files.flatMap((path) => (path === undefined ? [] : [path])),
+    files,
     gives: null,
     shapes: [],
   });
