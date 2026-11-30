@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { hunk } from "../../application/testing/index.ts";
-import type { Hunk, HunkId } from "../diff/index.ts";
-import { keptSteps, type StepContext, type StepDraft, validateSteps } from "./index.ts";
+import type { Hunk } from "../diff/index.ts";
+import { HunkId } from "../diff/index.ts";
+import {
+  keptSteps,
+  mendStepHunks,
+  type StepContext,
+  type StepDraft,
+  validateSteps,
+} from "./index.ts";
 
 const lines = (count: number, prefix = "+") =>
   Array.from({ length: count }, (_, at) => `${prefix}line ${at + 1}`);
@@ -112,9 +119,67 @@ describe("validateSteps", () => {
   });
 });
 
+describe("validateSteps on what the sent schema doesn't check", () => {
+  it("finds a blank sentence, no excerpt, three, a malformed hunk and lines out of order", () => {
+    const steps = [
+      { ...step(on(client, 1, 2)), sentence: "  " },
+      step(),
+      step(on(client, 1, 2), on(client, 4, 5), on(client, 7, 8)),
+      step({ ...on(client, 1, 2), hunkId: "h_0123456789abcde" }),
+      step(on(client, 5, 2)),
+    ];
+    expect(validateSteps(steps, context())).toEqual([
+      { kind: "blank", step: 0 },
+      { kind: "excerpts", step: 1, count: 0 },
+      { kind: "excerpts", step: 2, count: 3 },
+      { kind: "unknown-hunk", step: 3, excerpt: 0, hunkId: "h_0123456789abcde" },
+      { kind: "lines-outside", step: 4, excerpt: 0, hunkId: client.id },
+    ]);
+  });
+
+  it("keeps none of those but the first two excerpts of three", () => {
+    const steps = [
+      { ...step(on(client, 1, 2)), sentence: "" },
+      step(),
+      step(on(client, 1, 2), on(client, 4, 5), on(client, 7, 8)),
+      step({ ...on(client, 1, 2), hunkId: "h_0123456789abcde" }),
+    ];
+    expect(keptSteps(steps, validateSteps(steps, context()), context())).toEqual([
+      { id: "t1", sentence: "A token is saved", excerpts: [on(client, 1, 2), on(client, 4, 5)] },
+    ]);
+  });
+});
+
+describe("mendStepHunks", () => {
+  const slip = `${route.id.slice(0, 5)}${route.id.slice(6)}`;
+
+  it("reads a near miss as the one hunk it nearly names when that hunk shows the lines", () => {
+    const steps = [step(on(client, 1, 2), { ...on(route, 2, 10), hunkId: slip })];
+    const { steps: mended, mended: notes } = mendStepHunks(steps, context());
+    expect(mended).toEqual([step(on(client, 1, 2), on(route, 2, 10))]);
+    expect(notes).toEqual([{ step: 0, excerpt: 1, from: slip, to: route.id }]);
+    expect(validateSteps(mended, context())).toEqual([]);
+  });
+
+  it("leaves it when the lines don't fit, nothing is near, or two hunks are", () => {
+    const twin = HunkId.parse(`${route.id}-2`);
+    const twins = new Map([...hunks, [twin, { ...route, id: twin }]]);
+    expect(mendStepHunks([step({ ...on(route, 2, 40), hunkId: slip })], context()).mended).toEqual(
+      [],
+    );
+    expect(mendStepHunks([step({ ...on(route, 2, 4), hunkId: "h_x" })], context()).mended).toEqual(
+      [],
+    );
+    expect(
+      mendStepHunks([step({ ...on(route, 2, 4), hunkId: `${route.id}-3` })], { hunks: twins })
+        .mended,
+    ).toEqual([]);
+  });
+});
+
 describe("keptSteps", () => {
   it("numbers the steps in tour order", () => {
-    expect(keptSteps(tour, []).map((kept) => kept.id)).toEqual(["t1", "t2", "t3"]);
+    expect(keptSteps(tour, [], context()).map((kept) => kept.id)).toEqual(["t1", "t2", "t3"]);
   });
 
   it("drops bad excerpts, steps left with none, a second excerpt on the same lines and steps past seven", () => {
@@ -124,7 +189,7 @@ describe("keptSteps", () => {
       step(on(route, 1, 4), on(route, 3, 6)),
       ...Array.from({ length: 6 }, () => step(on(keychain, 2, 3))),
     ];
-    const kept = keptSteps(many, validateSteps(many, context()));
+    const kept = keptSteps(many, validateSteps(many, context()), context());
     expect(kept.map((one) => one.excerpts)).toEqual([
       [on(client, 1, 4)],
       [on(route, 1, 4)],

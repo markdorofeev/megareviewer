@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { smallFeatureInput, smallFeatureIntent } from "../../../application/testing/index.ts";
+import { smallFeatureInput } from "../../../application/testing/index.ts";
 import { MODEL_STAGES, ModelPass } from "../../../domain/review/index.ts";
 import { fnv1a64 } from "../../../domain/shared/index.ts";
 import { withHarness } from "../shared/fixtures/guidance.ts";
@@ -10,7 +10,9 @@ import { renderInput } from "../shared/render-input.ts";
 import {
   claudeCodePassArgs,
   claudeCodeRequest,
+  STREAMED_ANSWER_ENV,
   SYSTEM_PROMPT_FILE,
+  structuredCallRequest,
 } from "./claude-code-request.ts";
 import { CLAUDE_MODELS } from "./models.ts";
 import {
@@ -29,7 +31,7 @@ const requests = (model: string = HAIKU, tour = false) =>
     claudeCodeRequest(
       pass,
       renderInput(smallFeatureInput),
-      passMessage(pass, pass === "findings" ? smallFeatureIntent : null, ["problem"]),
+      passMessage(pass, ["problem"]),
       model,
       tour,
     ),
@@ -102,6 +104,20 @@ describe("Claude Code request", () => {
     ).toBe(CLAUDE_CODE_FINGERPRINT);
   });
 
+  it("streams every pass's answer as it's written, and no one-call's", () => {
+    // Turning it off is this one value: the answer then comes whole, and the bar counts nothing.
+    expect(STREAMED_ANSWER_ENV).toEqual({ CLAUDE_CODE_ENABLE_FINE_GRAINED_TOOL_STREAMING: "1" });
+    for (const request of requests(HAIKU, true)) expect(request.env).toBe(STREAMED_ANSWER_ENV);
+    const oneCall = structuredCallRequest({
+      model: HAIKU,
+      effort: "medium",
+      systemPrompt: "Link them.",
+      schema: { type: "object" },
+      message: "Data",
+    });
+    expect(oneCall.env).toBeUndefined();
+  });
+
   it("is versioned with the tour too", () => {
     const current = fnv1a64(JSON.stringify(requests(HAIKU, true)));
     expect(
@@ -117,12 +133,7 @@ describe("Claude Code request", () => {
       claudeCodeRequest(
         pass,
         renderInput(smallFeatureInput),
-        passMessage(
-          pass,
-          pass === "findings" ? smallFeatureIntent : null,
-          ["problem"],
-          withHarness(smallFeatureInput),
-        ),
+        passMessage(pass, ["problem"], withHarness(smallFeatureInput)),
         HAIKU,
         false,
         readable,

@@ -65,8 +65,7 @@ const recording = (model: AnalysisModel) => {
     readsHarness: model.readsHarness,
     checkSize: (input) => model.checkSize(input),
     intent: (input, options?: PassOptions) => record("intent", () => model.intent(input, options)),
-    findings: (input, intent, options) =>
-      record("findings", () => model.findings(input, intent, options)),
+    findings: (input, options) => record("findings", () => model.findings(input, options)),
     steps: (input, options) => record("steps", () => model.steps(input, options)),
   };
   return { model: wrapped, passes };

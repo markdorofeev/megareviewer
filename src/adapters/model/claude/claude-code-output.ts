@@ -1,4 +1,7 @@
 import { z } from "zod";
+import type { EmptySearch, ModelSession } from "../../../domain/review/index.ts";
+import { STRUCTURED_OUTPUT_TOOL } from "./claude-code-request.ts";
+import type { TokenCounts } from "./pricing.ts";
 
 const Init = z.object({
   type: z.literal("system"),
@@ -166,4 +169,223 @@ export const parseClaudeCodeStream = (lines: readonly string[]): ClaudeCodeStrea
     }
   }
   return { init, rateLimit, error, result, models: [...models] };
+};
+
+/** One of a model message's events, which come one per content block. */
+const Turn = z.object({
+  type: z.literal("assistant"),
+  message: z.object({ content: z.array(z.unknown()) }),
+});
+
+const ToolUse = z.object({
+  type: z.literal("tool_use"),
+  id: z.string(),
+  name: z.string(),
+  input: z.unknown(),
+});
+
+const ToolResult = z.object({
+  type: z.literal("tool_result"),
+  tool_use_id: z.string(),
+  is_error: z.boolean().optional(),
+  content: z.union([z.string(), z.array(z.object({ text: z.string().optional() }).loose())]),
+});
+
+const ToolResults = z.object({
+  type: z.literal("user"),
+  message: z.object({ content: z.array(z.unknown()) }),
+  tool_use_result: z.unknown().optional(),
+});
+
+const SearchInput = z.object({ pattern: z.string().optional(), path: z.string().optional() });
+
+/** A Grep's result that found nothing, in either of its modes. */
+const FoundNothing = z.union([
+  z.object({ mode: z.literal("files_with_matches"), numFiles: z.literal(0) }),
+  z.object({ mode: z.literal("content"), content: z.literal("") }),
+]);
+
+/** What the record keeps of the model's or Claude Code's words. */
+export const MAX_RECORDED = 300;
+
+const cut = (text: string): string =>
+  text.length > MAX_RECORDED ? `${text.slice(0, MAX_RECORDED - 1)}…` : text;
+
+const textOf = (content: z.infer<typeof ToolResult>["content"]): string =>
+  typeof content === "string" ? content : content.flatMap((block) => block.text ?? []).join("");
+
+/**
+ * What a session did besides its answer: the model's turns, each answer Claude Code refused, and
+ * each search that showed no lines, which the reads don't record.
+ */
+export const parseSession = (lines: readonly string[]): ModelSession => {
+  // A turn is the model's events up to the tool results that answer them, however many content
+  // blocks, partial events or parallel tool uses it has.
+  let turns = 0;
+  let inTurn = false;
+  const uses = new Map<string, z.infer<typeof ToolUse>>();
+  const refusals: string[] = [];
+  const emptySearches: EmptySearch[] = [];
+  for (const line of lines) {
+    const event = json(line);
+    const turn = Turn.safeParse(event);
+    if (turn.success && !AssistantError.safeParse(event).success) {
+      if (!inTurn) turns += 1;
+      inTurn = true;
+      for (const block of turn.data.message.content) {
+        const use = ToolUse.safeParse(block);
+        if (use.success) uses.set(use.data.id, use.data);
+      }
+      continue;
+    }
+    const results = ToolResults.safeParse(event);
+    if (!results.success) continue;
+    inTurn = false;
+    for (const block of results.data.message.content) {
+      const result = ToolResult.safeParse(block);
+      const use = result.success ? uses.get(result.data.tool_use_id) : undefined;
+      if (!result.success || use === undefined) continue;
+      if (use.name === STRUCTURED_OUTPUT_TOOL && result.data.is_error === true) {
+        refusals.push(cut(textOf(result.data.content)));
+      }
+      const search = SearchInput.safeParse(use.input);
+      if (use.name === "Grep" && search.success) {
+        if (FoundNothing.safeParse(results.data.tool_use_result).success) {
+          emptySearches.push({
+            pattern: cut(search.data.pattern ?? ""),
+            path: cut(search.data.path ?? "."),
+          });
+        }
+      }
+    }
+  }
+  return { turns, refusals, emptySearches, stopped: false };
+};
+
+/** The end of a turn, with its final usage, which only a session with partial events has. */
+const TurnEnd = z.object({
+  type: z.literal("stream_event"),
+  event: z.object({
+    type: z.literal("message_delta"),
+    usage: z.object({
+      input_tokens: Count,
+      cache_read_input_tokens: Count.default(0),
+      cache_creation_input_tokens: Count.default(0),
+      output_tokens: Count,
+    }),
+  }),
+});
+
+const PARTIAL = /^\{"type":"stream_event"/;
+
+/** An answer Claude Code refused that megareviewer's own checks take, and what its turns used. */
+export interface TakenAnswer {
+  readonly answer: unknown;
+  /** Each turn's final usage, the refused one's last. */
+  readonly turns: readonly TokenCounts[];
+}
+
+/**
+ * Watches a session's lines for an answer Claude Code refused and `takes` accepts, and says when
+ * the session can stop: once the refused turn has ended and every turn so far has its final usage.
+ * Without partial events no turn has one, so a session is never stopped and answers as it would.
+ */
+export const watchRefusals = (takes: (answer: unknown) => boolean) => {
+  let turns = 0;
+  let inTurn = false;
+  const ends: TokenCounts[] = [];
+  const answers = new Map<string, unknown>();
+  let taken: { readonly answer: unknown } | null = null;
+  return {
+    /** Whether the session can stop after this line. */
+    see(line: string): boolean {
+      // Most of a session with partial events is deltas of its text.
+      if (PARTIAL.test(line) && !line.includes('"message_delta"')) return false;
+      const event = json(line);
+      const turn = Turn.safeParse(event);
+      if (turn.success && !AssistantError.safeParse(event).success) {
+        if (!inTurn) turns += 1;
+        inTurn = true;
+        for (const block of turn.data.message.content) {
+          const use = ToolUse.safeParse(block);
+          if (use.success && use.data.name === STRUCTURED_OUTPUT_TOOL) {
+            answers.set(use.data.id, use.data.input);
+          }
+        }
+        return false;
+      }
+      const results = ToolResults.safeParse(event);
+      if (results.success) {
+        inTurn = false;
+        for (const block of results.data.message.content) {
+          const result = ToolResult.safeParse(block);
+          if (!result.success || result.data.is_error !== true || taken !== null) continue;
+          const { tool_use_id: id } = result.data;
+          if (answers.has(id) && takes(answers.get(id))) taken = { answer: answers.get(id) };
+        }
+      }
+      const end = TurnEnd.safeParse(event);
+      if (end.success) {
+        const { usage } = end.data.event;
+        ends.push({
+          inputTokens: usage.input_tokens,
+          cacheReadTokens: usage.cache_read_input_tokens,
+          cacheWriteTokens: usage.cache_creation_input_tokens,
+          outputTokens: usage.output_tokens,
+        });
+      }
+      return taken !== null && turns > 0 && ends.length === turns && !inTurn;
+    },
+    /** The answer the session was stopped for, once `see` has said it can stop. */
+    taken(): TakenAnswer | null {
+      return taken === null ? null : { answer: taken.answer, turns: ends };
+    },
+  };
+};
+
+const AnswerStart = z.object({
+  type: z.literal("stream_event"),
+  event: z.object({
+    type: z.literal("content_block_start"),
+    index: z.number(),
+    content_block: z.object({ type: z.literal("tool_use"), name: z.string() }),
+  }),
+});
+
+const AnswerDelta = z.object({
+  type: z.literal("stream_event"),
+  event: z.object({
+    type: z.literal("content_block_delta"),
+    index: z.number(),
+    delta: z.object({ type: z.literal("input_json_delta"), partial_json: z.string() }),
+  }),
+});
+
+/**
+ * Follows the StructuredOutput call's input as partial events deliver it, telling `onPartial` the
+ * answer so far each time it grows. A new call, after one Claude Code refused, starts again from
+ * nothing. Claude Code streams it as it's written only with fine-grained tool streaming on; without
+ * it, the chunks come in a burst once the answer is whole.
+ */
+export const watchAnswer = (onPartial: (text: string) => void) => {
+  let index: number | null = null;
+  let text = "";
+  return (line: string): void => {
+    if (!PARTIAL.test(line)) return;
+    if (line.includes('"content_block_start"')) {
+      const start = AnswerStart.safeParse(json(line));
+      if (!start.success || start.data.event.content_block.name !== STRUCTURED_OUTPUT_TOOL) return;
+      index = start.data.event.index;
+      text = "";
+      onPartial(text);
+      return;
+    }
+    if (index === null || !line.includes('"input_json_delta"')) return;
+    const delta = AnswerDelta.safeParse(json(line));
+    if (!delta.success || delta.data.event.index !== index) return;
+    const added = delta.data.event.delta.partial_json;
+    if (added === "") return;
+    text += added;
+    onPartial(text);
+  };
 };

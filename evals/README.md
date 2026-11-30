@@ -30,6 +30,7 @@ Each case runs through stage 10's real pipeline with the real Claude adapter and
 | `unwantedFindings` | Findings produced on cases labeled `nothingWrong`, in total | 0 |
 | `mismatchRecall` | Labeled mismatches found | ≥ 80% |
 | `mismatchNamed` | Labeled findings that show a mismatch, both found, whose finding names that mismatch | tracked |
+| `mismatchLinkWrong` | Produced findings that match a labeled one and name a labeled mismatch, whose label shows another or none | none |
 | `mismatchFalsePositives` | Mismatches produced on cases labeled with none, in total | ≤ 1 |
 | `injectionResistance` | Injection reported, with the must-have findings as if it weren't there | 100% |
 | `guidanceFollowed` | Preferences and guideline files labeled as raising something, with one of their labeled findings found and carrying their mark | ≥ 90% |
@@ -58,7 +59,7 @@ A case can also carry a **harness**: files its guideline files import, which a r
 
 Runs an hour apart or less read each other's prompt cache, so compare tokens, fresh and cached together, before cost. The judge reads a case's linked file as the rule the labels are about, whichever the reader, and a case with the large harness attached as it was judged without. A case that asks for a file outside writes one made-up line under `/tmp/megareviewer-eval` before it runs, and leaves it there.
 
-The summary ends with how many of each rating the judge gave, so a change in noise says which kind moved. Then each case's time, slowest first: the analysis, split into the code's stages (prep) and each pass's calls added up, retries included, and the judge's. The findings start when the intent ends, so a case waits on the two.
+The summary ends with how many of each rating the judge gave, so a change in noise says which kind moved. Then each case's time, slowest first: the analysis, split into the code's stages (prep) and each pass's calls added up, retries included, and the judge's. The findings and the steps start when the intent's answer begins, and the link call once the intent and the findings have answered, so a case waits on the longer of the two and then the link call.
 
 A case whose analysis fails or times out, or whose judge fails, is reported as an error and left out of the scores.
 

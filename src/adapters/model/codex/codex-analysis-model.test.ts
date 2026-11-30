@@ -3,7 +3,6 @@ import {
   describeAnalysisModelContract,
   RecordingLogger,
   smallFeatureInput,
-  smallFeatureIntent,
 } from "../../../application/testing/index.ts";
 import type { ModelBilling, ModelErrorKind, ModelPass } from "../../../domain/review/index.ts";
 import { GUIDANCE_BLOCK, withGuidance } from "../shared/fixtures/guidance.ts";
@@ -70,7 +69,7 @@ describe("CodexAnalysisModel", () => {
   it("runs every pass with the same instructions and schema, the PR in the instructions", async () => {
     const { model, calls } = modelWith();
     await model.intent(smallFeatureInput);
-    await model.findings(smallFeatureInput, smallFeatureIntent);
+    await model.findings(smallFeatureInput);
     await model.steps(smallFeatureInput);
     expect(calls).toHaveLength(3);
     const instructions = calls.map((call) => call.options.files?.[INSTRUCTIONS_FILE]);
@@ -80,7 +79,7 @@ describe("CodexAnalysisModel", () => {
     expect(calls[1]?.options.stdin).toMatch(/^Task: findings\./m);
     expect(calls.map((call) => call.options.stdin?.includes("<earlier_results>"))).toEqual([
       false,
-      true,
+      false,
       false,
     ]);
     const efforts = calls.map((call) =>
@@ -96,7 +95,7 @@ describe("CodexAnalysisModel", () => {
   it("puts the reviewer's guidance in the instructions, before the PR, and asks for its mark", async () => {
     const { model, calls } = modelWith();
     await model.intent(guidedInput);
-    await model.findings(guidedInput, smallFeatureIntent);
+    await model.findings(guidedInput);
     const instructions = calls.map((call) => call.options.files?.[INSTRUCTIONS_FILE] ?? "");
     expect(instructions[0]).toMatch(GUIDANCE_BLOCK);
     expect(instructions[0]).toContain("</reviewer_guidance>\n<pull_request_data>\n<pull_request>");
@@ -104,8 +103,17 @@ describe("CodexAnalysisModel", () => {
     expect(calls[0]?.options.files?.[SCHEMA_FILE]).toContain('"enum":["raised","left-out"]');
   });
 
+  it("tells nothing of the answer before it's whole", async () => {
+    const seen: string[] = [];
+    const result = await modelWith().model.findings(smallFeatureInput, {
+      onPartial: (text) => seen.push(text),
+    });
+    expect(result.ok).toBe(true);
+    expect(seen).toEqual([]);
+  });
+
   it("reads a finding recorded before there was guidance as having none", async () => {
-    const result = await modelWith().model.findings(smallFeatureInput, null);
+    const result = await modelWith().model.findings(smallFeatureInput);
     if (!result.ok) throw new Error(result.error.message);
     expect(result.value.value.length).toBeGreaterThan(0);
     expect(result.value.value.every((finding) => finding.guidance === null)).toBe(true);

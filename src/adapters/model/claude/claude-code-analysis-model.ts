@@ -3,7 +3,7 @@ import type { ModelBilling, ModelUsage } from "../../../domain/review/index.ts";
 import { err, ok } from "../../../domain/shared/index.ts";
 import type { Effort } from "../shared/effort.ts";
 import { tooLarge } from "../shared/errors.ts";
-import { createPassModel } from "../shared/pass-model.ts";
+import { createPassModel, parseAnswer } from "../shared/pass-model.ts";
 import { passMessage } from "../shared/prompts/passes.ts";
 import { renderInput } from "../shared/render-input.ts";
 import { toolCallLogger } from "../shared/tool-calls.ts";
@@ -68,7 +68,7 @@ export const createClaudeCodeAnalysisModel = (
 
     async checkSize(input) {
       const inputTokens = estimateTokens(
-        claudeCodeSystemPrompt(renderInput(input)) + passMessage("intent", null, undefined, input),
+        claudeCodeSystemPrompt(renderInput(input)) + passMessage("intent", undefined, input),
       );
       logger.debug("Estimated the input", { inputTokens, maxInputTokens });
       return inputTokens > maxInputTokens
@@ -76,12 +76,12 @@ export const createClaudeCodeAnalysisModel = (
         : ok({ inputTokens });
     },
 
-    async runPass(pass, given, intent, passOptions) {
+    async runPass(pass, given, passOptions) {
       const input = passOptions?.withoutReader === true ? { ...given, harness: null } : given;
       const call = passCall(
         pass,
         renderInput(input),
-        passMessage(pass, intent, passOptions?.feedback, input),
+        passMessage(pass, passOptions?.feedback, input),
         model,
         effort,
         passOptions?.tour,
@@ -98,7 +98,13 @@ export const createClaudeCodeAnalysisModel = (
         managedMcpServers,
         onPlan: billing === "plan",
         onToolCall: toolCallLogger(logger, { transport: "claude-code", pass }),
+        // What Claude Code's validator refuses, Zod may take: a missing nullable, an unknown field.
+        takes: (answer) => {
+          const parsed = parseAnswer(answer);
+          return parsed.ok && parsed.value.pass === pass;
+        },
         ...(passOptions?.onAnswering === undefined ? {} : { onAnswering: passOptions.onAnswering }),
+        ...(passOptions?.onPartial === undefined ? {} : { onPartial: passOptions.onPartial }),
       });
       if (!called.ok) {
         logger.warn("Model pass failed", {
@@ -129,8 +135,16 @@ export const createClaudeCodeAnalysisModel = (
         claudeCode: version,
         stopReason: result.stopReason,
       });
-      const { reads } = called.value;
-      return ok({ answer: called.value.answer, usage, ...(reads.length > 0 ? { reads } : {}) });
+      const { reads, session } = called.value;
+      if (session.stopped) {
+        logger.info("Took an answer Claude Code refused, and stopped its session", { pass });
+      }
+      return ok({
+        answer: called.value.answer,
+        usage,
+        session,
+        ...(reads.length > 0 ? { reads } : {}),
+      });
     },
   });
 };

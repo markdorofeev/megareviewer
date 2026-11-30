@@ -88,7 +88,7 @@ describe("the fixture analysis", () => {
     const hunks = new Map(
       analysis.files.flatMap((file) => file.hunks.map((hunk) => [hunk.id, hunk] as const)),
     );
-    expect(validateFindings(analysis.findings, hunks, 1)).toEqual([]);
+    expect(validateFindings(analysis.findings, hunks)).toEqual([]);
   });
 
   it("has 4 flows covering every part of every non-mechanical hunk once", () => {

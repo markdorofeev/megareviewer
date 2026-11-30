@@ -234,7 +234,7 @@ describe("failingIntentOnce", () => {
     expect(intent.ok).toBe(true);
     if (!intent.ok) return;
     await model.checkSize(input);
-    await model.findings(input, intent.value.value);
+    await model.findings(input);
     await model.steps(input);
     expect(model.version).toBe(inner.version);
     expect(inner.calls.map((call) => call.pass)).toEqual([

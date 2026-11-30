@@ -220,7 +220,7 @@ const check = async (model: AnalysisModel, name: string, input: AnalysisInput) =
   if (!steps.ok) throw new Error(`${name} steps: ${steps.error.message}`);
   report(name, "steps", steps.value);
 
-  const findings = await model.findings(input, intent.value.value);
+  const findings = await model.findings(input);
   if (!findings.ok) throw new Error(`${name} findings: ${findings.error.message}`);
   report(name, "findings", findings.value);
 

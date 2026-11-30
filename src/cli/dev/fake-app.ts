@@ -58,7 +58,7 @@ import { checkedAdvisor, checkedFindings, receiptsChecked } from "./receipts-che
 import { downloadedCommits, receiptsDownloaded } from "./receipts-downloaded.ts";
 import { guidedFindings, receiptsGuided } from "./receipts-guided.ts";
 import { fakeHarnessSources, receiptsHarness } from "./receipts-harness.ts";
-import { receiptsTour, withTour } from "./receipts-tour.ts";
+import { receiptsTour, TourHold, withTour } from "./receipts-tour.ts";
 import { receiptsTyped, typedFindings } from "./receipts-typed.ts";
 import { withFindings } from "./with-findings.ts";
 
@@ -191,7 +191,7 @@ export const failingIntentOnce = (model: AnalysisModel, url: string): AnalysisMo
         message: "The fake model fails this PR's first intent pass. Try again.",
       });
     },
-    findings: (input, intent, options) => model.findings(input, intent, options),
+    findings: (input, options) => model.findings(input, options),
     steps: (input, options) => model.steps(input, options),
   };
 };
@@ -212,6 +212,9 @@ export const controlRoutes = (options: {
   readonly bitbucket: FakeGitHost;
   readonly threads: readonly FakeReviewThreads[];
   readonly copies: FakeRepositoryCopies;
+  readonly tour: TourHold;
+  /** The fake model, which a scenario's replay takes the place of. */
+  readonly model: FakeAnalysisModel | null;
   readonly sessionToken: string;
   readonly allowedHosts: readonly string[];
 }): Hono => {
@@ -224,6 +227,7 @@ export const controlRoutes = (options: {
     timingSafeEqual(Buffer.from(given), expected);
 
   let releaseDownloads = () => {};
+  let releaseFindings = () => {};
 
   return new Hono()
     .use(async (c, next) => {
@@ -260,6 +264,24 @@ export const controlRoutes = (options: {
     })
     .post("/release-downloads", (c) => {
       releaseDownloads();
+      return c.json({});
+    })
+    .post("/hold-findings", (c) => {
+      if (options.model === null)
+        return c.json(badRequest("A scenario's replay can't be held"), 400);
+      releaseFindings = options.model.hold("findings");
+      return c.json({});
+    })
+    .post("/release-findings", (c) => {
+      releaseFindings();
+      return c.json({});
+    })
+    .post("/hold-tour", (c) => {
+      options.tour.hold();
+      return c.json({});
+    })
+    .post("/release-tour", (c) => {
+      options.tour.let();
       return c.json({});
     })
     .post("/set-head", async (c) => {
@@ -309,6 +331,8 @@ export const createFakeApp = async (options: {
   readonly download?: boolean;
 }): Promise<FakeApp> => {
   const clock = systemClock;
+  const tour = new TourHold();
+  const fakeModel = new FakeAnalysisModel({ readsHarness: true });
   const copies = new FakeRepositoryCopies({
     commits: downloadedCommits,
     downloadFolder: options.download === true ? "/home/lee/.megareviewer/repos" : null,
@@ -357,10 +381,7 @@ export const createFakeApp = async (options: {
             withFindings(
               withFindings(
                 options.scenario === undefined
-                  ? failingIntentOnce(
-                      new FakeAnalysisModel({ readsHarness: true }),
-                      intentFailsOnce.pullRequest.url,
-                    )
+                  ? failingIntentOnce(fakeModel, intentFailsOnce.pullRequest.url)
                   : createReplayAnalysisModel(recording, { scenario: options.scenario }),
                 receiptsGuided.pullRequest.url,
                 guidedFindings,
@@ -372,6 +393,7 @@ export const createFakeApp = async (options: {
             typedFindings,
           ),
           receiptsTour.pullRequest.url,
+          tour,
         ),
         options.modelAvailable !== false,
       ),
@@ -410,6 +432,8 @@ export const createFakeApp = async (options: {
         bitbucket,
         threads: [threads.github, threads.bitbucket],
         copies,
+        tour,
+        model: options.scenario === undefined ? fakeModel : null,
         sessionToken: composition.sessionToken,
         allowedHosts: allowedHosts(port),
       });

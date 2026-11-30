@@ -55,6 +55,7 @@ export {
   FakeLocalCheckout,
   FakeLocalCheckouts,
 } from "./fake-local-checkout.ts";
+export { FakeMismatchLinker } from "./fake-mismatch-linker.ts";
 export { FakeModelCatalog, fakeModelOption } from "./fake-model-catalog.ts";
 export { FakePreferenceSuggester } from "./fake-preference-suggester.ts";
 export { FakePullRequestStatusSource } from "./fake-pull-request-status-source.ts";

@@ -11,6 +11,7 @@ import {
 const PASS_NAMES: Readonly<Record<ModelCallName, string>> = {
   intent: "Intent",
   findings: "Findings",
+  links: "Links",
   risk: "Risk",
   decisions: "Decisions",
   guardrails: "Guardrails",

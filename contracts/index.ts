@@ -2,6 +2,7 @@ export {
   AddPreferenceRequest,
   AnalysisDoneEvent,
   AnalysisIdResponse,
+  AnalysisProgressEvent,
   AnalysisUpdatedEvent,
   AnalysisView,
   analysisEventsRoute,

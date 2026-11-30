@@ -9,14 +9,22 @@ import {
   type ReviewerVerdict,
   type ReviewThread,
   type ThreadId,
+  type WrittenFinding,
 } from "../../../src/domain/review/index.ts";
 import {
   fixtureModelOptions,
   lockedModelOptions,
   opencodeModelOptions,
 } from "../../dev/fixtures/index.ts";
-import { ClaudeElement, type ClaudeRun, type Narrowing } from "../pages/review/ClaudeElement.tsx";
+import {
+  ClaudeElement,
+  type ClaudeRun,
+  type Narrowing,
+  WrittenList,
+} from "../pages/review/ClaudeElement.tsx";
 import { barButtons } from "../pages/review/header-buttons.ts";
+import { LayoutSwitch, type TourSwitch } from "../pages/review/LayoutSwitch.tsx";
+import type { Layout } from "../pages/review/model.ts";
 import { PointStepper } from "../pages/review/PointStepper.tsx";
 import { type HairlineState, ReviewBar } from "../pages/review/ReviewBar.tsx";
 import { SubmitButtons } from "../pages/review/SubmitButtons.tsx";
@@ -40,6 +48,17 @@ const MORE_POINTS: readonly Point[] = [
     mismatch: null,
   },
   ...POINTS.slice(1),
+];
+
+/** Findings as the findings pass has written them so far, one of each severity. */
+const WRITTEN: readonly WrittenFinding[] = [
+  { title: "Retries a charge after it succeeded", type: "logic", severity: "blocking" },
+  {
+    title: "Gives up after the fifth attempt without saying why",
+    type: "contract",
+    severity: "major",
+  },
+  { title: "Logs the whole request at debug level", type: "logic", severity: "minor" },
 ];
 
 /** The PR's threads in the page's order: two open, one resolved, across two files. */
@@ -75,6 +94,8 @@ const BarDemo = ({
   pending = 0,
   isAuthor = false,
   stale = false,
+  tour,
+  written = [],
 }: {
   readonly label: string;
   readonly run?: ClaudeRun;
@@ -97,8 +118,13 @@ const BarDemo = ({
   readonly isAuthor?: boolean;
   /** The PR has new commits since the analysis. */
   readonly stale?: boolean;
+  /** With the layout switch, and its Tour button in this state. */
+  readonly tour?: TourSwitch;
+  /** While Claude runs, the findings written so far. */
+  readonly written?: readonly WrittenFinding[];
 }) => {
   const [current, setCurrent] = useState<PointId | null>(start);
+  const [layout, setLayout] = useState<Layout>("map");
   const [thread, setThread] = useState<ThreadId | null>(startThread);
   const choice = useDemoChoice(models);
   const [narrowed, setNarrowed] = useState<Narrowing | null>(narrowedAt);
@@ -111,6 +137,11 @@ const BarDemo = ({
       {/* The page's root gives the bar its height. */}
       <div className="relative rounded-lg border px-3 [--review-bar-h:3.25rem]">
         <ReviewBar
+          layout={
+            tour === undefined ? null : (
+              <LayoutSwitch layout={layout} overview tour={tour} onChange={setLayout} />
+            )
+          }
           title={PULL_REQUEST.title}
           stuck={stuck}
           hairline={hairline}
@@ -128,6 +159,7 @@ const BarDemo = ({
               analysis={run}
               choice={choice}
               running={running}
+              written={written}
               starting={false}
               error={null}
               points={points}
@@ -254,6 +286,22 @@ export const ReviewBarStates = (): ReactNode => (
       running
       hairline="running"
     />
+    <BarDemo
+      label="While Claude writes its findings: how many so far, which opens them as written"
+      run={DESIGN_RUN}
+      points={[]}
+      running
+      hairline="running"
+      written={WRITTEN}
+    />
+    <div className="flex flex-col gap-1">
+      <span className="text-caption text-muted-foreground">
+        What it opens: the findings as Claude wrote them, as text, with nothing to go to
+      </span>
+      <div className="max-w-xl rounded-xl bg-popover p-2.5 text-ui text-popover-foreground ring-1 ring-foreground/10">
+        <WrittenList findings={WRITTEN} family="Claude" />
+      </div>
+    </div>
     <BarDemo label="Before the first step: the count, how many of each severity, and Start, in the worst one's color" />
     <BarDemo label="Mid-list" start={PointId.parse("f2")} />
     <BarDemo
@@ -319,6 +367,23 @@ export const ReviewBarStates = (): ReactNode => (
       label="The reviewer's own PR: Approve is disabled, and says why"
       start={PointId.parse("f1")}
       isAuthor
+    />
+    <BarDemo
+      label="The layouts, without a tour: no run asked for one, or it couldn't be written"
+      tour={null}
+      start={PointId.parse("f1")}
+    />
+    <BarDemo
+      label="The review has landed and the tour is still being written: its button keeps its place, disabled, and says why on hover or focus, as Re-run does"
+      run={{ ...RAN, stages: { ...RAN.stages, steps: "running" } }}
+      tour="writing"
+      start={PointId.parse("f1")}
+    />
+    <BarDemo
+      label="The tour has arrived: the Tour layout is a click away"
+      run={{ ...RAN, stages: { ...RAN.stages, steps: "done" } }}
+      tour="ready"
+      start={PointId.parse("f1")}
     />
     <BarDemo
       label="Stuck to the top: the PR's title after the AI review's button, with room kept for it from 1280px"

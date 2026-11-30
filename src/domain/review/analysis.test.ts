@@ -8,12 +8,12 @@ import {
   type Flow,
   following,
   inProgress,
-  MODEL_STAGES,
   modelRunnable,
   PointReview,
   pointsOf,
   ReviewSignal,
-  runStages,
+  reviewInProgress,
+  type StageStatus,
   withoutModelRun,
 } from "./index.ts";
 
@@ -135,9 +135,18 @@ describe("the steps pass", () => {
     ).toBe(true);
   });
 
-  it("is one of a run's stages only when the run asked for the tour", () => {
-    expect(runStages({ stages: { ...ran, steps: "skipped" } })).toEqual(MODEL_STAGES);
-    expect(runStages({ stages: { ...ran, steps: "pending" } })).toEqual([...MODEL_STAGES, "steps"]);
+  it("isn't the review's: the review has ended once its two passes have", () => {
+    const at = (intent: StageStatus, findings: StageStatus, steps: StageStatus) =>
+      reviewInProgress({ status: "complete", stages: { ...ran, intent, findings, steps } });
+    expect(at("done", "done", "running")).toBe(false);
+    expect(at("done", "running", "done")).toBe(true);
+    expect(at("pending", "pending", "pending")).toBe(true);
+    expect(at("done", "failed", "running")).toBe(false);
+    for (const status of ["running", "failed"] as const) {
+      expect(
+        reviewInProgress({ status, stages: { ...ran, intent: "pending", steps: "skipped" } }),
+      ).toBe(false);
+    }
   });
 
   it("is skipped, with no steps, on an analysis stored before it", () => {

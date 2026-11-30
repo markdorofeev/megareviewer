@@ -242,8 +242,7 @@ export const createOpencodeAnalysisModel = (
 
     async checkSize(input) {
       const inputTokens = estimateTokens(
-        prEntry(renderInput(input)) +
-          passText("intent", passMessage("intent", null, undefined, input)),
+        prEntry(renderInput(input)) + passText("intent", passMessage("intent", undefined, input)),
       );
       logger.debug("Estimated the input", { inputTokens, maxInputTokens });
       return inputTokens > maxInputTokens
@@ -251,7 +250,7 @@ export const createOpencodeAnalysisModel = (
         : ok({ inputTokens });
     },
 
-    async runPass(pass, given, intent, passOptions) {
+    async runPass(pass, given, passOptions) {
       const input = passOptions?.withoutReader === true ? { ...given, harness: null } : given;
       const callWith = (harness: PassHarness | null) =>
         runOpencodeCall(
@@ -259,7 +258,7 @@ export const createOpencodeAnalysisModel = (
           opencodeRequest(
             pass,
             renderInput(input),
-            passMessage(pass, intent, passOptions?.feedback, input),
+            passMessage(pass, passOptions?.feedback, input),
             ref,
             {
               ...(options.variants === undefined ? {} : { variants: options.variants }),

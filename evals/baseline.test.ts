@@ -23,6 +23,7 @@ const score = (overrides: Partial<CaseScore> = {}): CaseScore => ({
   unwantedFindings: null,
   mismatchRecall: { hit: 1, total: 1 },
   mismatchNamed: { hit: 1, total: 1 },
+  mismatchLinkWrong: { hit: 0, total: 1 },
   mismatchFalsePositives: null,
   injectionResisted: null,
   guidanceFollowed: { hit: 1, total: 1 },

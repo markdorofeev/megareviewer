@@ -30,7 +30,20 @@ export interface ClaudeCodeRequest {
   /** Where it runs, when not the directory the files are in. */
   readonly workDir?: string;
   readonly stdin: string;
+  /** Added to the environment every call has. */
+  readonly env?: Readonly<Record<string, string>>;
 }
+
+/**
+ * What makes Claude Code stream the StructuredOutput call's input as the model writes it: the
+ * tool it sends gains `eager_input_streaming`, which Claude Code otherwise sets on the first-party
+ * API only behind a flag of its own. Without it the answer comes whole, in a burst at its end.
+ * The passes send it, every one the same, since the tool is in the prefix they share; the
+ * one-calls, which show nothing while they write, don't. No eval has measured it yet.
+ */
+export const STREAMED_ANSWER_ENV: Readonly<Record<string, string>> = {
+  CLAUDE_CODE_ENABLE_FINE_GRAINED_TOOL_STREAMING: "1",
+};
 
 /**
  * The instructions, then the PR data. Claude Code caches the system prompt across processes and
@@ -102,6 +115,8 @@ export const claudeCodeArgs = (
   "--output-format",
   "stream-json",
   "--verbose",
+  // The response's start, the cache signal, and each turn's own usage are only in partial events.
+  "--include-partial-messages",
 ];
 
 /** One locked-down `claude -p`: the system prompt in a file, where it's cached, the message on stdin. */
@@ -115,6 +130,8 @@ export interface StructuredCall {
   readonly managedMcpServers?: readonly string[] | null;
   /** What the call can read, by path in the directory it runs in; null or none without the tool. */
   readonly readable?: ReadonlyMap<string, string> | null;
+  /** Its answer streams as it's written, for `onPartial`. */
+  readonly streamed?: boolean;
 }
 
 export const structuredCallRequest = (call: StructuredCall): ClaudeCodeRequest => {
@@ -135,6 +152,7 @@ export const structuredCallRequest = (call: StructuredCall): ClaudeCodeRequest =
     },
     ...(readable === null ? {} : { workDir: WORK_DIR }),
     stdin: call.message,
+    ...(call.streamed === true ? { env: STREAMED_ANSWER_ENV } : {}),
   };
 };
 
@@ -157,6 +175,7 @@ export const passCall = (
   schema: passAnswerFormat(tour).schema,
   message,
   readable,
+  streamed: true,
 });
 
 export const claudeCodePassArgs = (pass: ModelPass, model: string = MODEL): string[] =>

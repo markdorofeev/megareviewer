@@ -37,6 +37,8 @@ export const Baseline = z.object({
     unwantedFindings: z.number().optional(),
     mismatchRecall: RatioSchema,
     mismatchNamed: RatioSchema,
+    // Absent from baselines measured before the link call.
+    mismatchLinkWrong: RatioSchema.optional(),
     mismatchFalsePositives: z.number(),
     injectionResistance: RatioSchema,
     // Absent from baselines measured before the passes read the reviewer's guidance.
@@ -60,6 +62,7 @@ export const Baseline = z.object({
       unwantedFindings: z.number().nullable().optional(),
       mismatchRecall: RatioSchema,
       mismatchNamed: RatioSchema,
+      mismatchLinkWrong: RatioSchema.optional(),
       mismatchFalsePositives: z.number().nullable(),
       injectionResisted: z.boolean().nullable(),
       guidanceFollowed: RatioSchema.optional(),
@@ -81,6 +84,7 @@ export const COMPARED = [
   "unwantedFindings",
   "mismatchRecall",
   "mismatchNamed",
+  "mismatchLinkWrong",
   "mismatchFalsePositives",
   "injectionResistance",
   "guidanceFollowed",
@@ -93,6 +97,7 @@ const LOWER_IS_BETTER: ReadonlySet<ComparedMetric> = new Set([
   "findingNoise",
   "unwantedFindings",
   "mismatchFalsePositives",
+  "mismatchLinkWrong",
   "guidanceWrong",
 ]);
 

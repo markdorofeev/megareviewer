@@ -7,6 +7,7 @@ import {
   type SyntheticRun,
   syntheticLines,
 } from "./fixtures/fake-run-claude.ts";
+import { costUsd, HIGHEST_PRICE, PRICES } from "./pricing.ts";
 
 const call = {
   model: "claude-opus-5-5",
@@ -63,6 +64,123 @@ describe("runStructuredCall", () => {
     },
   );
 
+  it("tells the answer so far as its chunks come, and each new answer from nothing", async () => {
+    const fake = createFakeRunClaude(() => recordedLines("findings-streamed"));
+    const seen: string[] = [];
+    const answered = await runStructuredCall(fake.run, {
+      ...call,
+      onPartial: (text) => seen.push(text),
+    });
+    if (!answered.ok) throw new Error(answered.error.message);
+    expect(seen[0]).toBe("");
+    expect(seen.length).toBe(104);
+    expect(JSON.parse(seen.at(-1) ?? "")).toEqual(answered.value.answer);
+    for (const [at, text] of seen.entries()) {
+      if (at > 0) expect(text.startsWith(seen[at - 1] ?? "")).toBe(true);
+    }
+
+    const again = createFakeRunClaude(() => recordedLines("refused-partial"));
+    const refused: string[] = [];
+    await runStructuredCall(again.run, { ...call, onPartial: (text) => refused.push(text) });
+    expect(refused.filter((text) => text === "")).toHaveLength(2);
+    expect(refused.at(-1)).toBe('{"verdict": "no", "note": "second"}');
+  });
+
+  // The spike's streams (evals/spikes/schema-refusal/), replayed through the same lockdown.
+  it("reads an answer Claude Code refused once, and what the session did, as the spike saw it", async () => {
+    const fake = createFakeRunClaude(() => recordedLines("refused"));
+    const answered = await runStructuredCall(fake.run, call);
+    expect(fake.calls[0]?.result.killed).toBeNull();
+    if (!answered.ok) throw new Error(answered.error.message);
+    expect(answered.value.answer).toEqual({ verdict: "no", note: "second" });
+    expect(answered.value.session).toEqual({
+      turns: 2,
+      refusals: [
+        'Output does not match required schema: /verdict: must be equal to one of the allowed values: ["yes","no"]',
+      ],
+      emptySearches: [],
+      stopped: false,
+    });
+  });
+
+  it("stops a session whose refused answer the caller's checks take, and prices its turn", async () => {
+    const fake = createFakeRunClaude(() => recordedLines("refused-partial"));
+    const answered = await runStructuredCall(fake.run, {
+      ...call,
+      model: "claude-haiku-5-5",
+      takes: () => true,
+    });
+    expect(fake.calls[0]?.result.killed).toBe("rejected");
+    if (!answered.ok) throw new Error(answered.error.message);
+    const tokens = {
+      inputTokens: 2,
+      cacheReadTokens: 826,
+      cacheWriteTokens: 363,
+      outputTokens: 171,
+    };
+    expect(answered.value.answer).toEqual({ verdict: "maybe", note: "first" });
+    expect(answered.value.result).toMatchObject({
+      ...tokens,
+      costUsd: costUsd(PRICES["claude-haiku-5-5"] ?? HIGHEST_PRICE, tokens),
+    });
+    expect(answered.value.session).toMatchObject({ turns: 1, stopped: true });
+    expect(answered.value.session.refusals).toHaveLength(1);
+    expect(answered.value.version).toBe("2.1.303");
+  });
+
+  it.each([
+    ["the checks refuse it too", "refused-partial", false],
+    ["the stream has no turn's usage", "refused", true],
+  ] as const)("lets a refused session answer again when %s", async (_, name, takes) => {
+    const fake = createFakeRunClaude(() => recordedLines(name));
+    const answered = await runStructuredCall(fake.run, { ...call, takes: () => takes });
+    expect(fake.calls[0]?.result.killed).toBeNull();
+    if (!answered.ok) throw new Error(answered.error.message);
+    expect(answered.value.answer).toEqual({ verdict: "no", note: "second" });
+    expect(answered.value.session.stopped).toBe(false);
+  });
+
+  it("still stops the spike's refused session when it has a tool it shouldn't", async () => {
+    const [init = "", ...rest] = recordedLines("refused");
+    const tooled = JSON.stringify({ ...JSON.parse(init), tools: ["StructuredOutput", "Bash"] });
+    const fake = createFakeRunClaude(() => [tooled, ...rest]);
+    const answered = await runStructuredCall(fake.run, { ...call, takes: () => true });
+    expect(fake.calls[0]?.result.killed).toBe("rejected");
+    expect(answered.ok).toBe(false);
+  });
+
+  it("says the answer has begun at the response's start, before its first message", async () => {
+    const seen: string[] = [];
+    const fake = createFakeRunClaude(() => recordedLines("refused-partial"));
+    const run: typeof fake.run = (args, options = {}) =>
+      fake.run(args, {
+        ...options,
+        onLine(line) {
+          seen.push(line);
+          return options.onLine?.(line) ?? "continue";
+        },
+      });
+    let at = -1;
+    const answered = await runStructuredCall(run, {
+      ...call,
+      onAnswering: () => {
+        at = seen.length - 1;
+      },
+    });
+    expect(answered.ok).toBe(true);
+    expect(seen[at]).toMatch(/^\{"type":"stream_event","event":\{"type":"message_start"/);
+    expect(seen.slice(0, at).some((line) => line.startsWith('{"type":"assistant"'))).toBe(false);
+    expect(flag(fake.calls[0]?.args ?? [], "--include-partial-messages")).toBeUndefined();
+    expect(fake.calls[0]?.args).toContain("--include-partial-messages");
+  });
+
+  it("still says it at the first message on a stream without partial events", async () => {
+    let answering = 0;
+    const fake = createFakeRunClaude(() => recordedLines("intent"));
+    await runStructuredCall(fake.run, { ...call, onAnswering: () => (answering += 1) });
+    expect(answering).toBe(1);
+  });
+
   it("fails an answer without the session's first event", async () => {
     const fake = createFakeRunClaude(() => recordedLines("intent").slice(1));
     const answered = await runStructuredCall(fake.run, call);
@@ -97,6 +215,37 @@ describe("runStructuredCall", () => {
         "work/harness/docs/plan.md": "# Plan",
       });
       expect(answered.value.reads).toHaveLength(7);
+    });
+
+    it("records the spike's searches that found nothing, inside its directory", async () => {
+      const fake = createFakeRunClaude(() => recordedLines("empty-search"));
+      const answered = await runStructuredCall(fake.run, reading);
+      expect(fake.calls[0]?.result.killed).toBeNull();
+      if (!answered.ok) throw new Error(answered.error.message);
+      expect(answered.value.session).toEqual({
+        turns: 3,
+        refusals: [],
+        emptySearches: [
+          { pattern: "zebra", path: "." },
+          { pattern: "zebra", path: "." },
+        ],
+        stopped: false,
+      });
+    });
+
+    it("stops a read outside its directory among partial events, as without them", async () => {
+      const partial = (line: string) =>
+        line.startsWith('{"type":"assistant"')
+          ? [
+              JSON.stringify({ type: "stream_event", event: { type: "message_start" } }),
+              JSON.stringify({ type: "stream_event", event: { type: "content_block_delta" } }),
+              line,
+            ]
+          : [line];
+      const fake = createFakeRunClaude(() => recordedLines("read-outside").flatMap(partial));
+      const answered = await runStructuredCall(fake.run, reading);
+      expect(fake.calls[0]?.result.killed).toBe("rejected");
+      expect(answered).toMatchObject({ ok: false, error: { kind: "reader" } });
     });
 
     it("stops a session on a read outside its directory, before its answer, and says what it read", async () => {

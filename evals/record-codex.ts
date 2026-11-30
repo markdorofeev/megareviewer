@@ -20,11 +20,11 @@ mkdirSync(OUT, { recursive: true });
 
 const run = createRunCodex();
 
-const record = async (name: string, pass: ModelPass, intent: Intent | null = null) => {
+const record = async (name: string, pass: ModelPass, _intent: Intent | null = null) => {
   const request = codexRequest(
     pass,
     renderInput(smallFeatureInput),
-    passMessage(pass, intent, undefined),
+    passMessage(pass, undefined),
     MODEL,
   );
   const ran = await run(request.args, {

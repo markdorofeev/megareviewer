@@ -9,7 +9,16 @@ import synthetic from "./claude-code/errors.synthetic.json" with { type: "json" 
  * shape, until they're recorded.
  */
 export const recordedLines = (
-  name: ModelPass | "suggest" | "not-signed-in" | "reads" | "read-outside",
+  name:
+    | ModelPass
+    | "suggest"
+    | "not-signed-in"
+    | "reads"
+    | "read-outside"
+    | "refused"
+    | "refused-partial"
+    | "empty-search"
+    | "findings-streamed",
 ): string[] =>
   readFileSync(
     new URL(

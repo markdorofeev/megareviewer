@@ -110,6 +110,7 @@ const setup = (
       for (const wait of waits.filter((one) => one.test())) wait.resolve();
     },
     subscribe: inner.subscribe,
+    latestProgress: inner.latestProgress,
   };
   const until = (test: () => boolean) =>
     new Promise<void>((resolve) => {

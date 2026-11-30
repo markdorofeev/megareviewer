@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { parseClaudeCodeStream } from "./claude-code-output.ts";
+import {
+  MAX_RECORDED,
+  parseClaudeCodeStream,
+  parseSession,
+  watchRefusals,
+} from "./claude-code-output.ts";
 import { recordedLines } from "./fixtures/fake-run-claude.ts";
 
 describe("parseClaudeCodeStream", () => {
@@ -47,5 +52,96 @@ describe("parseClaudeCodeStream", () => {
     ]);
     expect(stream.init?.model).toBe("claude-opus-5-5");
     expect(stream.models).toEqual(["claude-haiku-5-5", "claude-sonnet-5-5"]);
+  });
+});
+
+describe("parseSession", () => {
+  it("counts one turn for a pass that answered at once", () => {
+    expect(parseSession(recordedLines("intent"))).toEqual({
+      turns: 1,
+      refusals: [],
+      emptySearches: [],
+      stopped: false,
+    });
+  });
+
+  it("counts the turn of an answer Claude Code refused, with why it did", () => {
+    const refused = {
+      turns: 2,
+      refusals: [
+        'Output does not match required schema: /verdict: must be equal to one of the allowed values: ["yes","no"]',
+      ],
+      emptySearches: [],
+      stopped: false,
+    };
+    expect(parseSession(recordedLines("refused"))).toEqual(refused);
+    expect(parseSession(recordedLines("refused-partial"))).toEqual(refused);
+  });
+
+  it("records each search that found nothing, in either mode, where it looked", () => {
+    expect(parseSession(recordedLines("empty-search"))).toEqual({
+      turns: 3,
+      refusals: [],
+      emptySearches: [
+        { pattern: "zebra", path: "." },
+        { pattern: "zebra", path: "." },
+      ],
+      stopped: false,
+    });
+  });
+
+  it("counts no search that showed lines, and cuts a long reason", () => {
+    const reads = parseSession(recordedLines("reads"));
+    expect(reads.emptySearches).toEqual([]);
+    const lines = recordedLines("refused").map((line) =>
+      line.replace("Output does not match", `${"x".repeat(400)} Output does not match`),
+    );
+    const [reason = ""] = parseSession(lines).refusals;
+    expect(reason).toHaveLength(MAX_RECORDED);
+    expect(reason.endsWith("…")).toBe(true);
+  });
+
+  it("counts no turn for an error Claude Code made up", () => {
+    expect(parseSession(recordedLines("not-signed-in")).turns).toBe(0);
+  });
+});
+
+describe("watchRefusals", () => {
+  const stopAt = (lines: readonly string[], takes: (answer: unknown) => boolean) => {
+    const watch = watchRefusals(takes);
+    const at = lines.findIndex((line) => watch.see(line));
+    return { at, line: lines[at], taken: watch.taken() };
+  };
+
+  it("stops right after the refused turn's final usage, with that turn's usage", () => {
+    const lines = recordedLines("refused-partial");
+    const { at, line, taken } = stopAt(lines, () => true);
+    expect(line).toContain('"message_delta"');
+    expect(lines.slice(0, at).some((one) => one.includes("does not match required schema"))).toBe(
+      true,
+    );
+    expect(lines.slice(0, at).some((one) => one.includes('"note":"second"'))).toBe(false);
+    expect(taken).toEqual({
+      answer: { verdict: "maybe", note: "first" },
+      turns: [{ inputTokens: 2, cacheReadTokens: 826, cacheWriteTokens: 363, outputTokens: 171 }],
+    });
+  });
+
+  it("never stops for a refused answer the checks don't take", () => {
+    const seen: unknown[] = [];
+    const { at } = stopAt(recordedLines("refused-partial"), (answer) => {
+      seen.push(answer);
+      return false;
+    });
+    expect(at).toBe(-1);
+    expect(seen).toEqual([{ verdict: "maybe", note: "first" }]);
+  });
+
+  it("never stops a session without partial events, which has no turn's final usage", () => {
+    expect(stopAt(recordedLines("refused"), () => true).at).toBe(-1);
+  });
+
+  it("never stops for an answer Claude Code took", () => {
+    expect(stopAt(recordedLines("intent"), () => true).at).toBe(-1);
   });
 });

@@ -19,12 +19,16 @@ import {
   codexStatus,
   createClaudeAnalysisModel,
   createClaudeCodeAnalysisModel,
+  createClaudeCodeOneCall,
+  createClaudeOneCall,
   createCodexAnalysisModel,
+  createCodexOneCall,
   createRunClaude,
   createRunCodex,
   DEFAULT_CODEX_MODEL,
   DEFAULT_MODEL,
   EFFORTS,
+  linkerOn,
 } from "../src/adapters/model/index.ts";
 import { createTreeSitterCodeParser } from "../src/adapters/treesitter/index.ts";
 import { PIPELINE_VERSION } from "../src/application/use-cases/index.ts";
@@ -252,6 +256,29 @@ const runCase = async (evalCase: EvalCase, attempt: number, modelVersion: (v: st
           });
   const model = modelFor(reader, passes);
   modelVersion(model.version);
+  // The run's link call, on the passes' transport and model, as the product makes it.
+  const linker = linkerOn(
+    codex !== null
+      ? createCodexOneCall({
+          run: runCodex,
+          billing: codex.billing,
+          model: codexModel,
+          efforts: offered?.efforts ?? [],
+          logger,
+        })
+      : client === null
+        ? createClaudeCodeOneCall({
+            run: runClaude,
+            billing: claudeCodeBilling,
+            logger,
+            ...(values.model === undefined ? {} : { model: values.model }),
+          })
+        : createClaudeOneCall({
+            client,
+            logger,
+            ...(values.model === undefined ? {} : { model: values.model }),
+          }),
+  );
   const since = (started: number) => (performance.now() - started) / 1000;
   const analysisStarted = performance.now();
   const failed = (
@@ -283,6 +310,7 @@ const runCase = async (evalCase: EvalCase, attempt: number, modelVersion: (v: st
 
   const result = await analyzeCase(evalCase.fixture, {
     model,
+    linker,
     parser,
     logger,
     timeoutMs: CASE_TIMEOUT_MS,

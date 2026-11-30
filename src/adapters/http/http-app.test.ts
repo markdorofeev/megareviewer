@@ -299,6 +299,7 @@ const countingEvents = () => {
   let active = 0;
   const events: AnalysisEvents = {
     emit: inner.emit,
+    latestProgress: inner.latestProgress,
     subscribe(analysisId, listener) {
       active += 1;
       const unsubscribe = inner.subscribe(analysisId, listener);
@@ -1159,13 +1160,41 @@ describe("GET /api/analyses/:id/events", () => {
       seen.map((event) =>
         event.type === "done"
           ? { event: "done", data: "{}", comment: null }
-          : {
-              event: "updated",
-              data: JSON.stringify({ stage: event.stage, status: event.status }),
-              comment: null,
-            },
+          : event.type === "progress"
+            ? {
+                event: "progress",
+                data: JSON.stringify({ findings: event.findings }),
+                comment: null,
+              }
+            : {
+                event: "updated",
+                data: JSON.stringify({ stage: event.stage, status: event.status }),
+                comment: null,
+              },
       ),
     );
+    expect(messages.at(-1)?.event).toBe("done");
+  });
+
+  it("starts a stream opened while findings are written with the list so far", async () => {
+    const model = new GatedModel();
+    const { call, request, events, complete } = setupApp({ model });
+    const started = await call("startAnalysis", { body: { url: smallFeature.pullRequest.url } });
+    const analysisId = AnalysisId.parse(started.body?.analysisId ?? "");
+    await complete(analysisId);
+    await call("runModel", { params: { id: analysisId } });
+    await model.entered;
+    const written = [{ title: "Drops a promise", type: "logic", severity: "major" }] as const;
+    events.emit(analysisId, { type: "progress", findings: written });
+
+    const response = await request(eventsPath(analysisId));
+    model.release();
+    const messages = parseSse(await response.text());
+    expect(messages[0]).toEqual({
+      event: "progress",
+      data: JSON.stringify({ findings: written }),
+      comment: null,
+    });
     expect(messages.at(-1)?.event).toBe("done");
   });
 

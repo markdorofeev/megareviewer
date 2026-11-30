@@ -8,9 +8,9 @@ import type {
 } from "../../../application/ports/index.ts";
 import type {
   HarnessRead,
-  Intent,
   ModelError,
   ModelPass,
+  ModelSession,
   ModelUsage,
 } from "../../../domain/review/index.ts";
 import { err, ok, type Result } from "../../../domain/shared/index.ts";
@@ -24,13 +24,14 @@ export interface AnsweredPass {
   readonly usage: ModelUsage;
   /** What it read of the harness; none when absent. */
   readonly reads?: readonly HarnessRead[];
+  /** What its session did besides answering, on a transport that says. */
+  readonly session?: ModelSession;
 }
 
 /** One pass on one transport: the model's answer as it came, unparsed, and what it used. */
 export type RunPass = (
   pass: ModelPass,
   input: AnalysisInput,
-  intent: Intent | null,
   options: PassOptions | undefined,
 ) => Promise<Result<AnsweredPass, PassError>>;
 
@@ -51,14 +52,16 @@ export const createPassModel = (transport: {
   const run = async <T>(
     pass: ModelPass,
     input: AnalysisInput,
-    intent: Intent | null,
     options: PassOptions | undefined,
     pick: (answer: Answer) => T | null,
   ): Promise<Result<PassOutput<T>, PassError>> => {
-    const answered = await transport.runPass(pass, input, intent, options);
+    const answered = await transport.runPass(pass, input, options);
     if (!answered.ok) return answered;
-    const { usage, reads } = answered.value;
-    const read = reads === undefined ? {} : { reads };
+    const { usage, reads, session } = answered.value;
+    const read = {
+      ...(reads === undefined ? {} : { reads }),
+      ...(session === undefined ? {} : { session }),
+    };
     const answer = parseAnswer(answered.value.answer);
     if (!answer.ok) return err({ ...answer.error, ...read });
     const value = pick(answer.value);
@@ -77,17 +80,15 @@ export const createPassModel = (transport: {
     checkSize: transport.checkSize,
 
     intent: (input, options) =>
-      run("intent", input, null, options, (answer) =>
-        answer.pass === "intent" ? answer.intent : null,
-      ),
+      run("intent", input, options, (answer) => (answer.pass === "intent" ? answer.intent : null)),
 
-    findings: (input, intent, options) =>
-      run("findings", input, intent, options, (answer) =>
+    findings: (input, options) =>
+      run("findings", input, options, (answer) =>
         answer.pass === "findings" ? answer.findings : null,
       ),
 
     steps: (input, options) =>
-      run("steps", input, null, options, (answer) =>
+      run("steps", input, options, (answer) =>
         answer.pass === "steps" ? { steps: answer.steps, flow: answer.flow } : null,
       ),
   };

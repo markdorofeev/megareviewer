@@ -5,13 +5,13 @@
  * OPENCODE_FINGERPRINT to the value the request test prints. The version is part of the analysis
  * cache key.
  */
-export const OPENCODE_PROMPT_VERSION = 18;
-export const OPENCODE_FINGERPRINT = "67b0f22d0eab43cb";
+export const OPENCODE_PROMPT_VERSION = 19;
+export const OPENCODE_FINGERPRINT = "0c8374afc2377fa8";
 /** The same, of the steps pass, which only a run that asks for the tour sends. */
 export const OPENCODE_TOUR_FINGERPRINT = "379a067d6e641de4";
 
 /** The same, of a run with something to read, which the others send nothing of. */
-export const OPENCODE_READER_FINGERPRINT = "97453ee436656530";
+export const OPENCODE_READER_FINGERPRINT = "5ab91b28d463c168";
 
 /** Names the model on its provider; an effort for every pass, in place of each pass's own, too. */
 export const opencodeVersion = (providerID: string, model: string, effort?: string): string =>

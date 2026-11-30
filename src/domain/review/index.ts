@@ -20,6 +20,7 @@ export {
   analysisId,
   BeforeModel,
   CheckoutStatus,
+  EmptySearch,
   FilesFetched,
   following,
   GuardrailCallStatus,
@@ -32,11 +33,12 @@ export {
   ModelCallName,
   ModelCallOutcome,
   ModelPass,
+  ModelSession,
   ModelUsage,
   mapModelStages,
   modelRunnable,
   PipelineVersion,
-  runStages,
+  reviewInProgress,
   STEPS_STAGE,
   StageName,
   StageStatus,
@@ -123,9 +125,14 @@ export {
 export {
   InferredIntent,
   Intent,
+  IntentDraft,
   IntentMismatch,
+  IntentMismatchDraft,
   IntentMismatchKind,
   IntentSourceKind,
+  intentOf,
+  type MendedMismatch,
+  mendMismatchHunks,
   StatedIntent,
   Ticket,
 } from "./intent.ts";
@@ -142,11 +149,20 @@ export {
   runOptionOf,
 } from "./model-option.ts";
 export {
+  closedFindings,
+  findingsSoFar,
+  WrittenFinding,
+} from "./partial-findings.ts";
+export {
   Finding,
+  FindingDraft,
   FindingId,
   type FindingProblem,
   FindingType,
+  findingOf,
+  type MendedFinding,
   MismatchId,
+  mendFindingHunks,
   Point,
   PointId,
   PointLines,
@@ -159,6 +175,7 @@ export {
   validateFindings,
 } from "./point.ts";
 export { PointKind } from "./point-kind.ts";
+export { DraftLines, linesOn } from "./point-lines.ts";
 export {
   canEnable,
   checkGuidanceMark,
@@ -167,6 +184,7 @@ export {
   Guidance,
   GuidanceEffect,
   GuidanceMark,
+  GuidanceMarkDraft,
   GuidanceRef,
   GuidelineFile,
   GuidelinePath,
@@ -248,7 +266,9 @@ export { pointSignalKey, postedSignalKey, publishedSignalKey } from "./signal-ke
 export {
   keptSteps,
   MAX_STEPS,
+  type MendedExcerpt,
   MIN_STEPS,
+  mendStepHunks,
   Step,
   type StepContext,
   StepDraft,
@@ -279,4 +299,4 @@ export {
   type TableAlign,
 } from "./thread-body.ts";
 export { extractTicketKeys } from "./ticket-keys.ts";
-export { validateHunkReferences } from "./validation.ts";
+export { hunkNamed, knownHunkId, nearHunkId, validateHunkReferences } from "./validation.ts";

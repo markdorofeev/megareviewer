@@ -1,6 +1,9 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import type { ModelCall } from "../../../../src/domain/review/index.ts";
+import {
+  type ModelCall,
+  ModelCall as ModelCallSchema,
+} from "../../../../src/domain/review/index.ts";
 import { fixtureAnalysisView } from "../../../dev/fixtures/index.ts";
 import { chronological, formatOffset, ModelCalls } from "./ModelCalls.tsx";
 
@@ -135,6 +138,58 @@ describe("ModelCalls", () => {
       "R3Refused harness/none.md: File does not exist.",
     ]);
     expect(second?.textContent).toContain("Without the read tool");
+  });
+
+  it("says how many turns a Claude Code session took, what it refused and what found nothing", () => {
+    const session: ModelCall = {
+      ...failed,
+      pass: "findings",
+      outcome: "ok",
+      error: null,
+      session: {
+        turns: 2,
+        refusals: ["Output does not match required schema: /severity: must be equal to one of"],
+        emptySearches: [{ pattern: "tenant_id", path: "harness/docs" }],
+        stopped: false,
+      },
+    };
+    const once: ModelCall = {
+      ...session,
+      attempt: 2,
+      session: { turns: 1, refusals: [], emptySearches: [], stopped: false },
+    };
+    render(<ModelCalls calls={[session, once]} option={null} />);
+    fireEvent.click(screen.getByRole("button", { name: "Run details…" }));
+    const [, first, second] = within(screen.getByRole("dialog")).getAllByRole("row");
+    expect(first?.textContent).toContain(
+      "2 turns of the modelAnswers Claude Code refusedOutput does not match required schema: /severity: must be equal to one ofSearched and found nothingtenant_id in harness/docs",
+    );
+    expect(second?.textContent).toBe("Findings · again+0:004.0 s✓ Answered");
+  });
+
+  it("says when megareviewer took an answer Claude Code refused and stopped the session", () => {
+    const stopped: ModelCall = {
+      ...failed,
+      outcome: "ok",
+      error: null,
+      session: {
+        turns: 1,
+        refusals: ["root: must have required property 'note'"],
+        emptySearches: [],
+        stopped: true,
+      },
+    };
+    render(<ModelCalls calls={[stopped]} option={null} />);
+    fireEvent.click(screen.getByRole("button", { name: "Run details…" }));
+    expect(
+      within(screen.getByRole("dialog")).getByText(
+        "Stopped there: megareviewer's own checks took the refused answer",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("parses a call stored before sessions were recorded, and says nothing of one", () => {
+    expect(ModelCallSchema.parse(failed)).not.toHaveProperty("session");
   });
 
   it("shows nothing before Claude has run", () => {

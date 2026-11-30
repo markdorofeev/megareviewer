@@ -4,8 +4,10 @@ import { HunkId } from "../diff/index.ts";
 import {
   Finding,
   FindingId,
+  findingOf,
   type Guidance,
   MismatchId,
+  mendFindingHunks,
   PreferenceId,
   pointsOf,
   type Severity,
@@ -300,19 +302,82 @@ describe("validateFindings", () => {
     ]);
   });
 
-  it("names a suggestion on old-side lines and a mismatch the intent doesn't have", () => {
+  it("names a suggestion on old-side lines, which costs the finding only its suggestion", () => {
     const onOld = {
       ...finding(),
       lines: { hunkId: receiptsHunk.id, side: "old" as const, startLine: 9, line: 9 },
       suggestion: ["x();"],
     };
-    const problems = validateFindings(
-      [onOld, { ...finding(), mismatch: MismatchId.parse("m2") }],
-      hunks,
-      1,
-    );
+    const problems = validateFindings([onOld], hunks);
     expect(problems).toContainEqual({ kind: "suggestion-old-side", index: 0 });
-    expect(problems).toContainEqual({ kind: "unknown-mismatch", index: 1, mismatch: "m2" });
-    expect(problems.filter((problem) => problem.index === 1).every(strippable)).toBe(true);
+    expect(
+      problems.filter((problem) => problem.kind === "suggestion-old-side").every(strippable),
+    ).toBe(true);
+  });
+
+  it("names what the sent schema doesn't check as the model wrote it, finding by finding", () => {
+    const malformed = { ...finding(), lines: { ...finding().lines, hunkId: "h_not-a-hunk" } };
+    expect(
+      validateFindings(
+        [
+          finding(),
+          malformed,
+          { ...finding(), title: "" },
+          finding({ startLine: 0, line: 0 }),
+          finding({ startLine: 11, line: 9 }),
+        ],
+        hunks,
+      ),
+    ).toEqual([
+      { kind: "unknown-hunk", index: 1, hunkId: "h_not-a-hunk" },
+      { kind: "blank", index: 2, field: "title" },
+      { kind: "lines-outside", index: 3, hunkId: receiptsHunk.id },
+      { kind: "lines-outside", index: 4, hunkId: receiptsHunk.id },
+    ]);
+  });
+});
+
+describe("findingOf", () => {
+  const hunks = new Map([[receiptsHunk.id, receiptsHunk]]);
+  const { id: _, guardrail: __, mismatch: ___, ...draft } = finding();
+
+  it("puts a draft on the analysis's hunk, with no mismatch until the link call's", () => {
+    expect(findingOf(draft, hunks)).toEqual({ ...draft, mismatch: null });
+  });
+
+  it("is null for a draft on no hunk, on lines it doesn't show, or without a title", () => {
+    expect(findingOf({ ...draft, lines: { ...draft.lines, hunkId: "h_x" } }, hunks)).toBeNull();
+    expect(findingOf({ ...draft, lines: { ...draft.lines, line: 99 } }, hunks)).toBeNull();
+    expect(findingOf({ ...draft, title: " " }, hunks)).toBeNull();
+  });
+});
+
+describe("mendFindingHunks", () => {
+  const other = smallFeatureAnalysis.files
+    .flatMap((file) => file.hunks)
+    .find((one) => one.id !== receiptsHunk.id);
+  if (other === undefined) throw new Error("small-feature has two hunks");
+  const hunks = new Map([[receiptsHunk.id, receiptsHunk]]);
+  const slip = `${receiptsHunk.id.slice(0, -1)}${receiptsHunk.id.endsWith("0") ? "1" : "0"}`;
+  const on = (hunkId: string, line = 11) => ({
+    ...finding(),
+    lines: { ...finding().lines, hunkId, line },
+  });
+
+  it("reads a near miss as the one hunk it nearly names when that hunk shows the lines", () => {
+    const { findings, mended } = mendFindingHunks([on(receiptsHunk.id), on(slip)], hunks);
+    expect(findings.map((one) => one.lines.hunkId)).toEqual([receiptsHunk.id, receiptsHunk.id]);
+    expect(mended).toEqual([{ index: 1, from: slip, to: receiptsHunk.id }]);
+  });
+
+  it("leaves it when that hunk doesn't show the lines, or no hunk is near", () => {
+    expect(mendFindingHunks([on(slip, 99)], hunks).mended).toEqual([]);
+    expect(mendFindingHunks([on("h_ffffffffffffffff")], hunks).mended).toEqual([]);
+  });
+
+  it("leaves it when two hunks are near", () => {
+    const twin = HunkId.parse(`${receiptsHunk.id}-2`);
+    const both = new Map([...hunks, [twin, { ...receiptsHunk, id: twin }]]);
+    expect(mendFindingHunks([on(`${receiptsHunk.id}-3`)], both).mended).toEqual([]);
   });
 });

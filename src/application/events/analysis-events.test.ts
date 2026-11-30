@@ -52,4 +52,19 @@ describe("createAnalysisEvents", () => {
     events.emit(a, updated);
     expect(seen).toEqual([updated]);
   });
+
+  it("keeps the latest list of findings written, until the findings' stage or the run ends", () => {
+    const events = createAnalysisEvents();
+    const one = [{ title: "Drops a promise", type: "logic", severity: "major" }] as const;
+    expect(events.latestProgress(a)).toBeNull();
+    events.emit(a, { type: "progress", findings: one });
+    events.emit(a, { type: "updated", stage: "intent", status: "done" });
+    expect(events.latestProgress(a)).toEqual(one);
+    expect(events.latestProgress(b)).toBeNull();
+    events.emit(a, { type: "updated", stage: "findings", status: "done" });
+    expect(events.latestProgress(a)).toBeNull();
+    events.emit(a, { type: "progress", findings: one });
+    events.emit(a, { type: "done" });
+    expect(events.latestProgress(a)).toBeNull();
+  });
 });

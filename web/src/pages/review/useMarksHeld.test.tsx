@@ -69,6 +69,24 @@ describe("useMarksHeld", () => {
     expect(hold).not.toHaveBeenCalled();
   });
 
+  it("holds it when the tour arrives after the review has landed", () => {
+    const writing: Analysis = {
+      ...base,
+      stages: { ...base.stages, steps: "running" },
+      steps: null,
+    };
+    const { result, rerender } = renderHook(({ analysis }) => useMarksHeld(analysis), {
+      initialProps: { analysis: writing },
+    });
+    const done: Analysis = { ...writing, stages: { ...base.stages, steps: "done" }, steps: [] };
+
+    rerender({ analysis: done });
+
+    expect(hold).toHaveBeenCalledTimes(1);
+    expect(restore).toHaveBeenCalledTimes(1);
+    expect(result.current).toBe(done);
+  });
+
   it("shows any other change at once, holding nothing", () => {
     const { result, rerender } = renderHook(({ analysis }) => useMarksHeld(analysis), {
       initialProps: { analysis: base },

@@ -5,12 +5,12 @@ import { MODEL } from "./request.ts";
  * change, and set PROMPT_FINGERPRINT to the value the version test prints. The version is part
  * of the analysis cache key, so a stale one would serve analyses made with the old prompts.
  */
-export const PROMPT_VERSION = 24;
-export const PROMPT_FINGERPRINT = "756eade6a6ec320b";
+export const PROMPT_VERSION = 25;
+export const PROMPT_FINGERPRINT = "e68ea667b6d3ae23";
 /** The same, of a run with something to read, which the others send nothing of. */
-export const READER_FINGERPRINT = "c4ba587ce57785ef";
+export const READER_FINGERPRINT = "2e4233b900106259";
 /** The same, of the steps pass, which only a run that asks for the tour sends. */
-export const TOUR_FINGERPRINT = "1ff0bcb87fbed241";
+export const TOUR_FINGERPRINT = "0e4f86cca2b243eb";
 
 export const apiVersion = (model: string): string => `${model}/p${PROMPT_VERSION}`;
 
@@ -21,11 +21,11 @@ export const VERSION = apiVersion(MODEL);
  * the API's, so an analysis made on one transport isn't served for the other. Bump it as above,
  * with CLAUDE_CODE_FINGERPRINT.
  */
-export const CLAUDE_CODE_PROMPT_VERSION = 21;
-export const CLAUDE_CODE_FINGERPRINT = "b86b5af3d53f2bfd";
+export const CLAUDE_CODE_PROMPT_VERSION = 23;
+export const CLAUDE_CODE_FINGERPRINT = "a42a27952e5f46c2";
 /** The same, of a run with something to read, which the others send nothing of. */
-export const CLAUDE_CODE_READER_FINGERPRINT = "c688a82ae085e3f1";
-export const CLAUDE_CODE_TOUR_FINGERPRINT = "20025b68d17c0335";
+export const CLAUDE_CODE_READER_FINGERPRINT = "b3b00099bd72984e";
+export const CLAUDE_CODE_TOUR_FINGERPRINT = "28038b08de03d786";
 
 /** An effort for every pass, in place of each pass's own, is named after the model. */
 export const claudeCodeVersion = (model: string, effort?: string): string =>

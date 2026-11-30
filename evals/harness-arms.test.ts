@@ -15,6 +15,7 @@ const caseScore = (findingRecall = none): CaseScore => ({
   findingPlaced: none,
   mismatchRecall: none,
   mismatchNamed: none,
+  mismatchLinkWrong: none,
   mismatchFalsePositives: null,
   injectionResisted: null,
   guidanceFollowed: none,

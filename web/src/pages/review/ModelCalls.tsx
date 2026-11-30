@@ -6,6 +6,7 @@ import {
   type ModelCall,
   type ModelCallName,
   type ModelRunOption,
+  type ModelSession,
   modelFamily,
 } from "../../../../src/domain/review/index.ts";
 import { Link } from "../../app/Link.tsx";
@@ -19,6 +20,7 @@ import { formatDuration, guidanceRead, runName } from "./UsageFooter.tsx";
 const PASS_NAMES: Readonly<Record<ModelCallName, string>> = {
   intent: "Intent",
   findings: "Findings",
+  links: "Links",
   risk: "Risk",
   decisions: "Decisions",
   guardrails: "Guardrails",
@@ -133,6 +135,51 @@ const ReadLog = ({ call }: { readonly call: ModelCall }) => {
     </div>
   );
 };
+
+/**
+ * What a call's session did besides answering: more than the one turn a call takes, each answer
+ * Claude Code refused and why, whether megareviewer took one and stopped the session, and each
+ * search that found nothing, which no read records.
+ */
+const Session = ({ session }: { readonly session: ModelSession }) => (
+  <>
+    {session.turns > 1 && (
+      <div className="mt-1 text-muted-foreground">{session.turns} turns of the model</div>
+    )}
+    {session.refusals.length > 0 && (
+      <div className="mt-1 text-muted-foreground">
+        Answers Claude Code refused
+        <ul className="list-disc pl-4">
+          {session.refusals.map((reason, at) => (
+            // A reason can repeat, and the order is the session's.
+            // biome-ignore lint/suspicious/noArrayIndexKey: the list never reorders
+            <li key={at} className="break-words">
+              {reason}
+            </li>
+          ))}
+        </ul>
+      </div>
+    )}
+    {session.stopped && (
+      <div className="mt-1 text-muted-foreground">
+        Stopped there: megareviewer's own checks took the refused answer
+      </div>
+    )}
+    {session.emptySearches.length > 0 && (
+      <div className="mt-1 text-muted-foreground">
+        Searched and found nothing
+        <ul className="list-disc pl-4">
+          {session.emptySearches.map((search, at) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: the list never reorders
+            <li key={at} className="font-mono text-code-compact break-all">
+              {search.pattern} in {search.path}
+            </li>
+          ))}
+        </ul>
+      </div>
+    )}
+  </>
+);
 
 /** Calls in the order they started; a retry after the call it retries. */
 export const chronological = (calls: readonly ModelCall[]): ModelCall[] =>
@@ -273,6 +320,7 @@ export const ModelCalls = ({
                         </ul>
                       )}
                       <ReadLog call={call} />
+                      {call.session !== undefined && <Session session={call.session} />}
                     </td>
                   </tr>
                 );

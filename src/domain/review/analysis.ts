@@ -56,7 +56,13 @@ export type ModelPass = z.infer<typeof ModelPass>;
  * What a model call of a run was: one of the passes, or the guardrail call after them. Runs stored
  * while there were a risk and a decisions pass have theirs.
  */
-export const ModelCallName = z.enum([...ModelPass.options, "guardrails", "risk", "decisions"]);
+export const ModelCallName = z.enum([
+  ...ModelPass.options,
+  "links",
+  "guardrails",
+  "risk",
+  "decisions",
+]);
 export type ModelCallName = z.infer<typeof ModelCallName>;
 
 /** The guardrail call of a model run: running after the passes, then what came of it. */
@@ -95,6 +101,24 @@ export const ModelCallOutcome = z.enum(["ok", "problems", "failed"]);
 export type ModelCallOutcome = z.infer<typeof ModelCallOutcome>;
 
 /** One call of a pass, kept to trace a run: when it ran, and why it was retried or failed. */
+/** Where a search that showed no lines looked, and for what, each cut to its first 300 characters. */
+export const EmptySearch = z.object({ pattern: z.string(), path: z.string() }).readonly();
+export type EmptySearch = z.infer<typeof EmptySearch>;
+
+/** What a call's session did besides answering: so far only Claude Code's says it. */
+export const ModelSession = z
+  .object({
+    /** The model's turns, a request each: a round of reading, an answer, an answer again. */
+    turns: z.number().int().nonnegative(),
+    /** Why Claude Code refused each answer it refused, cut to its first 300 characters. */
+    refusals: z.array(z.string()).readonly(),
+    emptySearches: z.array(EmptySearch).readonly(),
+    /** Stopped after a refusal, its refused answer taken: megareviewer's checks accepted it. */
+    stopped: z.boolean().default(false),
+  })
+  .readonly();
+export type ModelSession = z.infer<typeof ModelSession>;
+
 export const ModelCall = z
   .object({
     pass: ModelCallName,
@@ -114,6 +138,8 @@ export const ModelCall = z
      */
     reader: z.enum(["on", "off"]).optional(),
     readable: z.number().int().nonnegative().optional(),
+    /** Absent on another transport, and on a call stored before sessions were recorded. */
+    session: ModelSession.optional(),
   })
   .readonly();
 export type ModelCall = z.infer<typeof ModelCall>;
@@ -315,9 +341,8 @@ export const STEPS_STAGE = "steps" as const satisfies StageName;
 
 const RUN_STAGES = [...MODEL_STAGES, STEPS_STAGE] as const;
 
-/** The stages a model run counts: the review's two, and the steps pass when it asked for the tour. */
-export const runStages = (analysis: Pick<Analysis, "stages">): readonly StageName[] =>
-  analysis.stages.steps === "skipped" ? MODEL_STAGES : RUN_STAGES;
+const unfinished = (status: StageStatus | undefined) =>
+  status === "running" || status === "pending";
 
 /** The stages with each model stage's status, the steps pass's too, replaced by `next` of it. */
 export const mapModelStages = (
@@ -338,9 +363,15 @@ export const mapModelStages = (
 export const inProgress = (analysis: Pick<Analysis, "status" | "stages">): boolean =>
   analysis.status === "running" ||
   (analysis.status === "complete" &&
-    RUN_STAGES.some(
-      (stage) => analysis.stages[stage] === "running" || analysis.stages[stage] === "pending",
-    ));
+    RUN_STAGES.some((stage) => unfinished(analysis.stages[stage])));
+
+/**
+ * The review's own passes, the intent and the findings, are still to end on a complete analysis.
+ * The run's review lands when they have; the steps pass can still be writing the tour.
+ */
+export const reviewInProgress = (analysis: Pick<Analysis, "status" | "stages">): boolean =>
+  analysis.status === "complete" &&
+  MODEL_STAGES.some((stage) => unfinished(analysis.stages[stage]));
 
 /**
  * Whether its events still stream: it's in progress, its run's guardrail call is running, or the

@@ -7,10 +7,14 @@ import {
   type Finding,
   FindingId,
   type FindingProblem,
+  findingOf,
+  findingsSoFar,
   type Guidance,
   type GuidanceMark,
   HARNESS_ROOT,
   type Intent,
+  type IntentDraft,
+  intentOf,
   keptDataFlow,
   keptSteps,
   MIN_STEPS,
@@ -18,17 +22,20 @@ import {
   type ModelError,
   type ModelPass,
   type ModelUsage,
+  mendFindingHunks,
+  mendMismatchHunks,
+  mendStepHunks,
   type RefNames,
   refNames,
   type Step,
   type StepContext,
-  type StepDraft,
   type StepProblem,
   strippable,
   validateDataFlow,
   validateFindings,
   validateHunkReferences,
   validateSteps,
+  type WrittenFinding,
   withoutRefs,
 } from "../../domain/review/index.ts";
 import { err, ok, type Result } from "../../domain/shared/index.ts";
@@ -68,6 +75,19 @@ interface Mended<T> {
   /** What was mended, as the call's problems say it. */
   readonly notes: readonly string[];
 }
+
+/** `first`'s mending, then `second`'s on what it gave, with the notes of both. */
+const mendBoth =
+  <T>(first: (value: T) => Mended<T>, second: (value: T) => Mended<T>) =>
+  (value: T): Mended<T> => {
+    const once = first(value);
+    const twice = second(once.value);
+    return { value: twice.value, notes: [...once.notes, ...twice.notes] };
+  };
+
+/** A hunk reference read as the hunk it nearly names, as the call's problems say it. */
+const readAs = (where: string, { from, to }: { from: string; to: HunkId }): string =>
+  `${where} named ${from}, read as ${to}, the one hunk it nearly names`;
 
 /** The refs a run's prose can't have, by the guidance it was given and the pull request's own text. */
 const proseRefs = (guidance: Guidance | null, { pullRequest, files }: AnalysisInput): RefNames =>
@@ -139,6 +159,7 @@ const callChecked = async <T>(
     const found = result.ok ? [...problems, ...result.value.notes] : [];
     if (result.ok) usage.push({ ...result.value.usage, startedAt, durationMs });
     const reads = (result.ok ? result.value.reads : result.error.reads) ?? [];
+    const session = result.ok ? result.value.session : result.error.session;
     modelCalls.push({
       pass,
       attempt: number,
@@ -153,6 +174,7 @@ const callChecked = async <T>(
         : options?.withoutReader === true
           ? { reader: "off" as const }
           : { reader: "on" as const, readable }),
+      ...(session === undefined ? {} : { session }),
     });
     if (!result.ok) {
       logger.warn("Model call failed", {
@@ -237,9 +259,9 @@ const checkedMark = (
 
 const readableIn = ({ harness }: AnalysisInput): number => harness?.files.length ?? 0;
 
-const describeUnknown = (hunkId: HunkId): string => `${hunkId} isn't a hunk of this pull request.`;
+const describeUnknown = (hunkId: string): string => `${hunkId} isn't a hunk of this pull request.`;
 
-const intentTexts: Rewrite<Intent> = ({ stated, inferred, mismatches }, text) => ({
+const intentTexts: Rewrite<IntentDraft> = ({ stated, inferred, mismatches }, text) => ({
   stated: stated === null ? null : { ...stated, summary: text(stated.summary) },
   inferred: {
     summary: text(inferred.summary),
@@ -256,35 +278,33 @@ export const runIntent = async (
   onAnswering?: () => void,
   guidance: Guidance | null = null,
 ): Promise<PassResult<Intent>> => {
-  const unknownIn = (intent: Intent) =>
+  const unknownIn = (intent: IntentDraft) =>
     validateHunkReferences(
       knownHunks,
       intent.mismatches.flatMap((mismatch) => mismatch.hunkIds),
     );
+  const mendHunks = (intent: IntentDraft): Mended<IntentDraft> => {
+    const { intent: value, mended } = mendMismatchHunks(intent, knownHunks);
+    return { value, notes: mended.map((one) => readAs(`Mismatch ${one.mismatch + 1}`, one)) };
+  };
   const { outcome, usage, modelCalls } = await callChecked(
     "intent",
     (options) =>
       model.intent(input, onAnswering === undefined ? options : { ...options, onAnswering }),
-    refsOutOf(guidance, input, intentTexts),
+    mendBoth(mendHunks, refsOutOf(guidance, input, intentTexts)),
     (intent) => unknownIn(intent).map(describeUnknown),
     deps,
     readableIn(input),
   );
   if (!outcome.ok) return { outcome, usage, modelCalls, warnings: [] };
-  const { value: intent, problems } = outcome.value;
-  if (problems.length === 0) return { outcome: ok(intent), usage, modelCalls, warnings: [] };
+  const { value: draft, problems } = outcome.value;
   // Not a warning on the page: the reviewer can't act on the model's mistake.
-  deps.logger.warn("Dropped unknown hunk references from intent mismatches", {
-    count: unknownIn(intent).length,
-  });
-  const repaired: Intent = {
-    ...intent,
-    mismatches: intent.mismatches.map((mismatch) => ({
-      ...mismatch,
-      hunkIds: mismatch.hunkIds.filter((id) => knownHunks.has(id)),
-    })),
-  };
-  return { outcome: ok(repaired), usage, modelCalls, warnings: [] };
+  if (problems.length > 0) {
+    deps.logger.warn("Dropped unknown hunk references from intent mismatches", {
+      count: unknownIn(draft).length,
+    });
+  }
+  return { outcome: ok(intentOf(draft, knownHunks)), usage, modelCalls, warnings: [] };
 };
 
 const FINDING_FEEDBACK = (problem: FindingProblem): string => {
@@ -298,8 +318,6 @@ const FINDING_FEEDBACK = (problem: FindingProblem): string => {
       return `${finding} has a blank title.`;
     case "suggestion-old-side":
       return `${finding} suggests a change for "-" lines; a suggestion replaces only new-side lines, so give none or rest the finding on new-side lines.`;
-    case "unknown-mismatch":
-      return `${finding} names ${problem.mismatch}, which isn't one of the intent's mismatches.`;
   }
 };
 
@@ -311,49 +329,74 @@ const findingTexts: Rewrite<FindingDraft[]> = (drafts, text) =>
   }));
 
 /**
- * Findings on lines the PR's hunks show, each with the intent's mismatch it shows, if any; the
- * intent is null when its pass failed. One still invalid after the retry is dropped and logged,
- * not shown: the reviewer can't act on the model's mistake. One wrong only in its suggestion,
- * mismatch or guidance mark keeps its place without them.
+ * Findings on lines the PR's hunks show, with no mismatch until the link call says which each
+ * shows. One still invalid after the retry is dropped and logged, not shown: the reviewer can't act
+ * on the model's mistake. One wrong only in its suggestion or guidance mark keeps its place without
+ * them.
  */
+/**
+ * Says the findings written so far each time the list changes: as the answer streams, each one
+ * that closes, and an empty list when another call of the pass starts it again.
+ */
+const reportingProgress = (
+  onProgress: (findings: readonly WrittenFinding[]) => void,
+  names: RefNames,
+): ((options?: PassOptions) => PassOptions) => {
+  let shown = "[]";
+  const report = (findings: readonly WrittenFinding[]) => {
+    const now = JSON.stringify(findings);
+    if (now === shown) return;
+    shown = now;
+    onProgress(findings);
+  };
+  return (options) => {
+    report([]);
+    return { ...options, onPartial: (text) => report(findingsSoFar(text, names)) };
+  };
+};
+
 export const runFindings = async (
   model: AnalysisModel,
   input: AnalysisInput,
-  intent: Intent | null,
   hunks: ReadonlyMap<HunkId, Hunk>,
   deps: PassDeps,
   guidance: Guidance | null = null,
+  onProgress: ((findings: readonly WrittenFinding[]) => void) | null = null,
 ): Promise<PassResult<Finding[]>> => {
-  const mismatches = intent?.mismatches.length ?? 0;
+  const streamed =
+    onProgress === null ? null : reportingProgress(onProgress, proseRefs(guidance, input));
+  const mendHunks = (drafts: FindingDraft[]): Mended<FindingDraft[]> => {
+    const { findings, mended } = mendFindingHunks(drafts, hunks);
+    return { value: findings, notes: mended.map((one) => readAs(`Finding ${one.index + 1}`, one)) };
+  };
   const { outcome, usage, modelCalls } = await callChecked(
     "findings",
-    (options) => model.findings(input, intent, options),
-    refsOutOf(guidance, input, findingTexts),
-    (drafts) => validateFindings(drafts, hunks, mismatches).map(FINDING_FEEDBACK),
+    (options) => model.findings(input, streamed === null ? options : streamed(options)),
+    mendBoth(mendHunks, refsOutOf(guidance, input, findingTexts)),
+    (drafts) => validateFindings(drafts, hunks).map(FINDING_FEEDBACK),
     deps,
     readableIn(input),
   );
   if (!outcome.ok) return { outcome, usage, modelCalls, warnings: [] };
   const drafts = outcome.value.value;
-  const problems = validateFindings(drafts, hunks, mismatches);
+  const problems = validateFindings(drafts, hunks);
   const invalid = new Set(problems.filter((one) => !strippable(one)).map((one) => one.index));
   if (invalid.size > 0) deps.logger.warn("Dropped invalid findings", { count: invalid.size });
   const stripped = (index: number, kind: FindingProblem["kind"]) =>
     problems.some((one) => one.index === index && one.kind === kind);
-  const kept = drafts.flatMap((draft, index) =>
-    invalid.has(index)
-      ? []
-      : [
-          {
-            ...draft,
-            ...(stripped(index, "suggestion-old-side") ? { suggestion: null } : {}),
-            ...(stripped(index, "unknown-mismatch") ? { mismatch: null } : {}),
-            guidance: checkedMark(draft.guidance, guidance, modelCalls, deps.logger, {
-              finding: index + 1,
-            }),
-          },
-        ],
-  );
+  const kept = drafts.flatMap((draft, index) => {
+    const finding = invalid.has(index) ? null : findingOf(draft, hunks);
+    if (finding === null) return [];
+    return [
+      {
+        ...finding,
+        ...(stripped(index, "suggestion-old-side") ? { suggestion: null } : {}),
+        guidance: checkedMark(finding.guidance, guidance, modelCalls, deps.logger, {
+          finding: index + 1,
+        }),
+      },
+    ];
+  });
   return {
     outcome: ok(kept.map((draft, index) => ({ ...draft, id: FindingId.parse(`f${index + 1}`) }))),
     usage,
@@ -371,7 +414,7 @@ export const askingForTour = (model: AnalysisModel): AnalysisModel => ({
   readsHarness: model.readsHarness,
   checkSize: (input) => model.checkSize(input),
   intent: (input, options) => model.intent(input, { ...options, tour: true }),
-  findings: (input, intent, options) => model.findings(input, intent, { ...options, tour: true }),
+  findings: (input, options) => model.findings(input, { ...options, tour: true }),
   steps: (input, options) => model.steps(input, { ...options, tour: true }),
 });
 
@@ -388,6 +431,10 @@ const describeStepProblem = (problem: StepProblem): string => {
       return `${step}'s two excerpts show some of the same lines. Give one excerpt, or two that share no line.`;
     case "too-many":
       return `${step} is past the seventh. Merge neighboring steps into at most 7.`;
+    case "blank":
+      return `${step} has a blank sentence.`;
+    case "excerpts":
+      return `${step} has ${problem.count} excerpts. Give one, or two.`;
   }
 };
 
@@ -451,10 +498,17 @@ export const runSteps = async (
 ): Promise<TourResult> => {
   const flowProblems = (flow: DataFlow | null) =>
     flow === null ? [] : validateDataFlow(flow, flowContext);
+  const mendHunks = (tour: TourDraft): Mended<TourDraft> => {
+    const { steps, mended } = mendStepHunks(tour.steps, context);
+    const notes = mended.map((one) =>
+      readAs(`Step ${one.step + 1}'s excerpt ${one.excerpt + 1}`, one),
+    );
+    return { value: { ...tour, steps }, notes };
+  };
   const { outcome, usage, modelCalls } = await callChecked(
     "steps",
     (options) => model.steps(input, options),
-    refsOutOf(guidance, input, tourTexts),
+    mendBoth(mendHunks, refsOutOf(guidance, input, tourTexts)),
     ({ steps, flow }) => [
       ...validateSteps(steps, context).map(describeStepProblem),
       ...flowProblems(flow).map(describeFlowProblem),
@@ -478,7 +532,7 @@ export const runSteps = async (
       problems: problems.map(describeStepProblem),
     });
   }
-  const steps = keptSteps(drafts, problems);
+  const steps = keptSteps(drafts, problems, context);
   if (steps.length < MIN_STEPS) {
     return {
       outcome: err({

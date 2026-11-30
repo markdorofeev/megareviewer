@@ -1,9 +1,16 @@
-import { analysisEventsRoute, routePath, TOKEN_QUERY_PARAM } from "../../../contracts/index.ts";
-import type { AnalysisId } from "../../../src/domain/review/index.ts";
+import {
+  AnalysisProgressEvent,
+  analysisEventsRoute,
+  routePath,
+  TOKEN_QUERY_PARAM,
+} from "../../../contracts/index.ts";
+import type { AnalysisId, WrittenFinding } from "../../../src/domain/review/index.ts";
 
 export type AnalysisStreamEvent =
   /** A stage changed, or the stream reconnected after possibly missing events. */
   | { readonly type: "changed" }
+  /** The findings the findings pass has written so far, as the model wrote them. */
+  | { readonly type: "progress"; readonly findings: readonly WrittenFinding[] }
   /** The analysis is complete or failed. The stream is closed. */
   | { readonly type: "done" }
   /** The server refused the stream, e.g. for a wrong token, so it won't reconnect. */
@@ -12,7 +19,7 @@ export type AnalysisStreamEvent =
 /** The part of EventSource this uses, so tests can drive it. */
 export interface EventStream {
   readonly readyState: number;
-  addEventListener(type: string, listener: () => void): void;
+  addEventListener(type: string, listener: (event: { readonly data?: unknown }) => void): void;
   close(): void;
 }
 
@@ -49,6 +56,15 @@ export const subscribeToAnalysis = (
     onEvent({ type: "closed" });
   });
   source.addEventListener("updated", () => onEvent({ type: "changed" }));
+  source.addEventListener("progress", (event) => {
+    if (typeof event.data !== "string") return;
+    try {
+      const progress = AnalysisProgressEvent.safeParse(JSON.parse(event.data));
+      if (progress.success) onEvent({ type: "progress", findings: progress.data.findings });
+    } catch {
+      // Not JSON: nothing to show, and the next one says the list again.
+    }
+  });
   source.addEventListener("done", () => {
     close();
     onEvent({ type: "done" });

@@ -398,7 +398,7 @@ describe("FakeTicketSource", () => {
 
 describe("FakeAnalysisModel", () => {
   it("derives a finding per file that passes validation", async () => {
-    const result = await new FakeAnalysisModel().findings(smallFeatureInput, null);
+    const result = await new FakeAnalysisModel().findings(smallFeatureInput);
     const hunks = new Map(
       smallFeatureInput.files.flatMap((file) => file.hunks.map((hunk) => [hunk.id, hunk])),
     );
@@ -425,10 +425,10 @@ describe("FakeAnalysisModel", () => {
     const overloaded = { kind: "overloaded" as const, message: "529" };
     model.script("findings", err(overloaded), ok([]));
 
-    expect(await model.findings(smallFeatureInput, null)).toEqual(err(overloaded));
-    const scripted = await model.findings(smallFeatureInput, null, { feedback: ["missing h_1"] });
+    expect(await model.findings(smallFeatureInput)).toEqual(err(overloaded));
+    const scripted = await model.findings(smallFeatureInput, { feedback: ["missing h_1"] });
     expect(scripted.ok && scripted.value.value).toEqual([]);
-    const derived = await model.findings(smallFeatureInput, null);
+    const derived = await model.findings(smallFeatureInput);
     expect(derived.ok && derived.value.value).toHaveLength(3);
 
     expect(model.callsTo("findings").map((call) => call.options)).toEqual([

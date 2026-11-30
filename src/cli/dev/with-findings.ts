@@ -11,8 +11,8 @@ export const withFindings = (
   readsHarness: model.readsHarness,
   checkSize: (input) => model.checkSize(input),
   intent: (input, options) => model.intent(input, options),
-  async findings(input, intent, options) {
-    const answer = await model.findings(input, intent, options);
+  async findings(input, options) {
+    const answer = await model.findings(input, options);
     if (!answer.ok || input.pullRequest.url !== url) return answer;
     return ok({ ...answer.value, value: findingsOf(input) });
   },

@@ -13,7 +13,6 @@ import {
   type AnalysisId,
   HunkComment,
   hasModelRun,
-  inProgress,
   MODEL_STAGES,
   modelFamily,
   type Point,
@@ -26,7 +25,9 @@ import {
   pullRequestUrl,
   type ReviewerVerdict,
   type ReviewThread,
+  reviewInProgress,
   type ThreadId,
+  type WrittenFinding,
 } from "../../../../src/domain/review/index.ts";
 import { errorMessage, useAnalysisView, useApi, useMutation, useStatus } from "../../api/index.ts";
 import { Link } from "../../app/Link.tsx";
@@ -60,7 +61,7 @@ import { Skeleton } from "../../ui/skeleton.tsx";
 import type { RuleFields } from "../preferences/PreferenceForm.tsx";
 import { scopeOptions, scopePath } from "../preferences/rule.tsx";
 import { failureReason } from "../preferences/view.ts";
-import { ClaudeElement, type Narrowing } from "./ClaudeElement.tsx";
+import { ClaudeElement, type Narrowing, stillEnding } from "./ClaudeElement.tsx";
 import { callMarks } from "./calls.tsx";
 import { DataFlow } from "./DataFlow.tsx";
 import { Dialog } from "./Dialog.tsx";
@@ -74,7 +75,7 @@ import { type HunkDeps, hunkAnchor } from "./HunkView.tsx";
 import { barButtons, verdictAfter, verdictLabel } from "./header-buttons.ts";
 import { IntentLine } from "./IntentLine.tsx";
 import { IntentPanel } from "./IntentPanel.tsx";
-import { LayoutSwitch } from "./LayoutSwitch.tsx";
+import { LayoutSwitch, type TourSwitch } from "./LayoutSwitch.tsx";
 import { fileAnchor, MapLayout, MECHANICAL_ANCHOR, type ScrollRequest } from "./MapLayout.tsx";
 import { ModelCalls } from "./ModelCalls.tsx";
 import {
@@ -161,7 +162,7 @@ const ReviewLoader = ({
   readonly seed: AnalysisView | null;
   readonly restart: (seed?: AnalysisView | null) => void;
 }) => {
-  const { view, error, refetch, follow } = useAnalysisView(analysisId, seed);
+  const { view, error, refetch, follow, progress } = useAnalysisView(analysisId, seed);
   if (view === null) {
     if (error?.code === "not-found") {
       return (
@@ -188,7 +189,9 @@ const ReviewLoader = ({
     }
     return <ReviewSkeleton />;
   }
-  return <Review view={view} refetch={refetch} follow={follow} restart={restart} />;
+  return (
+    <Review view={view} refetch={refetch} follow={follow} restart={restart} written={progress} />
+  );
 };
 
 const ReviewSkeleton = () => (
@@ -218,6 +221,7 @@ type ReturnTo =
   | { readonly kind: "tour"; readonly step: number };
 
 const NO_UNCHANGED: readonly UnchangedCallers[] = [];
+const NONE_WRITTEN: readonly WrittenFinding[] = [];
 
 /**
  * The analysis the page shows: the live one, except while Claude runs, when it stays as it was
@@ -272,11 +276,14 @@ const Review = ({
   refetch,
   follow,
   restart,
+  written,
 }: {
   readonly view: AnalysisView;
   readonly refetch: () => Promise<void>;
   readonly follow: () => void;
   readonly restart: (seed?: AnalysisView | null) => void;
+  /** The findings the findings pass has written so far, as the model wrote them. */
+  readonly written: readonly WrittenFinding[];
 }) => {
   const { client } = useApi();
   const { status } = useStatus();
@@ -284,8 +291,9 @@ const Review = ({
   const { analysis: live, publication } = view;
   const analysisId = live.id;
   const complete = live.status === "complete";
-  // Claude's passes, running on the complete analysis since the reviewer asked for them.
-  const modelRunning = complete && inProgress(live);
+  // Claude's review, running on the complete analysis since the reviewer asked for it. Its tour
+  // and its guardrail call can end after it, without landing it again.
+  const modelRunning = reviewInProgress(live);
   // The code, the tree and the receipt stay as they were until Claude's run ends; only the
   // header follows it.
   // A guardrail call's marks, after the landing, don't move the code being read either.
@@ -415,6 +423,13 @@ const Review = ({
   );
 
   const tourReady = tourOn && noTour === null && tour !== null;
+  // From the review's landing, the tour's button keeps its place while the tour is written, and
+  // for the render its arrival is held in.
+  const tourSwitch: TourSwitch = tourReady
+    ? "ready"
+    : tourOn && !modelRunning && (noTour?.kind === "writing" || (noTour === null && tour === null))
+      ? "writing"
+      : null;
   const [layout, setLayout] = useLayout(tourReady, overviewOn);
   // The overview as its directories, or as one of the previews of the pull request's flow paths.
   const [overviewForm, setOverviewForm] = useStoredState(
@@ -1379,11 +1394,12 @@ const Review = ({
       />
       <ReviewBar
         layout={
-          analysis.stages.prep === "done" && (overviewOn || tourReady) ? (
+          analysis.stages.prep === "done" && (overviewOn || tourSwitch !== null) ? (
             <LayoutSwitch
               layout={layout}
               overview={overviewOn}
-              tour={tourReady}
+              tour={tourSwitch}
+              family={family}
               onChange={chooseLayout}
             />
           ) : null
@@ -1394,6 +1410,7 @@ const Review = ({
             analysis={live}
             choice={modelChoice}
             running={landing.running}
+            written={modelRunning ? written : NONE_WRITTEN}
             starting={runModel.pending}
             error={
               runModel.error !== null
@@ -1687,6 +1704,7 @@ const Review = ({
           <RemoveModelRun
             analysisId={analysisId}
             family={family}
+            blocked={stillEnding(live, family)}
             // The page starts afresh, so nothing of the run is left in it, from what came back.
             onRemoved={(removed) => restart({ ...view, ...removed })}
           />

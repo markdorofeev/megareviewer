@@ -102,6 +102,25 @@ describe("useAnalysisView", () => {
     mock.close();
   });
 
+  it("keeps the findings written so far without refetching, and forgets them when following again", async () => {
+    vi.useFakeTimers();
+    const { wrapper, mock, emit, viewRequests } = countingMock();
+    startAnalysis(mock);
+    const { result } = renderHook(() => useAnalysisView(id), { wrapper });
+    await flush();
+    expect(result.current.progress).toEqual([]);
+    const findings = [{ title: "Drops a promise", type: "logic", severity: "major" }] as const;
+
+    act(() => emit(id, { type: "progress", findings }));
+    expect(result.current.progress).toEqual(findings);
+    await act(async () => vi.advanceTimersByTime(REFETCH_DEBOUNCE_MS));
+    expect(viewRequests()).toBe(1);
+
+    act(() => result.current.follow());
+    expect(result.current.progress).toEqual([]);
+    mock.close();
+  });
+
   it("refetches on done and stops listening", async () => {
     vi.useFakeTimers();
     const { wrapper, mock, emit, subscribers, viewRequests } = countingMock();

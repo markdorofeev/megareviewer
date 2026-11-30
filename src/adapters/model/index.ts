@@ -92,6 +92,7 @@ export {
 export { createRunOpencode, type RunOpencode } from "./opencode/run-opencode.ts";
 export { EFFORTS, type Effort } from "./shared/effort.ts";
 export { advisorOn } from "./shared/guardrail-call.ts";
+export { linkerOn } from "./shared/link-call.ts";
 export type { RunOneCall } from "./shared/one-call.ts";
 export { renderInput } from "./shared/render-input.ts";
 export { suggesterOn } from "./shared/suggestion.ts";

@@ -3,7 +3,6 @@ import {
   describeAnalysisModelContract,
   RecordingLogger,
   smallFeatureInput,
-  smallFeatureIntent,
 } from "../../../application/testing/index.ts";
 import type { ModelBilling, ModelErrorKind, ModelPass } from "../../../domain/review/index.ts";
 import type { Effort } from "../shared/effort.ts";
@@ -71,6 +70,45 @@ const expectFailure = async (
   if (message !== undefined) expect(result.error.message).toMatch(message);
 };
 
+/**
+ * The spike's refused session with partial events, its refused answer `answer` in place of the
+ * spike's: the intent's answer as the recorded pass gave it, or another.
+ */
+const refusedWith = (answer: unknown): string[] =>
+  recordedLines("refused-partial").map((line) =>
+    line.replace('{"verdict":"maybe","note":"first"}', JSON.stringify(answer)),
+  );
+
+const recordedIntent = (): unknown => {
+  const result = recordedLines("intent").find((line) => line.startsWith('{"type":"result"'));
+  return JSON.parse(result ?? "{}").structured_output;
+};
+
+describe("a pass whose answer Claude Code refused", () => {
+  it("takes it and stops the session when megareviewer's own parse does", async () => {
+    const { result, calls, logger } = await intentWith(refusedWith(recordedIntent()));
+    expect(calls[0]?.result.killed).toBe("rejected");
+    if (!result.ok) throw new Error(result.error.message);
+    const answered = await intentWith(recordedLines("intent"));
+    expect(answered.result.ok && result.value.value).toEqual(
+      answered.result.ok && answered.result.value.value,
+    );
+    expect(result.value.session).toMatchObject({ turns: 1, stopped: true });
+    expect(result.value.usage).toMatchObject({ outputTokens: 171, cacheWriteTokens: 363 });
+    expect(logger.entries.map((entry) => entry.message)).toContain(
+      "Took an answer Claude Code refused, and stopped its session",
+    );
+  });
+
+  it("lets the session answer again when the answer is another pass's", async () => {
+    const steps = { answer: { pass: "steps", steps: [] } };
+    const { result, calls } = await intentWith(refusedWith(steps));
+    expect(calls[0]?.result.killed).toBeNull();
+    // The spike's second answer, which no pass's schema takes.
+    expect(result.ok).toBe(false);
+  });
+});
+
 describe("ClaudeCodeAnalysisModel", () => {
   it("has a version of its own, so the API's analyses aren't served for it", () => {
     expect(modelWith().model.version).toMatch(/^claude-code\/claude-haiku-5-5\/p\d+$/);
@@ -89,7 +127,7 @@ describe("ClaudeCodeAnalysisModel", () => {
     const { model, calls } = modelWith(recorded, { effort: "medium" });
     expect(model.version).toMatch(/^claude-code\/claude-haiku-5-5@medium\/p\d+$/);
     await model.intent(smallFeatureInput);
-    await model.findings(smallFeatureInput, smallFeatureIntent);
+    await model.findings(smallFeatureInput);
     const efforts = calls.map((call) => call.args[call.args.indexOf("--effort") + 1]);
     expect(efforts).toEqual(["medium", "medium"]);
   });
@@ -122,7 +160,7 @@ describe("ClaudeCodeAnalysisModel", () => {
   it("runs every pass with the same system prompt file, which holds the PR data", async () => {
     const { model, calls } = modelWith();
     await model.intent(smallFeatureInput);
-    await model.findings(smallFeatureInput, smallFeatureIntent);
+    await model.findings(smallFeatureInput);
     await model.steps(smallFeatureInput);
     expect(calls).toHaveLength(3);
     const prompts = calls.map((call) => call.options.files?.[SYSTEM_PROMPT_FILE]);
@@ -131,7 +169,7 @@ describe("ClaudeCodeAnalysisModel", () => {
     expect(calls[1]?.options.stdin).toMatch(/^Task: findings\./m);
     expect(calls.map((call) => call.options.stdin?.includes("<earlier_results>"))).toEqual([
       false,
-      true,
+      false,
       false,
     ]);
   });
@@ -139,7 +177,7 @@ describe("ClaudeCodeAnalysisModel", () => {
   it("puts the reviewer's guidance in that file, before the PR, the same for every pass", async () => {
     const { model, calls } = modelWith();
     await model.intent(guidedInput);
-    await model.findings(guidedInput, smallFeatureIntent);
+    await model.findings(guidedInput);
     const prompts = calls.map((call) => call.options.files?.[SYSTEM_PROMPT_FILE] ?? "");
     expect(prompts[0]).toMatch(GUIDANCE_BLOCK);
     expect(prompts[0]).toContain("</reviewer_guidance>\n<pull_request_data>\n<pull_request>");
@@ -147,7 +185,7 @@ describe("ClaudeCodeAnalysisModel", () => {
   });
 
   it("returns the guidance a finding names, and null for one that names none", async () => {
-    const result = await modelWith().model.findings(guidedInput, smallFeatureIntent);
+    const result = await modelWith().model.findings(guidedInput);
     if (!result.ok) throw new Error(result.error.message);
     expect(result.value.value.map((finding) => finding.guidance)).toEqual([
       { ref: "p1", effect: "raised" },

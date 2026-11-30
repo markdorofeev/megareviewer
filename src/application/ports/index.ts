@@ -49,6 +49,14 @@ export {
   MAX_CHECKOUT_FILE_BYTES,
 } from "./local-checkout.ts";
 export type { LogFields, Logger } from "./logger.ts";
+export {
+  LinkDraft,
+  type LinkFinding,
+  type LinkInput,
+  type LinkMismatch,
+  type LinkOutput,
+  type MismatchLinker,
+} from "./mismatch-linker.ts";
 export type { ModelCatalog } from "./model-catalog.ts";
 export type { PreferenceStore } from "./preference-store.ts";
 export {
