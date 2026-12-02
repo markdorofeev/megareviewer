@@ -1,17 +1,23 @@
-import type { AnalysisModel, Logger } from "../../../application/ports/index.ts";
-import type { ModelBilling, ModelError, ModelUsage } from "../../../domain/review/index.ts";
+import type { AnalysisModel, Logger, PassError } from "../../../application/ports/index.ts";
+import type {
+  HarnessRead,
+  ModelBilling,
+  ModelError,
+  ModelUsage,
+} from "../../../domain/review/index.ts";
 import { err, ok, type Result } from "../../../domain/shared/index.ts";
 import { type Effort, retryEffort } from "../shared/effort.ts";
-import { invalidOutput, tooLarge } from "../shared/errors.ts";
+import { invalidOutput, readerFailed, roundsUsedUp, tooLarge } from "../shared/errors.ts";
 import { createPassModel } from "../shared/pass-model.ts";
 import { passMessage } from "../shared/prompts/passes.ts";
-import { renderInput } from "../shared/render-input.ts";
+import { ANSWER_READ_ROUNDS, renderInput } from "../shared/render-input.ts";
 import { type ToolCall, toolCallLogger } from "../shared/tool-calls.ts";
 import { fromCodexRun, usedTool } from "./codex-errors.ts";
 import { type CodexUsage, parseCodexStream, toolCallOf, toolOf } from "./codex-output.ts";
+import { afterReads, ReadRequest, servePicks } from "./codex-reads.ts";
 import { type CodexRequest, codexInstructions, codexRequest } from "./codex-request.ts";
 import { codexCostUsd, codexModel } from "./models.ts";
-import { createRunCodex, type RunCodex } from "./run-codex.ts";
+import { type CodexRun, createRunCodex, type RunCodex } from "./run-codex.ts";
 import { codexVersion } from "./version.ts";
 
 /**
@@ -51,6 +57,45 @@ export interface CodexAnswer {
   readonly usage: CodexUsage;
 }
 
+/** What one `codex` process gave: its answer, or why there's none. `tool` is the one it was stopped on. */
+const answerOf = (
+  ran: CodexRun,
+  tool: string | null,
+): Result<CodexAnswer & { readonly threadId: string | null }, ModelError> => {
+  if (tool !== null) return err(usedTool(tool));
+  const stream = parseCodexStream(ran.lines);
+  // Only the lines that were read are checked; the runner stops reading at the first tool.
+  if (stream.tools.length > 0) return err(usedTool(stream.tools.join(", ")));
+  const failure = fromCodexRun(ran, stream);
+  if (failure !== null) return err(failure);
+  if (stream.message === null || stream.usage === null) {
+    return err(invalidOutput("Codex ended the turn without an answer"));
+  }
+  try {
+    return ok({
+      answer: JSON.parse(stream.message),
+      usage: stream.usage,
+      threadId: stream.threadId,
+    });
+  } catch {
+    return err(invalidOutput("the answer isn't JSON"));
+  }
+};
+
+/** Stops a process at the first item that shows a tool, which `onToolCall` is given first. */
+const toolWatch = (onToolCall?: (call: ToolCall) => void) => {
+  let tool: string | null = null;
+  return {
+    onLine(line: string): "continue" | "stop" {
+      const used = toolCallOf(line);
+      if (used !== null) onToolCall?.(used);
+      tool = toolOf(line);
+      return tool === null ? "continue" : "stop";
+    },
+    tool: () => tool,
+  };
+};
+
 /**
  * Runs one request through Codex. The stream is read as it comes, and the first item that shows a
  * tool kills the process: the answer of a session that used one is never read, so whatever a tool
@@ -61,38 +106,38 @@ export const runCodexCall = async (
   request: CodexRequest,
   onToolCall?: (call: ToolCall) => void,
 ): Promise<Result<CodexAnswer, ModelError>> => {
-  let tool: string | null = null;
-  const ran = await run(request.args, {
-    stdin: request.stdin,
-    files: request.files,
-    dirs: request.dirs,
-    links: request.links,
-    env: request.env,
-    onLine(line) {
-      const used = toolCallOf(line);
-      if (used !== null) onToolCall?.(used);
-      tool = toolOf(line);
-      return tool === null ? "continue" : "stop";
-    },
-  });
-  if (tool !== null) return err(usedTool(tool));
-
-  const stream = parseCodexStream(ran.lines);
-  // Only the lines that were read are checked; the runner stops reading at the first tool.
-  if (stream.tools.length > 0) return err(usedTool(stream.tools.join(", ")));
-  const failure = fromCodexRun(ran, stream);
-  if (failure !== null) return err(failure);
-  if (stream.message === null || stream.usage === null) {
-    return err(invalidOutput("Codex ended the turn without an answer"));
-  }
-  try {
-    return ok({ answer: JSON.parse(stream.message), usage: stream.usage });
-  } catch {
-    return err(invalidOutput("the answer isn't JSON"));
-  }
+  const watch = toolWatch(onToolCall);
+  const ran = await run(request.args, { ...runOptions(request), onLine: watch.onLine });
+  const answered = answerOf(ran, watch.tool());
+  return answered.ok
+    ? ok({ answer: answered.value.answer, usage: answered.value.usage })
+    : answered;
 };
 
-/** The five passes through the reviewer's own Codex, one `codex exec` process each. */
+const runOptions = (request: CodexRequest) => ({
+  stdin: request.stdin,
+  files: request.files,
+  dirs: request.dirs,
+  links: request.links,
+  env: request.env,
+});
+
+/** A resumed turn reports the thread's counts so far: its own are what it adds. */
+const added = (now: CodexUsage, before: CodexUsage | null): CodexUsage =>
+  before === null
+    ? now
+    : {
+        inputTokens: Math.max(0, now.inputTokens - before.inputTokens),
+        cacheReadTokens: Math.max(0, now.cacheReadTokens - before.cacheReadTokens),
+        cacheWriteTokens: Math.max(0, now.cacheWriteTokens - before.cacheWriteTokens),
+        outputTokens: Math.max(0, now.outputTokens - before.outputTokens),
+      };
+
+/**
+ * The passes through the reviewer's own Codex, one `codex exec` process each. Codex can't be given
+ * a tool of ours without one that reads the whole disk, so a pass with something to read asks for
+ * it in its answer, and its thread is resumed with what it asked for.
+ */
 export const createCodexAnalysisModel = (options: CodexAnalysisModelOptions): AnalysisModel => {
   const run = options.run ?? createRunCodex();
   const { logger, billing, model, effort } = options;
@@ -101,11 +146,12 @@ export const createCodexAnalysisModel = (options: CodexAnalysisModelOptions): An
 
   return createPassModel({
     version: codexVersion(model, effort),
-    readsHarness: false,
+    readsHarness: true,
 
     async checkSize(input) {
       const inputTokens = estimateTokens(
-        codexInstructions(renderInput(input)) + passMessage("intent", undefined, input),
+        codexInstructions(renderInput(input, "answer")) +
+          passMessage("intent", undefined, input, undefined, "answer"),
       );
       logger.debug("Estimated the input", { inputTokens, maxInputTokens });
       return inputTokens > maxInputTokens
@@ -113,17 +159,20 @@ export const createCodexAnalysisModel = (options: CodexAnalysisModelOptions): An
         : ok({ inputTokens });
     },
 
-    async runPass(pass, input, passOptions) {
+    async runPass(pass, given, passOptions) {
+      const input = passOptions?.withoutReader === true ? { ...given, harness: null } : given;
+      const { harness } = input;
       const passEffort = effort ?? retryEffort(passOptions);
       const request = codexRequest(
         pass,
-        renderInput(input),
-        passMessage(pass, passOptions?.feedback, input, passOptions?.previous),
+        renderInput(input, "answer"),
+        passMessage(pass, passOptions?.feedback, input, passOptions?.previous, "answer"),
         model,
         {
           ...(options.efforts === undefined ? {} : { efforts: options.efforts }),
           ...(passEffort === undefined ? {} : { effort: passEffort }),
           ...(passOptions?.tour === true ? { tour: true } : {}),
+          ...(harness === null ? {} : { reads: true }),
         },
       );
       logger.debug("Model pass started", {
@@ -132,28 +181,71 @@ export const createCodexAnalysisModel = (options: CodexAnalysisModelOptions): An
         attempt: passOptions?.feedback ? "retry" : "first",
       });
 
-      const called = await runCodexCall(
-        run,
-        request,
-        toolCallLogger(logger, { transport: "codex", pass }),
-      );
-      if (!called.ok) {
-        logger.warn("Model pass failed", {
-          pass,
-          kind: called.error.kind,
-          message: called.error.message,
-        });
-        return err(called.error);
+      const logToolCall = toolCallLogger(logger, { transport: "codex", pass });
+      const watch = toolWatch(logToolCall);
+      const reads: HarnessRead[] = [];
+      const rounds: ReturnType<typeof answerOf>[] = [];
+      let asked = 0;
+      let thread: string | null = null;
+      let before: CodexUsage | null = null;
+      await run(request.args, {
+        ...runOptions(request),
+        onLine: watch.onLine,
+        next(ran) {
+          const round = answerOf(ran, watch.tool());
+          rounds.push(round);
+          if (!round.ok) return null;
+          const { usage } = round.value;
+          logger.debug("Model round finished", { pass, round: asked + 1, ...added(usage, before) });
+          before = usage;
+          thread ??= round.value.threadId;
+          const ask = ReadRequest.safeParse(round.value.answer);
+          if (!ask.success || harness === null || asked >= ANSWER_READ_ROUNDS || thread === null) {
+            return null;
+          }
+          asked += 1;
+          const picks = ask.data.answer.read;
+          for (const pick of picks) logToolCall({ tool: "read", input: pick });
+          const served = servePicks(picks, harness, asked);
+          reads.push(...served.reads);
+          return request.resume(thread, `${served.block}\n\n${afterReads(pass, asked)}`);
+        },
+      });
+      const failed = (error: ModelError): Result<never, PassError> => {
+        logger.warn("Model pass failed", { pass, kind: error.kind, message: error.message });
+        return err(reads.length > 0 ? { ...error, reads } : error);
+      };
+      const read = reads.length > 0 ? { reads } : {};
+
+      const answered = rounds.at(-1) ?? err(invalidOutput("Codex didn't run"));
+      if (!answered.ok) {
+        // A resume that failed for a reason of its own, so the pass can run without the reads.
+        return failed(
+          asked > 0 && answered.error.kind === "unexpected"
+            ? readerFailed(`After reading: ${answered.error.message}`)
+            : answered.error,
+        );
+      }
+      if (ReadRequest.safeParse(answered.value.answer).success && harness !== null) {
+        return failed(
+          thread === null ? readerFailed("Codex gave no thread to go on with") : roundsUsedUp(),
+        );
       }
 
+      // The last turn's counts are the thread's, every round's.
       const usage: ModelUsage = {
         pass,
-        ...called.value.usage,
-        costUsd: codexCostUsd(price, called.value.usage),
+        ...answered.value.usage,
+        costUsd: codexCostUsd(price, answered.value.usage),
         billing,
       };
-      logger.info("Model pass finished", { ...usage, transport: "codex", model });
-      return ok({ answer: called.value.answer, usage });
+      logger.info("Model pass finished", {
+        ...usage,
+        transport: "codex",
+        model,
+        rounds: asked + 1,
+      });
+      return ok({ answer: answered.value.answer, usage, ...read });
     },
   });
 };

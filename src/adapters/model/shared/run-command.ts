@@ -28,13 +28,26 @@ export interface RunCommandOptions {
   readonly workDir?: string;
   /** Called with where the process runs, before it does. */
   readonly onStart?: (cwd: string) => void;
-  /** Called with each line of stdout as it comes; "stop" kills the process. */
+  /** Called with each line of stdout as it comes, of every command run; "stop" kills the process. */
   readonly onLine?: (line: string) => "continue" | "stop";
+  /**
+   * Called with each command's run: what it gives is run next in the same directory, and null ends
+   * the runs. The directory is removed after the last, whose run is returned.
+   */
+  readonly next?: (ran: CommandRun) => NextCommand | null | Promise<NextCommand | null>;
+}
+
+/** A command run after another, in its directory, as `next` gives it. */
+export interface NextCommand {
+  readonly args: (dir: string) => readonly string[];
+  readonly stdin: string;
+  /** Where in the directory it runs; itself by default. */
+  readonly workDir?: string;
 }
 
 /**
- * Runs a command without a shell, in a new empty directory removed afterwards. Arguments that
- * name its files are given the directory.
+ * Runs a command without a shell, in a new empty directory removed afterwards, and the commands
+ * `next` gives after it. Arguments that name its files are given the directory.
  */
 export type RunCommand = (
   args: readonly string[] | ((dir: string) => readonly string[]),
@@ -76,11 +89,29 @@ export const createRunCommand = (settings: RunCommandSettings): RunCommand => {
       for (const [name, target] of Object.entries(options.links ?? {})) {
         await symlink(target, await inDir(name));
       }
-      const resolved = typeof args === "function" ? args(dir) : args;
-      const cwd = options.workDir === undefined ? dir : join(dir, options.workDir);
       const env = { ...settings.env(process.env), ...options.env?.(dir) };
+      const runIn = (resolved: readonly string[], stdin: string, workDir: string | undefined) =>
+        run(
+          settings.command,
+          settings.signal,
+          resolved,
+          workDir === undefined ? dir : join(dir, workDir),
+          env,
+          { stdin, ...(options.onLine === undefined ? {} : { onLine: options.onLine }) },
+          timeoutMs,
+        );
+      const cwd = options.workDir === undefined ? dir : join(dir, options.workDir);
       options.onStart?.(cwd);
-      return await run(settings.command, settings.signal, resolved, cwd, env, options, timeoutMs);
+      let ran = await runIn(
+        typeof args === "function" ? args(dir) : args,
+        options.stdin ?? "",
+        options.workDir,
+      );
+      for (;;) {
+        const next = await options.next?.(ran);
+        if (next === undefined || next === null) return ran;
+        ran = await runIn(next.args(dir), next.stdin, next.workDir);
+      }
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
@@ -93,7 +124,7 @@ const run = (
   args: readonly string[],
   cwd: string,
   env: Readonly<Record<string, string>>,
-  options: RunCommandOptions,
+  options: Pick<RunCommandOptions, "stdin" | "onLine">,
   timeoutMs: number,
 ): Promise<CommandRun> =>
   new Promise((resolve) => {

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { smallFeatureInput } from "../../../application/testing/index.ts";
 import { MODEL_STAGES, ModelPass } from "../../../domain/review/index.ts";
 import { fnv1a64 } from "../../../domain/shared/index.ts";
+import { withHarness } from "../shared/fixtures/guidance.ts";
 import { GUARDRAIL_CALL } from "../shared/guardrail-call.ts";
 import { passMessage } from "../shared/prompts/passes.ts";
 import { renderInput } from "../shared/render-input.ts";
@@ -11,6 +12,7 @@ import {
   DISABLED_FEATURES,
   INSTRUCTIONS_FILE,
   reviewerCodexHome,
+  SCHEMA_FILE,
 } from "./codex-request.ts";
 import { codexEffort } from "./models.ts";
 import {
@@ -32,6 +34,20 @@ const requests = (model = "gpt-6-luna", tour = false) =>
       { codexHome: "/me/.codex", ...(tour ? { tour } : {}) },
     ),
   );
+
+/** The same, for a run with a harness to read, which every pass can ask for. */
+const reading = (model = "gpt-6-luna") => {
+  const input = withHarness(smallFeatureInput);
+  return MODEL_STAGES.map((pass) =>
+    codexRequest(
+      pass,
+      renderInput(input, "answer"),
+      passMessage(pass, undefined, input, undefined, "answer"),
+      model,
+      { codexHome: "/me/.codex", reads: true },
+    ),
+  );
+};
 
 const valueAfter = (args: readonly string[], flag: string) => args[args.indexOf(flag) + 1];
 
@@ -78,6 +94,52 @@ describe("codexRequest", () => {
   });
 });
 
+describe("a pass that can ask to read", () => {
+  it("answers through the schema with the variant that asks, the same for every pass", () => {
+    const schemas = reading().map((request) => request.files[SCHEMA_FILE]);
+    expect(new Set(schemas).size).toBe(1);
+    expect(schemas[0]).toContain('"const":"read"');
+    expect(requests()[0]?.files[SCHEMA_FILE]).not.toContain('"const":"read"');
+  });
+
+  it("keeps its session, in the run's home, so it can be resumed", () => {
+    expect(reading()[0]?.args("/tmp/run")).not.toContain("--ephemeral");
+  });
+
+  it("is resumed with the same lockdown, in the work directory", () => {
+    const request = reading()[1];
+    const first = request?.args("/tmp/run") ?? [];
+    const next = request?.resume("0199-thread", "<harness_reads>");
+    const args = next?.args("/tmp/run") ?? [];
+    expect(args.slice(0, 2)).toEqual(["exec", "resume"]);
+    expect(args.slice(-3)).toEqual(["--json", "0199-thread", "-"]);
+    expect(args).toContain('sandbox_mode="read-only"');
+    expect(args).not.toContain("--sandbox");
+    expect(args).not.toContain("--cd");
+    expect(args).not.toContain("--ephemeral");
+    for (const flag of [
+      "--ignore-user-config",
+      "--ignore-rules",
+      "--skip-git-repo-check",
+      "web_search=disabled",
+      "project_doc_max_bytes=0",
+      "model_instructions_file=/tmp/run/instructions.md",
+    ]) {
+      expect(args).toContain(flag);
+    }
+    for (const flag of ["--model", "--output-schema"]) {
+      expect(valueAfter(args, flag)).toBe(valueAfter(first, flag));
+    }
+    expect(args.find((arg) => arg.startsWith("model_reasoning"))).toBe(
+      first.find((arg) => arg.startsWith("model_reasoning")),
+    );
+    const disabled = args.flatMap((arg, index) => (args[index - 1] === "--disable" ? [arg] : []));
+    expect(disabled).toEqual([...DISABLED_FEATURES]);
+    expect(next?.workDir).toBe("work");
+    expect(next?.stdin).toBe("<harness_reads>");
+  });
+});
+
 describe("Codex's home", () => {
   const signIn = {
     "home/auth.json": "/me/.codex/auth.json",
@@ -121,9 +183,10 @@ describe("prompt version", () => {
   it("is bumped whenever the instructions, rendering, schema or arguments change", () => {
     const current = fnv1a64(
       JSON.stringify(
-        requests().map((request) => ({
+        [...requests(), ...reading()].map((request) => ({
           ...request,
           args: request.args("/tmp/run"),
+          resume: request.resume("thread", "").args("/tmp/run"),
           env: request.env("/tmp/run"),
         })),
       ),

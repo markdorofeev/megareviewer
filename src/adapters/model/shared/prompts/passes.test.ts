@@ -146,6 +146,15 @@ describe("what guidance adds to a task", () => {
     }
   });
 
+  it("asks a pass that reads by answering to answer with what it wants", () => {
+    expect(passMessage("findings", undefined, reading, undefined, "answer")).toContain(
+      `${READ_FIRST} in the reviewer's guidance. If parts of them speak of the code this change touches, answer with pass "read" and those parts; otherwise answer the task.`,
+    );
+    expect(passMessage("intent", undefined, reading, undefined, "answer")).not.toContain(
+      READ_FIRST,
+    );
+  });
+
   it("is versioned: the transports' fingerprints have no guided run without something to read", () => {
     const messages = [withPreferences, withFiles].map((given) =>
       ModelPass.options.map((pass) => passMessage(pass, undefined, given)),

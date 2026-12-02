@@ -330,6 +330,17 @@ describe("renderInput with guidance", () => {
     );
   });
 
+  it("tells a pass that reads by answering how to ask, the same index, without urging it to", () => {
+    const given = { ...smallFeatureInput, harness: readable };
+    const asking = renderInput(given, "answer");
+    expect(asking).toContain('you can ask for them by answering with pass "read"');
+    expect(asking).toContain("Ask at most 2 times; nothing but these files can be given.");
+    expect(asking).not.toContain("Before you answer");
+    const index = (text: string) =>
+      text.slice(text.indexOf("can be "), text.indexOf("</readable_files>"));
+    expect(index(asking).replace("given.", "read.")).toBe(index(renderInput(given)));
+  });
+
   it("lists them without preferences or a file in the prompt", () => {
     const text = renderInput({ ...smallFeatureInput, harness: readable });
     expect(text.startsWith("<reviewer_guidance>\n<readable_files>\n")).toBe(true);

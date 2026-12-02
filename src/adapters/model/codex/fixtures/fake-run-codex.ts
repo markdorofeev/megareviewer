@@ -37,19 +37,21 @@ type Answer = readonly string[] | Partial<CodexRun>;
 const PASS = /^Task: (intent|findings|steps)\./m;
 
 /**
- * Answers each run with the lines `answer` gives for its pass, read from the message on stdin,
- * feeding them to `onLine` and stopping as a killed process would. Arguments that name files are
- * given "/tmp/run".
+ * Answers each run with the lines `answer` gives for its pass, read from the message on stdin of
+ * the first command, feeding them to `onLine` and stopping as a killed process would; then each
+ * command `next` gives, in the same way. Arguments that name files are given "/tmp/run".
  */
 export const createFakeRunCodex = (
-  answer: (pass: ModelPass | null, args: readonly string[]) => Answer,
+  answer: (pass: ModelPass | null, args: readonly string[], stdin: string) => Answer,
 ) => {
   const calls: FakeRunCall[] = [];
-  const run: RunCodex = async (argsOf, options = {}) => {
-    const args = typeof argsOf === "function" ? argsOf("/tmp/run") : argsOf;
-    const matched = PASS.exec(options.stdin ?? "")?.[1];
-    const pass = ModelPassOf(matched);
-    const answered = answer(pass, args);
+  const runOne = (
+    pass: ModelPass | null,
+    args: readonly string[],
+    stdin: string,
+    options: RunCommandOptions,
+  ): CodexRun => {
+    const answered = answer(pass, args, stdin);
     let result: CodexRun;
     if (Array.isArray(answered)) {
       const lines: string[] = [];
@@ -65,8 +67,19 @@ export const createFakeRunCodex = (
     } else {
       result = { code: 0, started: true, lines: [], stderr: "", killed: null, ...answered };
     }
-    calls.push({ args, options, result });
+    calls.push({ args, options: { ...options, stdin }, result });
     return result;
+  };
+  const run: RunCodex = async (argsOf, options = {}) => {
+    const args = typeof argsOf === "function" ? argsOf("/tmp/run") : argsOf;
+    const stdin = options.stdin ?? "";
+    const pass = ModelPassOf(PASS.exec(stdin)?.[1]);
+    let result = runOne(pass, args, stdin, options);
+    for (;;) {
+      const next = await options.next?.(result);
+      if (next === undefined || next === null) return result;
+      result = runOne(pass, next.args("/tmp/run"), next.stdin, options);
+    }
   };
   return { run, calls };
 };

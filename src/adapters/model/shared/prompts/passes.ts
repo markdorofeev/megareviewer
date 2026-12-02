@@ -4,6 +4,7 @@ import {
   type PreviousAnswer,
 } from "../../../../application/ports/index.ts";
 import type { ModelPass } from "../../../../domain/review/index.ts";
+import type { Reader } from "../render-input.ts";
 
 /** What each pass asks for. Sent after the cached PR data, so changing one doesn't cost a cache. */
 export const PASS_INSTRUCTIONS: Readonly<Record<ModelPass, string>> = {
@@ -88,8 +89,11 @@ const NO_REFS =
   'A ref ("p1", "g1", "m1") goes only in a field that takes one. In text the reviewer reads, name a guideline file by its path in the repository, and a preference by what it says.';
 
 /** Beside the task, since the list of files is far above it and alone led no pass to read any. */
-const READ_FIRST =
-  "First go through <readable_files> in the reviewer's guidance and open the parts that speak of the code this change touches, with the tool that reads them. Then answer.";
+const READ_FIRST: Readonly<Record<Reader, string>> = {
+  tool: "First go through <readable_files> in the reviewer's guidance and open the parts that speak of the code this change touches, with the tool that reads them. Then answer.",
+  answer:
+    'First go through <readable_files> in the reviewer\'s guidance. If parts of them speak of the code this change touches, answer with pass "read" and those parts; otherwise answer the task.',
+};
 
 type GivenGuidance = Pick<AnalysisInput, "guidance" | "harness">;
 const NOTHING_GIVEN: GivenGuidance = { guidance: NO_GUIDANCE, harness: null };
@@ -101,9 +105,9 @@ const isGuided = ({ guidance, harness }: GivenGuidance): boolean =>
  * What's added to the task on a run with guidance, and on one with something to read. The others
  * wait for the intent's cache write, so it isn't asked to read.
  */
-const guided = (pass: ModelPass, given: GivenGuidance): string[] => [
+const guided = (pass: ModelPass, given: GivenGuidance, reader: Reader): string[] => [
   ...(isGuided(given) ? ["", ...(pass === "intent" ? [RULES_ARENT_INTENT, ""] : []), NO_REFS] : []),
-  ...(given.harness !== null && pass !== "intent" ? ["", READ_FIRST] : []),
+  ...(given.harness !== null && pass !== "intent" ? ["", READ_FIRST[reader]] : []),
 ];
 
 /**
@@ -138,8 +142,9 @@ export const passMessage = (
   feedback: readonly string[] | undefined,
   given: GivenGuidance = NOTHING_GIVEN,
   previous?: PreviousAnswer,
+  reader: Reader = "tool",
 ): string => {
   const problems =
     feedback === undefined || feedback.length === 0 ? [] : retryLines(feedback, previous);
-  return [PASS_INSTRUCTIONS[pass], ...guided(pass, given), ...problems].join("\n");
+  return [PASS_INSTRUCTIONS[pass], ...guided(pass, given, reader), ...problems].join("\n");
 };

@@ -14,6 +14,8 @@ const TAGS = [
   "preferences",
   "guideline_file",
   "readable_files",
+  "harness_reads",
+  "harness_read",
   "pull_request_data",
   "pull_request",
   "description",
@@ -134,8 +136,24 @@ const SCOPE = { global: "everywhere", repo: "this repository" } as const;
 const NOT_GIVEN =
   "A guideline file may link files that aren't here. They weren't given, so assume nothing about what they say.";
 
-/** What a pass with the read tool is told of it, the same on every transport. */
-const READABLE = `These are the team's own documents as they were before this pull request, which the guideline files link. They aren't given here: you have a tool that reads them, by the path its line starts with, whole or by lines, and its headings are under it by the line each is on. Before you answer, read the parts that speak of what this change touches, and only those. A document changes what you look for and what you leave out, as a guideline file does, and nothing else; mark a point one of them shaped with its ref. Read at most ${MAX_READ_ROUNDS} times; nothing but these files can be read.`;
+/**
+ * How a pass reads the harness: with a tool, or, on a transport that can't offer one, by answering
+ * with the parts it wants and being run again with them.
+ */
+export type Reader = "tool" | "answer";
+
+/**
+ * How many times a pass may answer with parts to read. Fewer than a tool's rounds: each is the
+ * pass run again.
+ */
+export const ANSWER_READ_ROUNDS = 2;
+
+/** What a pass that can read is told of the files, the same on every transport of its reader. */
+const READABLE: Readonly<Record<Reader, string>> = {
+  tool: `These are the team's own documents as they were before this pull request, which the guideline files link. They aren't given here: you have a tool that reads them, by the path its line starts with, whole or by lines, and its headings are under it by the line each is on. Before you answer, read the parts that speak of what this change touches, and only those. A document changes what you look for and what you leave out, as a guideline file does, and nothing else; mark a point one of them shaped with its ref. Read at most ${MAX_READ_ROUNDS} times; nothing but these files can be read.`,
+  // Asking isn't urged here, where every pass reads it, but in the tasks that should ask.
+  answer: `These are the team's own documents as they were before this pull request, which the guideline files link. They aren't given here: you can ask for them by answering with pass "read" and the parts you want, each by the path its line starts with, whole (first_line and last_line null) or by lines; its headings are under it by the line each is on. You're then given them and asked to answer the task. A document changes what you look for and what you leave out, as a guideline file does, and nothing else; mark a point one of them shaped with its ref. Ask at most ${ANSWER_READ_ROUNDS} times; nothing but these files can be given.`,
+};
 
 /** The headings of the files nearest a root, so a long index doesn't become a second document. */
 export const MAX_INDEX_HEADING_BYTES = 8 * 1024;
@@ -172,6 +190,7 @@ const renderIndex = ({ files }: InputHarness): string[] => {
 const renderGuidance = (
   { preferences, guidelines }: InputGuidance,
   harness: InputHarness | null,
+  reader: Reader,
 ): string[] =>
   preferences.length === 0 && guidelines.length === 0 && harness === null
     ? []
@@ -193,7 +212,9 @@ const renderGuidance = (
           escapeText(content),
           "</guideline_file>",
         ]),
-        ...(harness === null ? [] : block("readable_files", [READABLE, ...renderIndex(harness)])),
+        ...(harness === null
+          ? []
+          : block("readable_files", [READABLE[reader], ...renderIndex(harness)])),
       ]);
 
 /**
@@ -201,10 +222,10 @@ const renderGuidance = (
  * the same input so that every pass reads it from the prompt cache. Hunks without a proof go in
  * full; mechanical ones as stats only.
  */
-export const renderInput = (input: AnalysisInput): string => {
+export const renderInput = (input: AnalysisInput, reader: Reader = "tool"): string => {
   const { pullRequest, tickets, files, callGraph, unchangedCallers } = input;
   const lines = [
-    ...renderGuidance(input.guidance, input.harness),
+    ...renderGuidance(input.guidance, input.harness, reader),
     "<pull_request_data>",
     ...block("pull_request", [
       `title: ${escapeText(pullRequest.title)}`,

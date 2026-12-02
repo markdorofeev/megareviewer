@@ -5,7 +5,8 @@ import {
   smallFeatureInput,
 } from "../../../application/testing/index.ts";
 import type { ModelBilling, ModelErrorKind, ModelPass } from "../../../domain/review/index.ts";
-import { GUIDANCE_BLOCK, withGuidance } from "../shared/fixtures/guidance.ts";
+import { GUIDANCE_BLOCK, withGuidance, withHarness } from "../shared/fixtures/guidance.ts";
+import { ANSWER_READ_ROUNDS } from "../shared/render-input.ts";
 import { createCodexAnalysisModel, OVERHEAD_TOKENS } from "./codex-analysis-model.ts";
 import { NOT_INSTALLED, NOT_SIGNED_IN } from "./codex-errors.ts";
 import { INSTRUCTIONS_FILE, SCHEMA_FILE } from "./codex-request.ts";
@@ -57,6 +58,29 @@ const expectFailure = async (
   expect(result.error.kind).toBe(kind);
   if (message !== undefined) expect(result.error.message).toMatch(message);
 };
+
+/** A turn as Codex streams it, answering with `answer`, its counts the thread's so far. */
+const turn = (answer: unknown, input = 1000, cached = 0, output = 50): string[] => [
+  JSON.stringify({ type: "thread.started", thread_id: "0199-thread" }),
+  JSON.stringify({ type: "turn.started" }),
+  JSON.stringify({
+    type: "item.completed",
+    item: { id: "item_1", type: "agent_message", text: JSON.stringify(answer) },
+  }),
+  JSON.stringify({
+    type: "turn.completed",
+    usage: { input_tokens: input, cached_input_tokens: cached, output_tokens: output },
+  }),
+];
+
+const asks = (...paths: string[]) => ({
+  answer: {
+    pass: "read",
+    read: paths.map((path) => ({ path, first_line: null, last_line: null })),
+  },
+});
+const NO_FINDINGS = { answer: { pass: "findings", findings: [] } };
+const isResume = (args: readonly string[]) => args[0] === "exec" && args[1] === "resume";
 
 describe("CodexAnalysisModel", () => {
   it("has a version of its own that names the model", () => {
@@ -142,6 +166,121 @@ describe("CodexAnalysisModel", () => {
 
   it("fails an answer to another pass as invalid output", async () => {
     await expectFailure(recordedLines("findings"), "invalid-output", /answered the findings task/);
+  });
+
+  describe("reading", () => {
+    const reading = withHarness(smallFeatureInput);
+
+    it("reads the harness, by asking for it in the answer", () => {
+      expect(modelWith().model.readsHarness).toBe(true);
+    });
+
+    it("resumes a pass that asks with what it asked for, and keeps what it read", async () => {
+      const { model, calls } = modelWith((_pass, args) =>
+        isResume(args)
+          ? turn(NO_FINDINGS, 2600, 1800, 400)
+          : turn(asks("harness/docs/rules.md", "CLAUDE.md"), 1000, 0, 60),
+      );
+      const result = await model.findings(reading);
+      if (!result.ok) throw new Error(result.error.message);
+      expect(calls).toHaveLength(2);
+      const [first, second] = calls;
+      expect(first?.options.files?.[INSTRUCTIONS_FILE]).toContain("you can ask for them");
+      expect(first?.options.stdin).toContain('answer with pass "read" and those parts');
+      expect(first?.args).not.toContain("--ephemeral");
+      expect(second?.args.slice(-2)).toEqual(["0199-thread", "-"]);
+      expect(second?.options.stdin).toBe(
+        [
+          "<harness_reads>",
+          '<harness_read path="harness/docs/rules.md" ref="g1">',
+          "# Rules",
+          "</harness_read>",
+          '<harness_read path="CLAUDE.md" refused="CLAUDE.md isn\'t one of the files to read." />',
+          "</harness_reads>",
+          "",
+          "You asked for the parts in <harness_reads> above. Answer the task now. Ask again only for a part that what you read shows you still need; you can ask 1 more time.",
+        ].join("\n"),
+      );
+      expect(result.value.reads?.map(({ path, outcome, round }) => [path, outcome, round])).toEqual(
+        [
+          ["harness/docs/rules.md", "read", 1],
+          ["CLAUDE.md", "refused", 1],
+        ],
+      );
+      // The resumed turn's counts are the thread's, both turns'.
+      expect(result.value.usage).toMatchObject({
+        inputTokens: 800,
+        cacheReadTokens: 1800,
+        outputTokens: 400,
+      });
+    });
+
+    it("logs each part a pass asks for as a call of the read tool", async () => {
+      const { model, logger } = modelWith((_pass, args) =>
+        isResume(args) ? turn(NO_FINDINGS) : turn(asks("harness/docs/rules.md")),
+      );
+      await model.findings(reading);
+      const logged = logger.entries.filter((entry) => entry.message === "Model tool call");
+      expect(logged.map((entry) => entry.fields)).toEqual([
+        {
+          transport: "codex",
+          pass: "findings",
+          tool: "read",
+          input: { path: "harness/docs/rules.md", first_line: null, last_line: null },
+        },
+      ]);
+    });
+
+    it("fails a pass that's still asking when its asks are used up, for it to run without reading", async () => {
+      const { model, calls } = modelWith(() => turn(asks("harness/docs/rules.md")));
+      const result = await model.findings(reading);
+      expect(calls).toHaveLength(ANSWER_READ_ROUNDS + 1);
+      expect(calls.at(-1)?.options.stdin).toContain("can't ask again");
+      if (result.ok) throw new Error("expected the pass to fail");
+      expect(result.error.kind).toBe("reader");
+      expect(result.error.message).toMatch(/used up its rounds/);
+      expect(result.error.reads).toHaveLength(ANSWER_READ_ROUNDS);
+    });
+
+    it("fails a resume that Codex couldn't run as the reader's failure", async () => {
+      const { model } = modelWith((_pass, args) =>
+        isResume(args)
+          ? { code: 1, stderr: "Error: no rollout found for thread id 0199-thread" }
+          : turn(asks("harness/docs/rules.md")),
+      );
+      const result = await model.findings(reading);
+      if (result.ok) throw new Error("expected the pass to fail");
+      expect(result.error.kind).toBe("reader");
+      expect(result.error.message).toMatch(/^After reading: .*no rollout found/);
+      expect(result.error.reads).toHaveLength(1);
+    });
+
+    it("stops a resumed session at a tool, as a first one", async () => {
+      const { model, calls } = modelWith((_pass, args) =>
+        isResume(args) ? recordedLines("command") : turn(asks("harness/docs/rules.md")),
+      );
+      const result = await model.findings(reading);
+      expect(calls[1]?.result.killed).toBe("rejected");
+      expect(result.ok).toBe(false);
+    });
+
+    it("runs a pass without the reader on the prompt alone, as before", async () => {
+      const { model, calls } = modelWith(() => turn(NO_FINDINGS));
+      const result = await model.findings(reading, { withoutReader: true });
+      expect(result.ok).toBe(true);
+      expect(calls).toHaveLength(1);
+      expect(calls[0]?.options.files?.[INSTRUCTIONS_FILE]).not.toContain("<readable_files>");
+      expect(calls[0]?.options.files?.[SCHEMA_FILE]).not.toContain('"const":"read"');
+      expect(calls[0]?.args).toContain("--ephemeral");
+    });
+
+    it("answers a pass that doesn't ask in one run", async () => {
+      const { model, calls } = modelWith(() => turn(NO_FINDINGS));
+      const result = await model.findings(reading);
+      expect(result.ok).toBe(true);
+      expect(calls).toHaveLength(1);
+      if (result.ok) expect(result.value.reads).toBeUndefined();
+    });
   });
 
   describe("lockdown", () => {

@@ -4,8 +4,8 @@
  * output schema or the arguments change, and set CODEX_FINGERPRINT to the value the version test
  * prints. The version is part of the analysis cache key.
  */
-export const CODEX_PROMPT_VERSION = 20;
-export const CODEX_FINGERPRINT = "8b0422c357fc5698";
+export const CODEX_PROMPT_VERSION = 21;
+export const CODEX_FINGERPRINT = "a15cd71892bcaa16";
 /** The same, of a run that asks for the tour. */
 export const CODEX_TOUR_FINGERPRINT = "b9f73e3b21e1eb85";
 
