@@ -13,7 +13,7 @@ import {
   TextQuote,
 } from "lucide-react";
 import { type Node, DOMParser as SchemaParser, Slice } from "prosemirror-model";
-import { EditorState, type Plugin } from "prosemirror-state";
+import { EditorState, type Plugin, TextSelection } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
 import {
   type FormEvent,
@@ -382,7 +382,13 @@ const CommentEditor = ({
         if (html.includes("data-pm-slice")) return false;
         const rows = tableOf(html);
         if (rows !== null) {
-          current.dispatch(current.state.tr.replaceSelectionWith(tableNode(rows)).scrollIntoView());
+          const tr = current.state.tr.replaceSelectionWith(tableNode(rows));
+          // A line after a table at the end, to go on writing under it.
+          if (tr.doc.lastChild?.type === nodes.table) {
+            tr.insert(tr.doc.content.size, nodes.paragraph.create());
+            tr.setSelection(TextSelection.create(tr.doc, tr.doc.content.size - 1));
+          }
+          current.dispatch(tr.scrollIntoView());
           return true;
         }
         const url = text.trim();
