@@ -256,6 +256,16 @@ const EDITABLE = cn(
   "[&_.ProseMirror-selectednode]:outline-2 [&_.ProseMirror-selectednode]:outline-ring",
 );
 
+/**
+ * Focuses the field with the browser's caret where the editor's selection is. After a block goes
+ * in before the caret's line, Chrome types at the caret it had though the page's selection reads
+ * right, and ProseMirror, finding that selection right, sets nothing: cleared, it's set afresh.
+ */
+const caretTo = (view: EditorView) => {
+  view.dom.ownerDocument.getSelection()?.removeAllRanges();
+  view.focus();
+};
+
 const stateFor = (body: string, plugins: readonly Plugin[]) =>
   EditorState.create({ doc: openBody(body), plugins: [...plugins] });
 
@@ -294,8 +304,18 @@ const CommentEditor = ({
     label,
     invalid,
     placeholder,
+    disabled,
   });
-  latest.current = { onChange, onSubmitShortcut, onCancel, formats, label, invalid, placeholder };
+  latest.current = {
+    onChange,
+    onSubmitShortcut,
+    onCancel,
+    formats,
+    label,
+    invalid,
+    placeholder,
+    disabled,
+  };
   const removed = useRef<readonly string[] | null>(null);
   removed.current = suggest?.lines ?? null;
 
@@ -307,7 +327,7 @@ const CommentEditor = ({
     const current = view.current;
     if (current === null || disabled) return false;
     const done = command(current.state, current.dispatch);
-    current.focus();
+    caretTo(current);
     return done;
   };
 
@@ -335,6 +355,9 @@ const CommentEditor = ({
           ...(name === undefined ? {} : { "aria-label": name }),
           ...(wrong === true ? { "aria-invalid": "true" } : {}),
           ...(hint === undefined ? {} : { "aria-placeholder": hint }),
+          ...(latest.current.disabled ? { "aria-disabled": "true" } : {}),
+          // A dialog opened with the editor already loaded focuses it first, as it did the textarea.
+          ...(autoFocus ? { "data-autofocus": "" } : {}),
         };
       },
       dispatchTransaction: (tr) => {
@@ -460,16 +483,21 @@ const CommentEditor = ({
     current.updateState(current.state.reconfigure({ plugins: [...plugins.current] }));
   }, [formatsKey]);
 
-  // A value from outside, such as an empty field after sending, is a new document.
+  // A value from outside, such as an empty field after sending, is a new document; one the field
+  // wrote itself, or the one it opened with, isn't.
+  const given = useRef(value);
   useEffect(() => {
     const current = view.current;
-    if (current === null || value === written.current) return;
+    if (current === null || value === given.current) return;
+    given.current = value;
+    if (value === written.current) return;
     written.current = value;
     const next = stateFor(value, plugins.current);
     current.updateState(next);
     setState(next);
   }, [value]);
 
+  // Its attributes read `disabled` again as the view updates.
   useEffect(() => {
     view.current?.setProps({ editable: () => !disabled });
   }, [disabled]);
@@ -487,13 +515,13 @@ const CommentEditor = ({
         const current = view.current;
         if (current === null) return;
         current.dispatch(current.state.tr.setSelection(endOf(current.state.doc)));
-        current.focus();
+        caretTo(current);
       },
       quote: (text: string) => {
         const current = view.current;
         if (current === null) return;
         insertQuote(text)(current.state, current.dispatch);
-        current.focus();
+        caretTo(current);
       },
     }),
     [],
@@ -612,7 +640,11 @@ const CommentEditor = ({
             {placeholder}
           </span>
         )}
-        <div ref={mount} className={cn("min-w-0", disabled && "cursor-not-allowed opacity-50")} />
+        {/* Off while a reply posts: its text stays readable, and quieter, not faded. */}
+        <div
+          ref={mount}
+          className={cn("min-w-0", disabled && "cursor-not-allowed text-muted-foreground")}
+        />
       </div>
     </div>
   );

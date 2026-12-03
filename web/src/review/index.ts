@@ -51,7 +51,6 @@ export {
   CommentField,
   type CommentFieldHandle,
   type CommentFieldProps,
-  withQuote,
 } from "./editor/comment-field.tsx";
 export { FORMATS, type Format } from "./editor/formats.ts";
 export { type HostComments, type SuggestTool, suggestTool } from "./editor/host-comments.ts";

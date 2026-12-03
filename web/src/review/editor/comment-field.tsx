@@ -1,5 +1,4 @@
 import { lazy, type Ref, Suspense } from "react";
-import { type BodyBlock, readBody, writeBody } from "../../../../src/domain/review/index.ts";
 import { cn } from "../../lib/utils.ts";
 import type { Format } from "./formats.ts";
 import type { SuggestTool } from "./host-comments.ts";
@@ -56,18 +55,3 @@ export const CommentField = (props: CommentFieldProps) => (
     <CommentEditor {...props} />
   </Suspense>
 );
-
-/**
- * A body with text from a thread quoted at its end, for a field that isn't open yet: what the
- * field's own quote does at the caret.
- */
-export const withQuote = (body: string, text: string): string => {
-  const paragraphs = text
-    .trim()
-    .split(/\n[ \t]*\n/)
-    .map((one) => one.trim())
-    .filter((one) => one !== "")
-    .map((one): BodyBlock => ({ kind: "paragraph", spans: [{ kind: "text", text: one }] }));
-  if (paragraphs.length === 0) return body;
-  return writeBody([...readBody(body, "opened"), { kind: "quote", blocks: paragraphs }]);
-};

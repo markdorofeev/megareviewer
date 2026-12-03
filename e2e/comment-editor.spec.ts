@@ -195,7 +195,9 @@ test("undoes and redoes, and pastes Markdown, a URL over text and a table", asyn
   ]);
 });
 
-test("quotes a thread's comment in its reply, and posts the quote as Markdown", async ({ page }) => {
+test("quotes a thread's comment in its reply, and posts the quote as Markdown", async ({
+  page,
+}) => {
   await openReview(page, PR.smallFeature, "Add receipt download endpoint");
   const changes = page.getByRole("region", { name: "Changes" });
   const cache = changes.getByRole("article", { name: "Thread on line 4", exact: true });
@@ -207,10 +209,13 @@ test("quotes a thread's comment in its reply, and posts the quote as Markdown", 
   await expect(reply).toBeFocused();
   await expect(reply.locator("blockquote")).toContainText("This cache never evicts.");
   await reply.pressSequentially("Capped now.");
+  // Under the quote, not in it.
+  await expect(reply.locator("blockquote")).not.toContainText("Capped now.");
   await page.keyboard.press("ControlOrMeta+Enter");
   await expect(reply).toBeHidden();
   const sent = cache.locator("[data-slot=thread-body]").last();
   await expect(sent.locator("blockquote")).toContainText("This cache never evicts.");
+  await expect(sent.locator("blockquote")).not.toContainText("Capped now.");
   await expect(sent.getByText("Capped now.")).toBeVisible();
 });
 

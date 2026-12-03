@@ -294,8 +294,8 @@ export const insertSuggestion =
   };
 
 /**
- * Text quoted from a thread, as a quote at the caret: in place of an empty line, or after the
- * caret's block, with an empty line after it to write under it.
+ * Text quoted from a thread, as a quote at the caret: above an empty line, which stays for writing
+ * under it, or after the caret's block with an empty line after it.
  */
 export const insertQuote =
   (text: string): Command =>
@@ -309,14 +309,18 @@ export const insertQuote =
     if (paragraphs.length === 0) return false;
     if (dispatch) {
       const quote = nodes.blockquote.create(null, paragraphs);
-      const after = nodes.paragraph.create();
       const { $from } = state.selection;
       const blank =
         $from.depth === 1 &&
         $from.parent.type === nodes.paragraph &&
         $from.parent.content.size === 0;
-      const at = blank ? $from.before(1) : afterTopBlock(state);
-      const tr = state.tr.replaceWith(at, blank ? $from.after(1) : at, [quote, after]);
+      // The empty line keeps its place on the page, where the browser's caret is, under the quote.
+      if (blank) {
+        dispatch(state.tr.insert($from.before(1), quote).scrollIntoView());
+        return true;
+      }
+      const at = afterTopBlock(state);
+      const tr = state.tr.insert(at, [quote, nodes.paragraph.create()]);
       dispatch(
         tr.setSelection(TextSelection.create(tr.doc, at + quote.nodeSize + 1)).scrollIntoView(),
       );

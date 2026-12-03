@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { useRef, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { pasteInField, pressInField, selectInField, typeInField } from "../../testing/editor.ts";
-import { CommentField, type CommentFieldHandle, withQuote } from "./comment-field.tsx";
+import { CommentField, type CommentFieldHandle } from "./comment-field.tsx";
 import type { Format } from "./formats.ts";
 import type { SuggestTool } from "./host-comments.ts";
 
@@ -218,12 +218,5 @@ describe("CommentField", () => {
       }
     }
     expect(importers).toEqual([]);
-  });
-});
-
-describe("withQuote", () => {
-  it("quotes text at the end of a body, keeping what was written", () => {
-    expect(withQuote("Written.", "said\n\nmore")).toBe("Written.\n\n> said\n>\n> more");
-    expect(withQuote("", "  ")).toBe("");
   });
 });

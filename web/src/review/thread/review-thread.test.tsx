@@ -497,5 +497,9 @@ describe("the reply field", () => {
     const field = await screen.findByRole("textbox", { name: /^Reply to/ });
     expect(field.querySelector("blockquote")?.textContent).toBe("Cache never evicts.");
     expect(document.activeElement).toBe(field);
+    // The caret is under the quote, to write on.
+    await typeInField(field, "Agreed.");
+    expect(field.querySelector("blockquote")?.textContent).toBe("Cache never evicts.");
+    expect(field.lastElementChild?.textContent).toBe("Agreed.");
   });
 });

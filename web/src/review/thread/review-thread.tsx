@@ -8,7 +8,7 @@ import {
 } from "../../../../src/domain/review/index.ts";
 import { cn, cssVars } from "../../lib/utils.ts";
 import { Button } from "../../ui/button.tsx";
-import { CommentField, type CommentFieldHandle, withQuote } from "../editor/comment-field.tsx";
+import { CommentField, type CommentFieldHandle } from "../editor/comment-field.tsx";
 import { type HostComments, suggestTool } from "../editor/host-comments.ts";
 import { KeyHintLine } from "../shell/key-hint.tsx";
 import { CommentCard } from "./comment-card.tsx";
@@ -158,14 +158,24 @@ export const ReviewThreadView = ({
     if (focusAsked > 0) field.current?.focus();
   }, [focusAsked]);
 
-  /** At the caret in an open field; in one that isn't, at the end of what's written. */
+  // Quoted while the field isn't there yet: it goes in once the field is, after what's written.
+  const pendingQuote = useRef<string | null>(null);
+  const fieldRef = (handle: CommentFieldHandle | null) => {
+    field.current = handle;
+    const text = pendingQuote.current;
+    if (handle === null || text === null) return;
+    pendingQuote.current = null;
+    handle.quote(text);
+  };
+
+  /** At the caret, with a line under it to write on. */
   const quote = (text: string) => {
     const open = field.current;
     if (open !== null) {
       open.quote(text);
       return;
     }
-    setReply((written) => withQuote(written, text));
+    pendingQuote.current = text;
     openField();
   };
 
@@ -378,7 +388,7 @@ export const ReviewThreadView = ({
             // Under a rule, lined up with the comments' text.
             <div data-slot="thread-reply" className="flex flex-col gap-1.5 border-t pt-3 pl-8.5">
               <CommentField
-                ref={field}
+                ref={fieldRef}
                 autoFocus={focusAsked > 0}
                 aria-label={`Reply to the thread on ${threadPlace(thread)}`}
                 value={reply}
