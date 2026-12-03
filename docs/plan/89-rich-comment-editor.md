@@ -1,6 +1,6 @@
 # Stage 89: A comment field that shows the comment
 
-**Status:** Not started
+**Status:** In progress (branch claude/stage-89-rich-comment-editor-b709f0)
 **Depends on:** 88
 **Owns:** `web/src/review/editor/`, rewritten; the fields' wiring in `CommentRow` (`web/src/review/diff/hunk-card.tsx`), the reply in `web/src/review/thread/review-thread.tsx`, the summary in `web/src/pages/review/PublishDialog.tsx`, and Quote reply's insert in `web/src/review/thread/selection-quote.tsx`; a new `src/domain/review/body-markdown.ts`, which writes a body's blocks back as Markdown, and the source text the parser keeps in `thread-body.ts` (additive: the thread view doesn't change); the ProseMirror packages in `package.json` and `pnpm-lock.yaml`; the editor's demo on the design-system page and its snapshots; `e2e/comment-editor.spec.ts`; this stage's text in `docs/architecture/ui-publishing.md` and `ui-threads.md`
 
