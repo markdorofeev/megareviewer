@@ -37,6 +37,7 @@ export default defineConfig({
         "tour.spec.ts",
         "callers.spec.ts",
         "clarifications.spec.ts",
+        "comment-editor.spec.ts",
       ],
       use: {
         ...devices["Desktop Chrome"],

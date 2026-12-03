@@ -389,7 +389,7 @@ test("raised and dismissed points persist across a reload", async ({ page }) => 
 
   await act(page, config.dismiss, "dismissed");
   await act(page, routes.edit, "raised");
-  await expect(changes.getByRole("textbox", { name: /^Comment on line/ })).toHaveValue(
+  await expect(changes.getByRole("textbox", { name: /^Comment on line/ })).toContainText(
     /Check src\/routes\/orders\.ts/,
   );
   await changes.getByRole("button", { name: "Add to review", exact: true }).click();

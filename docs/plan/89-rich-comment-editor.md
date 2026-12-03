@@ -1,6 +1,6 @@
 # Stage 89: A comment field that shows the comment
 
-**Status:** In progress (branch claude/stage-89-rich-comment-editor-b709f0)
+**Status:** Done (branch claude/stage-89-rich-comment-editor-b709f0, landed on main by its parent session)
 **Depends on:** 88
 **Owns:** `web/src/review/editor/`, rewritten; the fields' wiring in `CommentRow` (`web/src/review/diff/hunk-card.tsx`), the reply in `web/src/review/thread/review-thread.tsx`, the summary in `web/src/pages/review/PublishDialog.tsx`, and Quote reply's insert in `web/src/review/thread/selection-quote.tsx`; a new `src/domain/review/body-markdown.ts`, which writes a body's blocks back as Markdown, and the source text the parser keeps in `thread-body.ts` (additive: the thread view doesn't change); the ProseMirror packages in `package.json` and `pnpm-lock.yaml`; the editor's demo on the design-system page and its snapshots; `e2e/comment-editor.spec.ts`; this stage's text in `docs/architecture/ui-publishing.md` and `ui-threads.md`
 
@@ -43,13 +43,13 @@ This stage writes them into `ui-publishing.md`, replacing "The comment field", w
 
 ## Definition of done
 
-- [ ] `writeBody`'s round-trip and fixed-point tests, a raw block for each kind of body the parser can't hold (a `javascript:` link, a foreign image, HTML, an unclosed fence), and a stage 88 draft that opens and saves unchanged.
-- [ ] Commands and input rules tested on state: each format on and off, lists in and out, a task's box, Suggest change on and off by host and range.
-- [ ] In a browser on both hosts' fake PRs: typing with the toolbar, with the keys and with Markdown; pasting Markdown, a URL over text and a table; undo and redo; a suggestion written in its block and posted as a ` ```suggestion ` fence the fake host receives; Quote reply.
-- [ ] The editor's chunk loads only when a field opens, and the PR states its size.
-- [ ] The field and the suggestion block in light, dark and the color-blind palette on the design-system page, 24 px targets, the focus visible, and the box not wrapping at 1024 px.
-- [ ] A screen reader's names: the field as a text box with its label, each toolbar button with its name and pressed state.
-- [ ] `pnpm check`, and the e2e suite after `pnpm build`.
+- [x] `writeBody`'s round-trip and fixed-point tests, a raw block for each kind of body the parser can't hold (a `javascript:` link, a foreign image, HTML, an unclosed fence), and a stage 88 draft that opens and saves unchanged.
+- [x] Commands and input rules tested on state: each format on and off, lists in and out, a task's box, Suggest change on and off by host and range.
+- [x] In a browser on both hosts' fake PRs: typing with the toolbar, with the keys and with Markdown; pasting Markdown, a URL over text and a table; undo and redo; a suggestion written in its block and posted as a ` ```suggestion ` fence the fake host receives; Quote reply.
+- [x] The editor's chunk loads only when a field opens, and the PR states its size.
+- [x] The field and the suggestion block in light, dark and the color-blind palette on the design-system page, 24 px targets, the focus visible, and the box not wrapping at 1024 px.
+- [x] A screen reader's names: the field as a text box with its label, each toolbar button with its name and pressed state.
+- [x] `pnpm check`, and the e2e suite after `pnpm build`.
 
 ## Out of scope
 
@@ -59,4 +59,12 @@ This stage writes them into `ui-publishing.md`, replacing "The comment field", w
 
 ## Notes for later stages
 
-None yet.
+- **Raw blocks are decided by bytes, not blocks.** A top-level block opens raw unless `writeBody` writes it back as exactly the lines it was read from (`parseSourced`), not, as planned, unless its blocks read back the same: HTML and indented code read back as the same text blocks and would have been rewritten. So Markdown spelled another way (`* item`, `__x__`, a trailing space) opens raw too. A field left unchanged keeps its text as it opened, whole.
+- **`writeBody` writes plainly, reads back, then escapes.** Each paragraph, heading and cell is written with no more escapes than always needed, read back with the parser, and written with every character that could start something escaped only when the plain one reads differently; if that fails too, as for a URL with an underscore in italics in bold, the spans are written as their text. Where Python-Markdown has no backslash escape it writes `&lt;` and `&amp;`. An item of more than one line is indented four spaces (`-   first`), as Python-Markdown nests.
+- **Pasted Markdown is read the other way:** only a block the parser loses part of, a URL, stays raw; one spelled another way is read as blocks. A pasted suggestion stays its Markdown, as a raw block, since a comment's suggestion block is the one Suggest change puts in.
+- **Bundle:** the editor chunk is 245 KB minified, 76 KB gzipped, loaded on the first field; the main chunk went from 1,136,790 to 1,126,519 bytes (342,536 to 339,557 gzipped). `comment-field.test.tsx` checks that nothing outside `web/src/review/editor/` imports ProseMirror or the editor's modules, and `e2e/comment-editor.spec.ts` that the chunk loads only when a field opens.
+- **Testing in jsdom:** user-event's typing keeps a caret of its own that ProseMirror doesn't follow there, so component tests type with `web/src/testing/editor.ts` (`typeInField`, `selectInField`, `pressInField`, `pasteInField`), which edits the text at the caret as a browser does and lets ProseMirror read it. `web/src/testing/setup.ts` gives ranges empty rectangles and `document.elementFromPoint`, which ProseMirror measures with; a test that stubs them restores them after.
+- **Paths outside Owns:** `src/domain/review/index.ts` exports `writeBody` and `readBody`; `thread-body.ts` exports `bareUrlAt`, `bareUrlSpan` and `linkUrl` for the writer; `web/src/review/index.ts`; the field's tests in `hunk-card.test.tsx`, `review-thread.test.tsx` and `ReviewPage.test.tsx`; `toContainText` for `toHaveValue` in `e2e/review.spec.ts`; and `e2e/playwright.config.ts`, where `comment-editor.spec.ts` was in no project, so stage 88's spec never ran: it's in `chromium` now.
+- **Moved:** `Format` and `FORMATS` are in `editor/formats.ts`, `SuggestTool` in `editor/host-comments.ts`, so the page's eager modules import nothing of the editor. A field takes `onCancel` for an Esc it handles itself (the reply), and `autoFocus`, since it isn't there to focus until its chunk loads.
+- **Not checked live:** Quote reply on Bitbucket, whose fake PR has no threads, and stage 88's live check, which still decides Bitbucket's formats and whether it renders `-   first` and `&lt;` as GitHub does.
+- **`fenceFor` in `thread-body.ts`** counts backticks only at a line's very start, so `composeBody` can close a legacy suggestion early on an indented run of backticks; `writeBody` has its own fence that counts past leading spaces.
