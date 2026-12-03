@@ -1,4 +1,5 @@
-import type { Ref } from "react";
+import type { Ref, RefObject } from "react";
+import { cn } from "../../lib/utils.ts";
 import type { Format } from "./formats.ts";
 import type { SuggestTool } from "./host-comments.ts";
 
@@ -35,5 +36,31 @@ export interface CommentFieldProps {
   readonly className?: string;
 }
 
-/** The box the field is drawn in, which keeps its place while the editor loads. */
+/** The box the field is drawn in. */
 export const FIELD_BOX = "flex min-w-0 flex-col rounded-md border border-input bg-background";
+
+/**
+ * The editable area: it keeps the comment's spaces and line breaks, as ProseMirror needs, and its
+ * focus outline is inside the box the toolbar shares.
+ */
+export const EDITABLE = cn(
+  "flex min-h-14 flex-col gap-2 rounded-b-md px-2.5 py-2 text-ui break-words whitespace-pre-wrap",
+  "focus-visible:-outline-offset-2",
+  "[&_.ProseMirror-selectednode]:outline-2 [&_.ProseMirror-selectednode]:outline-ring",
+);
+
+/** The field before its editor is in: plain text, typed into as the editor's chunk loads. */
+export interface EarlyField {
+  /** The body it opened with. */
+  readonly opened: string;
+  /** The text typed into it before the editor took it over, or null when nothing was. */
+  typed: string | null;
+  /** The editor has the element: the field's own handlers stop. */
+  taken: boolean;
+}
+
+/** What the field hands its editor: the element it takes over, and what was typed there. */
+export interface EditorProps extends CommentFieldProps {
+  readonly editable: RefObject<HTMLDivElement | null>;
+  readonly early: RefObject<EarlyField>;
+}

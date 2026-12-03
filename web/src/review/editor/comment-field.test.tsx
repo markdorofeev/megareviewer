@@ -2,7 +2,13 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useRef, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { pasteInField, pressInField, selectInField, typeInField } from "../../testing/editor.ts";
+import {
+  editorIn,
+  pasteInField,
+  pressInField,
+  selectInField,
+  typeInField,
+} from "../../testing/editor.ts";
 import { CommentField, type CommentFieldHandle } from "./comment-field.tsx";
 import type { Format } from "./formats.ts";
 import type { SuggestTool } from "./host-comments.ts";
@@ -46,7 +52,7 @@ const Field = ({
   );
 };
 
-const field = () => screen.findByRole("textbox", { name: "Comment" });
+const field = async () => editorIn(await screen.findByRole("textbox", { name: "Comment" }));
 const body = () => screen.getByRole("status").textContent;
 const tool = (name: string) => screen.getByRole("button", { name });
 

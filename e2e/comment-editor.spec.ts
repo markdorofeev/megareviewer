@@ -241,6 +241,34 @@ test("quotes a thread's comment in its reply on Bitbucket", async ({ page }) => 
   await expect(sent.getByText("Store credit has no payment.")).toBeVisible();
 });
 
+test("keeps what's typed while the editor is still loading", async ({ page, server }) => {
+  // The editor's chunk is held back until the reviewer has typed.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(/comment-editor[^/]*\.js$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await openReview(page, PR.smallFeature, "Add receipt download endpoint");
+  const receipts = page.locator('[data-slot=file-card][data-path="src/services/receipts.ts"]');
+  await receipts.getByRole("button", { name: "Comment on line 3", exact: true }).click();
+  const field = page.getByRole("textbox", { name: "Comment on line 3" });
+  await expect(field).toBeFocused();
+  await page.keyboard.type("Typed **early**");
+  await expect(field).toHaveText("Typed **early**");
+  release();
+  const box = page.locator("[data-slot=line-comment]");
+  await expect(box.getByRole("toolbar", { name: "Formatting" })).toBeVisible();
+  await expect(field.locator("strong")).toHaveText("early");
+  await expect(field).toBeFocused();
+  await page.keyboard.type(" and after.");
+  await box.getByRole("button", { name: "Add to review", exact: true }).click();
+  await submit(page);
+  expect(await posted(server)).toEqual(["Typed **early** and after."]);
+});
+
 test("loads the editor only when a comment field opens", async ({ page }) => {
   const loaded: string[] = [];
   page.on("request", (request) => {

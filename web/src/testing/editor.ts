@@ -1,4 +1,4 @@
-import { act, fireEvent } from "@testing-library/react";
+import { act, fireEvent, waitFor } from "@testing-library/react";
 
 // Typing into a comment field the way a browser does: each character goes into the text at the
 // caret, and ProseMirror reads the change from the page, as it does from a keyboard. user-event's
@@ -6,7 +6,20 @@ import { act, fireEvent } from "@testing-library/react";
 
 const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
 
+/**
+ * The field once its editor has taken it over: until the editor's chunk is in, the field is plain
+ * text. Returns the field, for `await editorIn(await screen.findByRole("textbox", …))`.
+ */
+export const editorIn = async (field: HTMLElement): Promise<HTMLElement> => {
+  await waitFor(() => {
+    if (!field.classList.contains("ProseMirror"))
+      throw new Error("The field's editor isn't in yet");
+  });
+  return field;
+};
+
 const focus = async (editor: HTMLElement) => {
+  await editorIn(editor);
   if (document.activeElement === editor) return;
   act(() => editor.focus());
   await settle();
