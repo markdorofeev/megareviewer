@@ -6,12 +6,14 @@ import {
 } from "../../domain/review/index.ts";
 import type {
   AnalysisModel,
+  Clarifier,
   GuardrailAdvisor,
   MismatchLinker,
   ModelCatalog,
   PreferenceSuggester,
 } from "../ports/index.ts";
 import { FakeAnalysisModel } from "./fake-analysis-model.ts";
+import { FakeClarifier } from "./fake-clarifier.ts";
 import { FakeGuardrailAdvisor } from "./fake-guardrail-advisor.ts";
 import { FakeMismatchLinker } from "./fake-mismatch-linker.ts";
 import { FakePreferenceSuggester } from "./fake-preference-suggester.ts";
@@ -35,7 +37,7 @@ export const fakeModelOption = (overrides: Partial<ModelOption> = {}): ModelOpti
 };
 
 /**
- * Serves `model`, `suggester` and `advisor` for every available option, and the options as given.
+ * Serves `model`, `suggester`, `advisor`, `linker` and `clarifier` for every available option, and the options as given.
  * The default is the first available option on `defaultModel`, else the first available, else the
  * first. `asked` counts calls to `options()`. A null `suggester` or `advisor` is a provider that
  * can't make that call.
@@ -45,6 +47,7 @@ export class FakeModelCatalog implements ModelCatalog {
   readonly suggester: (optionId: ModelOptionId) => PreferenceSuggester | null;
   readonly advisor: (optionId: ModelOptionId) => GuardrailAdvisor | null;
   readonly linker: (optionId: ModelOptionId) => MismatchLinker | null;
+  readonly clarifier: (optionId: ModelOptionId) => Clarifier | null;
   asked = 0;
   private current: readonly ModelOption[];
   private readonly defaultModel: string | null;
@@ -55,6 +58,7 @@ export class FakeModelCatalog implements ModelCatalog {
       readonly suggester?: PreferenceSuggester | null;
       readonly advisor?: GuardrailAdvisor | null;
       readonly linker?: MismatchLinker | null;
+      readonly clarifier?: Clarifier | null;
       readonly options?: readonly ModelOption[];
       readonly defaultModel?: string;
     } = {},
@@ -72,6 +76,8 @@ export class FakeModelCatalog implements ModelCatalog {
     this.advisor = (optionId) => (runs(optionId) ? advisor : null);
     const linker = options.linker === undefined ? new FakeMismatchLinker() : options.linker;
     this.linker = (optionId) => (runs(optionId) ? linker : null);
+    const clarifier = options.clarifier === undefined ? new FakeClarifier() : options.clarifier;
+    this.clarifier = (optionId) => (runs(optionId) ? clarifier : null);
   }
 
   /** Replaces the options, as signing in or out would. */

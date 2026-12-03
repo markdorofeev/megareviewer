@@ -121,6 +121,7 @@ describe("getAnalysisView", () => {
       ok({
         analysis: smallFeatureAnalysis,
         pointReviews: [review],
+        clarifications: [],
         publication: null,
         isAuthor: false,
         currentUserId: "lee-park",

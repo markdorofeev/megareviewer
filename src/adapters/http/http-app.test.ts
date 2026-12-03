@@ -423,6 +423,7 @@ describe("GET /api/analyses/:id", () => {
     expect(body).toEqual({
       analysis: smallFeatureAnalysis,
       pointReviews: [],
+      clarifications: [],
       publication: null,
       isAuthor: false,
       currentUserId: "lee-park",

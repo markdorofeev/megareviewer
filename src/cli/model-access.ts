@@ -39,7 +39,7 @@ import {
   type RunOpencode,
   suggesterOn,
 } from "../adapters/model/index.ts";
-import type { AnalysisModel, Logger, ModelCatalog } from "../application/ports/index.ts";
+import type { AnalysisModel, Clarifier, Logger, ModelCatalog } from "../application/ports/index.ts";
 import {
   type ModelBilling,
   type ModelOption,
@@ -171,6 +171,8 @@ interface Provider extends CatalogProvider {
   model(model: string, status: ProviderStatus & { available: true }): AnalysisModel;
   /** The calls of their own, the suggestion and the advice, on `model`. */
   oneCall(model: string, status: ProviderStatus & { available: true }): RunOneCall;
+  /** The call that answers a question about a point, on `model`, with its passes' prefix. */
+  clarifier?(model: string, status: ProviderStatus & { available: true }): Clarifier;
 }
 
 /** A provider's answer, or that it didn't give one in time. Never rejects. */
@@ -516,6 +518,11 @@ export const createModelCatalog = (options: ModelCatalogOptions): ModelCatalog =
     linker(optionId) {
       const runs = running(optionId);
       return runs === null ? null : linkerOn(runs.provider.oneCall(runs.modelId, runs.status));
+    },
+
+    clarifier(optionId) {
+      const runs = running(optionId);
+      return runs?.provider.clarifier?.(runs.modelId, runs.status) ?? null;
     },
   };
 };

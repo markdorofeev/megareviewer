@@ -2,6 +2,8 @@ import { z } from "zod";
 import {
   Analysis,
   AnalysisId,
+  Clarification,
+  ClarificationId,
   GuidelineFile,
   GuidelinePath,
   Harness,
@@ -9,6 +11,7 @@ import {
   HostKind,
   HostUser,
   HunkComment,
+  MAX_QUESTION_LENGTH,
   ModelOptionId,
   ModelOptions,
   PointId,
@@ -99,6 +102,8 @@ export const AnalysisView = z
   .object({
     analysis: Analysis,
     pointReviews: z.array(PointReview).readonly(),
+    /** The questions asked about the points of the run, by point and then in order. */
+    clarifications: z.array(Clarification).readonly(),
     publication: PublicationReceipt.nullable(),
     /** The current user opened the PR, so the review can only comment, not approve. */
     isAuthor: z.boolean(),
@@ -118,6 +123,11 @@ export type RemovedModelRun = z.infer<typeof RemovedModelRun>;
 
 export const PutPointStateRequest = z.object({ state: PointState }).readonly();
 export type PutPointStateRequest = z.infer<typeof PutPointStateRequest>;
+
+export const AskAboutPointRequest = z
+  .object({ question: z.string().trim().min(1).max(MAX_QUESTION_LENGTH) })
+  .readonly();
+export type AskAboutPointRequest = z.infer<typeof AskAboutPointRequest>;
 
 /** Comments on hunk lines, raised points among them, and the verdict; a comment without one. */
 const ReviewFields = {
@@ -161,6 +171,14 @@ export type AnalysisProgressEvent = z.infer<typeof AnalysisProgressEvent>;
 /** Sent once the analysis is complete or failed. */
 export const AnalysisDoneEvent = z.object({}).readonly();
 export type AnalysisDoneEvent = z.infer<typeof AnalysisDoneEvent>;
+
+/** A clarification's answer as far as it's written, sent as it grows; a late stream starts with it. */
+export const ClarificationTextEvent = z.object({ text: z.string() }).readonly();
+export type ClarificationTextEvent = z.infer<typeof ClarificationTextEvent>;
+
+/** Sent once, as `answered` or `failed`, with the clarification as it's stored; the stream ends. */
+export const ClarificationEndEvent = z.object({ clarification: Clarification }).readonly();
+export type ClarificationEndEvent = z.infer<typeof ClarificationEndEvent>;
 
 /** A changed file at the PR's base or head commit; null when it isn't there. */
 export const FileContentResponse = z.object({ content: z.string().nullable() }).readonly();
@@ -343,6 +361,7 @@ export const ErrorCode = z.enum([
   "host-error",
   "model-error",
   "model-unavailable",
+  "conflict",
   "internal",
 ]);
 export type ErrorCode = z.infer<typeof ErrorCode>;
@@ -358,6 +377,7 @@ export const ERROR_STATUS = {
   "host-error": 502,
   "model-error": 502,
   "model-unavailable": 503,
+  conflict: 409,
   internal: 500,
 } as const satisfies Record<ErrorCode, number>;
 
@@ -631,6 +651,22 @@ export const analysisEventsRoute = {
   path: "/api/analyses/:id/events",
   params: AnalysisParams,
   events: { updated: AnalysisUpdatedEvent, done: AnalysisDoneEvent },
+} as const;
+
+/**
+ * A clarification's answer as it's written: `text` with the answer so far, then `answered` or
+ * `failed`. Not the analysis's events, which follow a run and end with it. Takes the token in the
+ * query, as the analysis's does.
+ */
+export const clarificationEventsRoute = {
+  method: "GET",
+  path: "/api/analyses/:id/clarifications/:clarificationId/events",
+  params: z.object({ id: AnalysisId, clarificationId: ClarificationId }).readonly(),
+  events: {
+    text: ClarificationTextEvent,
+    answered: ClarificationEndEvent,
+    failed: ClarificationEndEvent,
+  },
 } as const;
 
 /**

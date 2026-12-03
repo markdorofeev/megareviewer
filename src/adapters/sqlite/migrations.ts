@@ -233,6 +233,24 @@ export const MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE harnesses ADD COLUMN rules INTEGER NOT NULL DEFAULT 0;
   `,
+  // Apart from the analysis, whose JSON is written whole on every save.
+  `
+  CREATE TABLE clarifications (
+    id TEXT PRIMARY KEY,
+    analysis_id TEXT NOT NULL REFERENCES analyses(id) ON DELETE CASCADE,
+    point_id TEXT NOT NULL,
+    position INTEGER NOT NULL,
+    question TEXT NOT NULL,
+    answer TEXT,
+    state TEXT NOT NULL CHECK (state IN ('answering', 'answered', 'failed')),
+    error TEXT,
+    asked_at TEXT NOT NULL,
+    ended_at TEXT,
+    call TEXT,                      -- the model call as JSON
+    usage TEXT,                     -- its usage as JSON
+    UNIQUE (analysis_id, point_id, position)
+  );
+  `,
 ];
 
 const UserVersion = z.object({ user_version: z.number().int().nonnegative() });

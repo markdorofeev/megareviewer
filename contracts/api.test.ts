@@ -147,6 +147,7 @@ const responses: Record<RouteName, unknown> = {
   getAnalysis: {
     analysis: smallFeatureAnalysis,
     pointReviews: [pointReview],
+    clarifications: [],
     publication: receipt,
     isAuthor: false,
     currentUserId: "lee",

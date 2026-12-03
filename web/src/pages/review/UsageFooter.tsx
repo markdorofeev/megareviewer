@@ -16,6 +16,7 @@ const PASS_NAMES: Readonly<Record<ModelCallName, string>> = {
   decisions: "Decisions",
   guardrails: "Guardrails",
   steps: "Tour",
+  clarification: "Question",
 };
 
 /** "182k" for counts in the thousands, so the totals read at a glance. */

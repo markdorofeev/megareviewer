@@ -2,6 +2,8 @@ import type {
   Analysis,
   AnalysisId,
   AnalysisKey,
+  Clarification,
+  ClarificationId,
   CommentKey,
   ModelOptionId,
   PointId,
@@ -25,6 +27,7 @@ const sameKey = (a: AnalysisKey, b: AnalysisKey): boolean =>
 export class InMemoryAnalysisStore implements AnalysisStore {
   private readonly analyses = new Map<AnalysisId, Analysis>();
   private readonly pointReviews = new Map<AnalysisId, Map<PointId, PointReview>>();
+  private readonly clarifications = new Map<AnalysisId, Map<ClarificationId, Clarification>>();
   /** By analysis, then publication number. */
   private readonly postedComments = new Map<
     AnalysisId,
@@ -89,6 +92,34 @@ export class InMemoryAnalysisStore implements AnalysisStore {
 
   async clearPointReviews(id: AnalysisId): Promise<void> {
     this.pointReviews.delete(id);
+  }
+
+  async getClarifications(id: AnalysisId): Promise<Clarification[]> {
+    return [...(this.clarifications.get(id)?.values() ?? [])]
+      .sort((a, b) => (a.pointId < b.pointId ? -1 : a.pointId > b.pointId ? 1 : a.order - b.order))
+      .map((clarification) => structuredClone(clarification));
+  }
+
+  async saveClarification(id: AnalysisId, clarification: Clarification): Promise<void> {
+    const kept = this.clarifications.get(id) ?? new Map<ClarificationId, Clarification>();
+    kept.set(clarification.id, structuredClone(clarification));
+    this.clarifications.set(id, kept);
+  }
+
+  async clearClarifications(id: AnalysisId): Promise<void> {
+    this.clarifications.delete(id);
+  }
+
+  async failAnsweringClarifications(at: Timestamp, error: string): Promise<number> {
+    let failed = 0;
+    for (const kept of this.clarifications.values()) {
+      for (const [key, clarification] of kept) {
+        if (clarification.state !== "answering") continue;
+        kept.set(key, { ...clarification, state: "failed", error, endedAt: at });
+        failed += 1;
+      }
+    }
+    return failed;
   }
 
   async getPublications(id: AnalysisId): Promise<StoredPublication[]> {
