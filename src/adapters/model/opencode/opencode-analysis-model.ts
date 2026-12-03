@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   type AnalysisModel,
+  type Clarifier,
   type InputHarness,
   type Logger,
   MAX_READ_ROUNDS,
@@ -17,6 +18,7 @@ import { type Effort, retryEffort } from "../shared/effort.ts";
 import { invalidOutput, readerFailed, roundsUsedUp, tooLarge } from "../shared/errors.ts";
 import { createPassModel } from "../shared/pass-model.ts";
 import { answerJson, passText } from "../shared/prompted-answer.ts";
+import { clarificationMessage } from "../shared/prompts/clarification.ts";
 import { passMessage } from "../shared/prompts/passes.ts";
 import { renderInput } from "../shared/render-input.ts";
 import { type ToolCall, toolCallLogger } from "../shared/tool-calls.ts";
@@ -56,7 +58,7 @@ export const estimateTokens = (prompt: string): number =>
 const Created = z.object({ data: z.object({ id: z.string().regex(/^ses/) }).loose() });
 
 export interface OpencodeAnswer {
-  /** Parsed from the answer's text; still untrusted. */
+  /** Parsed from the answer's text, or the text itself for a call answered in text; untrusted. */
   readonly answer: unknown;
   readonly tokens: OpencodeTokens;
   readonly costUsd: number;
@@ -125,6 +127,8 @@ export interface OpencodeCallOptions {
   readonly onTranscript?: (transcript: Transcript) => void;
   /** opencode's, for the transcript, when known. */
   readonly version?: string | null;
+  /** The answer is the reply's text, not a JSON object in it. */
+  readonly plain?: boolean;
 }
 
 /** What a session held, filled in as the call goes, for its transcript. */
@@ -221,10 +225,10 @@ const runSession = async (
     if (failure !== null) {
       return failed((harness === null ? null : readingFailure(turn, failure)) ?? failure);
     }
-    if (turn.text === null) {
+    if (turn.text === null || (options.plain === true && turn.text.trim() === "")) {
       return failed(invalidOutput("the model ended the turn without an answer"));
     }
-    const answer = answerJson(turn.text);
+    const answer = options.plain === true ? turn.text.trim() : answerJson(turn.text);
     if (answer === undefined) return failed(invalidOutput("the answer isn't one JSON object"));
     return ok({ answer, tokens: turn.tokens, costUsd: turn.costUsd, reads: turn.reads });
   } finally {
@@ -251,21 +255,12 @@ export interface OpencodeAnalysisModelOptions {
   readonly logger: Logger;
 }
 
-/**
- * The passes through the reviewer's opencode, a session each on one server. opencode answers
- * only once the session is idle, so `onAnswering` is never called: the other passes wait for the
- * intent's end, as on Codex.
- */
-export const createOpencodeAnalysisModel = (
-  options: OpencodeAnalysisModelOptions,
-): AnalysisModel => {
-  const { client, logger, providerID, model, effort } = options;
-  const maxInputTokens = (options.contextTokens ?? DEFAULT_CONTEXT_TOKENS) - ANSWER_ROOM_TOKENS;
-  const ref = { providerID, id: model };
-  const directories = createHarnessDirectories();
+/** Shared by the passes and the questions after them, so both run in a harness's one directory. */
+const HARNESS_DIRECTORIES = createHarnessDirectories();
 
-  /** Calls with the run's harness in its directory, or without one when there's nothing to read. */
-  const callInDirectory = async (
+/** Calls with the run's harness in its directory, or without one when there's nothing to read. */
+const harnessCaller = (directories = HARNESS_DIRECTORIES) => {
+  return async (
     harness: InputHarness | null,
     call: (harness: PassHarness | null) => Promise<Result<OpencodeAnswer, PassError>>,
   ): Promise<Result<OpencodeAnswer, PassError>> => {
@@ -282,6 +277,20 @@ export const createOpencodeAnalysisModel = (
       return err(readerFailed(`The harness's files couldn't be written: ${reason}`));
     }
   };
+};
+
+/**
+ * The passes through the reviewer's opencode, a session each on one server. opencode answers
+ * only once the session is idle, so `onAnswering` is never called: the other passes wait for the
+ * intent's end, as on Codex.
+ */
+export const createOpencodeAnalysisModel = (
+  options: OpencodeAnalysisModelOptions,
+): AnalysisModel => {
+  const { client, logger, providerID, model, effort } = options;
+  const maxInputTokens = (options.contextTokens ?? DEFAULT_CONTEXT_TOKENS) - ANSWER_ROOM_TOKENS;
+  const ref = { providerID, id: model };
+  const callInDirectory = harnessCaller();
 
   return createPassModel({
     version: opencodeVersion(providerID, model, effort),
@@ -355,4 +364,68 @@ export const createOpencodeAnalysisModel = (
       return ok({ answer: called.value.answer, usage, ...(reads.length > 0 ? { reads } : {}) });
     },
   });
+};
+
+/**
+ * Questions about a point through opencode: a new session on the passes' agent with the run's
+ * entries and, on a run that read, its reader's directory and permissions, as the passes' sessions
+ * have them, so it reads the PR from the cache they wrote. Answered in text, deleted once read.
+ */
+export const createOpencodeClarifier = (
+  options: Omit<OpencodeAnalysisModelOptions, "contextTokens" | "effort">,
+): Clarifier => {
+  const { client, logger, providerID, model } = options;
+  const ref = { providerID, id: model };
+  const callInDirectory = harnessCaller();
+  return {
+    async clarify(given, shape, point, earlier, question, callOptions) {
+      const input = shape.reads ? given : { ...given, harness: null };
+      const callWith = (harness: PassHarness | null) =>
+        runOpencodeCall(
+          client,
+          opencodeRequest(
+            "clarification",
+            renderInput(input),
+            clarificationMessage(point, earlier, question, "text"),
+            ref,
+            {
+              ...(options.variants === undefined ? {} : { variants: options.variants }),
+              harness,
+            },
+          ),
+          {
+            timeoutMs: options.timeoutMs,
+            reading:
+              harness === null
+                ? null
+                : {
+                    harness,
+                    ...(options.roundsPollMs === undefined ? {} : { pollMs: options.roundsPollMs }),
+                  },
+            onToolCall: toolCallLogger(logger, { transport: "opencode", pass: "clarification" }),
+            onTranscript: callOptions?.onTranscript,
+            version: options.version,
+            plain: true,
+          },
+        );
+      const called = await callInDirectory(input.harness, callWith);
+      if (!called.ok) {
+        logger.warn("A question about a point failed", {
+          kind: called.error.kind,
+          message: called.error.message,
+        });
+        return err(called.error);
+      }
+      const { reads } = called.value;
+      return ok({
+        answer: String(called.value.answer),
+        usage: {
+          ...called.value.tokens,
+          costUsd: options.priced ? called.value.costUsd : null,
+          billing: "api",
+        },
+        ...(reads.length > 0 ? { reads } : {}),
+      });
+    },
+  };
 };

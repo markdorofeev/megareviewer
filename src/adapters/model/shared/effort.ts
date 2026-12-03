@@ -3,11 +3,15 @@ import type { ModelPass } from "../../../domain/review/index.ts";
 export const EFFORTS = ["low", "medium", "high"] as const;
 export type Effort = (typeof EFFORTS)[number];
 
-/** ARCHITECTURE.md's pass table. */
-export const PASS_EFFORT: Readonly<Record<ModelPass, Effort>> = {
+/** A call with the passes' prefix: one of the passes, or a question about a point. */
+export type ModelTask = ModelPass | "clarification";
+
+/** ARCHITECTURE.md's pass table, and a question's. */
+export const PASS_EFFORT: Readonly<Record<ModelTask, Effort>> = {
   intent: "medium",
   findings: "high",
   steps: "medium",
+  clarification: "medium",
 };
 
 /**

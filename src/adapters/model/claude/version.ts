@@ -21,11 +21,11 @@ export const VERSION = apiVersion(MODEL);
  * the API's, so an analysis made on one transport isn't served for the other. Bump it as above,
  * with CLAUDE_CODE_FINGERPRINT.
  */
-export const CLAUDE_CODE_PROMPT_VERSION = 24;
-export const CLAUDE_CODE_FINGERPRINT = "a42a27952e5f46c2";
+export const CLAUDE_CODE_PROMPT_VERSION = 25;
+export const CLAUDE_CODE_FINGERPRINT = "c59bb92cf36011e4";
 /** The same, of a run with something to read, which the others send nothing of. */
-export const CLAUDE_CODE_READER_FINGERPRINT = "b3b00099bd72984e";
-export const CLAUDE_CODE_TOUR_FINGERPRINT = "28038b08de03d786";
+export const CLAUDE_CODE_READER_FINGERPRINT = "b186e67ad4e07ba6";
+export const CLAUDE_CODE_TOUR_FINGERPRINT = "3a0fdda7dbe249b5";
 
 /** An effort for every pass, in place of each pass's own, is named after the model. */
 export const claudeCodeVersion = (model: string, effort?: string): string =>

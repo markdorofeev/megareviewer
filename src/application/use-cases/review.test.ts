@@ -12,7 +12,7 @@ import {
   type PublicationVerdict,
 } from "../../domain/review/index.ts";
 import { err, ok } from "../../domain/shared/index.ts";
-import { createAnalysisEvents } from "../events/index.ts";
+import { createAnalysisEvents, createClarificationEvents } from "../events/index.ts";
 import {
   allFixtures,
   bitbucketBugfix,
@@ -96,6 +96,7 @@ const setup = (
       statuses: {},
       parser: new FakeCodeParser(),
       events: createAnalysisEvents(),
+      clarificationEvents: createClarificationEvents(),
       clock,
       logger,
     },
@@ -121,6 +122,7 @@ describe("getAnalysisView", () => {
       ok({
         analysis: smallFeatureAnalysis,
         pointReviews: [review],
+        clarifications: [],
         publication: null,
         isAuthor: false,
         currentUserId: "lee-park",

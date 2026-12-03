@@ -3,7 +3,9 @@ import {
   type Analysis,
   type AnalysisKey,
   analysisId,
+  type Clarification,
   CommentKey,
+  clarificationId,
   PointId,
   type PointReview,
   PublicationId,
@@ -26,6 +28,26 @@ const review = (pointId: string, state: PointReview["state"]): PointReview => ({
   pointId: PointId.parse(pointId),
   state,
   updatedAt: "2026-10-21T10:05:00Z",
+});
+
+const clarification = (
+  analysis: Analysis,
+  pointId: string,
+  order: number,
+  changes: Partial<Clarification> = {},
+): Clarification => ({
+  id: clarificationId(analysis.id, PointId.parse(pointId), order),
+  pointId: PointId.parse(pointId),
+  order,
+  question: `Question ${order} on ${pointId}`,
+  answer: null,
+  state: "answering",
+  error: null,
+  askedAt: "2026-10-21T10:06:00Z",
+  endedAt: null,
+  call: null,
+  usage: null,
+  ...changes,
 });
 
 const summaryKey = CommentKey.parse("summary");
@@ -194,6 +216,66 @@ export const describeAnalysisStoreContract = (
       expect([...reviews].sort((x, y) => (x.pointId < y.pointId ? -1 : 1))).toEqual([
         review("f1", "raised"),
         review("r:h_0123456789abcdef", "raised"),
+      ]);
+    });
+
+    it("keeps clarifications by point and order, upserted by ID, apart for each analysis", async () => {
+      await store.saveAnalysis(a);
+      await store.saveAnalysis(b);
+      await store.saveClarification(a.id, clarification(a, "m1", 1));
+      await store.saveClarification(a.id, clarification(a, "f1", 2));
+      await store.saveClarification(a.id, clarification(a, "f1", 1));
+      await store.saveClarification(b.id, clarification(b, "f1", 1));
+      const answered = clarification(a, "f1", 1, {
+        state: "answered",
+        answer: 'It\'s "handled" ✓',
+        endedAt: "2026-10-21T10:06:04Z",
+        call: {
+          pass: "clarification",
+          attempt: 1,
+          startedAt: "2026-10-21T10:06:00Z",
+          durationMs: 4_000,
+          outcome: "ok",
+          problems: [],
+          error: null,
+          reads: [],
+          transcript: "clarification-1-1792577160000",
+        },
+        usage: {
+          pass: "clarification",
+          inputTokens: 3,
+          cacheReadTokens: 5_815,
+          cacheWriteTokens: 916,
+          outputTokens: 120,
+          costUsd: 0.007,
+          billing: "plan",
+        },
+      });
+      await store.saveClarification(a.id, answered);
+
+      expect(await store.getClarifications(a.id)).toEqual([
+        answered,
+        clarification(a, "f1", 2),
+        clarification(a, "m1", 1),
+      ]);
+      await store.clearClarifications(a.id);
+      expect(await store.getClarifications(a.id)).toEqual([]);
+      expect(await store.getClarifications(b.id)).toEqual([clarification(b, "f1", 1)]);
+    });
+
+    it("fails the clarifications still answering, and only those", async () => {
+      await store.saveAnalysis(a);
+      const done = clarification(a, "f1", 1, { state: "answered", answer: "Yes" });
+      await store.saveClarification(a.id, done);
+      await store.saveClarification(a.id, clarification(a, "f1", 2));
+      expect(await store.failAnsweringClarifications("2026-10-21T11:00:00Z", "Stopped")).toBe(1);
+      expect(await store.getClarifications(a.id)).toEqual([
+        done,
+        clarification(a, "f1", 2, {
+          state: "failed",
+          error: "Stopped",
+          endedAt: "2026-10-21T11:00:00Z",
+        }),
       ]);
     });
 

@@ -16,6 +16,14 @@ export {
   type TourDraft,
 } from "./analysis-model.ts";
 export type { AnalysisStore, StoredPublication, ThreadPostKind } from "./analysis-store.ts";
+export type {
+  ClarificationOutput,
+  ClarifiedPoint,
+  Clarifier,
+  ClarifyOptions,
+  KeptInput,
+  RunShape,
+} from "./clarifier.ts";
 export type { Clock } from "./clock.ts";
 export type {
   CodeParser,

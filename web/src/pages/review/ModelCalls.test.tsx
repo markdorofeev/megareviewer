@@ -1,8 +1,11 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import {
+  type Clarification,
+  clarificationId,
   type ModelCall,
   ModelCall as ModelCallSchema,
+  PointId,
   TranscriptId,
 } from "../../../../src/domain/review/index.ts";
 import { fixtureAnalysisView } from "../../../dev/fixtures/index.ts";
@@ -209,6 +212,62 @@ describe("ModelCalls", () => {
 
   it("parses a call stored before sessions were recorded, and says nothing of one", () => {
     expect(ModelCallSchema.parse(failed)).not.toHaveProperty("session");
+  });
+
+  it("lists each question about a point after the run's calls, with what it used, and not the one still answering", () => {
+    const at = (order: number) => `2026-10-21T10:0${order}:00.000Z`;
+    const question = (order: number, answered: boolean): Clarification => ({
+      id: clarificationId(fixtureAnalysisView.analysis.id, PointId.parse("f1"), order),
+      pointId: PointId.parse("f1"),
+      order,
+      question: `Question ${order}?`,
+      answer: answered ? "Yes." : null,
+      state: answered ? "answered" : "answering",
+      error: null,
+      askedAt: at(order),
+      endedAt: answered ? at(order) : null,
+      call: answered
+        ? {
+            pass: "clarification",
+            attempt: 1,
+            startedAt: at(order),
+            durationMs: 4_200,
+            outcome: "ok",
+            problems: [],
+            error: null,
+            reads: [],
+            transcript: TranscriptId.parse(`clarification-1-${Date.parse(at(order))}`),
+          }
+        : null,
+      usage: answered
+        ? {
+            pass: "clarification",
+            inputTokens: 2,
+            cacheReadTokens: 5_816,
+            cacheWriteTokens: 1_045,
+            outputTokens: 360,
+            costUsd: 0.0084,
+            billing: "plan",
+          }
+        : null,
+    });
+    render(
+      <ModelCalls
+        calls={calls}
+        clarifications={[question(2, false), question(1, true)]}
+        option={fixtureAnalysisView.analysis.modelOption}
+        transcriptUrl={(transcript) => `/t/${transcript}`}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Run details…" }));
+    const rows = within(screen.getByRole("dialog")).getAllByRole("row");
+    const last = rows.at(-1);
+    expect(rows).toHaveLength(calls.length + 2);
+    expect(last?.textContent).toContain("Question");
+    expect(last?.textContent).toContain("Question 1?");
+    expect(last?.textContent).toContain("6k from the cache, 1k written, 360 out, ≈ $0.01");
+    expect(within(last ?? document.body).getByRole("link", { name: "Transcript" })).toBeTruthy();
+    expect(screen.getByText(/128\.3 s from the first call/)).toBeTruthy();
   });
 
   it("shows nothing before Claude has run", () => {

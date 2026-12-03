@@ -11,12 +11,16 @@ import {
   codexStatus,
   compareVersions,
   createClaudeAnalysisModel,
+  createClaudeClarifier,
   createClaudeCodeAnalysisModel,
+  createClaudeCodeClarifier,
   createClaudeCodeOneCall,
   createClaudeOneCall,
   createCodexAnalysisModel,
+  createCodexClarifier,
   createCodexOneCall,
   createOpencodeAnalysisModel,
+  createOpencodeClarifier,
   createOpencodeClient,
   createOpencodeOneCall,
   createOpencodeServer,
@@ -39,7 +43,7 @@ import {
   type RunOpencode,
   suggesterOn,
 } from "../adapters/model/index.ts";
-import type { AnalysisModel, Logger, ModelCatalog } from "../application/ports/index.ts";
+import type { AnalysisModel, Clarifier, Logger, ModelCatalog } from "../application/ports/index.ts";
 import {
   type ModelBilling,
   type ModelOption,
@@ -171,6 +175,8 @@ interface Provider extends CatalogProvider {
   model(model: string, status: ProviderStatus & { available: true }): AnalysisModel;
   /** The calls of their own, the suggestion and the advice, on `model`. */
   oneCall(model: string, status: ProviderStatus & { available: true }): RunOneCall;
+  /** The call that answers a question about a point, on `model`, with its passes' prefix. */
+  clarifier?(model: string, status: ProviderStatus & { available: true }): Clarifier;
 }
 
 /** A provider's answer, or that it didn't give one in time. Never rejects. */
@@ -351,6 +357,8 @@ export const createModelCatalog = (options: ModelCatalogOptions): ModelCatalog =
         createClaudeCodeAnalysisModel({ run: runClaude, billing: status.billing, model, logger }),
       oneCall: (model, status) =>
         createClaudeCodeOneCall({ run: runClaude, billing: status.billing, model, logger }),
+      clarifier: (model, status) =>
+        createClaudeCodeClarifier({ run: runClaude, billing: status.billing, model, logger }),
     },
     {
       id: "anthropic-api",
@@ -367,6 +375,7 @@ export const createModelCatalog = (options: ModelCatalogOptions): ModelCatalog =
       },
       model: (model) => createClaudeAnalysisModel({ client, logger, model }),
       oneCall: (model) => createClaudeOneCall({ client, logger, model }),
+      clarifier: (model) => createClaudeClarifier({ client, logger, model }),
     },
     {
       id: "codex",
@@ -395,6 +404,15 @@ export const createModelCatalog = (options: ModelCatalogOptions): ModelCatalog =
           ...(codexVersion === undefined ? {} : { cliVersion: codexVersion }),
         });
       },
+      clarifier: (model, status) =>
+        createCodexClarifier({
+          run: runCodex,
+          billing: status.billing,
+          model,
+          efforts: codexCatalog?.find((candidate) => candidate.slug === model)?.efforts ?? [],
+          logger,
+          ...(codexVersion === undefined ? {} : { cliVersion: codexVersion }),
+        }),
       oneCall: (model, status) =>
         createCodexOneCall({
           run: runCodex,
@@ -443,6 +461,18 @@ export const createModelCatalog = (options: ModelCatalogOptions): ModelCatalog =
       oneCall: (model) => {
         const offered = opencodeOffer(model);
         return createOpencodeOneCall({
+          client: opencodeClient,
+          providerID: offered.providerID,
+          model: offered.id,
+          variants: offered.variants,
+          priced: offered.priced,
+          logger,
+          ...(opencodeVersion === undefined ? {} : { version: opencodeVersion }),
+        });
+      },
+      clarifier: (model) => {
+        const offered = opencodeOffer(model);
+        return createOpencodeClarifier({
           client: opencodeClient,
           providerID: offered.providerID,
           model: offered.id,
@@ -516,6 +546,11 @@ export const createModelCatalog = (options: ModelCatalogOptions): ModelCatalog =
     linker(optionId) {
       const runs = running(optionId);
       return runs === null ? null : linkerOn(runs.provider.oneCall(runs.modelId, runs.status));
+    },
+
+    clarifier(optionId) {
+      const runs = running(optionId);
+      return runs?.provider.clarifier?.(runs.modelId, runs.status) ?? null;
     },
   };
 };

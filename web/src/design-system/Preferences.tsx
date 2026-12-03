@@ -75,6 +75,7 @@ const Page = ({
     return {
       client: createApiClient({ fetch, token: MOCK_TOKEN, onUnauthorized: () => {} }),
       subscribe: () => () => {},
+      followClarification: () => () => {},
     };
   }, [view, read]);
   return (

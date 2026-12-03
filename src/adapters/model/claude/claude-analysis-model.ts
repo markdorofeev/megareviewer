@@ -1,13 +1,16 @@
 import Anthropic from "@anthropic-ai/sdk";
 import {
+  type AnalysisInput,
   type AnalysisModel,
+  type Clarifier,
   type Logger,
   MAX_READ_ROUNDS,
   type PassError,
+  type PassOptions,
 } from "../../../application/ports/index.ts";
 import type { HarnessRead, ModelError } from "../../../domain/review/index.ts";
 import { err, ok, type Result } from "../../../domain/shared/index.ts";
-import { retryEffort } from "../shared/effort.ts";
+import { type Effort, type ModelTask, retryEffort } from "../shared/effort.ts";
 import {
   invalidOutput,
   maxTokens,
@@ -19,6 +22,7 @@ import {
 } from "../shared/errors.ts";
 import { createPassModel } from "../shared/pass-model.ts";
 import { answerJson } from "../shared/prompted-answer.ts";
+import { clarificationMessage } from "../shared/prompts/clarification.ts";
 import { passMessage } from "../shared/prompts/passes.ts";
 import { renderInput } from "../shared/render-input.ts";
 import { toolCallLogger } from "../shared/tool-calls.ts";
@@ -52,16 +56,114 @@ export interface ClaudeAnalysisModelOptions {
   readonly logger: Logger;
 }
 
+/** Calls with the passes' prefix on the API, on one client and model. */
+const apiCaller = (options: ClaudeAnalysisModelOptions) => {
+  const client = options.client ?? new Anthropic();
+  const model = options.model ?? MODEL;
+  const limits = apiLimits(model);
+  const { logger } = options;
+
+  /**
+   * One call with the run's prefix: a round for each of the reader's turns and one for the
+   * answer, its text as the last round wrote it.
+   */
+  const ask = async (
+    task: ModelTask,
+    input: AnalysisInput,
+    message: string,
+    effort: Effort | undefined,
+    options: Pick<PassOptions, "onAnswering" | "onPartial" | "onTranscript"> | undefined,
+  ): Promise<Result<{ text: string; usage: ApiUsage; reads: HarnessRead[] }, PassError>> => {
+    const { harness } = input;
+    const request = passRequest(task, renderInput(input), message, model, harness !== null, effort);
+    const rounds: ReadRound[] = [];
+    const logToolCall = toolCallLogger(logger, { transport: "api", pass: task });
+    const reads: HarnessRead[] = [];
+    const failed = (error: ModelError): Result<never, PassError> =>
+      err(reads.length > 0 ? { ...error, reads } : error);
+
+    let total: ApiUsage | null = null;
+    let written = "";
+    for (;;) {
+      const sent = afterReading(request, rounds);
+      // The answer's first event comes once the prompt is read, and so cached.
+      const stream = client.beta.messages.stream(sent).on("streamEvent", (event) => {
+        if (event.type === "message_start") {
+          if (rounds.length === 0) options?.onAnswering?.();
+          // The answer is the last round's text: each round starts it again.
+          written = "";
+        }
+        if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
+          written += event.delta.text;
+          options?.onPartial?.(written);
+        }
+      });
+      let message: Message;
+      try {
+        message = await stream.finalMessage();
+      } catch (error) {
+        options?.onTranscript?.(apiTranscript(sent, failureEntries(error, stream.currentMessage)));
+        const sdkError = fromSdkError(error);
+        // The same request without what was read was taken the round before.
+        const modelError =
+          rounds.length > 0 && isRefusedRequest(error)
+            ? readerFailed(`The API refused what it read: ${sdkError.message}`)
+            : sdkError;
+        logger.warn("Model pass failed", {
+          pass: task,
+          kind: modelError.kind,
+          message: modelError.message,
+        });
+        return failed(modelError);
+      }
+
+      const used = apiUsage(message, logger);
+      total = total === null ? used : addUsage(total, used);
+      logger.debug("Model round finished", { pass: task, round: rounds.length + 1, ...used });
+      for (const { name, input: toolInput } of toolUses(message)) {
+        logToolCall({ tool: name, input: toolInput });
+      }
+
+      const reading = harness !== null && message.stop_reason === "tool_use";
+      if (reading && rounds.length < MAX_READ_ROUNDS) {
+        const served = toolUses(message).map((use) =>
+          serveRead(use, harness.contents, rounds.length + 1),
+        );
+        reads.push(...served.flatMap(({ read }) => (read === null ? [] : [read])));
+        rounds.push({ asked: message.content, given: served.map(({ result }) => result) });
+        continue;
+      }
+      options?.onTranscript?.(apiTranscript(sent, answerEntries(message)));
+
+      logger.info("Model pass finished", {
+        pass: task,
+        ...total,
+        model: message.model,
+        stopReason: message.stop_reason,
+        rounds: rounds.length + 1,
+      });
+
+      if (message.stop_reason === "refusal") {
+        return failed(refusal(message.stop_details?.category ?? null));
+      }
+      if (message.stop_reason === "max_tokens") return failed(maxTokens(limits.maxTokens));
+      if (reading) return failed(roundsUsedUp());
+      if (rounds.length > 0 && message.stop_reason === "model_context_window_exceeded") {
+        return failed(readTooMuch());
+      }
+      return ok({ text: answerText(message), usage: total, reads });
+    }
+  };
+  return { client, model, limits, logger, ask };
+};
+
 /**
  * The five passes on the Anthropic API, with the PR data shared through the prompt cache. A pass
  * with something to read asks for files in rounds, and megareviewer serves them from the run's own.
  */
 export const createClaudeAnalysisModel = (options: ClaudeAnalysisModelOptions): AnalysisModel => {
-  const client = options.client ?? new Anthropic();
-  const model = options.model ?? MODEL;
-  const limits = apiLimits(model);
+  const { client, model, limits, logger, ask } = apiCaller(options);
   const maxInputTokens = options.maxInputTokens ?? limits.maxInputTokens;
-  const { logger } = options;
 
   return createPassModel({
     version: apiVersion(model),
@@ -91,100 +193,56 @@ export const createClaudeAnalysisModel = (options: ClaudeAnalysisModelOptions): 
 
     async runPass(pass, given, passOptions) {
       const input = passOptions?.withoutReader === true ? { ...given, harness: null } : given;
-      const { harness } = input;
-      const request = passRequest(
-        pass,
-        renderInput(input),
-        passMessage(pass, passOptions?.feedback, input, passOptions?.previous),
-        model,
-        harness !== null,
-        retryEffort(passOptions),
-      );
       logger.debug("Model pass started", {
         pass,
         attempt: passOptions?.feedback ? "retry" : "first",
       });
-
-      const rounds: ReadRound[] = [];
-      const logToolCall = toolCallLogger(logger, { transport: "api", pass });
-      const reads: HarnessRead[] = [];
-      const failed = (error: ModelError): Result<never, PassError> =>
-        err(reads.length > 0 ? { ...error, reads } : error);
-
-      let total: ApiUsage | null = null;
-      let written = "";
-      for (;;) {
-        const sent = afterReading(request, rounds);
-        // The answer's first event comes once the prompt is read, and so cached.
-        const stream = client.beta.messages.stream(sent).on("streamEvent", (event) => {
-          if (event.type === "message_start") {
-            if (rounds.length === 0) passOptions?.onAnswering?.();
-            // The answer is the last round's text: each round starts it again.
-            written = "";
-          }
-          if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
-            written += event.delta.text;
-            passOptions?.onPartial?.(written);
-          }
-        });
-        let message: Message;
-        try {
-          message = await stream.finalMessage();
-        } catch (error) {
-          passOptions?.onTranscript?.(
-            apiTranscript(sent, failureEntries(error, stream.currentMessage)),
-          );
-          const sdkError = fromSdkError(error);
-          // The same request without what was read was taken the round before.
-          const modelError =
-            rounds.length > 0 && isRefusedRequest(error)
-              ? readerFailed(`The API refused what it read: ${sdkError.message}`)
-              : sdkError;
-          logger.warn("Model pass failed", {
-            pass,
-            kind: modelError.kind,
-            message: modelError.message,
-          });
-          return failed(modelError);
-        }
-
-        const used = apiUsage(message, logger);
-        total = total === null ? used : addUsage(total, used);
-        logger.debug("Model round finished", { pass, round: rounds.length + 1, ...used });
-        for (const { name, input } of toolUses(message)) logToolCall({ tool: name, input });
-
-        const reading = harness !== null && message.stop_reason === "tool_use";
-        if (reading && rounds.length < MAX_READ_ROUNDS) {
-          const served = toolUses(message).map((use) =>
-            serveRead(use, harness.contents, rounds.length + 1),
-          );
-          reads.push(...served.flatMap(({ read }) => (read === null ? [] : [read])));
-          rounds.push({ asked: message.content, given: served.map(({ result }) => result) });
-          continue;
-        }
-        passOptions?.onTranscript?.(apiTranscript(sent, answerEntries(message)));
-
-        const usage = { pass, ...total };
-        logger.info("Model pass finished", {
-          ...usage,
-          model: message.model,
-          stopReason: message.stop_reason,
-          rounds: rounds.length + 1,
-        });
-
-        if (message.stop_reason === "refusal") {
-          return failed(refusal(message.stop_details?.category ?? null));
-        }
-        if (message.stop_reason === "max_tokens") return failed(maxTokens(limits.maxTokens));
-        if (reading) return failed(roundsUsedUp());
-        if (rounds.length > 0 && message.stop_reason === "model_context_window_exceeded") {
-          return failed(readTooMuch());
-        }
-
-        const answer = answerJson(answerText(message));
-        if (answer === undefined) return failed(invalidOutput("the answer isn't one JSON object"));
-        return ok({ answer, usage, ...(reads.length > 0 ? { reads } : {}) });
+      const asked = await ask(
+        pass,
+        input,
+        passMessage(pass, passOptions?.feedback, input, passOptions?.previous),
+        retryEffort(passOptions),
+        passOptions,
+      );
+      if (!asked.ok) return asked;
+      const { text, usage, reads } = asked.value;
+      const answer = answerJson(text);
+      const read = reads.length > 0 ? { reads } : {};
+      if (answer === undefined) {
+        return err({ ...invalidOutput("the answer isn't one JSON object"), ...read });
       }
+      return ok({ answer, usage: { pass, ...usage }, ...read });
     },
   });
+};
+
+/**
+ * Questions about a point on the API: `passRequest`'s request, its system, the PR message with its
+ * breakpoint and the reader tool as the run's passes sent them, and the question as the task. The
+ * answer is text, streamed as it's written.
+ */
+export const createClaudeClarifier = (options: ClaudeAnalysisModelOptions): Clarifier => {
+  const { ask } = apiCaller(options);
+  return {
+    async clarify(given, shape, point, earlier, question, callOptions) {
+      const input = shape.reads ? given : { ...given, harness: null };
+      const asked = await ask(
+        "clarification",
+        input,
+        clarificationMessage(point, earlier, question, "text"),
+        undefined,
+        callOptions,
+      );
+      if (!asked.ok) return asked;
+      const { text, usage, reads } = asked.value;
+      const answer = text.trim();
+      if (answer === "") {
+        return err({
+          ...invalidOutput("the answer is empty"),
+          ...(reads.length > 0 ? { reads } : {}),
+        });
+      }
+      return ok({ answer, usage, ...(reads.length > 0 ? { reads } : {}) });
+    },
+  };
 };

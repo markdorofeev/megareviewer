@@ -28,6 +28,7 @@ import {
   Timestamp,
 } from "../../domain/review/index.ts";
 import { MIGRATIONS, migrate } from "./migrations.ts";
+import { createSqliteClarifications } from "./sqlite-clarifications.ts";
 import { createSqliteHarnessStore } from "./sqlite-harness-store.ts";
 import { createSqliteKnownCheckouts } from "./sqlite-known-checkouts.ts";
 import { createSqlitePreferenceStore } from "./sqlite-preference-store.ts";
@@ -230,6 +231,7 @@ export const openSqliteAnalysisStore = (
     ...createSqlitePreferenceStore(db, logger),
     ...createSqliteHarnessStore(db, { clock, logger, keptSince }),
     ...createSqliteKnownCheckouts(db, clock),
+    ...createSqliteClarifications(db, logger),
 
     async getAnalysis(id: AnalysisId) {
       return toAnalysis(selectById.get(id));

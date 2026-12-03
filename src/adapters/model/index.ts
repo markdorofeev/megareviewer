@@ -1,6 +1,7 @@
 export {
   type ClaudeAnalysisModelOptions,
   createClaudeAnalysisModel,
+  createClaudeClarifier,
 } from "./claude/claude-analysis-model.ts";
 export {
   type ClaudeCodeAnalysisModelOptions,
@@ -8,6 +9,7 @@ export {
   estimateTokens,
 } from "./claude/claude-code-analysis-model.ts";
 export { runStructuredCall, type StructuredAnswer } from "./claude/claude-code-call.ts";
+export { createClaudeCodeClarifier } from "./claude/claude-code-clarifier.ts";
 export {
   type ClaudeCodeOneCallOptions,
   createClaudeCodeAdvisor,
@@ -44,6 +46,7 @@ export {
 export {
   type CodexAnalysisModelOptions,
   createCodexAnalysisModel,
+  createCodexClarifier,
   runCodexCall,
 } from "./codex/codex-analysis-model.ts";
 export {
@@ -63,6 +66,7 @@ export { CODEX_MODELS, type CodexModel, codexModel, DEFAULT_CODEX_MODEL } from "
 export { type CodexRun, createRunCodex, type RunCodex } from "./codex/run-codex.ts";
 export {
   createOpencodeAnalysisModel,
+  createOpencodeClarifier,
   type OpencodeAnalysisModelOptions,
   runOpencodeCall,
 } from "./opencode/opencode-analysis-model.ts";

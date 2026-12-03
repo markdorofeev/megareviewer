@@ -1,6 +1,6 @@
-# Stage 87: A comment editor on both hosts
+# Stage 88: A comment editor on both hosts
 
-**Status:** In progress (branch claude/stage-87-comment-editor-ad6d64): built and checked on the fake hosts; the live check is open (below)
+**Status:** In progress (on main): built and checked on the fake hosts; the live check is open (below)
 **Depends on:** 23 (line comments), 40 (review threads)
 **Owns:** `web/src/review/editor/`; the fields of `CommentRow` in `web/src/review/diff/hunk-card.tsx`, the reply field in `web/src/review/thread/review-thread.tsx` and the summary in `web/src/pages/review/PublishDialog.tsx`; the format keys in `web/src/lib/keymap.ts`; the per-host table that replaces `RANGE_NOTES` in `web/src/pages/review/ReviewPage.tsx`; `fenceFor`'s export from `src/domain/review/thread-body.ts`; a range's anchor in `src/adapters/bitbucket/publish.ts` and its fixtures; the editor's demo on the design-system page; this stage's text in `docs/architecture/ui-publishing.md`, `ui-threads.md` and `git-hosts.md`
 

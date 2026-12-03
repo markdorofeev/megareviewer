@@ -7,11 +7,13 @@ import type {
 } from "../../../contracts/index.ts";
 import {
   type AnalysisId,
+  type ClarificationId,
   following,
   type ReviewActivity,
   type WrittenFinding,
 } from "../../../src/domain/review/index.ts";
 import type { Result } from "../../../src/domain/shared/index.ts";
+import type { ClarificationStreamEvent } from "./clarification-events.ts";
 import type { ApiClient } from "./client.ts";
 import type { ApiError } from "./errors.ts";
 import type { AnalysisStreamEvent } from "./events.ts";
@@ -19,6 +21,12 @@ import type { AnalysisStreamEvent } from "./events.ts";
 export interface Api {
   readonly client: ApiClient;
   readonly subscribe: (id: AnalysisId, onEvent: (event: AnalysisStreamEvent) => void) => () => void;
+  /** Follows a clarification's answer as it's written, until it ends. */
+  readonly followClarification: (
+    id: AnalysisId,
+    clarificationId: ClarificationId,
+    onEvent: (event: ClarificationStreamEvent) => void,
+  ) => () => void;
 }
 
 export const ApiContext = createContext<Api | null>(null);

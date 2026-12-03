@@ -1,4 +1,4 @@
-// Stage 87's live check: posts one comment with every format the comment toolbar writes to a
+// Stage 88's live check: posts one comment with every format the comment toolbar writes to a
 // scratch PR, reads back how the host rendered it, and writes both beside the host's fixtures.
 //
 // GITHUB_TOKEN=$(gh auth token) node scripts/record-comment-formats.ts <github-pr-url> <path> <line>

@@ -47,6 +47,7 @@ export {
   type PassValues,
   type ScriptedPass,
 } from "./fake-analysis-model.ts";
+export { type ClarifierCall, FakeClarifier } from "./fake-clarifier.ts";
 export { type CodeParserMethod, FakeCodeParser } from "./fake-code-parser.ts";
 export { FakeGitHost, type GitHostMethod, type PublishAttempt } from "./fake-git-host.ts";
 export { FakeGuardrailAdvisor } from "./fake-guardrail-advisor.ts";

@@ -102,6 +102,7 @@ import { fileOverview, type OverviewNode } from "./overview.ts";
 import {
   FindingCard,
   type PointActions,
+  type PointConversation,
   PointFold,
   PointMention,
   pointAnchor,
@@ -124,6 +125,7 @@ import { coveredLines, placeKey, placeThreads, threadAnchor } from "./threads.ts
 import { noTourOf, type TourExcerpt, type TourStep, tourOf } from "./tour.ts";
 import { TOUR_LANDING, TourLanding, Understand } from "./Understand.tsx";
 import { UsageFooter } from "./UsageFooter.tsx";
+import { useClarifications } from "./useClarifications.ts";
 import { useFileInView } from "./useFileInView.ts";
 import { useHarness } from "./useHarness.ts";
 import { useLanding } from "./useLanding.ts";
@@ -264,7 +266,7 @@ const lastLineShown = (point: Point, hunk: Hunk): { key: string; rows: number } 
 
 /**
  * What each host makes of a comment. Both are offered every format until a comment posted to a
- * Bitbucket PR shows which it renders as its raw characters (stage 87's open issue). Bitbucket
+ * Bitbucket PR shows which it renders as its raw characters (stage 88's open issue). Bitbucket
  * anchors a comment on one line, so a range's goes on its last, where a suggestion would replace
  * that line alone.
  */
@@ -330,6 +332,7 @@ const Review = ({
   const points = useMemo(() => pointsOf(analysis), [analysis]);
   const pointIds = useMemo(() => points.map((point) => point.id), [points]);
   const pointStates = usePoints(analysisId, view.pointReviews);
+  const clarifications = useClarifications(analysisId, view.clarifications, refetch);
   // A point a preference says not to flag is folded where its card would be until the reviewer
   // shows it or has acted on it: it's no step, counts in no chip and marks no line.
   const [shownLeftOut, setShownLeftOut] = useState<ReadonlySet<PointId>>(new Set());
@@ -1079,6 +1082,12 @@ const Review = ({
     void pointStates.setState(point.id, "dismissed");
     return null;
   };
+  /** A point's questions to the model, which can be asked once the run's review has landed. */
+  const conversationOf = (point: Point): PointConversation => ({
+    exchanges: clarifications.of(point.id),
+    onAsk: (question) => clarifications.ask(point.id, question),
+    askable: complete && !modelRunning,
+  });
   const actionsOf = (point: Point): PointActions => ({
     state: pointStates.stateOf(point.id),
     saving: pointStates.isSaving(point.id),
@@ -1107,6 +1116,7 @@ const Review = ({
         point={point}
         {...actionsOf(point)}
         family={family}
+        conversation={conversationOf(point)}
         linesAbove={cardPlaces.rowsAbove.get(point.id) ?? 0}
         inReview={inReview}
         commented={commented.has(point.id)}
@@ -1301,6 +1311,9 @@ const Review = ({
     for (const point of cards) {
       parts.push(point.id, pointStates.stateOf(point.id), pointStates.isSaving(point.id));
       parts.push(activePoint === point.id, folded.has(point.id), commented.has(point.id));
+      // Its conversation, the answer being written among it, and whether it can be added to.
+      for (const one of clarifications.of(point.id)) parts.push(one.id, one.state, one.written);
+      parts.push(complete && !modelRunning);
     }
     for (const point of mentions) parts.push(point.id);
     for (const point of [...cards, ...mentions]) {
@@ -1736,6 +1749,7 @@ const Review = ({
       <footer className="flex items-center justify-end gap-3">
         <ModelCalls
           calls={live.modelCalls}
+          clarifications={view.clarifications}
           option={live.modelOption}
           guidance={live.guidance}
           leftOut={points.filter((point) => point.guidance?.effect === "left-out").length}

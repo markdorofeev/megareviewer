@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ReviewThread } from "../../domain/review/index.ts";
-import { createAnalysisEvents } from "../events/index.ts";
+import { createAnalysisEvents, createClarificationEvents } from "../events/index.ts";
 import {
   allFixtures,
   FakeCodeParser,
@@ -54,6 +54,7 @@ const setup = async (options: { threads?: readonly ReviewThread[]; noThreads?: b
       copies: new FakeRepositoryCopies(),
       parser: new FakeCodeParser(),
       events: createAnalysisEvents(),
+      clarificationEvents: createClarificationEvents(),
       clock,
       logger: new RecordingLogger(),
     },

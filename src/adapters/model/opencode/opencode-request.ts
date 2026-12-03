@@ -1,5 +1,5 @@
 import type { ModelPass } from "../../../domain/review/index.ts";
-import { type Effort, PASS_EFFORT } from "../shared/effort.ts";
+import { type Effort, type ModelTask, PASS_EFFORT } from "../shared/effort.ts";
 import { GUARDRAIL_CALL } from "../shared/guardrail-call.ts";
 import { LINK_CALL } from "../shared/link-call.ts";
 import type { OneCall } from "../shared/one-call.ts";
@@ -204,11 +204,12 @@ export interface OpencodeRequest {
 }
 
 /**
- * One pass. The agent and the entries are the same for every pass of a PR, so its later passes read
- * the PR from cache.
+ * One pass, or a question about a point. The agent and the entries are the same for every pass of
+ * a PR, so its later passes read the PR from cache, and a question after them; a question's answer
+ * is text, so its prompt asks for no schema.
  */
 export const opencodeRequest = (
-  pass: ModelPass,
+  pass: ModelTask,
   renderedInput: string,
   message: string,
   model: OpencodeModelRef,
@@ -234,7 +235,7 @@ export const opencodeRequest = (
       ...(options.harness == null ? {} : harnessSession(options.harness)),
     },
     entries: prEntries(renderedInput),
-    prompt: passText(pass, message),
+    prompt: pass === "clarification" ? message : passText(pass, message),
   };
 };
 

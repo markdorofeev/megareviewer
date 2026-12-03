@@ -23,8 +23,12 @@ describe("the answer format", () => {
   const { schema } = PASS_ANSWER_FORMAT;
   const json = JSON.stringify(schema);
 
-  it("is a union of the two passes, one variant each", () => {
-    expect(json.match(/"const":"\w+"/g)).toEqual(['"const":"intent"', '"const":"findings"']);
+  it("is a union of the two passes and a question about a point, one variant each", () => {
+    expect(json.match(/"const":"\w+"/g)).toEqual([
+      '"const":"intent"',
+      '"const":"findings"',
+      '"const":"clarification"',
+    ]);
     expect(json).not.toContain("oneOf");
   });
 
@@ -155,10 +159,11 @@ describe("toStrictJsonSchema", () => {
 describe("the answer format of a run with the tour", () => {
   const json = JSON.stringify(TOUR_PASS_ANSWER_FORMAT.schema);
 
-  it("adds the steps pass's variant after the two, which it leaves as they were", () => {
+  it("adds the steps pass's variant after the three, which it leaves as they were", () => {
     expect(json.match(/"const":"\w+"/g)).toEqual([
       '"const":"intent"',
       '"const":"findings"',
+      '"const":"clarification"',
       '"const":"steps"',
     ]);
     const variants = (schema: unknown): unknown[] => {
@@ -166,7 +171,7 @@ describe("the answer format of a run with the tour", () => {
         isObject(schema) && isObject(schema.properties) ? schema.properties.answer : null;
       return isObject(answer) && Array.isArray(answer.anyOf) ? answer.anyOf : [];
     };
-    expect(variants(TOUR_PASS_ANSWER_FORMAT.schema).slice(0, 2)).toEqual(
+    expect(variants(TOUR_PASS_ANSWER_FORMAT.schema).slice(0, 3)).toEqual(
       variants(PASS_ANSWER_FORMAT.schema),
     );
   });

@@ -400,6 +400,47 @@ export const runModel = async (
 
 const noProgress: OnFilesFetched = async () => {};
 
+/**
+ * What a run's passes are given: the PR collected and prepped again from the stored PR, the
+ * reviewer's guidance and the repository's guideline files as they are now, fitted to the model.
+ * The guidance's warnings come apart from the fit's, which fails when even the hunks don't fit.
+ */
+export const readRunInput = async (
+  deps: AppDeps,
+  model: AnalysisModel,
+  /** "Sonnet 5.5 through Claude Code", for the guidance's warnings. */
+  name: string,
+  host: GitHost,
+  pullRequest: PullRequest,
+  unchangedCallers: Analysis["unchangedCallers"],
+) => {
+  const collected = await collect(deps, host, pullRequest, noProgress);
+  if (!collected.ok) return collected;
+  // The analysis holds what the checkout gave it, so it isn't read again.
+  const { prepared } = await prepare(deps, collected.value, null);
+  const read = await runGuidance(deps, pullRequest, { readsHarness: model.readsHarness, name });
+  const fitted = await fitToModel(
+    model,
+    buildAnalysisInput({
+      pullRequest,
+      tickets: collected.value.tickets,
+      files: collected.value.files,
+      headContents: collected.value.headContents,
+      prepared,
+      unchangedCallers,
+      guidance: read.input,
+      harness: read.harness,
+    }),
+  );
+  return ok({
+    collected: collected.value,
+    prepared,
+    guidance: read.guidance,
+    warnings: read.warnings,
+    fitted,
+  });
+};
+
 const modelStages = async (
   deps: AppDeps,
   {
@@ -418,40 +459,33 @@ const modelStages = async (
   pullRequest: PullRequest,
   tracker: Tracker,
 ): Promise<void> => {
-  const collected = await collect(deps, host, pullRequest, noProgress);
-  if (!collected.ok) return tracker.failModel("intent", collected.error);
-  // The analysis holds what the checkout gave it, so it isn't read again.
-  const { prepared } = await prepare(deps, collected.value, null);
-  const { files } = collected.value;
-
-  const read = await runGuidance(deps, pullRequest, {
-    readsHarness: model.readsHarness,
-    name: `${option.modelName} through ${option.providerName}`,
-  });
-  const { guidance } = read;
+  const read = await readRunInput(
+    deps,
+    model,
+    `${option.modelName} through ${option.providerName}`,
+    host,
+    pullRequest,
+    tracker.current.unchangedCallers,
+  );
+  if (!read.ok) return tracker.failModel("intent", read.error);
+  const { collected, prepared, guidance, fitted } = read.value;
+  const { files } = collected;
   await tracker.save((analysis) => ({
     guidance,
     // A run tried again reads the same files: what it couldn't send is said once.
     ...adding({
-      warnings: read.warnings.filter((warning) => !analysis.warnings.includes(warning)),
+      warnings: read.value.warnings.filter((warning) => !analysis.warnings.includes(warning)),
     })(analysis),
   }));
-  const fitted = await fitToModel(
-    model,
-    buildAnalysisInput({
-      pullRequest,
-      tickets: collected.value.tickets,
-      files,
-      headContents: collected.value.headContents,
-      prepared,
-      unchangedCallers: tracker.current.unchangedCallers,
-      guidance: read.input,
-      harness: read.harness,
-    }),
-  );
   if (!fitted.ok) return tracker.failModel("intent", fitted.error);
   const { input } = fitted.value;
   await tracker.save(adding({ warnings: fitted.value.warnings }));
+  // Kept for a question about a point, which sends the passes' prefix again.
+  await deps.transcripts.saveInput(tracker.current.id, {
+    input,
+    tour,
+    reads: input.harness !== null,
+  });
 
   const hunks = new Map(
     files.flatMap((file) => file.hunks.map((hunk) => [hunk.id, hunk] as const)),

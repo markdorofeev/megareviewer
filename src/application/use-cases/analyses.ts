@@ -484,6 +484,8 @@ export const createAnalysisRunner = (deps: AppDeps) => {
           end();
           return err(appError("analysis-not-complete", "The analysis has changed: try again"));
         }
+        // A new run's f1 is another finding: the questions about the last run's points go.
+        await deps.store.clearClarifications(id);
         void runModel(deps, host.value, current, pullRequest, {
           model: chosen.value.runner,
           option: runOptionOf(chosen.value.option),
@@ -545,6 +547,7 @@ export const createAnalysisRunner = (deps: AppDeps) => {
         );
         // States first: if saving the analysis fails, it keeps its run, without the states.
         await deps.store.clearPointReviews(id);
+        await deps.store.clearClarifications(id);
         await deps.store.saveAnalysis(restored);
         return ok({ analysis: restored, pointReviews: await deps.store.getPointReviews(id) });
       } finally {

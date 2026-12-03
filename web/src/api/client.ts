@@ -1,6 +1,7 @@
 import type { z } from "zod";
 import {
   type AddPreferenceRequest,
+  type AskAboutPointRequest,
   attachmentRoute,
   type DecideProposalRequest,
   ErrorResponse,
@@ -94,6 +95,8 @@ export const createApiClient = (options: ApiClientOptions) => {
     removeModelRun: (id: AnalysisId) => send(routes.removeModelRun, { id }),
     putPointState: (id: AnalysisId, pointId: PointId, body: PutPointStateRequest) =>
       send(routes.putPointState, { id, pointId }, body),
+    askAboutPoint: (id: AnalysisId, pointId: PointId, body: AskAboutPointRequest) =>
+      send(routes.askAboutPoint, { id, pointId }, body),
     previewPublication: (id: AnalysisId, body: PublicationPreviewRequest) =>
       send(routes.previewPublication, { id }, body),
     publish: (id: AnalysisId, body: PublishRequest) => send(routes.publish, { id }, body),

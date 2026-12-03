@@ -1,3 +1,7 @@
+export {
+  type ClarificationStreamEvent,
+  followClarification,
+} from "./clarification-events.ts";
 export { type ApiClient, type ApiClientOptions, createApiClient } from "./client.ts";
 export type { ApiError, ApiErrorCode } from "./errors.ts";
 export { type AnalysisStreamEvent, type EventStream, subscribeToAnalysis } from "./events.ts";

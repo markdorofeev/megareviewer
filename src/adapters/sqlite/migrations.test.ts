@@ -27,6 +27,7 @@ describe("migrate", () => {
     expect(schemaVersion(db)).toBe(MIGRATIONS.length);
     expect(tableNames(db)).toEqual([
       "analyses",
+      "clarifications",
       "file_contents",
       "guideline_switches",
       "harness_blobs",

@@ -3,14 +3,18 @@ import { DataFlow, FindingDraft, IntentDraft, StepDraft } from "../../../domain/
 
 // The drafts check only what the sent schema says: the rest is checked item by item after the
 // parse, so one wrong value costs its item and not the answer.
+// A question about a point answers through the same union as the run's passes, so that it reads
+// their prefix from the cache: the schema is a tool before the system prompt.
 const REVIEW_VARIANTS = [
   z.object({ pass: z.literal("intent"), intent: IntentDraft }),
   z.object({ pass: z.literal("findings"), findings: z.array(FindingDraft) }),
+  z.object({ pass: z.literal("clarification"), answer: z.string() }),
 ] as const;
 
 /**
- * One schema for the review's two passes, tagged by pass. Changing the output format invalidates
- * the prompt cache, so every pass of a transport that enforces one sends the same.
+ * One schema for the review's two passes and a question about a point, tagged by pass. Changing
+ * the output format invalidates the prompt cache, so every call of a transport that enforces one
+ * sends the same.
  */
 export const ReviewPassAnswer = z.object({ answer: z.discriminatedUnion("pass", REVIEW_VARIANTS) });
 

@@ -45,6 +45,18 @@ export {
   withoutModelRun,
 } from "./analysis.ts";
 export { attachmentHost } from "./attachments.ts";
+export {
+  answeringOn,
+  answerSoFar,
+  Clarification,
+  ClarificationId,
+  ClarificationState,
+  clarificationId,
+  conversationOf,
+  type Exchange,
+  MAX_QUESTION_LENGTH,
+  nextOrder,
+} from "./clarification.ts";
 export { type CodeFlowsInput, codeFlows, looksGenerated } from "./code-flows.ts";
 export {
   DataFlow,

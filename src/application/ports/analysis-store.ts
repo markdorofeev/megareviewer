@@ -2,6 +2,7 @@ import type {
   Analysis,
   AnalysisId,
   AnalysisKey,
+  Clarification,
   CommentKey,
   ModelOptionId,
   PointReview,
@@ -38,6 +39,16 @@ export interface AnalysisStore {
   /** Upsert by pointId. */
   savePointReview(id: AnalysisId, review: PointReview): Promise<void>;
   clearPointReviews(id: AnalysisId): Promise<void>;
+  /** The analysis's clarifications, by point and then by order. */
+  getClarifications(id: AnalysisId): Promise<Clarification[]>;
+  /** Upsert by the clarification's ID. */
+  saveClarification(id: AnalysisId, clarification: Clarification): Promise<void>;
+  clearClarifications(id: AnalysisId): Promise<void>;
+  /**
+   * Marks every clarification still answering as failed with `error` at `at`, and says how many:
+   * at startup, nothing is answering them.
+   */
+  failAnsweringClarifications(at: Timestamp, error: string): Promise<number>;
   /**
    * The analysis's publications, by number. One is recorded once all of it is posted, so the
    * number after the last is the one being published.

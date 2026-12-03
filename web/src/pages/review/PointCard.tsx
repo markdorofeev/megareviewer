@@ -1,15 +1,27 @@
 import {
   ChevronDownIcon,
+  CircleAlertIcon,
   FileTextIcon,
   FlagOffIcon,
+  MessageCircleQuestionIcon,
   PencilIcon,
   SlidersHorizontalIcon,
   XIcon,
 } from "lucide-react";
-import { Fragment, memo, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import {
+  type FormEvent,
+  Fragment,
+  memo,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import {
   type FindingType,
   type IntentMismatchKind,
+  MAX_QUESTION_LENGTH,
   type Point,
   type PointId,
   type PointState,
@@ -34,9 +46,11 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "../../ui/dropdown-menu.tsx";
+import { Textarea } from "../../ui/textarea.tsx";
 import { PreferenceForm, type RuleFields } from "../preferences/PreferenceForm.tsx";
 import { GLOBAL, repoScopeOf, type ScopeOption, scopePath } from "../preferences/rule.tsx";
 import { GuardrailLine } from "./Guardrail.tsx";
+import type { ShownClarification } from "./useClarifications.ts";
 
 export const pointAnchor = (id: PointId): string => `point-${id}`;
 
@@ -392,6 +406,145 @@ export const SeverityChip = ({ severity }: { readonly severity: Severity }) => (
   </span>
 );
 
+/** A point's questions to the model and their answers, and how to ask the next. */
+export interface PointConversation {
+  readonly exchanges: readonly ShownClarification[];
+  /** Asks; answers why it couldn't, or null. */
+  readonly onAsk: (question: string) => Promise<string | null>;
+  /** The analysis is complete and no run is going: a question can be asked. */
+  readonly askable: boolean;
+}
+
+/** The answer as written so far, or as stored, or why there's none. */
+const Answer = ({ exchange }: { readonly exchange: ShownClarification }) => {
+  if (exchange.state === "failed") {
+    return (
+      <p className="flex items-start gap-1.5 text-ui text-destructive">
+        <CircleAlertIcon aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+        {exchange.error}
+      </p>
+    );
+  }
+  const text = exchange.state === "answering" ? exchange.written : exchange.answer;
+  return (
+    <p
+      aria-busy={exchange.state === "answering"}
+      className={cn(
+        "text-ui break-words whitespace-pre-wrap",
+        exchange.state === "answering" && "after:animate-pulse after:content-['▍']",
+      )}
+    >
+      {text}
+    </p>
+  );
+};
+
+/**
+ * The questions the reviewer asked the model about a point, each with its answer as it's written,
+ * and a field for the next. A follow-up carries the point's earlier exchanges; one at a time.
+ */
+const Conversation = ({
+  point,
+  conversation,
+  family,
+  onClose,
+}: {
+  readonly point: Point;
+  readonly conversation: PointConversation;
+  readonly family: string;
+  /** Takes the empty field away again; absent once there's a conversation. */
+  readonly onClose?: () => void;
+}) => {
+  const id = useId();
+  const [question, setQuestion] = useState("");
+  const [sending, setSending] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const answering = conversation.exchanges.some((exchange) => exchange.state === "answering");
+  // Opened on purpose, the field takes the focus; a conversation already there doesn't.
+  const opened = useRef(onClose !== undefined);
+  useEffect(() => {
+    if (opened.current) field.current?.focus();
+  }, []);
+
+  const send = async (event: FormEvent) => {
+    event.preventDefault();
+    const asked = question.trim();
+    if (asked === "" || sending || answering) return;
+    setSending(true);
+    const failed = await conversation.onAsk(asked);
+    setSending(false);
+    setProblem(failed);
+    if (failed === null) setQuestion("");
+  };
+
+  return (
+    <section
+      aria-label={`Questions to ${family}`}
+      data-slot="conversation"
+      className="flex flex-col gap-2 rounded-md border border-ai-soft-bd bg-ai-soft px-3 py-2"
+    >
+      {conversation.exchanges.length > 0 && (
+        <ol className="flex flex-col gap-2" aria-live="polite">
+          {conversation.exchanges.map((exchange) => (
+            <li key={exchange.id} className="flex flex-col gap-1">
+              <p className="text-ui font-medium break-words whitespace-pre-wrap">
+                <span className="sr-only">You asked: </span>
+                {exchange.question}
+              </p>
+              <div>
+                <span className="sr-only">{family} answered: </span>
+                <Answer exchange={exchange} />
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+      <form onSubmit={(event) => void send(event)} className="flex items-end gap-2">
+        <label htmlFor={`${id}-question`} className="sr-only">
+          Ask {family} about {point.title}
+        </label>
+        <Textarea
+          ref={field}
+          id={`${id}-question`}
+          rows={1}
+          maxLength={MAX_QUESTION_LENGTH}
+          className="min-h-8 flex-1 resize-none bg-card py-1 text-ui"
+          placeholder={`Ask ${family}`}
+          value={question}
+          disabled={!conversation.askable}
+          onChange={(event) => {
+            setQuestion(event.target.value);
+            setProblem(null);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Escape" && question === "" && onClose !== undefined) {
+              onClose();
+              return;
+            }
+            if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+            event.preventDefault();
+            event.currentTarget.form?.requestSubmit();
+          }}
+          aria-describedby={problem === null ? undefined : `${id}-problem`}
+        />
+        <Button
+          type="submit"
+          size="sm"
+          disabled={!conversation.askable || sending || answering || question.trim() === ""}
+        >
+          Send
+        </Button>
+      </form>
+      {problem !== null && (
+        <p id={`${id}-problem`} role="status" className="text-caption text-destructive">
+          {problem}
+        </p>
+      )}
+    </section>
+  );
+};
+
 const RING = "shadow-[inset_0_0_0_2px_var(--ring)]";
 /** A finding's card, in the code's column. */
 const SHELL = "relative max-w-3xl rounded-lg border bg-thread-bg";
@@ -424,8 +577,11 @@ export const FindingCard = memo(function FindingCard({
   language,
   linesAbove = 0,
   family = "Claude",
+  conversation,
 }: PointActions & {
   readonly point: Point;
+  /** Its questions to the model; none where it can't be asked about. */
+  readonly conversation?: PointConversation;
   /** Who suggests a guardrail, as the bar names the run's model. */
   readonly family?: string;
   /** The lines of code above the card that it rests on, which going to it keeps in view. */
@@ -441,6 +597,8 @@ export const FindingCard = memo(function FindingCard({
   const id = useId();
   const { card, show } = useShown(leftOut, onShow, point.id);
   const rule = useRule(point, onRule);
+  const [asking, setAsking] = useState(false);
+  const talked = conversation !== undefined && conversation.exchanges.length > 0;
   if (state === "dismissed") {
     return (
       <Folded
@@ -543,6 +701,21 @@ export const FindingCard = memo(function FindingCard({
           language={language}
         />
       )}
+      {conversation !== undefined && (talked || asking) && (
+        <Conversation
+          point={point}
+          conversation={conversation}
+          family={family}
+          {...(talked
+            ? {}
+            : {
+                onClose: () => {
+                  setAsking(false);
+                  card.current?.focus();
+                },
+              })}
+        />
+      )}
       {rule.writing ? (
         <RuleForm
           point={point}
@@ -555,6 +728,18 @@ export const FindingCard = memo(function FindingCard({
         />
       ) : (
         <div className="flex flex-wrap items-center justify-end gap-2">
+          {conversation !== undefined && !talked && !asking && (
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={!conversation.askable}
+              aria-label={`Ask ${family}: ${point.title}`}
+              onClick={() => setAsking(true)}
+            >
+              <MessageCircleQuestionIcon aria-hidden="true" />
+              Ask {family}
+            </Button>
+          )}
           <Dismiss
             point={point}
             disabled={disabled}

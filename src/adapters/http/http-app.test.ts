@@ -15,11 +15,13 @@ import {
   type AnalysisEvent,
   type AnalysisEvents,
   createAnalysisEvents,
+  createClarificationEvents,
 } from "../../application/events/index.ts";
 import type { AnalysisInput, AnalysisStore, PassOptions } from "../../application/ports/index.ts";
 import {
   allFixtures,
   FakeAnalysisModel,
+  FakeClarifier,
   FakeCodeParser,
   FakeGitHost,
   FakeGuardrailAdvisor,
@@ -49,6 +51,7 @@ import { createUseCases } from "../../application/use-cases/index.ts";
 import {
   type Analysis,
   AnalysisId,
+  ClarificationId,
   PublicationId,
   SignalKey,
   TranscriptId,
@@ -69,6 +72,7 @@ const setupApp = (
     staticDir?: string;
     modelAvailable?: boolean;
     transcripts?: InMemoryTranscriptStore;
+    clarifier?: FakeClarifier;
   } = {},
 ) => {
   const clock = new FixedClock("2026-10-21T10:00:00Z");
@@ -104,6 +108,7 @@ const setupApp = (
     ],
   });
   const events = options.events ?? createAnalysisEvents();
+  const clarificationEvents = createClarificationEvents();
   const logger = new RecordingLogger();
   const useCases = createUseCases(
     {
@@ -113,6 +118,7 @@ const setupApp = (
         model: options.model ?? new FakeAnalysisModel(),
         suggester,
         advisor,
+        ...(options.clarifier === undefined ? {} : { clarifier: options.clarifier }),
         ...(options.modelAvailable === false
           ? { options: [fakeModelOption({ available: false, reason: "Not signed in" })] }
           : {}),
@@ -131,6 +137,7 @@ const setupApp = (
       statuses: { github: statuses },
       parser: new FakeCodeParser(),
       events,
+      clarificationEvents,
       clock,
       logger,
     },
@@ -139,6 +146,7 @@ const setupApp = (
   const app = createHttpApp({
     useCases,
     events,
+    clarificationEvents,
     sessionToken: TOKEN,
     allowedHosts: ALLOWED_HOSTS,
     staticDir: options.staticDir ?? null,
@@ -211,6 +219,7 @@ const setupApp = (
     suggester,
     advisor,
     events,
+    clarificationEvents,
     logger,
     useCases,
     request,
@@ -423,6 +432,7 @@ describe("GET /api/analyses/:id", () => {
     expect(body).toEqual({
       analysis: smallFeatureAnalysis,
       pointReviews: [],
+      clarifications: [],
       publication: null,
       isAuthor: false,
       currentUserId: "lee-park",
@@ -1167,6 +1177,91 @@ describe("POST /api/analyses/:id/model", () => {
       await ended;
       expect(model.callsTo("steps")).toHaveLength(tour === true ? 1 : 0);
     }
+  });
+});
+
+/** The fixture's run, on the option the fake catalog serves. */
+const asked: Analysis = {
+  ...smallFeatureAnalysis,
+  modelOption: {
+    provider: "claude-code",
+    providerName: "Claude Code",
+    model: "claude-sonnet-5-5",
+    modelName: "Sonnet 5.5",
+    family: "Claude",
+  },
+};
+
+describe("POST /api/analyses/:id/points/:pointId/clarifications", () => {
+  it("answers with the question, answering, and refuses a second on the point meanwhile", async () => {
+    const clarifier = new FakeClarifier();
+    const release = clarifier.hold();
+    const { call } = await seeded(asked, { clarifier });
+    const params = { id, pointId: "f1" };
+    const first = await call("askAboutPoint", { params, body: { question: "  Why?  " } });
+    expect(first.body).toMatchObject({ pointId: "f1", question: "Why?", state: "answering" });
+    const second = await call("askAboutPoint", { params, body: { question: "And?" } });
+    expect(second.status).toBe(409);
+    expect(second.error?.code).toBe("conflict");
+    release();
+  });
+
+  it("rejects an empty or too long question", async () => {
+    const { call } = await seeded(asked);
+    const params = { id, pointId: "f1" };
+    expect((await call("askAboutPoint", { params, body: { question: " " } })).status).toBe(400);
+    const long = "x".repeat(2_001);
+    expect((await call("askAboutPoint", { params, body: { question: long } })).status).toBe(400);
+  });
+});
+
+describe("GET /api/analyses/:id/clarifications/:clarificationId/events", () => {
+  const eventsOf = (clarificationId: string) =>
+    `/api/analyses/${id}/clarifications/${clarificationId}/events`;
+
+  it("streams the answer so far, then answered with the clarification, the token in the query", async () => {
+    const clarifier = new FakeClarifier();
+    const release = clarifier.hold();
+    const { call, app } = await seeded(asked, { clarifier });
+    const posted = await call("askAboutPoint", {
+      params: { id, pointId: "f1" },
+      body: { question: "Why an hour?" },
+    });
+    const clarificationId = posted.body?.id ?? "";
+    const response = await app.request(`${eventsOf(clarificationId)}?token=${TOKEN}`, {
+      headers: { host: HOST },
+    });
+    expect(response.status).toBe(200);
+    release();
+    const messages = parseSse(await response.text());
+    const answer = "Answer to: Why an hour?";
+    expect(messages.map((message) => message.event)).toEqual(["text", "text", "text", "answered"]);
+    expect(messages[0]?.data).toBe(JSON.stringify({ text: answer.slice(0, 8) }));
+    const end = JSON.parse(messages.at(-1)?.data ?? "{}");
+    expect(end.clarification).toMatchObject({ state: "answered", answer });
+  });
+
+  it("sends an ended clarification's end alone, and not-found for an unknown one", async () => {
+    const clarifier = new FakeClarifier();
+    clarifier.script({ ok: false, error: { kind: "overloaded", message: "Overloaded" } });
+    const { call, request, clarificationEvents } = await seeded(asked, { clarifier });
+    const posted = await call("askAboutPoint", {
+      params: { id, pointId: "f1" },
+      body: { question: "Why?" },
+    });
+    const clarificationId = ClarificationId.parse(posted.body?.id);
+    await new Promise<void>((resolve) => {
+      const leave = clarificationEvents.subscribe(clarificationId, (event) => {
+        if (event.type === "ended") {
+          leave();
+          resolve();
+        }
+      });
+    });
+    const messages = parseSse(await (await request(eventsOf(clarificationId))).text());
+    expect(messages.map((message) => message.event)).toEqual(["failed"]);
+    expect((await request(eventsOf("c_0000000000000000"))).status).toBe(404);
+    expect((await request(eventsOf("nope"))).status).toBe(400);
   });
 });
 

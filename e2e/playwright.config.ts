@@ -36,6 +36,7 @@ export default defineConfig({
         "preferences.spec.ts",
         "tour.spec.ts",
         "callers.spec.ts",
+        "clarifications.spec.ts",
       ],
       use: {
         ...devices["Desktop Chrome"],

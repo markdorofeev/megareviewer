@@ -1,4 +1,5 @@
 import { createAnalysisRunner } from "./analyses.ts";
+import { createClarificationUseCases } from "./clarifications.ts";
 import type { AppDeps } from "./deps.ts";
 import { createPreferenceUseCases } from "./preferences.ts";
 import { createPullRequestStatusUseCases } from "./pull-request-status.ts";
@@ -16,6 +17,7 @@ export const createUseCases = (deps: AppDeps, options: { readonly version: strin
   const threads = createThreadUseCases(deps);
   const pullRequestStatus = createPullRequestStatusUseCases(deps);
   const preferences = createPreferenceUseCases(deps);
+  const clarifications = createClarificationUseCases(deps);
   return {
     startAnalysis: runner.startAnalysis,
     retryAnalysis: runner.retryAnalysis,
@@ -28,6 +30,9 @@ export const createUseCases = (deps: AppDeps, options: { readonly version: strin
     getAnalysisView: review.getAnalysisView,
     getFileContent: review.getFileContent,
     recordPointState: review.recordPointState,
+    askAboutPoint: clarifications.askAboutPoint,
+    getClarification: clarifications.getClarification,
+    failInterruptedClarifications: clarifications.failInterruptedClarifications,
     previewPublication: review.previewPublication,
     publishReview: review.publishReview,
     revokeApproval: review.revokeApproval,

@@ -5,7 +5,7 @@ import {
   smallFeatureStatus,
   smallFeatureThreadList,
 } from "../src/application/testing/index.ts";
-import { CommentKey, PointId } from "../src/domain/review/index.ts";
+import { CommentKey, clarificationId, PointId } from "../src/domain/review/index.ts";
 import {
   AnalysisDoneEvent,
   AnalysisUpdatedEvent,
@@ -147,6 +147,7 @@ const responses: Record<RouteName, unknown> = {
   getAnalysis: {
     analysis: smallFeatureAnalysis,
     pointReviews: [pointReview],
+    clarifications: [],
     publication: receipt,
     isAuthor: false,
     currentUserId: "lee",
@@ -157,6 +158,19 @@ const responses: Record<RouteName, unknown> = {
   runModel: { analysisId: smallFeatureAnalysis.id },
   removeModelRun: { analysis: smallFeatureAnalysis, pointReviews: [] },
   putPointState: pointReview,
+  askAboutPoint: {
+    id: clarificationId(smallFeatureAnalysis.id, PointId.parse("f1"), 1),
+    pointId: "f1",
+    order: 1,
+    question: "Isn't the caller already checking this?",
+    answer: null,
+    state: "answering",
+    error: null,
+    askedAt: "2026-10-21T10:06:00Z",
+    endedAt: null,
+    call: null,
+    usage: null,
+  },
   previewPublication: smallFeaturePublication,
   publish: receipt,
   revokeApproval: {},
@@ -216,6 +230,7 @@ const responses: Record<RouteName, unknown> = {
 };
 
 const requests: Partial<Record<RouteName, unknown>> = {
+  askAboutPoint: { question: "Isn't the caller already checking this?" },
   startAnalysis: { url: "https://github.com/acme/shop/pull/101" },
   putPointState: { state: "dismissed" },
   previewPublication: { summary: "Looks good." },

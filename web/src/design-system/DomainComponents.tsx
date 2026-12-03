@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import type { Hunk } from "../../../src/domain/diff/index.ts";
 import {
   type Check,
+  ClarificationId,
   PointId,
   PreferenceId,
   type Reviewer,
@@ -10,6 +11,7 @@ import {
 import { DEEP_APP_PATHS, JAVA_SERVICE_PATHS, MONOREPO_PATHS } from "../../dev/fixtures/index.ts";
 import { type PointTone, VERDICT_STATUS } from "../lib/status.ts";
 import { FindingCard } from "../pages/review/PointCard.tsx";
+import type { ShownClarification } from "../pages/review/useClarifications.ts";
 import {
   CiSummary,
   CollapsedHunk,
@@ -495,6 +497,39 @@ const ThreadDemo = ({
   </div>
 );
 
+/** Two questions about a finding: one answered, one whose answer is being written. */
+const CONVERSATION: readonly ShownClarification[] = [
+  {
+    id: ClarificationId.parse("c_00000000000000d1"),
+    pointId: PointId.parse("f12"),
+    order: 1,
+    question: "Doesn't the caller retry on its own anyway?",
+    answer:
+      "No: `submitOrder` in `checkout.ts` calls `send` once and returns its error to the page, line 41. Only this loop retries, so a lost answer is paid for twice.",
+    state: "answered",
+    error: null,
+    askedAt: "2026-12-03T10:00:00Z",
+    endedAt: "2026-12-03T10:00:04Z",
+    call: null,
+    usage: null,
+    written: null,
+  },
+  {
+    id: ClarificationId.parse("c_00000000000000d2"),
+    pointId: PointId.parse("f12"),
+    order: 2,
+    question: "What's the smallest fix?",
+    answer: null,
+    state: "answering",
+    error: null,
+    askedAt: "2026-12-03T10:01:00Z",
+    endedAt: null,
+    call: null,
+    usage: null,
+    written: "Send an idempotency key with the charge, so",
+  },
+];
+
 const Card = ({ children }: { readonly children: ReactNode }) => (
   <div className="rounded-lg border">{children}</div>
 );
@@ -502,7 +537,8 @@ const Card = ({ children }: { readonly children: ReactNode }) => (
 /**
  * Claude's points one by one: a finding's card, then folded into the review and dismissed; a
  * mismatch no finding names; a finding a preference raised, one a preference left out, folded until
- * Show, and one from a guideline file; and the marks a finding's lines take on their numbers, on
+ * Show, and one from a guideline file; a finding with the reviewer's questions about it, one
+ * answered and one being answered; and the marks a finding's lines take on their numbers, on
  * unchanged, deleted and added lines.
  */
 const PointStates = () => {
@@ -606,6 +642,18 @@ const PointStates = () => {
         inReview={false}
         removed={null}
         language={null}
+      />
+      <FindingCard
+        point={{ ...finding, id: PointId.parse("f12"), suggestion: null }}
+        {...actions}
+        inReview={false}
+        removed={null}
+        language={null}
+        conversation={{
+          exchanges: CONVERSATION,
+          onAsk: async () => null,
+          askable: true,
+        }}
       />
       {hunk !== undefined && (
         <Card>

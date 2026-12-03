@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createAnalysisEvents } from "../events/index.ts";
+import { createAnalysisEvents, createClarificationEvents } from "../events/index.ts";
 import {
   FakeCodeParser,
   FakeLocalCheckouts,
@@ -44,6 +44,7 @@ const setup = async (options: { configured?: boolean } = {}) => {
       copies: new FakeRepositoryCopies(),
       parser: new FakeCodeParser(),
       events: createAnalysisEvents(),
+      clarificationEvents: createClarificationEvents(),
       clock: new FixedClock("2026-10-21T10:00:00Z"),
       logger: new RecordingLogger(),
     },

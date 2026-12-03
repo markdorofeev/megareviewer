@@ -18,7 +18,9 @@ import type { FileChange } from "../../src/domain/diff/index.ts";
 import {
   type Analysis,
   buildPublication,
+  type Clarification,
   canEnable,
+  clarificationId,
   composeBody,
   hasModelRun,
   isEmptyPublication,
@@ -250,6 +252,8 @@ export const createMockApi = (
   let failed = false;
   let timer: ReturnType<typeof setInterval> | null = null;
   const pointReviews = new Map<PointId, PointReview>();
+  /** Questions about points, each answered at once: the mock streams no answer. */
+  const clarifications: Clarification[] = [];
   /** The reviews published, by the ID the page chose; the view shows the latest. */
   const publications = new Map<string, PublicationReceipt>();
   let publication: PublicationReceipt | null = null;
@@ -289,6 +293,7 @@ export const createMockApi = (
     ...fixtureView,
     analysis: analysis(),
     pointReviews: [...pointReviews.values()],
+    clarifications: [...clarifications],
     publication,
   });
   const emit = (event: MockEvent) => {
@@ -433,8 +438,9 @@ export const createMockApi = (
       }
       fixture = { ...withoutModel(fixtureView.analysis), usage: [], modelCalls: [] };
       modelStagesDone = null;
-      // The states of Claude's points go; a publication stays, as on the server.
+      // The states of Claude's points and the questions about them go; a publication stays.
       pointReviews.clear();
+      clarifications.length = 0;
       const response: RemovedModelRun = { analysis: analysis(), pointReviews: [] };
       return success(response);
     },
@@ -485,6 +491,35 @@ export const createMockApi = (
       // What the reviewer does with a point is what suggestions are made from.
       if (saved.state !== "open") signals += 1;
       return success(saved);
+    },
+    askAboutPoint: (params, body) => {
+      const missing = findAnalysis(params.id) ?? requireComplete();
+      if (missing !== null) return missing;
+      const parsedParams = routes.askAboutPoint.params.safeParse(params);
+      const request = routes.askAboutPoint.request.safeParse(body);
+      if (!parsedParams.success || !request.success) {
+        return failure("bad-request", "The question needs a point and some words");
+      }
+      const { id, pointId } = parsedParams.data;
+      if (!pointsOf(analysis()).some((point) => point.id === pointId)) {
+        return failure("not-found", `No point ${pointId} in analysis ${id}`);
+      }
+      const order = clarifications.filter((one) => one.pointId === pointId).length + 1;
+      const asked: Clarification = {
+        id: clarificationId(id, pointId, order),
+        pointId,
+        order,
+        question: request.data.question,
+        answer: "The mock answers every question the same: read the code around the lines.",
+        state: "answered",
+        error: null,
+        askedAt: now(),
+        endedAt: now(),
+        call: null,
+        usage: null,
+      };
+      clarifications.push(asked);
+      return success(asked);
     },
     previewPublication: ({ id }, body) => {
       const missing = findAnalysis(id) ?? requireComplete();

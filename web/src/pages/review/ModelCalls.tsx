@@ -1,12 +1,14 @@
 import { FileTextIcon } from "lucide-react";
 import { useState } from "react";
 import {
+  type Clarification,
   type Guidance,
   type HarnessRead,
   type ModelCall,
   type ModelCallName,
   type ModelRunOption,
   type ModelSession,
+  type ModelUsage,
   modelFamily,
   type TranscriptId,
 } from "../../../../src/domain/review/index.ts";
@@ -16,7 +18,7 @@ import { Button } from "../../ui/button.tsx";
 import { KindChip, repoName } from "../preferences/rule.tsx";
 import { formatBytes } from "../preferences/view.ts";
 import { Dialog } from "./Dialog.tsx";
-import { formatDuration, guidanceRead, runName } from "./UsageFooter.tsx";
+import { formatCost, formatDuration, formatTokens, guidanceRead, runName } from "./UsageFooter.tsx";
 
 const PASS_NAMES: Readonly<Record<ModelCallName, string>> = {
   intent: "Intent",
@@ -26,6 +28,7 @@ const PASS_NAMES: Readonly<Record<ModelCallName, string>> = {
   decisions: "Decisions",
   guardrails: "Guardrails",
   steps: "Tour",
+  clarification: "Question",
 };
 
 /** "+1:05" from the run's first call, so parallel passes and waits read at a glance. */
@@ -207,12 +210,83 @@ const GuidanceRead = ({
   );
 };
 
+/** "5.8k from the cache, 1k written, 360 out, ≈ $0.01": what a question's call used. */
+export const usageLine = (usage: ModelUsage): string => {
+  const cost =
+    usage.costUsd === null
+      ? ""
+      : `, ${usage.billing === "plan" ? "≈ " : ""}${formatCost(usage.costUsd)}`;
+  return `${formatTokens(usage.cacheReadTokens)} from the cache, ${formatTokens(usage.inputTokens + usage.cacheWriteTokens)} written, ${formatTokens(usage.outputTokens)} out${cost}`;
+};
+
+/** One call's row: what it was, when it started from `start`, how long it took, what came of it. */
+const CallRow = ({
+  call,
+  start,
+  transcriptUrl,
+  asked,
+  usage,
+}: {
+  readonly call: ModelCall;
+  readonly start: number;
+  readonly transcriptUrl: ((transcript: TranscriptId) => string) | undefined;
+  /** A question's words. */
+  readonly asked?: string;
+  readonly usage?: ModelUsage | null;
+}) => {
+  const reasons = call.error === null ? call.problems : [call.error.message];
+  return (
+    <tr>
+      <th scope="row">
+        {PASS_NAMES[call.pass]}
+        {call.attempt > 1 && <span className="text-muted-foreground"> · again</span>}
+        {asked !== undefined && (
+          <span className="block max-w-56 truncate text-caption text-muted-foreground">
+            {asked}
+          </span>
+        )}
+        {call.transcript !== undefined && transcriptUrl !== undefined && (
+          <a
+            href={transcriptUrl(call.transcript)}
+            target="_blank"
+            rel="noreferrer"
+            className="block text-caption text-muted-foreground underline hover:text-foreground"
+          >
+            Transcript
+          </a>
+        )}
+      </th>
+      <td>{formatOffset(Date.parse(call.startedAt) - start)}</td>
+      <td>{formatDuration(call.durationMs)}</td>
+      <td>
+        <span className={call.outcome === "failed" ? "text-destructive" : undefined}>
+          {outcomeLabel(call)}
+        </span>
+        {usage !== undefined && usage !== null && (
+          <div className="mt-1 text-muted-foreground">{usageLine(usage)}</div>
+        )}
+        {reasons.length > 0 && (
+          <ul className="mt-1 list-disc pl-4 text-muted-foreground">
+            {reasons.map((reason) => (
+              <li key={reason}>{reason}</li>
+            ))}
+          </ul>
+        )}
+        <ReadLog call={call} />
+        {call.session !== undefined && <Session session={call.session} />}
+      </td>
+    </tr>
+  );
+};
+
 /**
  * Every call of the model's runs on this analysis: when it ran, how long, and what came of it;
- * then what the latest run read beside the code.
+ * then each question asked about its points, with what it used; then what the latest run read
+ * beside the code.
  */
 export const ModelCalls = ({
   calls,
+  clarifications = [],
   option,
   guidance = null,
   leftOut = 0,
@@ -220,6 +294,8 @@ export const ModelCalls = ({
   transcriptUrl,
 }: {
   readonly calls: readonly ModelCall[];
+  /** The questions about the latest run's points; those still answering have no call yet. */
+  readonly clarifications?: readonly Clarification[];
   /** The option of the latest run. */
   readonly option: ModelRunOption | null;
   /** The preferences and guideline files the latest run read. */
@@ -237,6 +313,9 @@ export const ModelCalls = ({
   if (first === undefined) return null;
   const start = Date.parse(first.startedAt);
   const end = Math.max(...ordered.map((call) => Date.parse(call.startedAt) + call.durationMs));
+  const asked = clarifications
+    .flatMap((one) => (one.call === null ? [] : [{ ...one, call: one.call }]))
+    .sort((a, b) => Date.parse(a.call.startedAt) - Date.parse(b.call.startedAt));
 
   return (
     <>
@@ -265,43 +344,24 @@ export const ModelCalls = ({
               </tr>
             </thead>
             <tbody>
-              {ordered.map((call) => {
-                const reasons = call.error === null ? call.problems : [call.error.message];
-                return (
-                  <tr key={`${call.pass}/${call.attempt}/${call.startedAt}`}>
-                    <th scope="row">
-                      {PASS_NAMES[call.pass]}
-                      {call.attempt > 1 && <span className="text-muted-foreground"> · again</span>}
-                      {call.transcript !== undefined && transcriptUrl !== undefined && (
-                        <a
-                          href={transcriptUrl(call.transcript)}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="block text-caption text-muted-foreground underline hover:text-foreground"
-                        >
-                          Transcript
-                        </a>
-                      )}
-                    </th>
-                    <td>{formatOffset(Date.parse(call.startedAt) - start)}</td>
-                    <td>{formatDuration(call.durationMs)}</td>
-                    <td>
-                      <span className={call.outcome === "failed" ? "text-destructive" : undefined}>
-                        {outcomeLabel(call)}
-                      </span>
-                      {reasons.length > 0 && (
-                        <ul className="mt-1 list-disc pl-4 text-muted-foreground">
-                          {reasons.map((reason) => (
-                            <li key={reason}>{reason}</li>
-                          ))}
-                        </ul>
-                      )}
-                      <ReadLog call={call} />
-                      {call.session !== undefined && <Session session={call.session} />}
-                    </td>
-                  </tr>
-                );
-              })}
+              {ordered.map((call) => (
+                <CallRow
+                  key={`${call.pass}/${call.attempt}/${call.startedAt}`}
+                  call={call}
+                  start={start}
+                  transcriptUrl={transcriptUrl}
+                />
+              ))}
+              {asked.map(({ id, question, call, usage }) => (
+                <CallRow
+                  key={id}
+                  call={call}
+                  start={start}
+                  transcriptUrl={transcriptUrl}
+                  asked={question}
+                  usage={usage}
+                />
+              ))}
             </tbody>
           </table>
           {guidance !== null && (

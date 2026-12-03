@@ -101,6 +101,8 @@ export const registerApiRoutes = (app: Hono, useCases: UseCases): void => {
     removeModelRun: ({ params }) => useCases.removeModelRun(params.id),
     putPointState: ({ params, body }) =>
       useCases.recordPointState(params.id, params.pointId, body.state),
+    askAboutPoint: ({ params, body }) =>
+      useCases.askAboutPoint(params.id, params.pointId, body.question),
     previewPublication: ({ params, body }) =>
       useCases.previewPublication(params.id, body.summary, reviewInput(body)),
     publish: ({ params, body }) =>
@@ -147,6 +149,7 @@ export const registerApiRoutes = (app: Hono, useCases: UseCases): void => {
   register(app, routes.runModel, handlers.runModel);
   register(app, routes.removeModelRun, handlers.removeModelRun);
   register(app, routes.putPointState, handlers.putPointState);
+  register(app, routes.askAboutPoint, handlers.askAboutPoint);
   register(app, routes.previewPublication, handlers.previewPublication);
   register(app, routes.publish, handlers.publish);
   register(app, routes.revokeApproval, handlers.revokeApproval);

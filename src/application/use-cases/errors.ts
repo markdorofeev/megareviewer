@@ -15,6 +15,7 @@ export type ErrorCode =
   | "host-error"
   | "model-error"
   | "model-unavailable"
+  | "conflict"
   | "internal";
 
 export interface UseCaseError {

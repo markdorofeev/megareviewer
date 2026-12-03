@@ -1,5 +1,5 @@
 import type { HostKind, RepoRef } from "../../domain/review/index.ts";
-import type { AnalysisEvents } from "../events/index.ts";
+import type { AnalysisEvents, ClarificationEvents } from "../events/index.ts";
 import type {
   AnalysisStore,
   Clock,
@@ -50,6 +50,8 @@ export interface AppDeps {
   /** Every model call's whole conversation, kept for Run details. */
   readonly transcripts: TranscriptStore;
   readonly events: AnalysisEvents;
+  /** The answers to questions about points, as they're written. */
+  readonly clarificationEvents: ClarificationEvents;
   readonly clock: Clock;
   readonly logger: Logger;
 }

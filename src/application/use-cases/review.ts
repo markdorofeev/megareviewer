@@ -2,6 +2,7 @@ import {
   type Analysis,
   type AnalysisId,
   buildPublication,
+  type Clarification,
   commentFits,
   type HunkComment,
   isEmptyPublication,
@@ -32,6 +33,8 @@ const STALE_CHECK_TTL_MS = 60_000;
 export interface AnalysisView {
   readonly analysis: Analysis;
   readonly pointReviews: readonly PointReview[];
+  /** The questions asked about the run's points, by point and then in order. */
+  readonly clarifications: readonly Clarification[];
   /** The latest review published from it. */
   readonly publication: PublicationReceipt | null;
   /** The current user opened the PR, so the review can only comment, not approve. */
@@ -255,8 +258,9 @@ export const createReviewUseCases = (deps: AppDeps) => {
       const analysis = await getAnalysis(id);
       if (!analysis.ok) return analysis;
       const host = deps.hosts[analysis.value.key.ref.repo.host];
-      const [pointReviews, publications, currentUserId, stale] = await Promise.all([
+      const [pointReviews, clarifications, publications, currentUserId, stale] = await Promise.all([
         deps.store.getPointReviews(id),
+        deps.store.getClarifications(id),
         deps.store.getPublications(id),
         currentUserIdOf(host, analysis.value.key.ref.repo),
         isStale(analysis.value),
@@ -265,6 +269,7 @@ export const createReviewUseCases = (deps: AppDeps) => {
       return ok({
         analysis: analysis.value,
         pointReviews,
+        clarifications,
         publication,
         isAuthor: isAuthorOf(currentUserId, analysis.value),
         currentUserId,
