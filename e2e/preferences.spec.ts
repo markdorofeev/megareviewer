@@ -281,7 +281,7 @@ test("a point says what it's from, a left-out one is shown, and a rule is saved 
   const leftOut = pointCard(page, NAMING);
   await expect(leftOut).toHaveAttribute("data-left-out", "true");
   await expect(leftOut).toContainText("Left out by your preference: Naming");
-  await expect(position(page)).toHaveAccessibleName("2 findings, show all");
+  await expect(position(page)).toHaveAccessibleName("2 major findings, show all");
   const marks = page.locator("[data-point-mark]");
   const marked = await marks.count();
 

@@ -361,7 +361,7 @@ test.describe("the bar, with many of Claude's points", () => {
     const title = bar.locator("[data-slot=bar-title]");
     await expect(title).toBeVisible();
     expect((await title.boundingBox())?.width).toBeGreaterThanOrEqual(128);
-    await page.setViewportSize({ width: 1024, height: 720 });
+    await page.setViewportSize({ width: 768, height: 720 });
     await expect(title).toBeHidden();
     await page.setViewportSize({ width: 1280, height: 720 });
 
@@ -416,10 +416,10 @@ test("publishes exactly what the preview shows, once, then approves in another r
   await expect(dialog.getByText(/^src\/routes\/orders\.ts:/)).toBeVisible();
   await dialog.getByRole("button", { name: "Submit 1 comment and request changes" }).click();
   await expect(dialog).toBeHidden();
-  // The bar says the reviewer's verdict, as the host now has it.
-  await expect(page.locator("[data-slot=your-verdict]")).toHaveText(
-    "Changes requested · 1 comment posted",
-  );
+  // A toast says what went, since the drafts leave the page at once.
+  await expect(
+    page.locator("[data-sonner-toast]", { hasText: "Changes requested · 1 comment posted" }),
+  ).toBeVisible();
 
   const [attempt, ...others] = await publishAttempts(server);
   expect(others).toEqual([]);
@@ -574,9 +574,7 @@ test("nothing in the bar overlaps, from a phone to 1280px, and it scrolls sidewa
   /** The bar's visible controls by their left edge, outermost only, and its widths. */
   const measure = () =>
     bar.evaluate((one) => {
-      const all = [
-        ...one.querySelectorAll<HTMLElement>("button, a, [data-slot=your-verdict]"),
-      ].filter((control) => {
+      const all = [...one.querySelectorAll<HTMLElement>("button, a")].filter((control) => {
         const box = control.getBoundingClientRect();
         return box.width > 0 && box.height > 0 && getComputedStyle(control).visibility !== "hidden";
       });
@@ -694,7 +692,7 @@ test("walks the threads from the bar, before Claude runs and beside its findings
   const chip = bar.getByRole("button", { name: "5 unresolved threads" });
   await expect(chip).toHaveAttribute("aria-pressed", "true");
   await chip.click();
-  await expect(bar.getByRole("button", { name: /^\d+ findings?, show all$/ })).toBeVisible();
+  await expect(bar.getByRole("button", { name: /^\d+ (\w+ )?findings?, show all$/ })).toBeVisible();
   await chip.click();
   // Back on the threads, the stepper is where it was.
   await expect(position).toHaveAccessibleName("Thread 1 of 5, show all");

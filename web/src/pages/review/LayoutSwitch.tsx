@@ -48,7 +48,11 @@ export const LayoutSwitch = ({
     ...(tour === null ? [] : [{ value: "tour" as const, label: "Tour", Icon: RouteIcon }]),
   ];
   return (
-    <fieldset data-slot="layout-switch" className="flex shrink-0 items-center gap-1">
+    // One segmented control, so its options read as one choice rather than as buttons each.
+    <fieldset
+      data-slot="layout-switch"
+      className="flex shrink-0 items-center gap-0.5 rounded-md border border-input p-0.5"
+    >
       <legend className="sr-only">Layout</legend>
       {options.map(({ value, label, Icon }) => {
         const disabled = value === "tour" && tour === "writing";
@@ -60,18 +64,18 @@ export const LayoutSwitch = ({
                   // A disabled toggle can't keep the focus, so a tooltip couldn't say why: a
                   // button can, drawn as the toggle it stands for.
                   <Button
-                    variant="outline"
+                    variant="ghost"
                     size="sm"
                     aria-pressed={false}
                     disabled
                     focusableWhenDisabled
                     aria-describedby={writingId}
-                    className="border-input bg-transparent aria-disabled:cursor-progress"
+                    className="h-6 aria-disabled:cursor-progress"
                   />
                 ) : (
                   <Toggle
-                    variant="outline"
                     size="sm"
+                    className="h-6"
                     pressed={layout === value}
                     onPressedChange={(pressed) => {
                       if (pressed) onChange(value);

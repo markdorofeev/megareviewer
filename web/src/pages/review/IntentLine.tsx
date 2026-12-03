@@ -1,5 +1,5 @@
-import { CheckIcon, InfoIcon, Loader2Icon, RouteIcon, SparklesIcon } from "lucide-react";
-import { useState } from "react";
+import { CheckIcon, InfoIcon, Loader2Icon, SparklesIcon } from "lucide-react";
+import { type ReactNode, useState } from "react";
 import { type Analysis, hasModelRun, MODEL_STAGES } from "../../../../src/domain/review/index.ts";
 import { Button } from "../../ui/button.tsx";
 import { codeSpans } from "./brief.ts";
@@ -68,19 +68,19 @@ const runName = (analysis: Analysis): string | null =>
 
 /**
  * Where the brief comes from: the AI review, its model and whether it's of the latest commit, or
- * while it runs, how many of its passes are done. Status only: the bar holds what can be done
- * about it. Nothing before a run, which the bar says.
+ * while it runs, how many of its passes are done. After a run it ends with Re-run, which is never
+ * urgent; what the run needs now is in the bar. Nothing before a run, which the bar says.
  */
 const AiStatus = ({
   analysis,
   running,
   stale,
-  tour,
+  rerun,
 }: {
   readonly analysis: Analysis;
   readonly running: boolean;
   readonly stale: boolean;
-  readonly tour: TourLink | null;
+  readonly rerun: ReactNode;
 }) => {
   if (!running && !hasModelRun(analysis)) return null;
   const name = runName(analysis);
@@ -131,29 +131,14 @@ const AiStatus = ({
       ) : (
         <span>{stale ? "new commits since" : "latest commit"}</span>
       )}
-      {tour !== null && !running && (
+      {rerun !== null && rerun !== false && !running && (
         <>
-          <span aria-hidden="true">·</span>{" "}
-          <button
-            type="button"
-            data-slot="tour-link"
-            onClick={tour.onOpen}
-            className="inline-flex cursor-pointer items-center gap-1 font-medium text-primary underline-offset-2 hover:underline"
-          >
-            <RouteIcon aria-hidden="true" className="size-3.5" />
-            Tour · {tour.steps} steps
-          </button>
+          <span aria-hidden="true">·</span> {rerun}
         </>
       )}
     </div>
   );
 };
-
-/** The brief's way into the tour, once a run wrote one and the Tour switch is on. */
-export interface TourLink {
-  readonly steps: number;
-  readonly onOpen: () => void;
-}
 
 /**
  * The intent's brief under the title, one line of what to know before reading the code: what the
@@ -166,7 +151,7 @@ export const IntentLine = ({
   analysis,
   running,
   stale = false,
-  tour = null,
+  rerun = null,
   onDetails,
 }: {
   readonly analysis: Analysis;
@@ -174,7 +159,8 @@ export const IntentLine = ({
   readonly running: boolean;
   /** The PR has new commits since the analysis. */
   readonly stale?: boolean;
-  readonly tour?: TourLink | null;
+  /** Re-run, once a run has finished and the PR has no new commits. */
+  readonly rerun?: ReactNode;
   readonly onDetails: () => void;
 }) => {
   const { intent, pullRequest } = analysis;
@@ -233,7 +219,7 @@ export const IntentLine = ({
 
   return (
     <div data-slot="intent-brief" className="flex min-w-0 flex-col gap-1 text-body">
-      <AiStatus analysis={analysis} running={running} stale={stale} tour={tour} />
+      <AiStatus analysis={analysis} running={running} stale={stale} rerun={rerun} />
       {inferred !== false ? (
         swapping ? (
           <div data-slot="intent-swap" className="min-w-0">

@@ -1,8 +1,4 @@
-import type {
-  PublicationReceipt,
-  PublicationVerdict,
-  ReviewerVerdict,
-} from "../../../../src/domain/review/index.ts";
+import type { PublicationVerdict, ReviewerVerdict } from "../../../../src/domain/review/index.ts";
 
 export const OWN_PR = "You opened this pull request, and its author can't approve it.";
 
@@ -19,6 +15,8 @@ export interface BarState {
   readonly stale: boolean;
   /** The reviewer's own verdict on the host, or null with none or while it's unknown. */
   readonly verdict: ReviewerVerdict | null;
+  /** Some of Claude's findings are open and the reviewer hasn't gone to them yet. */
+  readonly unseen: boolean;
 }
 
 /** The split button that sends a review. */
@@ -44,9 +42,10 @@ export interface BarButtons {
 /**
  * What the bar offers. While comments wait, Submit review… is the main action, filled, and
  * approving is in its menu, so the comments go with the approval rather than staying behind.
- * With none, Approve is, filled once Claude's run is done unless the reviewer already requested
- * changes or the PR has new commits, when approving isn't the next step; never before Claude's
- * run, when the AI tint is the strongest thing on the row. Once the reviewer has approved,
+ * With none, Approve is, filled once Claude's run is done and the reviewer has gone to every open
+ * finding, unless they already requested changes or the PR has new commits, when approving isn't
+ * the next step; never before then, when the AI tint or the findings' is the strongest thing on
+ * the row. Once the reviewer has approved,
  * Revoke approval shows, never filled, and the split button only with comments to post: an
  * approval is the whole review until there's something more to say. On their own PR the
  * reviewer can only comment.
@@ -58,6 +57,7 @@ export const barButtons = ({
   isAuthor,
   stale,
   verdict,
+  unseen,
 }: BarState): BarButtons => {
   const approved = verdict === "approved";
   if (pending > 0) {
@@ -72,7 +72,8 @@ export const barButtons = ({
     };
   }
   if (approved) return { revoke: true, submit: null };
-  const filled = aiDone && !running && !isAuthor && !stale && verdict !== "changes-requested";
+  const filled =
+    aiDone && !running && !unseen && !isAuthor && !stale && verdict !== "changes-requested";
   return {
     revoke: false,
     submit: {
@@ -100,29 +101,17 @@ export const menuLabel = (verdict: PublicationVerdict, count: number): string =>
       : "Comment…";
 };
 
-/** What the bar says of the reviewer's review: their verdict on the host, else that one was sent. */
-export interface VerdictLabel {
-  readonly kind: ReviewerVerdict | "submitted";
-  /** The latest review published from this analysis; null when the host gave no link or none was. */
-  readonly url: string | null;
-  /** Line comments the review submitted from the page posted, 0 with none or none submitted. */
-  readonly posted: number;
-}
-
-/**
- * The host's verdict while it's known; while it isn't, "Submitted" if a review was sent from here,
- * since that much is certain. A host-known reviewer with no verdict says nothing.
- */
-export const verdictLabel = (
-  verdict: ReviewerVerdict | null,
-  known: boolean,
-  publication: PublicationReceipt | null,
-  posted = 0,
-): VerdictLabel | null => {
-  const url = publication?.url ?? null;
-  if (known) return verdict === null ? null : { kind: verdict, url, posted };
-  return publication === null ? null : { kind: "submitted", url, posted };
+const SUBMITTED: Readonly<Record<PublicationVerdict, string>> = {
+  approve: "Approved",
+  request_changes: "Changes requested",
+  comment: "Commented",
 };
+
+/** What a review just submitted from the page sent, "Commented · 2 comments posted". */
+export const submittedLabel = (verdict: PublicationVerdict, posted: number): string =>
+  posted === 0
+    ? SUBMITTED[verdict]
+    : `${SUBMITTED[verdict]} · ${posted} ${posted === 1 ? "comment" : "comments"} posted`;
 
 /**
  * The reviewer's verdict once a review they published lands: a comment leaves an approval or a

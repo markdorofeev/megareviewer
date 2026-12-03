@@ -4,8 +4,8 @@ import {
   barButtons,
   menuLabel,
   OWN_PR,
+  submittedLabel,
   verdictAfter,
-  verdictLabel,
 } from "./header-buttons.ts";
 
 const state = (overrides: Partial<BarState> = {}): BarState => ({
@@ -15,6 +15,7 @@ const state = (overrides: Partial<BarState> = {}): BarState => ({
   isAuthor: false,
   stale: false,
   verdict: null,
+  unseen: false,
   ...overrides,
 });
 
@@ -34,6 +35,14 @@ describe("barButtons", () => {
 
   it("fills Approve once Claude's run is done and nothing is pending", () => {
     expect(submit({ aiDone: true })).toMatchObject({ main: "approve", filled: true });
+  });
+
+  it("keeps Approve in outline until the reviewer has gone to every open finding", () => {
+    expect(submit({ aiDone: true, unseen: true })).toMatchObject({
+      main: "approve",
+      filled: false,
+    });
+    expect(submit({ aiDone: true, unseen: true, pending: 1 })?.filled).toBe(true);
   });
 
   it("fills nothing while Claude runs again", () => {
@@ -110,37 +119,11 @@ describe("menuLabel", () => {
   });
 });
 
-describe("verdictLabel", () => {
-  const receipt = {
-    url: "https://github.com/acme/shop/pull/1#r1",
-    publishedAt: "",
-    postedCommentIds: {},
-  };
-
-  it("says the host's verdict, linking to the latest review published here", () => {
-    expect(verdictLabel("approved", true, receipt)).toEqual({
-      kind: "approved",
-      url: receipt.url,
-      posted: 0,
-    });
-    expect(verdictLabel("commented", true, null, 2)).toEqual({
-      kind: "commented",
-      url: null,
-      posted: 2,
-    });
-  });
-
-  it("says nothing when the host knows no verdict of the reviewer's, a revoked one say", () => {
-    expect(verdictLabel(null, true, receipt)).toBeNull();
-  });
-
-  it("falls back to Submitted while the host's verdict is unknown", () => {
-    expect(verdictLabel(null, false, receipt, 1)).toEqual({
-      kind: "submitted",
-      url: receipt.url,
-      posted: 1,
-    });
-    expect(verdictLabel(null, false, null)).toBeNull();
+describe("submittedLabel", () => {
+  it("says what the review sent, and the comments that went with it", () => {
+    expect(submittedLabel("approve", 0)).toBe("Approved");
+    expect(submittedLabel("comment", 1)).toBe("Commented · 1 comment posted");
+    expect(submittedLabel("request_changes", 2)).toBe("Changes requested · 2 comments posted");
   });
 });
 
