@@ -257,7 +257,7 @@ const lastLineShown = (point: Point, hunk: Hunk): { key: string; rows: number } 
 /** Bitbucket can't anchor a comment on a range of lines. */
 const RANGE_NOTES = {
   github: undefined,
-  bitbucket: "Bitbucket can't anchor a range, so the comment goes on the last line and names them.",
+  bitbucket: "Bitbucket can't anchor a range, so the comment goes on the last line.",
 } as const;
 
 // A number per analysis object, so a hunk's signature changes when the analysis does.
