@@ -1,9 +1,8 @@
 import { useId, useState } from "react";
-import {
-  type FileChange,
-  type FileStatus,
-  isTestFile,
-  type UnchangedCallers,
+import type {
+  FileChange,
+  FileStatus,
+  UnchangedCallers,
 } from "../../../../src/domain/diff/index.ts";
 import { FILE_STATUS } from "../../lib/status.ts";
 import { cn } from "../../lib/utils.ts";
@@ -73,11 +72,8 @@ export const FileStatusChip = ({ status }: { readonly status: FileStatus }) => {
   );
 };
 
-const places = (count: number, noun: "place" | "test"): string =>
-  `${count} ${noun}${count === 1 ? "" : "s"}`;
-
 /**
- * "Used unchanged in 3 places and 1 test": code outside the pull request that calls what a part
+ * "Used unchanged in 3 places": code outside the pull request that calls what a part
  * changes, where a regression would show. A click lists each use with the lines around it.
  */
 export const UnchangedUses = ({
@@ -91,13 +87,7 @@ export const UnchangedUses = ({
   const [open, setOpen] = useState(false);
   const listId = useId();
   const { uses, more } = callers;
-  const tests = uses.filter((use) => isTestFile(use.path)).length;
-  const code = uses.length - tests;
-  const counts = [
-    ...(code > 0 ? [places(code, "place")] : []),
-    ...(tests > 0 ? [places(tests, "test")] : []),
-  ];
-  const summary = `${counts.join(" and ")}${more > 0 ? `, and ${more} more` : ""}`;
+  const summary = `${uses.length} place${uses.length === 1 ? "" : "s"}${more > 0 ? `, and ${more} more` : ""}`;
   return (
     <div data-slot="unchanged-uses" className="border-b bg-surface-subtle px-3 py-1.5">
       <p>

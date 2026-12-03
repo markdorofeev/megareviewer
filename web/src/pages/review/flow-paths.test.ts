@@ -325,7 +325,6 @@ describe("flowPaths", () => {
         uses: [
           at("src/main/java/shop/jobs/RefundJob.java"),
           at("src/main/java/shop/jobs/RetryJob.java"),
-          at("src/test/java/shop/jobs/RefundJobTest.java"),
         ],
         more: 0,
       },

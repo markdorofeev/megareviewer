@@ -2838,16 +2838,14 @@ describe("outside the pull request", () => {
     renderReview();
     await loaded();
     const card = cardOf(h.receiptFormatting);
-    const toggle = within(card).getByRole("button", {
-      name: "Used unchanged in 1 place and 1 test",
-    });
+    const toggle = within(card).getByRole("button", { name: "Used unchanged in 1 place" });
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     await userEvent.click(toggle);
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
     const uses = [...card.querySelectorAll("[data-slot=unchanged-use]")];
     expect(
       uses.map((use) => use.querySelector("[data-slot=unchanged-place]")?.textContent),
-    ).toEqual(["src/jobs/email-receipts.ts:14", "test/jobs/email-receipts.test.ts:31"]);
+    ).toEqual(["src/jobs/email-receipts.ts:14"]);
     const used = uses[0]?.querySelector("[data-slot=unchanged-line][data-used]");
     expect(used?.textContent).toBe("14    const text = await renderReceipt(order);");
     expect(uses[0]?.querySelectorAll("[data-slot=unchanged-line]")).toHaveLength(5);
@@ -2995,7 +2993,7 @@ describe("outside the pull request", () => {
 
     const card = cardOf(h.receiptFormatting);
     expect(
-      await within(card).findByRole("button", { name: "Used unchanged in 1 place and 1 test" }),
+      await within(card).findByRole("button", { name: "Used unchanged in 1 place" }),
     ).not.toBeNull();
     expect(document.querySelector("[data-landing]")?.getAttribute("data-landing")).toBe("done");
     expect(repositoryStatus().textContent).toBe("Whole repository");
@@ -3009,7 +3007,7 @@ describe("outside the pull request", () => {
     const note = await openRepository();
     expect(screen.getByText("The whole repository was read")).not.toBeNull();
     await waitFor(() =>
-      expect(note()).toBe("2 uses outside the PR. Read at 9e8d7c6 from your clone."),
+      expect(note()).toBe("1 use outside the PR. Read at 9e8d7c6 from your clone."),
     );
     expect(screen.getByText("your clone").getAttribute("title")).toBe("~/code/shop");
   });
