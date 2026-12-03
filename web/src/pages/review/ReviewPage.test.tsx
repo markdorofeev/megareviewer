@@ -1748,7 +1748,7 @@ describe("the tour", () => {
     expect(layoutSwitch().queryByRole("button", { name: "Tour" })).toBeNull();
   });
 
-  it("shows the steps in order, their points, and what the tour didn't show", async () => {
+  it("shows the steps in order and their points", async () => {
     withTour();
     renderReview({ view: tourAnalysisView });
     await loaded();
@@ -1758,14 +1758,12 @@ describe("the tour", () => {
       "Step 2: cachedReceipt keeps each order's receipt in memory once it's rendered",
       "Step 3: Tax lines are fetched up to 3 times before the receipt fails",
       "Step 4: Receipt lines show prices through formatMoney and dates through dayjs",
-      "Not in the tour · 7 files",
     ]);
     expect(steps.getByText("lines 14–21")).toBeTruthy();
     const [firstChip] = steps.getAllByRole("button", { name: /^Finding/ });
     expect(firstChip?.textContent).toContain(
       "Any signed-in user can read every customer's receipt",
     );
-    expect(steps.getByRole("region", { name: "After the tour" })).toBeTruthy();
     expect(steps.queryByText("Suggested depth")).toBeNull();
     const strip = screen.getByRole("group", { name: "Directories on the tour" });
     expect(within(strip).getByRole("button", { name: /^src\/routes\/, step 1/ })).toBeTruthy();

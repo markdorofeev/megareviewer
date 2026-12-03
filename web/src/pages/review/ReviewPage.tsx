@@ -770,7 +770,7 @@ const Review = ({
     setLandingHeld((previous) => previous + 1);
   };
   const openFileFromTour = (path: string) => {
-    toCode(understand ? undefined : { kind: "overview", node: path });
+    toCode({ kind: "overview", node: path });
     scrollTo(
       files.some((group) => group.file.path === path) ? fileAnchor(path) : MECHANICAL_ANCHOR,
     );
@@ -1624,7 +1624,6 @@ const Review = ({
           stateOf={(point) => stateOf(point.id)}
           renderExcerpt={excerptCard}
           onOpenPoint={(point) => goToPoint(point.id)}
-          onOpenFile={openFileFromTour}
           onOpenInCode={openInCode}
           onCurrentStep={(step) => {
             if (step !== null) writeSession(storedStepKey, step);

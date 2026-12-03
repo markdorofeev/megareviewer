@@ -89,7 +89,7 @@ for (const theme of ["light", "dark"] as const) {
     await expect(steps.getByRole("heading", { level: 2, name: /^Step \d/ })).toHaveCount(3);
     await expect(
       steps.getByRole("region", { name: "After the tour" }).getByRole("heading", { level: 2 }),
-    ).toHaveText([/^Not in the tour/, "Findings outside the steps"]);
+    ).toHaveText(["Findings outside the steps"]);
 
     // A box goes to its step.
     await page.getByRole("button", { name: /^config\/, step 3/ }).click();

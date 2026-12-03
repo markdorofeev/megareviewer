@@ -20,11 +20,6 @@ const view = (changes: Partial<Analysis> = {}) => {
   return tour;
 };
 
-const ledgerLines = (tour: ReturnType<typeof view>) =>
-  tour.ledger.flatMap((group) => group.files).reduce((sum, f) => sum + f.added + f.deleted, 0);
-
-const prLines = analysis.files.reduce((sum, file) => sum + file.additions + file.deletions, 0);
-
 const step = (n: number, ...excerpts: PointLines[]): Step => ({
   id: StepId.parse(`t${n}`),
   sentence: `Step ${n}`,
@@ -32,13 +27,7 @@ const step = (n: number, ...excerpts: PointLines[]): Step => ({
 });
 
 describe("tourOf", () => {
-  it("counts every changed line once: the steps' and the ledger's are the pull request's", () => {
-    const tour = view();
-    expect(tour.total).toBe(prLines);
-    expect(tour.shown + ledgerLines(tour)).toBe(prLines);
-  });
-
-  it("holds the count when steps overlap, show removed lines, or a hunk's lines twice", () => {
+  it("shows a step on removed lines", () => {
     const tour = view({
       steps: [
         step(1, { hunkId: fixtureHunks.retryAndCache, side: "new", startLine: 29, line: 45 }),
@@ -47,16 +36,6 @@ describe("tourOf", () => {
       ],
     });
     expect(tour.steps[2]?.excerpts).toHaveLength(1);
-    expect(tour.shown + ledgerLines(tour)).toBe(prLines);
-  });
-
-  it("groups what the steps didn't show: their files' rest, tests, generated, other", () => {
-    const groups = view().ledger.map((group) => [group.id, group.files.map((file) => file.path)]);
-    expect(groups).toEqual([
-      ["steps", ["src/routes/orders.ts", "src/services/receipts.ts"]],
-      ["generated", ["pnpm-lock.yaml", "src/config/defaults.ts", "src/lib/money.ts"]],
-      ["other", ["package.json", "src/lib/dates.ts"]],
-    ]);
   });
 
   it("draws each directory the steps' lines are in once, with its steps' numbers", () => {
