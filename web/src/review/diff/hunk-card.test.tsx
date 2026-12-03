@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { partHunk } from "../../../../src/domain/diff/index.ts";
 import type { RiskAssessment, RiskClass } from "../../../../src/domain/review/index.ts";
+import { FORMATS } from "../editor/markdown-field.tsx";
 import { HunkCard, type HunkCardProps } from "./hunk-card.tsx";
 import { type Highlighter, HighlighterContext } from "./syntax.ts";
 import { firstHunk, modifiedFile, parseFiles } from "./testing.ts";
@@ -509,11 +510,22 @@ describe("HunkCard", () => {
         openComment={comment}
         onOpenComment={vi.fn()}
         onComment={onComment}
-        rangeNote="Bitbucket can't anchor a range."
+        hostComments={{
+          formats: FORMATS,
+          rangeNote: "Bitbucket can't anchor a range.",
+          rangeSuggestionOff: "It would replace the last line only.",
+        }}
       />,
     );
     expect(screen.getByText(/Bitbucket can't anchor a range/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Suggest a change" })).toBeNull();
+    // Where the host would apply it to the last line alone, Suggest change is off and says why.
+    const suggest = screen.getByRole("button", { name: "Suggest change" });
+    expect(suggest.getAttribute("aria-disabled")).toBe("true");
+    expect(suggest.getAttribute("aria-describedby")).not.toBeNull();
+    expect(
+      document.getElementById(suggest.getAttribute("aria-describedby") ?? "")?.textContent,
+    ).toBe("It would replace the last line only.");
     expect(screen.queryByRole("textbox", { name: "Suggested lines" })).toBeNull();
     // A draft written before the toggle went keeps its suggestion as its text changes.
     await user.type(screen.getByRole("textbox", { name: "Comment on lines 40–42" }), "!");

@@ -25,6 +25,7 @@ import {
   HunkCard,
   type LineComment,
   type LinePlace,
+  MarkdownField,
   type PointLine,
   PrHeader,
   PullRequestStateBadge,
@@ -34,6 +35,7 @@ import {
   type ReviewThreadProps,
   ReviewThreadView,
   SelectionComment,
+  type SuggestTool,
   TreeSkeleton,
   useSyntax,
   type ViewLine,
@@ -177,6 +179,25 @@ export const DomainComponents = () => {
           defaultValue="This fails on purpose, to show the error state."
           onSubmit={() => Promise.reject(new Error("offline"))}
         />
+      </Group>
+
+      <Group title="The comment editor: the toolbar both hosts' boxes share, and Suggest change">
+        <div className="flex max-w-3xl flex-col gap-3">
+          <EditorDemo label="On a line" suggest={{ lines: ["const RETRIES = 3;"] }} />
+          <EditorDemo
+            label="Holding a suggestion, in the code font"
+            suggest={{ lines: ["const RETRIES = 3;"] }}
+            initial={"Name it for what it counts:\n\n```suggestion\nconst MAX_ATTEMPTS = 3;\n```"}
+          />
+          <EditorDemo
+            label="On a range on Bitbucket, where Suggest change is off"
+            suggest={{
+              lines: null,
+              off: "On Bitbucket, a suggestion on a range would replace only its last line.",
+            }}
+          />
+          <EditorDemo label="The review's summary, with no lines to suggest on" />
+        </div>
       </Group>
 
       <Group title="Comment card">
@@ -670,6 +691,28 @@ const PrStanding = () => (
     </div>
   </div>
 );
+
+const EditorDemo = ({
+  label,
+  suggest,
+  initial = "",
+}: {
+  readonly label: string;
+  readonly suggest?: SuggestTool;
+  readonly initial?: string;
+}) => {
+  const [value, setValue] = useState(initial);
+  return (
+    <MarkdownField
+      aria-label={label}
+      placeholder={label}
+      rows={2}
+      value={value}
+      suggest={suggest}
+      onChange={(event) => setValue(event.target.value)}
+    />
+  );
+};
 
 const Group = ({ title, children }: { readonly title: string; readonly children: ReactNode }) => (
   <section className="flex flex-col gap-3">

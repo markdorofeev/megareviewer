@@ -15,7 +15,7 @@ import {
 } from "./fixtures/threads.synthetic.ts";
 import { createBitbucketReviewThreads } from "./index.ts";
 import { BitbucketThreadComment } from "./schemas.ts";
-import { toThreads, withMentions } from "./threads.ts";
+import { toThreads, withMentions, withoutEditorEnd } from "./threads.ts";
 
 const pr: PullRequestRef = {
   repo: { host: "bitbucket", owner: "atlassian", repo: "bitbucket-upload-file" },
@@ -154,6 +154,20 @@ describe("withMentions", () => {
       "@Lee Park is this needed?",
       "@Ana Silva yes",
     ]);
+  });
+});
+
+describe("withoutEditorEnd", () => {
+  it("drops the paragraph of a zero-width non-joiner Bitbucket's editor ends a body with", () => {
+    expect(withoutEditorEnd("Rename it.\n\n```suggestion\nx\n```\n\n\u200c")).toBe(
+      "Rename it.\n\n```suggestion\nx\n```",
+    );
+    expect(withoutEditorEnd("\u200c")).toBe("");
+  });
+
+  it("keeps one inside the text, which some languages write", () => {
+    expect(withoutEditorEnd("می\u200cخواهم")).toBe("می\u200cخواهم");
+    expect(withoutEditorEnd("word\u200c")).toBe("word\u200c");
   });
 });
 

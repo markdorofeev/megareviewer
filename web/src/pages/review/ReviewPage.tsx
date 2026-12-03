@@ -12,6 +12,7 @@ import {
 import {
   type Analysis,
   type AnalysisId,
+  type HostKind,
   HunkComment,
   hasModelRun,
   MODEL_STAGES,
@@ -46,6 +47,8 @@ import {
   DANGER,
   DiffSkeleton,
   FileTree,
+  FORMATS,
+  type HostComments,
   HunkCard,
   type LineComment,
   type LinePlace,
@@ -259,11 +262,20 @@ const lastLineShown = (point: Point, hunk: Hunk): { key: string; rows: number } 
     : { key: `${lines.side}:${last.line}`, rows: last.at - first + 1 };
 };
 
-/** Bitbucket can't anchor a comment on a range of lines. */
-const RANGE_NOTES = {
-  github: undefined,
-  bitbucket: "Bitbucket can't anchor a range, so the comment goes on the last line.",
-} as const;
+/**
+ * What each host makes of a comment. Both are offered every format until a comment posted to a
+ * Bitbucket PR shows which it renders as its raw characters (stage 87's open issue). Bitbucket
+ * anchors a comment on one line, so a range's goes on its last, where a suggestion would replace
+ * that line alone.
+ */
+const HOST_COMMENTS: Readonly<Record<HostKind, HostComments>> = {
+  github: { formats: FORMATS },
+  bitbucket: {
+    formats: FORMATS,
+    rangeNote: "Bitbucket can't anchor a range, so the comment goes on the last line.",
+    rangeSuggestionOff: "On Bitbucket, a suggestion on a range would replace only its last line.",
+  },
+};
 
 // A number per analysis object, so a hunk's signature changes when the analysis does.
 const epochs = new WeakMap<object, number>();
@@ -305,6 +317,7 @@ const Review = ({
   const analysis = useMarksHeld(useSettled(live, modelRunning));
   const runModel = useMutation(client.runModel);
   const readOnly = publication !== null || !complete;
+  const hostComments = HOST_COMMENTS[analysis.key.ref.repo.host];
 
   const index = useMemo(() => partIndex(analysis), [analysis]);
   const files = useMemo(() => mapFiles(analysis, index), [analysis, index]);
@@ -632,6 +645,7 @@ const Review = ({
       now={Date.now()}
       language={languageOf({ path: thread.path, language: null })}
       covered={covered}
+      hostComments={hostComments}
       mediaUrl={(url) => client.attachmentUrl(analysisId, url)}
       onReply={(body) => threads.reply(thread.id, body)}
       onResolve={(resolved) => resolve(thread.id, resolved)}
@@ -1324,9 +1338,7 @@ const Review = ({
         onCancelComment={cancelComment}
         {...(complete ? { onComment: writeComment, onCommentNow: postCommentNow } : {})}
         threadsAt={(place) => threadsAt(excerpt.partId, place)}
-        {...(RANGE_NOTES[analysis.key.ref.repo.host] === undefined
-          ? {}
-          : { rangeNote: RANGE_NOTES[analysis.key.ref.repo.host] })}
+        hostComments={hostComments}
       />
     );
   };
@@ -1361,9 +1373,7 @@ const Review = ({
     threadsAt,
     earlierThreads,
     openThreads,
-    ...(RANGE_NOTES[analysis.key.ref.repo.host] === undefined
-      ? {}
-      : { rangeNote: RANGE_NOTES[analysis.key.ref.repo.host] }),
+    hostComments,
   };
   const before = (
     <>
@@ -1765,6 +1775,7 @@ const Review = ({
         <PublishDialog
           analysisId={analysisId}
           hunkComments={hunkComments}
+          formats={hostComments.formats}
           isAuthor={view.isAuthor}
           published={publication !== null}
           verdict={submitting}

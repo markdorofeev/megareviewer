@@ -1,6 +1,6 @@
 # Stage 87: A comment editor on both hosts
 
-**Status:** Not started
+**Status:** In progress (branch claude/stage-87-comment-editor-ad6d64): built and checked on the fake hosts; the live check is open (below)
 **Depends on:** 23 (line comments), 40 (review threads)
 **Owns:** `web/src/review/editor/`; the fields of `CommentRow` in `web/src/review/diff/hunk-card.tsx`, the reply field in `web/src/review/thread/review-thread.tsx` and the summary in `web/src/pages/review/PublishDialog.tsx`; the format keys in `web/src/lib/keymap.ts`; the per-host table that replaces `RANGE_NOTES` in `web/src/pages/review/ReviewPage.tsx`; `fenceFor`'s export from `src/domain/review/thread-body.ts`; a range's anchor in `src/adapters/bitbucket/publish.ts` and its fixtures; the editor's demo on the design-system page; this stage's text in `docs/architecture/ui-publishing.md`, `ui-threads.md` and `git-hosts.md`
 
@@ -51,14 +51,14 @@ This stage writes them into `ui-publishing.md`, `ui-threads.md` and `git-hosts.m
 
 ## Definition of done
 
-- [ ] The live check's fixtures, and a test that every format a host's toolbar offers renders there as itself (`<del>`, a checkbox, a table), from the recorded HTML.
-- [ ] The edits' unit tests cover each format on and off, a selection over several lines and one ending after a newline, the blank line above a list or fence, Suggest change with fences inside the lines, Enter on each kind of item, the URL and table pastes, and nothing changed where no edit applies.
-- [ ] A component test: a button acts on the field's selection and leaves the focus in the field; ⌘B, ⌘I and ⌘K work in a field and nowhere else; the toolbar is one Tab stop.
-- [ ] In a browser, one undo takes back each button's edit, on the draft, a reply and the summary.
-- [ ] Suggest change offered and disabled as decided on both hosts, and a Bitbucket range posted as the check decided, with the adapter's contract suite passing.
-- [ ] The toolbar in light, dark and the color-blind palette on the design-system page, its targets 24 px, and the field's row not wrapping in a draft at 1024 px.
-- [ ] One e2e spec per host on the fake server: a formatted draft with a suggestion, submitted, and its body as the fake host received it.
-- [ ] `pnpm check` and the e2e suite pass.
+- [ ] The live check's fixtures, and a test that every format a host's toolbar offers renders there as itself (`<del>`, a checkbox, a table), from the recorded HTML. Open: see **Open issues**.
+- [x] The edits' unit tests cover each format on and off, a selection over several lines and one ending after a newline, the blank line above a list or fence, Suggest change with fences inside the lines, Enter on each kind of item, the URL and table pastes, and nothing changed where no edit applies.
+- [x] A component test: a button acts on the field's selection and leaves the focus in the field; ⌘B, ⌘I and ⌘K work in a field and nowhere else; the toolbar is one Tab stop.
+- [x] In a browser, one undo takes back each button's edit, on the draft, a reply and the summary.
+- [x] Suggest change offered and disabled as decided on both hosts, and a Bitbucket range posted as the check decided, with the adapter's contract suite passing.
+- [x] The toolbar in light, dark and the color-blind palette on the design-system page, its targets 24 px, and the field's row not wrapping in a draft at 1024 px.
+- [x] One e2e spec per host on the fake server: a formatted draft with a suggestion, submitted, and its body as the fake host received it.
+- [x] `pnpm check` and the e2e suite pass.
 
 ## Out of scope
 
@@ -69,6 +69,14 @@ This stage writes them into `ui-publishing.md`, `ui-threads.md` and `git-hosts.m
 - A Preview that renders as the PR's host would. Preview is the page's parser, which renders what both hosts' comments use, so on Bitbucket it can show a format the host doesn't; the toolbar not offering one is the guard.
 - `CommentComposer` and `ReviewSubmitPanel`, which only the design-system page uses.
 
+## Open issues
+
+- **The live check hasn't been run.** The user chose to skip it, so no comment was posted to a real PR. `scripts/record-comment-formats.ts` posts it (every format, a table, a list straight after a paragraph and a three-line suggestion on a range, with `start_to` on Bitbucket) to a scratch PR the user names, reads back `body_html` or `content.html`, and writes `comment-formats.json` beside each host's fixtures with no names in it. Once both are recorded: add the test that each format in a host's row of `HOST_COMMENTS` (`ReviewPage.tsx`) renders there as itself, take out of Bitbucket's row any format it shows raw, and, if Bitbucket anchored the range and applied the suggestion to all three lines, post a range with `start_to` in `src/adapters/bitbucket/publish.ts` and drop Bitbucket's `rangeNote` and `rangeSuggestionOff`. Until then, every format's button is on both hosts, a Bitbucket range goes on its last line, and Suggest change is off on a Bitbucket range, saying why.
+
 ## Notes for later stages
 
-None yet.
+- **Paths outside Owns:** the Bitbucket thread adapter (`src/adapters/bitbucket/threads.ts`) drops the U+200C paragraph Bitbucket's editor ends a body with, since that's where the host's bodies are read into domain terms; `HunkView.tsx` passes the per-host table on; `web/src/review/thread/selection-quote.tsx` is Quote reply's button; `scripts/record-comment-formats.ts` is the live check's recorder; `e2e/comment-editor.spec.ts` holds the two hosts' specs.
+- **The per-host table** is `HOST_COMMENTS` in `ReviewPage.tsx`, of type `HostComments` (`web/src/review/editor/host-comments.ts`): a host's formats, its range note, and why Suggest change is off on a range. A component takes it as `hostComments` in place of `rangeNote`.
+- **The field's focus outline** stays on the textarea, inset by 2 px, not on the box around the toolbar and the field as the spike had it: the design-system page's accessibility walk asks every focused element for its own 2 px outline.
+- **Suggest change is offered on a context line** a part shows, as GitHub allows, and on a blank line it writes an empty block, which deletes the line.
+- **A table is pasted from HTML only.** Tab-separated text alone isn't read as one: a spreadsheet puts HTML on the clipboard too, and code indented with tabs would otherwise paste as a table.

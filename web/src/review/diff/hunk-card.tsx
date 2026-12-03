@@ -22,6 +22,7 @@ import { cn } from "../../lib/utils.ts";
 import { Button } from "../../ui/button.tsx";
 import { StatusBadge } from "../../ui/status-badge.tsx";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../ui/tabs.tsx";
+import { type HostComments, suggestTool } from "../editor/host-comments.ts";
 import { MarkdownField } from "../editor/markdown-field.tsx";
 import { KeyHintLine } from "../shell/key-hint.tsx";
 import {
@@ -152,8 +153,8 @@ export interface HunkCardProps {
   readonly afterHeader?: ReactNode;
   /** The host's threads on a line, shown under it. */
   readonly threadsAt?: (place: LinePlace) => ReactNode;
-  /** Said in the comment box when a range is chosen, e.g. that a host can't anchor one. */
-  readonly rangeNote?: string;
+  /** What the PR's host makes of a comment: the toolbar's formats, and a range's note and rules. */
+  readonly hostComments?: HostComments;
   /**
    * One of several parts on a file's card, which names the file: the header shows only a proof,
    * and the part shows no risk of its own.
@@ -195,7 +196,7 @@ export const HunkCard = memo(function HunkCard({
   draftNote,
   afterHeader,
   threadsAt,
-  rangeNote,
+  hostComments,
   inFile = false,
   marks,
   pointLines,
@@ -405,7 +406,7 @@ export const HunkCard = memo(function HunkCard({
                       editing={open && onComment !== undefined}
                       shown={(start, end) => linesShown(hunk, start, end)}
                       language={languageOf(file)}
-                      rangeNote={rangeNote}
+                      hostComments={hostComments}
                       fileName={file.path.split("/").at(-1) ?? file.path}
                       onChange={
                         onComment === undefined
@@ -494,7 +495,7 @@ const CommentRow = ({
   editing,
   shown,
   language,
-  rangeNote,
+  hostComments,
   fileName,
   onChange,
   onEdit,
@@ -510,7 +511,7 @@ const CommentRow = ({
   /** The text of head-side lines the hunk shows, that a suggestion would replace. */
   readonly shown: (start: number, end: number) => readonly string[] | null;
   readonly language: string | null;
-  readonly rangeNote: string | undefined;
+  readonly hostComments: HostComments | undefined;
   /** The file's name, without its directories, for the box's header. */
   readonly fileName: string;
   readonly onChange?: (draft: CommentDraft) => void;
@@ -668,7 +669,9 @@ const CommentRow = ({
               Commenting on <RefChip>{fileName}</RefChip>
               {place.startLine === undefined ? "line" : "lines"}{" "}
               <RefChip>{lineRef(place.side, place.startLine ?? null, place.line)}</RefChip>
-              {rangeNote !== undefined && place.startLine !== undefined && <span>{rangeNote}</span>}
+              {hostComments?.rangeNote !== undefined && place.startLine !== undefined && (
+                <span>{hostComments.rangeNote}</span>
+              )}
             </p>
             <Tabs
               value={tab}
@@ -685,7 +688,8 @@ const CommentRow = ({
                   aria-label={label}
                   placeholder="Leave a comment"
                   value={body}
-                  suggestion={startingLines}
+                  formats={hostComments?.formats}
+                  suggest={suggestTool(hostComments, startingLines, place.startLine !== undefined)}
                   onChange={(event) => onChange?.({ ...draft, body: event.target.value })}
                   onSubmitShortcut={close}
                 />

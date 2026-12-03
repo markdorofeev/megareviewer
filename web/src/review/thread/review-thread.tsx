@@ -8,11 +8,14 @@ import {
 } from "../../../../src/domain/review/index.ts";
 import { cn, cssVars } from "../../lib/utils.ts";
 import { Button } from "../../ui/button.tsx";
-import { Textarea } from "../../ui/textarea.tsx";
+import { type HostComments, suggestTool } from "../editor/host-comments.ts";
+import { withQuote } from "../editor/markdown-edits.ts";
+import { MarkdownField } from "../editor/markdown-field.tsx";
 import { KeyHintLine } from "../shell/key-hint.tsx";
 import { CommentCard } from "./comment-card.tsx";
 import { absoluteTime, avatarColors, initialsOf, relativeTime } from "./people.ts";
 import { lineRef, RefChip } from "./place-ref.tsx";
+import { SelectionQuote } from "./selection-quote.tsx";
 import { SuggestionDiff } from "./suggestion-diff.tsx";
 import { ThreadBody } from "./thread-body.tsx";
 
@@ -29,6 +32,8 @@ export interface ReviewThreadProps {
   readonly language: string | null;
   /** The lines the thread covers at the head, which a suggestion replaces; null when unknown. */
   readonly covered: readonly string[] | null;
+  /** What the PR's host makes of a comment: the reply's formats, and whether a range takes a suggestion. */
+  readonly hostComments?: HostComments;
   /** Posts a reply; resolves to an error message, or null once it's posted. */
   readonly onReply?: (body: string) => Promise<string | null>;
   /** Resolves or reopens; resolves to an error message, or null once it's done. */
@@ -107,6 +112,7 @@ export const ReviewThreadView = ({
   now,
   language,
   covered,
+  hostComments,
   onReply,
   onResolve,
   replying = false,
@@ -134,6 +140,7 @@ export const ReviewThreadView = ({
   const [resolving, setResolving] = useState(false);
   const [resolveError, setResolveError] = useState<string | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
+  const comments = useRef<HTMLDivElement>(null);
   const fieldId = useId();
   const state = thread.resolved ? "resolved" : thread.outdated ? "outdated" : "open";
   const onHead = !thread.outdated && thread.line !== null && thread.side === "new";
@@ -149,8 +156,17 @@ export const ReviewThreadView = ({
   };
 
   useEffect(() => {
-    if (focusAsked > 0) field.current?.focus();
+    const element = field.current;
+    if (focusAsked === 0 || element === null) return;
+    element.focus();
+    // At the end of what's there, as after a quote.
+    element.setSelectionRange(element.value.length, element.value.length);
   }, [focusAsked]);
+
+  const quote = (text: string) => {
+    setReply((written) => withQuote(written, text));
+    openField();
+  };
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: opens when asked to, not on each render.
   useEffect(() => {
@@ -343,12 +359,15 @@ export const ReviewThreadView = ({
               </>
             )}
           </div>
-          {groupByAuthor(thread.comments).map((group, at) => (
-            <Fragment key={group[0]?.id ?? at}>
-              {at > 0 && <hr data-slot="thread-divider" />}
-              {groupView(group)}
-            </Fragment>
-          ))}
+          <div ref={comments} className="contents">
+            {groupByAuthor(thread.comments).map((group, at) => (
+              <Fragment key={group[0]?.id ?? at}>
+                {at > 0 && <hr data-slot="thread-divider" />}
+                {groupView(group)}
+              </Fragment>
+            ))}
+          </div>
+          {canReply && !posting && <SelectionQuote within={comments} onQuote={quote} />}
           {resolveError !== null && (
             <p role="alert" className="text-caption text-destructive">
               ✕ {thread.resolved ? "Not reopened" : "Not resolved"}: {resolveError}
@@ -360,13 +379,19 @@ export const ReviewThreadView = ({
               <label htmlFor={fieldId} className="sr-only">
                 Reply to the thread on {threadPlace(thread)}
               </label>
-              <Textarea
+              <MarkdownField
                 id={fieldId}
                 ref={field}
                 rows={2}
                 value={reply}
                 placeholder="Reply…"
                 disabled={posting}
+                formats={hostComments?.formats}
+                suggest={suggestTool(
+                  hostComments,
+                  onHead ? covered : null,
+                  thread.startLine !== null,
+                )}
                 aria-invalid={replyError !== null || undefined}
                 onChange={(event) => setReply(event.target.value)}
                 onSubmitShortcut={() => void send()}
@@ -376,7 +401,6 @@ export const ReviewThreadView = ({
                     cancel();
                   }
                 }}
-                className="min-h-14 bg-background"
               />
               {replyError !== null && (
                 <p role="alert" className="text-caption text-destructive">

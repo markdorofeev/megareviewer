@@ -46,13 +46,22 @@ export const withMentions = (body: string, names: ReadonlyMap<string, string>): 
     return name === undefined ? mention : `@${name.replace(/[!-/:-@[-`{-~]/g, "\\$&")}`;
   });
 
+/**
+ * A body without the paragraph Bitbucket's editor ends it with, which holds only a zero-width
+ * non-joiner: kept, a thread would end in an empty paragraph. One at the end of a word stays.
+ */
+export const withoutEditorEnd = (body: string): string => {
+  const end = /(^|\n)[ \t]*\u200c[\s\u200c]*$/u;
+  return end.test(body) ? body.replace(end, "").trimEnd() : body;
+};
+
 const toComment = (
   comment: BitbucketThreadComment,
   names: ReadonlyMap<string, string> = new Map(),
 ): ThreadComment => ({
   id: String(comment.id),
   author: toHostUser(comment.user),
-  body: withMentions(comment.content.raw ?? "", names),
+  body: withoutEditorEnd(withMentions(comment.content.raw ?? "", names)),
   createdAt: comment.created_on,
   // Bitbucket doesn't say which commit a comment was written on.
   originalCommit: null,

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { PartId, UnchangedCallers } from "../../../../src/domain/diff/index.ts";
 import type { PointTone } from "../../lib/status.ts";
 import {
+  type HostComments,
   HunkCard,
   type LineComment,
   type LineMark,
@@ -44,8 +45,8 @@ export interface HunkDeps {
   /** A file's threads its card can't put on a line, under "Earlier comments". */
   readonly earlierThreads: (path: string) => ReactNode;
   readonly openThreads: (path: string) => number;
-  /** Said when the reviewer picks a range, e.g. that the host can't anchor one. */
-  readonly rangeNote?: string;
+  /** What the PR's host makes of a comment: the toolbar's formats, and a range's note and rules. */
+  readonly hostComments?: HostComments;
   /** A part's calls into code the PR changes, by new-side line. */
   readonly marksOf: (id: PartId) => ReadonlyMap<number, readonly LineMark[]> | undefined;
 }
@@ -93,7 +94,7 @@ export const HunkView = ({ id, deps }: { readonly id: PartId; readonly deps: Hun
       threadsAt={(place) => deps.threadsAt(id, place)}
       pointsAt={(place) => deps.pointsAt(id, place)}
       {...(deps.flagsOf(id) === undefined ? {} : { flags: deps.flagsOf(id) })}
-      {...(deps.rangeNote === undefined ? {} : { rangeNote: deps.rangeNote })}
+      hostComments={deps.hostComments}
       {...markProps(deps.marksOf(id))}
     />
   );

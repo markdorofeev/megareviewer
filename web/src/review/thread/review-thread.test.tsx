@@ -443,3 +443,56 @@ describe("people", () => {
     expect(relativeTime("2026-01-02T10:00:00Z", NOW)).toMatch(/2026/);
   });
 });
+
+describe("the reply field", () => {
+  it("offers Suggest change in a reply on the head's lines, filled with the thread's lines", async () => {
+    const user = userEvent.setup();
+    show();
+    await user.click(screen.getByRole("button", { name: "Reply…" }));
+    await user.click(screen.getByRole("button", { name: "Suggest change" }));
+    const field = screen.getByRole<HTMLTextAreaElement>("textbox", { name: /^Reply to/ });
+    expect(field.value).toBe("```suggestion\nconst attempts = 3;\n```");
+    expect(document.activeElement).toBe(field);
+  });
+
+  it("offers no Suggest change on an outdated thread or the base's side", async () => {
+    const user = userEvent.setup();
+    const { rerender } = show({ thread: thread({ outdated: true }) });
+    await user.click(screen.getByRole("button", { name: "Reply…" }));
+    expect(screen.queryByRole("button", { name: "Suggest change" })).toBeNull();
+    rerender({ thread: thread({ side: "old" }) });
+    expect(screen.queryByRole("button", { name: "Suggest change" })).toBeNull();
+  });
+
+  it("turns Suggest change off on a range where the host would replace its last line only", async () => {
+    const user = userEvent.setup();
+    show({
+      thread: thread({ startLine: 3 }),
+      hostComments: { formats: [], rangeSuggestionOff: "Last line only." },
+    });
+    await user.click(screen.getByRole("button", { name: "Reply…" }));
+    const suggest = screen.getByRole("button", { name: "Suggest change" });
+    expect(suggest.getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByText("Last line only.")).toBeTruthy();
+  });
+
+  it("quotes text selected in a comment into the reply", async () => {
+    const user = userEvent.setup();
+    show();
+    const text = screen.getByText("Cache never evicts.");
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    const selection = window.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+    fireEvent(document, new Event("selectionchange"));
+    // For the pointer alone, so out of the accessibility tree.
+    const quote = document.querySelector<HTMLElement>("[data-slot=selection-quote]");
+    if (quote === null) throw new Error("no Quote button");
+    expect(quote.getAttribute("aria-hidden")).toBe("true");
+    await user.click(quote);
+    const field = screen.getByRole<HTMLTextAreaElement>("textbox", { name: /^Reply to/ });
+    expect(field.value).toBe("> Cache never evicts.\n\n");
+    expect(document.activeElement).toBe(field);
+  });
+});

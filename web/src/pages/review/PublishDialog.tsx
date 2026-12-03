@@ -10,9 +10,8 @@ import {
 } from "../../../../src/domain/review/index.ts";
 import { type ApiError, errorMessage, useApi, useMutation } from "../../api/index.ts";
 import { cn } from "../../lib/utils.ts";
-import { DANGER, WARNING } from "../../review/index.ts";
+import { DANGER, type Format, MarkdownField, WARNING } from "../../review/index.ts";
 import { Button } from "../../ui/button.tsx";
-import { Textarea } from "../../ui/textarea.tsx";
 import { Dialog } from "./Dialog.tsx";
 import { Segmented } from "./Segmented.tsx";
 
@@ -46,6 +45,7 @@ export const submitLabel = (verdict: PublicationVerdict, count: number): string 
 export const PublishDialog = ({
   analysisId,
   hunkComments,
+  formats,
   isAuthor,
   published,
   verdict: opensOn = "comment",
@@ -54,6 +54,8 @@ export const PublishDialog = ({
 }: {
   readonly analysisId: AnalysisId;
   readonly hunkComments: readonly HunkComment[];
+  /** The formats the PR's host renders, which the summary's toolbar offers. */
+  readonly formats?: readonly Format[];
   /** The reviewer wrote the PR, so the review can only comment. */
   readonly isAuthor: boolean;
   /** A review was published from this analysis already, so this one is another. */
@@ -192,10 +194,11 @@ export const PublishDialog = ({
           <label htmlFor={`${id}-summary`} className="sr-only">
             Summary
           </label>
-          <Textarea
+          <MarkdownField
             id={`${id}-summary`}
             rows={2}
             data-autofocus
+            formats={formats}
             placeholder="Summary (optional)"
             value={summary}
             onChange={(event) => setSummary(event.target.value)}

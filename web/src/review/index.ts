@@ -47,6 +47,9 @@ export {
   useSyntax,
 } from "./diff/syntax.ts";
 export { type UnchangedLine, UnchangedLines } from "./diff/unchanged-lines.tsx";
+export { type HostComments, suggestTool } from "./editor/host-comments.ts";
+export type { Format } from "./editor/markdown-edits.ts";
+export { FORMATS, MarkdownField, type SuggestTool } from "./editor/markdown-field.tsx";
 export { CommentComposer } from "./pr/comment-composer.tsx";
 export { PrHeader, type PrSummary, type PrTab } from "./pr/pr-header.tsx";
 export {
