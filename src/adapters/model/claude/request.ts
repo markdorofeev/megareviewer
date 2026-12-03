@@ -1,6 +1,6 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import type { ModelPass } from "../../../domain/review/index.ts";
-import { type Effort, PASS_EFFORT } from "../shared/effort.ts";
+import { type Effort, type ModelTask, PASS_EFFORT } from "../shared/effort.ts";
 import type { OneCall } from "../shared/one-call.ts";
 import { passText } from "../shared/prompted-answer.ts";
 import { SYSTEM_PROMPT } from "../shared/prompts/system.ts";
@@ -47,10 +47,11 @@ type ToolResult = Anthropic.Beta.Messages.BetaToolResultBlockParam;
  * per pass would miss that cache. Each pass's task ends with its own schema instead.
  *
  * A run with something to read sends the read tool on every pass: tools come before the PR in the
- * prefix, so a pass without it would read nothing from the cache.
+ * prefix, so a pass without it would read nothing from the cache. A question about a point sends
+ * the same, its message as the task, and is answered in text.
  */
 export const passRequest = (
-  pass: ModelPass,
+  pass: ModelTask,
   renderedInput: string,
   message: string,
   model: string = MODEL,
@@ -75,7 +76,12 @@ export const passRequest = (
       content: [],
       output_config: { effort: effortFor(claudeModel(model), effort ?? PASS_EFFORT[pass]) },
     },
-    { role: "user", content: [{ type: "text", text: passText(pass, message) }] },
+    {
+      role: "user",
+      content: [
+        { type: "text", text: pass === "clarification" ? message : passText(pass, message) },
+      ],
+    },
   ],
 });
 

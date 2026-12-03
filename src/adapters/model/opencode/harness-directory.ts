@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, sep } from "node:path";
 import type { InputHarness } from "../../../application/ports/index.ts";
+import { fnv1a64 } from "../../../domain/shared/index.ts";
 
 const PREFIX = "megareviewer-harness-";
 
@@ -29,14 +30,19 @@ export interface HarnessDirectories {
   use<T>(harness: InputHarness, task: (dir: string) => Promise<T>): Promise<T>;
 }
 
+/** A harness by its files: a run's, or the same files a question about its points reads again. */
+const keyOf = (harness: InputHarness): string =>
+  fnv1a64(JSON.stringify([...harness.contents].sort(([a], [b]) => (a < b ? -1 : 1))));
+
 /**
- * One directory for each run's harness, which its passes share: opencode puts the directory's path
- * ahead of the PR, so passes in two directories would share no cache. Nothing says when a run
- * starts or ends, so the files are there only while one of its passes runs, and a later pass has
- * them written again at the same path.
+ * One directory for each run's harness, which its passes share, and the questions about its points
+ * after them: opencode puts the directory's path ahead of the PR, so calls in two directories would
+ * share no cache. A harness is known by its files, since a question reads the run's input again.
+ * Nothing says when a run starts or ends, so the files are there only while one of its calls runs,
+ * and a later call has them written again at the same path.
  */
 export const createHarnessDirectories = (): HarnessDirectories => {
-  const directories = new WeakMap<InputHarness, Shared>();
+  const directories = new Map<string, Shared>();
 
   const make = async (shared: Shared, harness: InputHarness): Promise<string> => {
     await shared.removed;
@@ -57,14 +63,15 @@ export const createHarnessDirectories = (): HarnessDirectories => {
 
   return {
     async use(harness, task) {
-      const shared = directories.get(harness) ?? {
+      const key = keyOf(harness);
+      const shared = directories.get(key) ?? {
         path: null,
         made: false,
         passes: 0,
         ready: null,
         removed: Promise.resolve(),
       };
-      directories.set(harness, shared);
+      directories.set(key, shared);
       shared.passes += 1;
       shared.ready ??= make(shared, harness);
       const { ready } = shared;

@@ -57,6 +57,18 @@ describe("createHarnessDirectories", () => {
     expect(await gone(intent)).toBe(true);
   });
 
+  it("gives the same files the same directory, as a question about a run's points reads them again", async () => {
+    const directories = createHarnessDirectories();
+    const files = { "harness/CLAUDE.md": "# Rules", "harness/docs/a.md": "A" };
+    const run = await directories.use(harnessOf(files), async (dir) => dir);
+    const again = await directories.use(
+      harnessOf({ "harness/docs/a.md": "A", "harness/CLAUDE.md": "# Rules" }),
+      async (dir) => dir,
+    );
+    expect(again).toBe(run);
+    expect(await gone(run)).toBe(true);
+  });
+
   it("refuses a path outside the directory, and two paths that are one, leaving nothing", async () => {
     const directories = createHarnessDirectories();
     const never = async () => {

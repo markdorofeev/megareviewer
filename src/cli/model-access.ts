@@ -11,6 +11,7 @@ import {
   codexStatus,
   compareVersions,
   createClaudeAnalysisModel,
+  createClaudeClarifier,
   createClaudeCodeAnalysisModel,
   createClaudeCodeClarifier,
   createClaudeCodeOneCall,
@@ -18,6 +19,7 @@ import {
   createCodexAnalysisModel,
   createCodexOneCall,
   createOpencodeAnalysisModel,
+  createOpencodeClarifier,
   createOpencodeClient,
   createOpencodeOneCall,
   createOpencodeServer,
@@ -372,6 +374,7 @@ export const createModelCatalog = (options: ModelCatalogOptions): ModelCatalog =
       },
       model: (model) => createClaudeAnalysisModel({ client, logger, model }),
       oneCall: (model) => createClaudeOneCall({ client, logger, model }),
+      clarifier: (model) => createClaudeClarifier({ client, logger, model }),
     },
     {
       id: "codex",
@@ -448,6 +451,18 @@ export const createModelCatalog = (options: ModelCatalogOptions): ModelCatalog =
       oneCall: (model) => {
         const offered = opencodeOffer(model);
         return createOpencodeOneCall({
+          client: opencodeClient,
+          providerID: offered.providerID,
+          model: offered.id,
+          variants: offered.variants,
+          priced: offered.priced,
+          logger,
+          ...(opencodeVersion === undefined ? {} : { version: opencodeVersion }),
+        });
+      },
+      clarifier: (model) => {
+        const offered = opencodeOffer(model);
+        return createOpencodeClarifier({
           client: opencodeClient,
           providerID: offered.providerID,
           model: offered.id,

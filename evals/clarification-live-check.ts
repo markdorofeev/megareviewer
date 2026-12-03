@@ -1,5 +1,5 @@
 // Live check of asking about a point, through one transport, on small-feature:
-// node evals/clarification-live-check.ts [claude-code] [--model <id>] [--record]
+// node evals/clarification-live-check.ts [claude-code|api|opencode] [--model <id>] [--record]
 // Spends the reviewer's plan or account: the intent and findings passes as a run makes them, then
 // a question about the first finding, a follow-up with that exchange, and a question about another
 // point, each a call of its own with the run's prefix. A fresh line in the description makes the
@@ -11,10 +11,19 @@
 // It lives here because only tests, the dev server and evals may use the test fixtures.
 
 import { writeFileSync } from "node:fs";
+import Anthropic from "@anthropic-ai/sdk";
 import { createRunClaude, type RunClaude } from "../src/adapters/model/claude/run-claude.ts";
 import {
+  createClaudeAnalysisModel,
+  createClaudeClarifier,
   createClaudeCodeAnalysisModel,
   createClaudeCodeClarifier,
+  createOpencodeAnalysisModel,
+  createOpencodeClarifier,
+  createOpencodeClient,
+  createOpencodeServer,
+  createRunOpencode,
+  opencodeStatus,
 } from "../src/adapters/model/index.ts";
 import type {
   AnalysisInput,
@@ -76,6 +85,37 @@ const setUp = async (): Promise<{
         model: createClaudeCodeAnalysisModel(common),
         clarifier: createClaudeCodeClarifier(common),
         close: () => {},
+      };
+    }
+    case "api": {
+      const client = new Anthropic();
+      const model = modelArg ?? "claude-sonnet-5-5";
+      return {
+        model: createClaudeAnalysisModel({ client, model, logger }),
+        clarifier: createClaudeClarifier({ client, model, logger }),
+        close: () => {},
+      };
+    }
+    case "opencode": {
+      const controller = new AbortController();
+      const client = createOpencodeClient(createOpencodeServer({ signal: controller.signal }));
+      const status = await opencodeStatus(createRunOpencode(), client);
+      if (status.state !== "running") throw new Error(`opencode can't run: ${status.state}`);
+      const wanted = modelArg ?? "anthropic/claude-sonnet-5-5";
+      const offered = status.models.find((model) => `${model.providerID}/${model.id}` === wanted);
+      if (offered === undefined) throw new Error(`opencode doesn't offer ${wanted}`);
+      const common = {
+        client,
+        providerID: offered.providerID,
+        model: offered.id,
+        variants: offered.variants,
+        priced: offered.priced,
+        logger,
+      };
+      return {
+        model: createOpencodeAnalysisModel({ ...common, contextTokens: offered.contextTokens }),
+        clarifier: createOpencodeClarifier(common),
+        close: () => controller.abort(),
       };
     }
     default:

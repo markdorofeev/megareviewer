@@ -1,6 +1,7 @@
 export {
   type ClaudeAnalysisModelOptions,
   createClaudeAnalysisModel,
+  createClaudeClarifier,
 } from "./claude/claude-analysis-model.ts";
 export {
   type ClaudeCodeAnalysisModelOptions,
@@ -64,6 +65,7 @@ export { CODEX_MODELS, type CodexModel, codexModel, DEFAULT_CODEX_MODEL } from "
 export { type CodexRun, createRunCodex, type RunCodex } from "./codex/run-codex.ts";
 export {
   createOpencodeAnalysisModel,
+  createOpencodeClarifier,
   type OpencodeAnalysisModelOptions,
   runOpencodeCall,
 } from "./opencode/opencode-analysis-model.ts";
