@@ -269,6 +269,43 @@ test("keeps what's typed while the editor is still loading", async ({ page, serv
   expect(await posted(server)).toEqual(["Typed **early** and after."]);
 });
 
+for (const width of [1024, 1440]) {
+  test(`scrolls a suggestion's long line under its header and gutter, at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openReview(page, PR.smallFeature, "Add receipt download endpoint");
+    const receipts = page.locator('[data-slot=file-card][data-path="src/services/receipts.ts"]');
+    await receipts.getByRole("button", { name: "Comment on line 4", exact: true }).click();
+    const box = page.locator("[data-slot=line-comment]");
+    await box.getByRole("button", { name: "Suggest change", exact: true }).click();
+    await page.keyboard.type(` // ${"kept until the process restarts, ".repeat(6)}`);
+    const block = box.locator("[data-slot=suggestion-block]");
+    const lines = block.locator("[data-slot=suggestion-lines]");
+    // The code has scrolled to the caret, at the end of the long line.
+    await expect
+      .poll(() => lines.evaluate((code) => code.closest("[data-slot=suggestion-code]")?.scrollLeft))
+      .toBeGreaterThan(0);
+    const edges = await block.boundingBox();
+    if (edges === null) throw new Error("no block");
+    const inside = async (part: string) => {
+      const shown = await block.locator(part).first().boundingBox();
+      if (shown === null) throw new Error(`no ${part}`);
+      return shown.x >= edges.x && shown.x + shown.width <= edges.x + edges.width + 0.5;
+    };
+    // The header and the − and + stay where they are while the code scrolls.
+    expect(await inside("[data-slot=suggestion-title]")).toBe(true);
+    expect(await inside("[data-kind=del] [data-slot=suggestion-gutter]")).toBe(true);
+    expect(await inside("[data-kind=add] [data-slot=suggestion-gutter]")).toBe(true);
+    await expect(block.locator("[data-slot=suggestion-title]")).toHaveText("Suggested change");
+    // Back at the line's start, the code scrolls back, clear of the − and +.
+    await page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowLeft" : "Home");
+    await expect
+      .poll(() => lines.evaluate((code) => code.closest("[data-slot=suggestion-code]")?.scrollLeft))
+      .toBe(0);
+  });
+}
+
 test("loads the editor only when a comment field opens", async ({ page }) => {
   const loaded: string[] = [];
   page.on("request", (request) => {
