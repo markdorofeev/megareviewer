@@ -1374,12 +1374,6 @@ const Review = ({
           <IntentLine
             analysis={live}
             running={landing.running}
-            stale={view.stale}
-            tour={
-              tourReady && tour !== null
-                ? { steps: tour.steps.length, onOpen: () => enterTour(0) }
-                : null
-            }
             onDetails={() => {
               detailsReturnFocus.current = true;
               setShowDetails(true);
