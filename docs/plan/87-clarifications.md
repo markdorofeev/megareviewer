@@ -1,6 +1,6 @@
 # Stage 87: Asking Claude about a point
 
-**Status:** In progress (branch claude/fervent-rosalind-a5b404)
+**Status:** Done (branch claude/fervent-rosalind-a5b404, no PR: commits 80286b0e, b6d3fa0a, bdd4d097, d7a25990, 9d7189ac, 4251412f, b0455c04 and the one that sets this)
 **Depends on:** 83, 84, 85, 86
 **Owns:** the clarification in `src/domain/review/` and in ENGINEERING.md's language; the `Clarifier` port, the catalog's `clarifier` and a store for a run's input in `src/application/ports/`; `askAboutPoint` and the input a run keeps in `src/application/use-cases/`; the clarification events in `src/application/events/`; the `clarifications` table in `src/adapters/sqlite/`; the clarification variant, its prompt and each transport's call in `src/adapters/model/`; the routes in `src/adapters/http/` and `contracts/`; the conversation in `web/src/pages/review/PointCard.tsx` and Run details; this stage's text in DESIGN.md, ARCHITECTURE.md, `docs/design/findings.md`, `docs/architecture/model-passes.md`, `storage.md` and `ui-points.md`
 
@@ -96,7 +96,7 @@ One agent, one PR per step, each passing `pnpm check`:
 - [x] A run keeps its input; an analysis without one is answered from a rebuilt input.
 - [x] One answer at a time per point; a reload mid-answer follows it; a server stopped mid-answer marks it failed at start; a new run and Remove AI review remove the conversations.
 - [x] The card in light, dark and the color-blind palette in the design-system page, WCAG 2.2 AA; an e2e spec asks, watches the answer stream, reloads and sees it end.
-- [ ] The evals' report for the union's change is under `evals/reports/`.
+- [x] The evals' report for the union's change is under `evals/reports/`: [clarification-variant.md](../../evals/reports/2026-12-03/clarification-variant.md), no regression.
 - [x] `pnpm check` and the e2e suite pass.
 
 ## Out of scope
@@ -116,4 +116,5 @@ One agent, one PR per step, each passing `pnpm check`:
 - **The card's field opens from a button.** Ask Claude, among the card's buttons, opens the field and Send; once a point has a conversation, it and the field stay. A field on every card was what this doc said; it's a box under each of up to ten cards that most points never need. Enter sends, as in the preferences' one-line field.
 - **The view's clarifications drive the card.** The page follows each clarification still answering on its own stream and reads the view again when one ends or a question is asked, so the POST's answer isn't kept apart. The dev server's mock answers every question at once, and the fake server holds answers mid-way with `POST /__fake/hold-answers` and `/release-answers`.
 - **Codex doesn't ask to read in a question,** and a question isn't run again without the reader when its reading fails, as a pass is: it fails and says why.
+- **Evals** (2026-12-03, 30 cases, Sonnet 5.5 through Claude Code, p25): the baseline's scores, recall 25/27, noise 1/40, no pass answering the clarification variant and no retry; [the report](../../evals/reports/2026-12-03/clarification-variant.md). The baseline wasn't replaced.
 - **Prompt versions:** the union's variant moved Claude Code's to 25 and Codex's to 22, and `PIPELINE_VERSION` to 27, as decided, though pipeline.md says the model isn't in it: without the bump an analysis whose run sent the old union keeps it, and a question about it reads nothing from the cache. The later steps' requests changed only within this branch, so they moved the fingerprints and not the versions again.
