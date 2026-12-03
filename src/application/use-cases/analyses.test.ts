@@ -285,7 +285,7 @@ describe("the analysis pipeline", () => {
     expect(analysis.status).toBe("complete");
     expect(analysis.error).toBeNull();
     expect(Object.values(analysis.stages)).toEqual([...Array(4).fill("done"), "skipped"]);
-    expect(analysis.key.pipelineVersion).toBe("25");
+    expect(analysis.key.pipelineVersion).toBe("26");
     expect(analysis.modelError).toBeNull();
     expect(analysis.files.map((file) => ({ ...file, language: null }))).toEqual(
       smallFeatureFiles.map((file) => ({ ...file, language: null })),
@@ -1242,7 +1242,7 @@ describe("without the model", () => {
       findings: "skipped",
       steps: "skipped",
     });
-    expect(analysis.key.pipelineVersion).toBe("25");
+    expect(analysis.key.pipelineVersion).toBe("26");
     expect(analysis.intent).toBeNull();
     expect(analysis.usage).toEqual([]);
     expect(analysis.risk.map((risk) => [risk.hunkId, risk.source])).toEqual(
@@ -1334,7 +1334,7 @@ describe("with a local checkout", () => {
       expect(analysis.status).toBe("complete");
       expect(analysis.checkout).toBe("read");
       expect(analysis.checkoutDir).toBe("/src/shop");
-      expect(analysis.key.pipelineVersion).toBe("25");
+      expect(analysis.key.pipelineVersion).toBe("26");
       expect(analysis.unchangedCallers).toEqual([
         {
           partId: ordersHunk,
@@ -1467,7 +1467,7 @@ describe("with a local checkout", () => {
       const analysis = await analyze();
       expect(analysis.checkout).toBe(status);
       expect(analysis.checkoutDir).toBe(namesRepo ? "/src/shop" : null);
-      expect(analysis.key.pipelineVersion).toBe("25");
+      expect(analysis.key.pipelineVersion).toBe("26");
       expect(analysis.unchangedCallers).toEqual([]);
       expect(reader.reads).toEqual([]);
     },

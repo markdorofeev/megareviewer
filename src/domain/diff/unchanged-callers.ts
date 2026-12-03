@@ -78,16 +78,17 @@ export const changedDefinitions = (
   return changed;
 };
 
-/** Whether a file could call into another: one language family, and code never into tests. */
+/** Whether a file could call into another: one language family, and never into tests. */
 const canCall = (from: { path: string; language: string }, to: FileChange): boolean =>
   to.language !== null &&
   languageFamily(from.language) === languageFamily(to.language) &&
-  (isTestFile(from.path) || !isTestFile(to.path));
+  !isTestFile(to.path);
 
 /**
  * Uses outside the PR of the definitions it changes, linked by `buildCallGraphHints`' rules.
- * Languages whose imports aren't read are skipped: names alone match mostly unrelated code. At most
- * 50 per definition, code before tests; the rest are counted in `more`.
+ * Languages whose imports aren't read are skipped: names alone match mostly unrelated code. Tests
+ * are never callers: a test's use says nothing about where a regression would reach users. At most
+ * 50 per definition; the rest are counted in `more`.
  */
 export const findUnchangedCallers = (
   files: readonly FileChange[],
@@ -108,7 +109,12 @@ export const findUnchangedCallers = (
   const types = new Set(changed.flatMap((definition) => definition.owner ?? []));
   const usesOf = new Map<ChangedDefinition, Map<string, UnchangedUse>>();
   for (const caller of unchanged) {
-    if (changedPaths.has(caller.path) || !resolvesImports(caller.language)) continue;
+    if (
+      changedPaths.has(caller.path) ||
+      isTestFile(caller.path) ||
+      !resolvesImports(caller.language)
+    )
+      continue;
     const reached = caller.symbols.imports.map((symbolImport) =>
       importReach(caller.path, caller.language, symbolImport),
     );
@@ -154,10 +160,8 @@ export const findUnchangedCallers = (
   }
 
   return changed.flatMap((definition) => {
-    const uses = [...(usesOf.get(definition)?.values() ?? [])].sort(
-      (a, b) =>
-        Number(isTestFile(a.path)) - Number(isTestFile(b.path)) ||
-        (a.path < b.path ? -1 : a.path > b.path ? 1 : a.line - b.line),
+    const uses = [...(usesOf.get(definition)?.values() ?? [])].sort((a, b) =>
+      a.path < b.path ? -1 : a.path > b.path ? 1 : a.line - b.line,
     );
     return uses.length === 0
       ? []
