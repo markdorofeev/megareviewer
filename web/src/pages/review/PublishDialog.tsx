@@ -10,7 +10,7 @@ import {
 } from "../../../../src/domain/review/index.ts";
 import { type ApiError, errorMessage, useApi, useMutation } from "../../api/index.ts";
 import { cn } from "../../lib/utils.ts";
-import { DANGER, type Format, MarkdownField, WARNING } from "../../review/index.ts";
+import { CommentField, DANGER, type Format, WARNING } from "../../review/index.ts";
 import { Button } from "../../ui/button.tsx";
 import { Dialog } from "./Dialog.tsx";
 import { Segmented } from "./Segmented.tsx";
@@ -190,20 +190,14 @@ export const PublishDialog = ({
           )}
         </div>
 
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor={`${id}-summary`} className="sr-only">
-            Summary
-          </label>
-          <MarkdownField
-            id={`${id}-summary`}
-            rows={2}
-            data-autofocus
-            formats={formats}
-            placeholder="Summary (optional)"
-            value={summary}
-            onChange={(event) => setSummary(event.target.value)}
-          />
-        </div>
+        <CommentField
+          autoFocus
+          aria-label="Summary"
+          formats={formats}
+          placeholder="Summary (optional)"
+          value={summary}
+          onChange={setSummary}
+        />
 
         {confirmStale ? (
           <div className={cn(WARNING, "flex flex-col gap-2")} role="alert">

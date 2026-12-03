@@ -43,7 +43,8 @@ export const SelectionQuote = ({
         box.contains(range.startContainer) &&
         box.contains(range.endContainer) &&
         !(
-          document.activeElement instanceof HTMLTextAreaElement &&
+          document.activeElement instanceof HTMLElement &&
+          document.activeElement.isContentEditable &&
           box.contains(document.activeElement)
         );
       setSelected(inside && text.trim() !== "" ? { text, range: range.cloneRange() } : null);

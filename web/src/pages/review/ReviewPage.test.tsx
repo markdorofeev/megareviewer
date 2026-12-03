@@ -36,6 +36,7 @@ import { DisplayMenu } from "../../app/Header.tsx";
 import { PageDisplayProvider } from "../../lib/page-display.tsx";
 import { type Highlighter, HighlighterContext } from "../../review/index.ts";
 import { testApi } from "../../testing/api.tsx";
+import { pressInField, selectInField, typeInField } from "../../testing/editor.ts";
 import { fakeFetch, jsonResponse, type RecordedRequest } from "../../testing/fetch.ts";
 import { Toaster } from "../../ui/sonner.tsx";
 import { firstSentence } from "./IntentLine.tsx";
@@ -1236,10 +1237,12 @@ describe("points", () => {
     renderReview();
     await loaded();
     await userEvent.click(pointButton("Edit", FINDING));
-    const field = within(mainArea()).getByRole("textbox", { name: /^Comment on line 15/ });
-    expect((field as HTMLTextAreaElement).value).toMatch(
-      /^My words\.\n\nAny signed-in user can read every customer's receipt/,
+    const field = await within(mainArea()).findByRole("textbox", { name: /^Comment on line 15/ });
+    const [mine, point] = [...field.querySelectorAll("p")].map(
+      (paragraph) => paragraph.textContent,
     );
+    expect(mine).toBe("My words.");
+    expect(point).toMatch(/^Any signed-in user can read every customer's receipt/);
   });
 
   it("leave no draft and go back to open when the comment box is cancelled", async () => {
@@ -1514,8 +1517,8 @@ describe("points", () => {
     const line = Number(number.textContent);
     await userEvent.click(number);
     const box = within(mainArea());
-    await userEvent.type(
-      box.getByRole("textbox", { name: `Comment on line ${line}` }),
+    await typeInField(
+      await box.findByRole("textbox", { name: `Comment on line ${line}` }),
       "Also this.",
     );
     expect(box.getByRole("button", { name: "Add to review" })).toBeTruthy();
@@ -1810,8 +1813,8 @@ describe("the tour", () => {
     if (number === undefined) throw new Error("no commentable line");
     const line = Number(number.textContent);
     await userEvent.click(number);
-    await userEvent.type(
-      within(region).getByRole("textbox", { name: `Comment on line ${line}` }),
+    await typeInField(
+      await within(region).findByRole("textbox", { name: `Comment on line ${line}` }),
       "Why here?",
     );
     await userEvent.click(within(region).getByRole("button", { name: "Add to review" }));
@@ -2278,8 +2281,8 @@ describe("comments on hunks", () => {
     if (number === undefined) throw new Error("no commentable line");
     const line = Number(number.textContent);
     await userEvent.click(number);
-    await userEvent.type(
-      within(mainArea()).getByRole("textbox", { name: `Comment on line ${line}` }),
+    await typeInField(
+      await within(mainArea()).findByRole("textbox", { name: `Comment on line ${line}` }),
       "Why this?",
     );
     await userEvent.click(within(mainArea()).getByRole("button", { name: "Comment now" }));
@@ -2300,8 +2303,8 @@ describe("comments on hunks", () => {
     if (number === undefined) throw new Error("no commentable line");
     const line = Number(number.textContent);
     await userEvent.click(number);
-    await userEvent.type(
-      within(mainArea()).getByRole("textbox", { name: `Comment on line ${line}` }),
+    await typeInField(
+      await within(mainArea()).findByRole("textbox", { name: `Comment on line ${line}` }),
       "Why this?",
     );
     expect(window.localStorage.getItem(`megareviewer:hunk-comments:${id}`)).toContain("Why this?");
@@ -2314,10 +2317,10 @@ describe("comments on hunks", () => {
     if (saved === null) throw new Error("no draft");
     expect(within(saved).getByText("Why this?")).toBeTruthy();
     await userEvent.click(within(saved).getByRole("button", { name: "Edit" }));
-    const field = within(mainArea()).getByRole<HTMLTextAreaElement>("textbox", {
+    const field = await within(mainArea()).findByRole("textbox", {
       name: `Comment on line ${line}`,
     });
-    expect(field.value).toBe("Why this?");
+    expect(field.textContent).toBe("Why this?");
 
     const dialog = await openSubmit();
     expect(await within(dialog).findByText("Why this?")).toBeTruthy();
@@ -2353,6 +2356,8 @@ describe("comments on hunks", () => {
   });
 
   it("opens the box on the lines a selection of code covers", async () => {
+    const { getClientRects } = Range.prototype;
+    const { elementFromPoint } = document;
     Range.prototype.getClientRects = () =>
       Object.assign([new DOMRect(0, 0, 10, 10)], { item: () => null });
     document.elementFromPoint = () => numbers()[0]?.closest("[data-line]") ?? null;
@@ -2373,8 +2378,8 @@ describe("comments on hunks", () => {
     expect(document.activeElement).toBe(
       within(mainArea()).getByRole("textbox", { name: `Comment on line ${line}` }),
     );
-    Reflect.deleteProperty(Range.prototype, "getClientRects");
-    Reflect.deleteProperty(document, "elementFromPoint");
+    Range.prototype.getClientRects = getClientRects;
+    document.elementFromPoint = elementFromPoint;
   });
 
   it("removes a comment that's emptied", async () => {
@@ -2385,10 +2390,13 @@ describe("comments on hunks", () => {
     });
     if (number === undefined) throw new Error("no commentable line");
     await userEvent.click(number);
-    const field = within(mainArea()).getByRole("textbox", { name: /^Comment on (old )?line \d+$/ });
+    const field = await within(mainArea()).findByRole("textbox", {
+      name: /^Comment on (old )?line \d+$/,
+    });
     expect(document.activeElement).toBe(field);
-    await userEvent.type(field, "x");
-    await userEvent.clear(field);
+    await typeInField(field, "x");
+    await selectInField(field, "x");
+    await pressInField(field, { key: "Backspace" });
     // Esc leaves the box.
     await userEvent.keyboard("{Escape}");
     expect(within(mainArea()).queryByRole("textbox", { name: /^Comment on/ })).toBeNull();
@@ -2418,7 +2426,7 @@ describe("publishing", () => {
       within(within(dialog).getByRole("group", { name: "Verdict" })).getAllByRole("button").length,
     ).toBe(3);
     expect(within(dialog).queryByText(/Reviewed with megareviewer|on the code/)).toBeNull();
-    expect(within(dialog).getByLabelText("Summary").getAttribute("placeholder")).toBe(
+    expect((await within(dialog).findByLabelText("Summary")).getAttribute("aria-placeholder")).toBe(
       "Summary (optional)",
     );
   });
@@ -2468,7 +2476,7 @@ describe("publishing", () => {
     const { requests } = renderReview();
     await loaded();
     const first = await openDialog();
-    await userEvent.type(within(first).getByLabelText("Summary"), "One question first.");
+    await typeInField(await within(first).findByLabelText("Summary"), "One question first.");
     await userEvent.click(within(first).getByRole("button", { name: "Submit the summary" }));
     await announced("Commented");
 
@@ -2516,7 +2524,7 @@ describe("publishing", () => {
       expect(verdicts.getByRole("button", { name }).hasAttribute("disabled")).toBe(true);
     }
     expect(within(dialog).getByText(/^You opened this pull request/)).toBeTruthy();
-    await userEvent.type(within(dialog).getByLabelText("Summary"), "Notes for reviewers.");
+    await typeInField(await within(dialog).findByLabelText("Summary"), "Notes for reviewers.");
     await userEvent.click(within(dialog).getByRole("button", { name: "Submit the summary" }));
     await waitFor(() =>
       expect(

@@ -1,5 +1,5 @@
 import { CheckIcon } from "lucide-react";
-import { Fragment, useEffect, useId, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import {
   parseBody,
   previewOf,
@@ -8,9 +8,8 @@ import {
 } from "../../../../src/domain/review/index.ts";
 import { cn, cssVars } from "../../lib/utils.ts";
 import { Button } from "../../ui/button.tsx";
+import { CommentField, type CommentFieldHandle, withQuote } from "../editor/comment-field.tsx";
 import { type HostComments, suggestTool } from "../editor/host-comments.ts";
-import { withQuote } from "../editor/markdown-edits.ts";
-import { MarkdownField } from "../editor/markdown-field.tsx";
 import { KeyHintLine } from "../shell/key-hint.tsx";
 import { CommentCard } from "./comment-card.tsx";
 import { absoluteTime, avatarColors, initialsOf, relativeTime } from "./people.ts";
@@ -139,9 +138,8 @@ export const ReviewThreadView = ({
   );
   const [resolving, setResolving] = useState(false);
   const [resolveError, setResolveError] = useState<string | null>(null);
-  const field = useRef<HTMLTextAreaElement>(null);
+  const field = useRef<CommentFieldHandle>(null);
   const comments = useRef<HTMLDivElement>(null);
-  const fieldId = useId();
   const state = thread.resolved ? "resolved" : thread.outdated ? "outdated" : "open";
   const onHead = !thread.outdated && thread.line !== null && thread.side === "new";
   const canReply = onReply !== undefined && thread.can.reply;
@@ -156,14 +154,17 @@ export const ReviewThreadView = ({
   };
 
   useEffect(() => {
-    const element = field.current;
-    if (focusAsked === 0 || element === null) return;
-    element.focus();
-    // At the end of what's there, as after a quote.
-    element.setSelectionRange(element.value.length, element.value.length);
+    // At the end of what's there; a field still loading takes the focus once it's shown.
+    if (focusAsked > 0) field.current?.focus();
   }, [focusAsked]);
 
+  /** At the caret in an open field; in one that isn't, at the end of what's written. */
   const quote = (text: string) => {
+    const open = field.current;
+    if (open !== null) {
+      open.quote(text);
+      return;
+    }
     setReply((written) => withQuote(written, text));
     openField();
   };
@@ -174,8 +175,8 @@ export const ReviewThreadView = ({
   }, [replying]);
 
   /** Back to the thread once the field is gone, so the focus isn't lost. */
-  const focusThread = () =>
-    field.current?.closest<HTMLElement>("[data-slot=review-thread]")?.focus();
+  const threadElement = () => comments.current?.closest<HTMLElement>("[data-slot=review-thread]");
+  const focusThread = () => threadElement()?.focus();
 
   const cancel = () => {
     if (posting) return;
@@ -188,7 +189,7 @@ export const ReviewThreadView = ({
   const send = async () => {
     const body = reply.trim();
     if (body === "" || posting || onReply === undefined) return;
-    const article = field.current?.closest<HTMLElement>("[data-slot=review-thread]");
+    const article = threadElement();
     setPosting(true);
     setReplyError(null);
     const error = await onReply(body);
@@ -376,13 +377,10 @@ export const ReviewThreadView = ({
           {fieldShown ? (
             // Under a rule, lined up with the comments' text.
             <div data-slot="thread-reply" className="flex flex-col gap-1.5 border-t pt-3 pl-8.5">
-              <label htmlFor={fieldId} className="sr-only">
-                Reply to the thread on {threadPlace(thread)}
-              </label>
-              <MarkdownField
-                id={fieldId}
+              <CommentField
                 ref={field}
-                rows={2}
+                autoFocus={focusAsked > 0}
+                aria-label={`Reply to the thread on ${threadPlace(thread)}`}
                 value={reply}
                 placeholder="Reply…"
                 disabled={posting}
@@ -393,14 +391,9 @@ export const ReviewThreadView = ({
                   thread.startLine !== null,
                 )}
                 aria-invalid={replyError !== null || undefined}
-                onChange={(event) => setReply(event.target.value)}
+                onChange={setReply}
                 onSubmitShortcut={() => void send()}
-                onKeyDown={(event) => {
-                  if (event.key === "Escape") {
-                    event.stopPropagation();
-                    cancel();
-                  }
-                }}
+                onCancel={cancel}
               />
               {replyError !== null && (
                 <p role="alert" className="text-caption text-destructive">

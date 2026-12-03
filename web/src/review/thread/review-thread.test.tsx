@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { ReviewThread } from "../../../../src/domain/review/index.ts";
+import { typeInField } from "../../testing/editor.ts";
 import { type Highlighter, HighlighterContext } from "../diff/syntax.ts";
 import { avatarColors, initialsOf, relativeTime } from "./people.ts";
 import { type ReviewThreadProps, ReviewThreadView } from "./review-thread.tsx";
@@ -143,9 +144,8 @@ describe("ReviewThreadView", () => {
     show();
     expect(actions()).toEqual(["Reply…", "Resolve"]);
     await userEvent.click(screen.getByRole("button", { name: "Reply…" }));
-    expect(document.activeElement).toBe(
-      screen.getByRole("textbox", { name: "Reply to the thread on line 4" }),
-    );
+    const field = await screen.findByRole("textbox", { name: "Reply to the thread on line 4" });
+    expect(document.activeElement).toBe(field);
   });
 
   it("has only Resolve for someone who can't reply", () => {
@@ -157,14 +157,14 @@ describe("ReviewThreadView", () => {
     show();
     expect(screen.queryByRole("textbox")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: /^Reply/ }));
-    const field = screen.getByRole("textbox", { name: "Reply to the thread on line 4" });
+    const field = await screen.findByRole("textbox", { name: "Reply to the thread on line 4" });
     expect(document.activeElement).toBe(field);
     expect(document.querySelector("[data-slot=thread-actions]")).toBeNull();
-    await userEvent.type(field, "Hm");
+    await typeInField(field, "Hm");
     await userEvent.click(screen.getByRole("button", { name: /^Cancel/ }));
     expect(screen.queryByRole("textbox")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: /^Reply/ }));
-    expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("");
+    expect((await screen.findByRole("textbox")).textContent).toBe("");
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByRole("textbox")).toBeNull();
   });
@@ -284,14 +284,14 @@ describe("ReviewThreadView", () => {
     const { onReply } = show();
     onReply.mockResolvedValueOnce("GitHub answered 502.");
     await userEvent.click(screen.getByRole("button", { name: /^Reply/ }));
-    const field = screen.getByRole("textbox", { name: "Reply to the thread on line 4" });
-    await userEvent.type(field, "On it");
-    await userEvent.keyboard("{Meta>}{Enter}{/Meta}");
+    const field = await screen.findByRole("textbox", { name: "Reply to the thread on line 4" });
+    await typeInField(field, "On it");
+    await userEvent.keyboard("{Control>}{Enter}{/Control}");
     expect(onReply).toHaveBeenCalledWith("On it");
     expect((await screen.findByRole("alert")).textContent).toContain(
       "Not sent: GitHub answered 502.",
     );
-    expect((field as HTMLTextAreaElement).value).toBe("On it");
+    expect(field.textContent).toBe("On it");
     field.blur();
     expect(screen.getByRole("textbox")).toBe(field);
     await userEvent.click(screen.getByRole("button", { name: /^Reply/ }));
@@ -311,7 +311,7 @@ describe("ReviewThreadView", () => {
         }),
     );
     await userEvent.click(screen.getByRole("button", { name: /^Reply/ }));
-    await userEvent.type(screen.getByRole("textbox"), "Sure");
+    await typeInField(await screen.findByRole("textbox"), "Sure");
     await userEvent.click(screen.getByRole("button", { name: /^Reply/ }));
     expect((screen.getByRole("button", { name: /^Sending/ }) as HTMLButtonElement).disabled).toBe(
       true,
@@ -449,9 +449,11 @@ describe("the reply field", () => {
     const user = userEvent.setup();
     show();
     await user.click(screen.getByRole("button", { name: "Reply…" }));
+    const field = await screen.findByRole("textbox", { name: /^Reply to/ });
     await user.click(screen.getByRole("button", { name: "Suggest change" }));
-    const field = screen.getByRole<HTMLTextAreaElement>("textbox", { name: /^Reply to/ });
-    expect(field.value).toBe("```suggestion\nconst attempts = 3;\n```");
+    expect(field.querySelector("[data-slot=suggestion-lines]")?.textContent).toBe(
+      "const attempts = 3;",
+    );
     expect(document.activeElement).toBe(field);
   });
 
@@ -459,6 +461,7 @@ describe("the reply field", () => {
     const user = userEvent.setup();
     const { rerender } = show({ thread: thread({ outdated: true }) });
     await user.click(screen.getByRole("button", { name: "Reply…" }));
+    await screen.findByRole("textbox", { name: /^Reply to/ });
     expect(screen.queryByRole("button", { name: "Suggest change" })).toBeNull();
     rerender({ thread: thread({ side: "old" }) });
     expect(screen.queryByRole("button", { name: "Suggest change" })).toBeNull();
@@ -471,7 +474,7 @@ describe("the reply field", () => {
       hostComments: { formats: [], rangeSuggestionOff: "Last line only." },
     });
     await user.click(screen.getByRole("button", { name: "Reply…" }));
-    const suggest = screen.getByRole("button", { name: "Suggest change" });
+    const suggest = await screen.findByRole("button", { name: "Suggest change" });
     expect(suggest.getAttribute("aria-disabled")).toBe("true");
     expect(screen.getByText("Last line only.")).toBeTruthy();
   });
@@ -491,8 +494,8 @@ describe("the reply field", () => {
     if (quote === null) throw new Error("no Quote button");
     expect(quote.getAttribute("aria-hidden")).toBe("true");
     await user.click(quote);
-    const field = screen.getByRole<HTMLTextAreaElement>("textbox", { name: /^Reply to/ });
-    expect(field.value).toBe("> Cache never evicts.\n\n");
+    const field = await screen.findByRole("textbox", { name: /^Reply to/ });
+    expect(field.querySelector("blockquote")?.textContent).toBe("Cache never evicts.");
     expect(document.activeElement).toBe(field);
   });
 });

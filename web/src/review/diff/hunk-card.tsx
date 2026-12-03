@@ -21,9 +21,8 @@ import { type PointTone, RISK_STATUS } from "../../lib/status.ts";
 import { cn } from "../../lib/utils.ts";
 import { Button } from "../../ui/button.tsx";
 import { StatusBadge } from "../../ui/status-badge.tsx";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../ui/tabs.tsx";
+import { CommentField, type CommentFieldHandle } from "../editor/comment-field.tsx";
 import { type HostComments, suggestTool } from "../editor/host-comments.ts";
-import { MarkdownField } from "../editor/markdown-field.tsx";
 import { KeyHintLine } from "../shell/key-hint.tsx";
 import {
   CHIP,
@@ -526,8 +525,7 @@ const CommentRow = ({
   readonly note?: ReactNode;
 }) => {
   const row = useRef<HTMLDivElement>(null);
-  const field = useRef<HTMLTextAreaElement>(null);
-  const [tab, setTab] = useState<"write" | "preview">("write");
+  const field = useRef<CommentFieldHandle>(null);
   const [posting, setPosting] = useState(false);
   const [postError, setPostError] = useState<string | null>(null);
   useEffect(() => {
@@ -535,7 +533,6 @@ const CommentRow = ({
       field.current?.focus();
       return;
     }
-    setTab("write");
     setPostError(null);
   }, [editing]);
   const label = placeLabel(place);
@@ -614,7 +611,7 @@ const CommentRow = ({
         onKeyDown={
           editing
             ? (event) => {
-                // ⌘↵ adds it from the Preview tab too; the field handles its own.
+                // ⌘↵ adds it from anywhere in the box; the field handles its own.
                 if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
                   if (event.defaultPrevented) return;
                   event.preventDefault();
@@ -673,39 +670,17 @@ const CommentRow = ({
                 <span>{hostComments.rangeNote}</span>
               )}
             </p>
-            <Tabs
-              value={tab}
-              onValueChange={(value) => setTab(value === "preview" ? "preview" : "write")}
-            >
-              <TabsList>
-                <TabsTrigger value="write">Write</TabsTrigger>
-                <TabsTrigger value="preview">Preview</TabsTrigger>
-              </TabsList>
-              <TabsContent value="write">
-                <MarkdownField
-                  ref={field}
-                  rows={2}
-                  aria-label={label}
-                  placeholder="Leave a comment"
-                  value={body}
-                  formats={hostComments?.formats}
-                  suggest={suggestTool(hostComments, startingLines, place.startLine !== undefined)}
-                  onChange={(event) => onChange?.({ ...draft, body: event.target.value })}
-                  onSubmitShortcut={close}
-                />
-              </TabsContent>
-              <TabsContent
-                value="preview"
-                data-slot="comment-preview"
-                className="min-h-14 rounded-md border px-2.5 py-2"
-              >
-                {body.trim() === "" ? (
-                  <p className="text-caption text-muted-foreground">Nothing to preview</p>
-                ) : (
-                  <ThreadBody blocks={parseBody(body).blocks} suggestion={preview} />
-                )}
-              </TabsContent>
-            </Tabs>
+            <CommentField
+              ref={field}
+              autoFocus
+              aria-label={label}
+              placeholder="Leave a comment"
+              value={body}
+              formats={hostComments?.formats}
+              suggest={suggestTool(hostComments, startingLines, place.startLine !== undefined)}
+              onChange={(next) => onChange?.({ ...draft, body: next })}
+              onSubmitShortcut={close}
+            />
             <div className="flex flex-wrap items-center gap-2">
               <KeyHintLine
                 hints={[

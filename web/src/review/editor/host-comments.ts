@@ -1,5 +1,12 @@
-import type { Format } from "./markdown-edits.ts";
-import type { SuggestTool } from "./markdown-field.tsx";
+import type { Format } from "./formats.ts";
+
+/**
+ * Suggest change: the lines the comment covers, which its block replaces, or why it's off where the
+ * host would apply the block to other lines than it shows.
+ */
+export type SuggestTool =
+  | { readonly lines: readonly string[] }
+  | { readonly lines: null; readonly off: string };
 
 /** What a PR's host makes of a comment's Markdown and of its lines, which the comment box follows. */
 export interface HostComments {

@@ -17,6 +17,7 @@ import {
   CollapsedHunk,
   CommentCard,
   CommentComposer,
+  CommentField,
   type CommentState,
   type Density,
   DiffSkeleton,
@@ -27,7 +28,6 @@ import {
   HunkCard,
   type LineComment,
   type LinePlace,
-  MarkdownField,
   type PointLine,
   PrHeader,
   PullRequestStateBadge,
@@ -183,13 +183,29 @@ export const DomainComponents = () => {
         />
       </Group>
 
-      <Group title="The comment editor: the toolbar both hosts' boxes share, and Suggest change">
+      <Group title="The comment field: the comment as it will read, and Suggest change as its diff">
         <div className="flex max-w-3xl flex-col gap-3">
           <EditorDemo label="On a line" suggest={{ lines: ["const RETRIES = 3;"] }} />
           <EditorDemo
-            label="Holding a suggestion, in the code font"
+            label="Formatted, with a suggestion"
             suggest={{ lines: ["const RETRIES = 3;"] }}
-            initial={"Name it for what it counts:\n\n```suggestion\nconst MAX_ATTEMPTS = 3;\n```"}
+            initial={[
+              "Name it for **what it counts**, as `retry()` _reads_ it:",
+              "",
+              "> attempts, not retries",
+              "",
+              "- [x] the constant",
+              "- [ ] its uses",
+              "",
+              "```suggestion",
+              "const MAX_ATTEMPTS = 3;",
+              "```",
+            ].join("\n")}
+          />
+          <EditorDemo
+            label="A suggestion that deletes the line, and Markdown kept as written"
+            suggest={{ lines: ["const RETRIES = 3;"] }}
+            initial={"<sub>As the host renders it.</sub>\n\n```suggestion\n```"}
           />
           <EditorDemo
             label="On a range on Bitbucket, where Suggest change is off"
@@ -751,13 +767,12 @@ const EditorDemo = ({
 }) => {
   const [value, setValue] = useState(initial);
   return (
-    <MarkdownField
+    <CommentField
       aria-label={label}
       placeholder={label}
-      rows={2}
       value={value}
       suggest={suggest}
-      onChange={(event) => setValue(event.target.value)}
+      onChange={setValue}
     />
   );
 };

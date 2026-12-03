@@ -4,7 +4,8 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { partHunk } from "../../../../src/domain/diff/index.ts";
 import type { RiskAssessment, RiskClass } from "../../../../src/domain/review/index.ts";
-import { FORMATS } from "../editor/markdown-field.tsx";
+import { typeInField } from "../../testing/editor.ts";
+import { FORMATS } from "../editor/formats.ts";
 import { HunkCard, type HunkCardProps } from "./hunk-card.tsx";
 import { type Highlighter, HighlighterContext } from "./syntax.ts";
 import { firstHunk, modifiedFile, parseFiles } from "./testing.ts";
@@ -321,7 +322,7 @@ describe("HunkCard", () => {
     await user.click(screen.getByRole("button", { name: /^Cancel/ }));
     expect(onOpenComment).toHaveBeenCalledWith(second.hunk.id, null);
     onOpenComment.mockClear();
-    screen.getByRole("textbox", { name: "Comment on line 41" }).focus();
+    (await screen.findByRole("textbox", { name: "Comment on line 41" })).focus();
     await user.keyboard("{Escape}");
     expect(onOpenComment).toHaveBeenCalledWith(second.hunk.id, null);
   });
@@ -340,7 +341,7 @@ describe("HunkCard", () => {
         onComment={vi.fn()}
       />,
     );
-    const field = screen.getByRole("textbox", { name: "Comment on line 41" });
+    const field = await screen.findByRole("textbox", { name: "Comment on line 41" });
     await user.click(field);
     const header = screen.getByRole("region").querySelector("header");
     if (header === null) throw new Error("no header");
@@ -358,7 +359,9 @@ describe("HunkCard", () => {
     const props = { cards: [second], comments: [comment], onOpenComment, onComment };
     const { rerender } = renderWith(<Cards {...props} openComment={comment} />);
     expect(
-      screen.getByRole("textbox", { name: "Comment on line 41" }).getAttribute("placeholder"),
+      (await screen.findByRole("textbox", { name: "Comment on line 41" })).getAttribute(
+        "aria-placeholder",
+      ),
     ).toBe("Leave a comment");
     await user.click(screen.getByRole("button", { name: /^Add to review/ }));
     expect(onOpenComment).toHaveBeenLastCalledWith(second.hunk.id, null);
@@ -384,8 +387,9 @@ describe("HunkCard", () => {
         <Cards {...props} openComment={comment} />
       </HighlighterContext.Provider>,
     );
-    const field = screen.getByRole("textbox", { name: "Comment on line 41" });
-    expect((field as HTMLTextAreaElement).value).toBe("Name it `count`.");
+    const field = await screen.findByRole("textbox", { name: "Comment on line 41" });
+    expect(field.textContent).toBe("Name it count.");
+    expect(field.querySelector("code")?.textContent).toBe("count");
     expect(document.activeElement).toBe(field);
   });
 
@@ -456,7 +460,7 @@ describe("HunkCard", () => {
     const place = { side: "new" as const, line: 42 };
     rerender(<Cards {...props} comments={[]} openComment={place} />);
     rerender(<Cards {...props} comments={[{ ...place, body: "Typed" }]} openComment={place} />);
-    screen.getByRole("textbox", { name: "Comment on line 42" }).focus();
+    (await screen.findByRole("textbox", { name: "Comment on line 42" })).focus();
     await user.keyboard("{Escape}");
     expect(onComment).toHaveBeenLastCalledWith(second.hunk.id, { ...place, body: "" });
   });
@@ -500,7 +504,6 @@ describe("HunkCard", () => {
   });
 
   it("gives the comment box no suggestion editor, and keeps a draft's from before", async () => {
-    const user = userEvent.setup();
     const onComment = vi.fn();
     const comment = { side: "new" as const, line: 42, startLine: 40, body: "Simplify" };
     renderWith(
@@ -528,7 +531,7 @@ describe("HunkCard", () => {
     ).toBe("It would replace the last line only.");
     expect(screen.queryByRole("textbox", { name: "Suggested lines" })).toBeNull();
     // A draft written before the toggle went keeps its suggestion as its text changes.
-    await user.type(screen.getByRole("textbox", { name: "Comment on lines 40–42" }), "!");
+    await typeInField(await screen.findByRole("textbox", { name: "Comment on lines 40–42" }), "!");
     expect(onComment).toHaveBeenLastCalledWith(second.hunk.id, {
       ...comment,
       body: "Simplify!",
@@ -554,7 +557,7 @@ describe("HunkCard", () => {
     expect(marked.map((row) => row.children[1]?.textContent)).toEqual(["41", "42"]);
   });
 
-  it("previews the comment as it will read, and adds it from there with ⌘↵", async () => {
+  it("shows the comment as it will read in its field, and adds it with ⌘↵", async () => {
     const user = userEvent.setup();
     const onOpenComment = vi.fn();
     const comment = { side: "new" as const, line: 41, body: "Name it `count`." };
@@ -567,10 +570,10 @@ describe("HunkCard", () => {
         onComment={vi.fn()}
       />,
     );
-    await user.click(screen.getByRole("tab", { name: "Preview" }));
-    const preview = document.querySelector("[data-slot=comment-preview]");
-    expect(preview?.querySelector("code")?.textContent).toBe("count");
-    await user.keyboard("{Meta>}{Enter}{/Meta}");
+    expect(screen.queryByRole("tab")).toBeNull();
+    const field = await screen.findByRole("textbox", { name: "Comment on line 41" });
+    expect(field.querySelector("code")?.textContent).toBe("count");
+    await user.keyboard("{Control>}{Enter}{/Control}");
     expect(onOpenComment).toHaveBeenLastCalledWith(second.hunk.id, null);
   });
 
