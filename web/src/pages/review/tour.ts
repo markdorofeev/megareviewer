@@ -1,7 +1,6 @@
 import {
   type Hunk,
   type HunkId,
-  isTestFile,
   type PartId,
   partsByHunk,
 } from "../../../../src/domain/diff/index.ts";
@@ -17,8 +16,7 @@ import { directoryOf } from "../../review/tree/paths.ts";
 import { type FileOverview, groupKey, type OverviewNode } from "./overview.ts";
 
 // The Understand layout's tour: everything it draws, from the analysis's steps, the overview's
-// directories and Claude's points. The code counts the ledger from the diff; only the steps'
-// sentences and lines are the model's.
+// directories and Claude's points. Only the steps' sentences and lines are the model's.
 
 /** One excerpt of a step: the rows of its hunk from its first line to its last, both sides. */
 export interface TourExcerpt {
@@ -52,21 +50,6 @@ export interface TourBox {
   readonly steps: readonly number[];
 }
 
-export type LedgerGroupId = "steps" | "tests" | "generated" | "other";
-
-export interface LedgerFile {
-  readonly path: string;
-  /** Its added and removed lines no step shows. */
-  readonly added: number;
-  readonly deleted: number;
-}
-
-export interface LedgerGroup {
-  readonly id: LedgerGroupId;
-  readonly label: string;
-  readonly files: readonly LedgerFile[];
-}
-
 export interface TourView {
   readonly steps: readonly TourStep[];
   /**
@@ -74,23 +57,9 @@ export interface TourView {
    * reach them. The steps go by what matters most, so the strip says where they are, not a path.
    */
   readonly boxes: readonly TourBox[];
-  /** What the tour didn't show, a group each, empty ones left out. */
-  readonly ledger: readonly LedgerGroup[];
   /** Claude's findings no step shows. */
   readonly outside: readonly Point[];
-  /** Changed lines: the steps' and the pull request's. */
-  readonly shown: number;
-  readonly total: number;
 }
-
-const LEDGER_LABELS: Readonly<Record<LedgerGroupId, string>> = {
-  steps: "The rest of the steps' files",
-  tests: "Tests",
-  generated: "Generated and mechanical",
-  other: "Other files",
-};
-
-const changed = (hunk: Hunk): number => hunk.lines.filter((line) => line.kind !== "context").length;
 
 /** The rows of `hunk` from `lines`' first to its last, on its side; null when it shows neither. */
 export const rowsOf = (
@@ -115,7 +84,7 @@ const overlaps = (a: { start: number; end: number }, b: { start: number; end: nu
 
 /** The tour as Understand draws it, or null when the analysis has none to show. */
 export const tourOf = (
-  analysis: Pick<Analysis, "files" | "steps" | "proofs" | "generated" | "parts">,
+  analysis: Pick<Analysis, "files" | "steps" | "parts">,
   overview: FileOverview,
   points: readonly Point[],
 ): TourView | null => {
@@ -133,7 +102,6 @@ export const tourOf = (
   const boxOf = (path: string) => overview.placeOf.get(path) ?? groupKey(directoryOf(path));
   const labelOf = (key: string) =>
     nodes.get(key)?.label ?? (key.startsWith("group:") ? key.slice("group:".length) : key);
-  const shownRows = new Set<string>();
 
   const steps = analysis.steps.map((step, at): TourStep => {
     const excerpts = step.excerpts.flatMap((lines, n): TourExcerpt[] => {
@@ -141,9 +109,6 @@ export const tourOf = (
       const file = fileOf.get(lines.hunkId);
       const rows = hunk === undefined ? null : rowsOf(hunk, lines);
       if (hunk === undefined || file === undefined || rows === null) return [];
-      for (let row = rows.start; row < rows.end; row += 1) {
-        if (hunk.lines[row]?.kind !== "context") shownRows.add(`${hunk.id}:${row}`);
-      }
       const part =
         byHunk.get(hunk.id)?.find((one) => rows.start >= one.start && rows.start < one.end)?.id ??
         hunk.id;
@@ -188,54 +153,11 @@ export const tourOf = (
     ([key, numbers]): TourBox => ({ key, label: labelOf(key), steps: numbers }),
   );
 
-  // The ledger: every changed line no step shows, by file, in groups.
-  const stepFiles = new Set(steps.flatMap((step) => step.excerpts.map((excerpt) => excerpt.path)));
-  const mechanical = new Set(analysis.proofs.flatMap((proof) => proof.hunkId ?? []));
-  const generated = new Set(analysis.generated);
-  const groupOf = (path: string, hunksOf: readonly Hunk[]): LedgerGroupId => {
-    if (stepFiles.has(path)) return "steps";
-    if (isTestFile(path)) return "tests";
-    if (
-      generated.has(path) ||
-      (hunksOf.length > 0 && hunksOf.every((hunk) => mechanical.has(hunk.id)))
-    ) {
-      return "generated";
-    }
-    return "other";
-  };
-  const notShown = (hunk: Hunk, kind: "add" | "del") =>
-    hunk.lines.filter((line, row) => line.kind === kind && !shownRows.has(`${hunk.id}:${row}`))
-      .length;
-  const ledgerFiles = analysis.files.flatMap((file) => {
-    const added = file.hunks.reduce((sum, hunk) => sum + notShown(hunk, "add"), 0);
-    const deleted = file.hunks.reduce((sum, hunk) => sum + notShown(hunk, "del"), 0);
-    const group = groupOf(file.path, file.hunks);
-    // A step's file is listed for what it didn't show; any other file always, a rename too.
-    return group === "steps" && added + deleted === 0
-      ? []
-      : [{ group, file: { path: file.path, added, deleted } }];
-  });
-  const ledger = (["steps", "tests", "generated", "other"] as const).flatMap((id) => {
-    const files = ledgerFiles.filter((one) => one.group === id).map((one) => one.file);
-    return files.length === 0 ? [] : [{ id, label: LEDGER_LABELS[id], files }];
-  });
-
   const chipped = new Set(steps.flatMap((step) => step.points.map((point) => point.id)));
   const outside = points.filter(
     (point) => point.guidance?.effect !== "left-out" && !chipped.has(point.id),
   );
-  const total = analysis.files.reduce(
-    (sum, file) => sum + file.hunks.reduce((lines, hunk) => lines + changed(hunk), 0),
-    0,
-  );
-  return {
-    steps,
-    boxes,
-    ledger,
-    outside,
-    shown: shownRows.size,
-    total,
-  };
+  return { steps, boxes, outside };
 };
 
 /** Why Understand has no tour to show, for the line under the bar; null when it has one. */

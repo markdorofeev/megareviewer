@@ -1,4 +1,4 @@
-import { ChevronRightIcon, CodeIcon, RouteIcon } from "lucide-react";
+import { CodeIcon, RouteIcon } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Point, PointState } from "../../../../src/domain/review/index.ts";
 import { holdInPlace } from "../../lib/held-scroll.ts";
@@ -6,24 +6,15 @@ import { FINDING_STATUS, POINT_TONE, pointTone } from "../../lib/status.ts";
 import { cn } from "../../lib/utils.ts";
 import { Button } from "../../ui/button.tsx";
 import { ModelText } from "./IntentLine.tsx";
-import {
-  type LedgerGroupId,
-  listOf,
-  type TourBox,
-  type TourExcerpt,
-  type TourStep,
-  type TourView,
-} from "./tour.ts";
+import { listOf, type TourBox, type TourExcerpt, type TourStep, type TourView } from "./tour.ts";
 import { boxLabel, compactLabels } from "./tour-labels.ts";
 
 // The Understand layout with a tour: a strip of the directories the steps' lines are in, the steps,
-// then what the tour didn't show. The window scrolls. The strip scrolls away with it, and a compact one
-// takes its place under the bar: one strip that shrank when it stuck moved the steps under the
-// reader by the difference, 780 px on graal #15134.
+// then Claude's findings on no step. The window scrolls. The strip scrolls away with it, and a
+// compact one takes its place under the bar: one strip that shrank when it stuck moved the steps
+// under the reader by the difference, 780 px on graal #15134.
 
 export const stepAnchor = (number: number): string => `tour-step-${number}`;
-
-const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 const linesLabel = (excerpt: TourExcerpt): string => {
   const { startLine, line, side } = excerpt.lines;
@@ -330,108 +321,41 @@ const StepSection = ({
   );
 };
 
-const LineCounts = ({ added, deleted }: { readonly added: number; readonly deleted: number }) => (
-  <span className="font-mono text-code-compact">
-    {added > 0 && <span className="text-stat-add">+{added}</span>}
-    {added > 0 && deleted > 0 && " "}
-    {deleted > 0 && <span className="text-stat-del">−{deleted}</span>}
-  </span>
-);
-
-/** What the tour didn't show, and Claude's points outside it; null when there's neither. */
+/** Claude's findings on no step; null when every one is on a step. */
 const TourEnd = ({
   tour,
   stateOf,
-  openGroups,
-  onToggleGroup,
-  onOpenFile,
   onOpenPoint,
 }: {
   readonly tour: TourView;
   readonly stateOf: (point: Point) => PointState;
-  readonly openGroups: ReadonlySet<LedgerGroupId>;
-  readonly onToggleGroup: (id: LedgerGroupId, open: boolean) => void;
-  readonly onOpenFile: (path: string) => void;
   readonly onOpenPoint: (point: Point) => void;
 }) => {
-  if (tour.ledger.length === 0 && tour.outside.length === 0) return null;
-  const files = tour.ledger.reduce((sum, group) => sum + group.files.length, 0);
+  if (tour.outside.length === 0) return null;
   return (
     <section
       aria-label="After the tour"
       data-slot="tour-end"
-      className="flex flex-col gap-5 py-6 lg:pl-10"
+      className="flex flex-col gap-1.5 py-6 lg:pl-10"
     >
-      {tour.ledger.length > 0 && (
-        <div className="flex flex-col gap-1.5">
-          <h2 className="font-semibold text-body">
-            Not in the tour{" "}
-            <span className="font-normal text-muted-foreground">· {count(files, "file")}</span>
-          </h2>
-          {tour.ledger.map((group) => {
-            const added = group.files.reduce((sum, file) => sum + file.added, 0);
-            const deleted = group.files.reduce((sum, file) => sum + file.deleted, 0);
-            return (
-              <details
-                key={group.id}
-                open={openGroups.has(group.id)}
-                onToggle={(event) => onToggleGroup(group.id, event.currentTarget.open)}
-                className="group max-w-3xl rounded-lg border bg-card"
-              >
-                <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-body [&::-webkit-details-marker]:hidden">
-                  <ChevronRightIcon
-                    aria-hidden="true"
-                    className="size-4 shrink-0 text-muted-foreground group-open:rotate-90"
-                  />
-                  <span className="font-medium">{group.label}</span>
-                  <span className="ml-auto text-ui text-muted-foreground">
-                    {count(group.files.length, "file")} ·{" "}
-                    <LineCounts added={added} deleted={deleted} />
-                  </span>
-                </summary>
-                <ul className="flex flex-col border-t py-1">
-                  {group.files.map((file) => (
-                    <li key={file.path}>
-                      <button
-                        type="button"
-                        onClick={() => onOpenFile(file.path)}
-                        className="flex w-full cursor-pointer items-center gap-3 px-3 py-1 text-left hover:bg-surface-row"
-                      >
-                        <span className="min-w-0 flex-1 truncate font-mono text-code-compact">
-                          {file.path}
-                        </span>
-                        <LineCounts added={file.added} deleted={file.deleted} />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            );
-          })}
-        </div>
-      )}
-      {tour.outside.length > 0 && (
-        <div className="flex flex-col gap-1.5">
-          <h2 className="font-semibold text-body">Findings outside the steps</h2>
-          {tour.outside.map((point) => (
-            <PointChip
-              key={point.id}
-              point={point}
-              state={stateOf(point)}
-              wide
-              onOpen={() => onOpenPoint(point)}
-              after={
-                point.path === null ? null : (
-                  <span className="font-mono text-code-compact">
-                    {" "}
-                    · {point.path.slice(point.path.lastIndexOf("/") + 1)}
-                  </span>
-                )
-              }
-            />
-          ))}
-        </div>
-      )}
+      <h2 className="font-semibold text-body">Findings outside the steps</h2>
+      {tour.outside.map((point) => (
+        <PointChip
+          key={point.id}
+          point={point}
+          state={stateOf(point)}
+          wide
+          onOpen={() => onOpenPoint(point)}
+          after={
+            point.path === null ? null : (
+              <span className="font-mono text-code-compact">
+                {" "}
+                · {point.path.slice(point.path.lastIndexOf("/") + 1)}
+              </span>
+            )
+          }
+        />
+      ))}
     </section>
   );
 };
@@ -523,7 +447,6 @@ export const Understand = ({
   stateOf,
   renderExcerpt,
   onOpenPoint,
-  onOpenFile,
   onOpenInCode,
   onCurrentStep,
   landOn = null,
@@ -532,7 +455,6 @@ export const Understand = ({
   readonly stateOf: (point: Point) => PointState;
   readonly renderExcerpt: (excerpt: TourExcerpt) => ReactNode;
   readonly onOpenPoint: (point: Point) => void;
-  readonly onOpenFile: (path: string) => void;
   readonly onOpenInCode: (step: TourStep, excerpt: TourExcerpt) => void;
   /** Told the step now current as the window scrolls, to come back to it. */
   readonly onCurrentStep?: (number: number | null) => void;
@@ -551,7 +473,6 @@ export const Understand = ({
   );
   const { current, stuck, pin } = useCurrentStep(container, sticky, tour.steps.length);
   const narrow = useNarrow();
-  const [openGroups, setOpenGroups] = useState<ReadonlySet<LedgerGroupId>>(new Set());
 
   const reported = useRef(onCurrentStep);
   reported.current = onCurrentStep;
@@ -626,22 +547,7 @@ export const Understand = ({
             onOpenInCode={onOpenInCode}
           />
         ))}
-        <TourEnd
-          tour={tour}
-          stateOf={stateOf}
-          openGroups={openGroups}
-          onToggleGroup={(id, open) =>
-            setOpenGroups((previous) => {
-              if (previous.has(id) === open) return previous;
-              const next = new Set(previous);
-              if (open) next.add(id);
-              else next.delete(id);
-              return next;
-            })
-          }
-          onOpenFile={onOpenFile}
-          onOpenPoint={onOpenPoint}
-        />
+        <TourEnd tour={tour} stateOf={stateOf} onOpenPoint={onOpenPoint} />
       </section>
     </div>
   );
