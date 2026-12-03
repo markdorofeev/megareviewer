@@ -2,6 +2,7 @@ export {
   type AnalysisInput,
   type AnalysisInputFile,
   type AnalysisModel,
+  type CallOptions,
   FindingDraft,
   type InputGuidance,
   type InputHarness,
@@ -76,3 +77,4 @@ export {
   type ReviewThreads,
 } from "./review-threads.ts";
 export type { TicketLookup, TicketSource } from "./ticket-source.ts";
+export type { TranscriptStore } from "./transcript-store.ts";

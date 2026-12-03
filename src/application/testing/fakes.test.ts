@@ -27,6 +27,7 @@ import {
   describeRepositoryCopiesContract,
   describeReviewHistoryContract,
   describeTicketSourceContract,
+  describeTranscriptStoreContract,
   FakeAnalysisModel,
   FakeCodeParser,
   FakeGitHost,
@@ -46,6 +47,7 @@ import {
   InMemoryHarnessStore,
   InMemoryKnownCheckouts,
   InMemoryPreferenceStore,
+  InMemoryTranscriptStore,
   RecordingLogger,
   smallFeature,
   smallFeatureInput,
@@ -117,6 +119,7 @@ describeTicketSourceContract("fake", {
 
 describeAnalysisStoreContract("in-memory", (clock) => new InMemoryAnalysisStore(clock));
 describeFileCacheContract("in-memory", () => new InMemoryFileCache());
+describeTranscriptStoreContract("in-memory", (clock) => new InMemoryTranscriptStore(clock));
 describePreferenceStoreContract("in-memory", () => new InMemoryPreferenceStore());
 describeHarnessStoreContract("in-memory", (clock) => new InMemoryHarnessStore(clock));
 

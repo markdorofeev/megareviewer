@@ -49,12 +49,15 @@ export const createClaudeCodeOneCall = (options: ClaudeCodeOneCallOptions): RunO
   const managedMcpServers =
     options.managedMcpServers === undefined ? readManagedMcpServers() : options.managedMcpServers;
 
-  return async (call, message) => {
+  return async (call, message, callOptions) => {
     const called = await runStructuredCall(run, {
       ...oneCall(call, message, model),
       managedMcpServers,
       onPlan: billing === "plan",
       onToolCall: toolCallLogger(logger, { transport: "claude-code", call: call.name }),
+      ...(callOptions?.onTranscript === undefined
+        ? {}
+        : { onTranscript: callOptions.onTranscript }),
     });
     if (!called.ok) {
       const failure = call.error(called.error);

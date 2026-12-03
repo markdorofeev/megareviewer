@@ -5,7 +5,12 @@ import {
   RecordingLogger,
   smallFeatureInput,
 } from "../../../application/testing/index.ts";
-import { closedFindings, type ModelErrorKind, ModelPass } from "../../../domain/review/index.ts";
+import {
+  closedFindings,
+  type ModelErrorKind,
+  ModelPass,
+  type Transcript,
+} from "../../../domain/review/index.ts";
 import { GUIDANCE_BLOCK, withGuidance } from "../shared/fixtures/guidance.ts";
 import { passSchema } from "../shared/prompted-answer.ts";
 import { createClaudeAnalysisModel } from "./claude-analysis-model.ts";
@@ -14,6 +19,8 @@ import {
   type FixtureAnswer,
   type FixtureMessage,
   type RecordedRequest,
+  type RecordedStream,
+  toEventStream,
 } from "./fixtures/anthropic-fetch.ts";
 import errors from "./fixtures/errors.synthetic.json" with { type: "json" };
 import readingRounds from "./fixtures/reading.json" with { type: "json" };
@@ -41,6 +48,16 @@ const modelWith = (answers: Answers, options: { maxInputTokens?: number; model?:
 };
 
 const recorded = (): Answers => smallFeature;
+
+/** The message's stream, broken off by an error after its answer's first 80 characters. */
+const brokenOff = (message: FixtureMessage): RecordedStream => {
+  const events = toEventStream(message).split(/(?<=\n\n)/);
+  const firstText = events.findIndex((event) => event.includes('"text_delta"'));
+  const error = { type: "error", error: { type: "overloaded_error", message: "Overloaded" } };
+  return {
+    sse: `${events.slice(0, firstText + 2).join("")}event: error\ndata: ${JSON.stringify(error)}\n\n`,
+  };
+};
 
 /** Runs one pass of the small-feature fixture, answered with `answer`. */
 const runPass = (pass: ModelPass, answer: FixtureAnswer, feedback?: readonly string[]) => {
@@ -290,6 +307,105 @@ describe("ClaudeAnalysisModel", () => {
       expect(logger.entries).toContainEqual(
         expect.objectContaining({ level: "warn", fields: { model: "claude-future-1" } }),
       );
+    });
+  });
+
+  describe("transcript", () => {
+    /** Runs the intent pass, keeping every transcript it hands over. */
+    const transcriptsOf = async (answer: FixtureAnswer | readonly FixtureAnswer[]) => {
+      const transcripts: Transcript[] = [];
+      const result = await modelWith({ passes: { intent: answer } }).model.intent(
+        smallFeatureInput,
+        { onTranscript: (transcript) => transcripts.push(transcript) },
+      );
+      return { result, transcripts };
+    };
+
+    it("hands over the whole conversation once, from the request to why the answer stopped", async () => {
+      const { result, transcripts } = await transcriptsOf(smallFeature.passes.intent);
+      expect(result.ok).toBe(true);
+      expect(transcripts).toHaveLength(1);
+      const [transcript] = transcripts;
+      expect(transcript?.transport).toBe("Anthropic API");
+      expect(transcript?.entries.map(({ kind }) => kind)).toEqual([
+        "transport",
+        "system",
+        "user",
+        "transport",
+        "user",
+        "thinking",
+        "text",
+        "transport",
+      ]);
+      expect(transcript?.entries).toContainEqual({
+        kind: "text",
+        text: smallFeature.passes.intent.content[1]?.text,
+      });
+      expect(transcript?.entries.at(-1)).toEqual({
+        kind: "transport",
+        label: "Stop reason",
+        text: "end_turn",
+      });
+    });
+
+    it("hands over an answer that failed too, with what the model wrote", async () => {
+      const { result, transcripts } = await transcriptsOf(errors.messages.malformed);
+      expect(result.ok).toBe(false);
+      expect(transcripts).toHaveLength(1);
+      expect(transcripts[0]?.entries).toContainEqual({
+        kind: "text",
+        text: "The pull request adds a receipt endpoint.",
+      });
+    });
+
+    it("ends with the API's error when the request failed", async () => {
+      const { transcripts } = await transcriptsOf(errors.http.overloaded);
+      expect(transcripts).toHaveLength(1);
+      expect(transcripts[0]?.entries.at(-1)).toMatchObject({ kind: "transport", label: "Error" });
+      expect(transcripts[0]?.entries.at(-2)?.kind).toBe("user");
+    });
+
+    it("keeps what arrived of an answer whose stream broke off", async () => {
+      const { result, transcripts } = await transcriptsOf(brokenOff(smallFeature.passes.intent));
+      expect(result.ok).toBe(false);
+      expect(transcripts).toHaveLength(1);
+      const answer = smallFeature.passes.intent.content[1]?.text ?? "";
+      expect(transcripts[0]?.entries.slice(-3)).toEqual([
+        { kind: "thinking", text: "" },
+        { kind: "text", text: answer.slice(0, 80) },
+        {
+          kind: "transport",
+          label: "Stream broke off",
+          text: expect.stringContaining("Overloaded"),
+        },
+      ]);
+    });
+
+    it("hands over the rounds of reading once, at the end", async () => {
+      const transcripts: Transcript[] = [];
+      const contents = new Map([["harness/docs/where-rules-are.md", "# Where"]]);
+      const files = [
+        {
+          ref: "g1",
+          path: "harness/docs/where-rules-are.md",
+          bytes: 8,
+          lines: 1,
+          linkedFrom: null,
+          headings: [],
+        },
+      ];
+      await modelWith(readingRounds).model.intent(
+        { ...smallFeatureInput, harness: { files, contents } },
+        { onTranscript: (transcript) => transcripts.push(transcript) },
+      );
+      expect(transcripts).toHaveLength(1);
+      const entries = transcripts[0]?.entries ?? [];
+      expect(entries.filter(({ kind }) => kind === "tool-call")).toHaveLength(3);
+      expect(entries.filter(({ kind }) => kind === "tool-result")).toEqual([
+        { kind: "tool-result", tool: "read_file", text: "# Where", refused: false },
+        ...["03", "04"].map(() => expect.objectContaining({ kind: "tool-result", refused: true })),
+      ]);
+      expect(entries.at(-1)).toEqual({ kind: "transport", label: "Stop reason", text: "end_turn" });
     });
   });
 

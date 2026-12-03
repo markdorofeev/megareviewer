@@ -22,6 +22,7 @@ import { answerJson } from "../shared/prompted-answer.ts";
 import { passMessage } from "../shared/prompts/passes.ts";
 import { renderInput } from "../shared/render-input.ts";
 import { toolCallLogger } from "../shared/tool-calls.ts";
+import { answerEntries, apiTranscript, failureEntries } from "./claude-transcript.ts";
 import { fromSdkError, isRefusedRequest } from "./errors.ts";
 import {
   type ApiUsage,
@@ -113,24 +114,26 @@ export const createClaudeAnalysisModel = (options: ClaudeAnalysisModelOptions): 
       let total: ApiUsage | null = null;
       let written = "";
       for (;;) {
+        const sent = afterReading(request, rounds);
+        // The answer's first event comes once the prompt is read, and so cached.
+        const stream = client.beta.messages.stream(sent).on("streamEvent", (event) => {
+          if (event.type === "message_start") {
+            if (rounds.length === 0) passOptions?.onAnswering?.();
+            // The answer is the last round's text: each round starts it again.
+            written = "";
+          }
+          if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
+            written += event.delta.text;
+            passOptions?.onPartial?.(written);
+          }
+        });
         let message: Message;
         try {
-          // The answer's first event comes once the prompt is read, and so cached.
-          message = await client.beta.messages
-            .stream(afterReading(request, rounds))
-            .on("streamEvent", (event) => {
-              if (event.type === "message_start") {
-                if (rounds.length === 0) passOptions?.onAnswering?.();
-                // The answer is the last round's text: each round starts it again.
-                written = "";
-              }
-              if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
-                written += event.delta.text;
-                passOptions?.onPartial?.(written);
-              }
-            })
-            .finalMessage();
+          message = await stream.finalMessage();
         } catch (error) {
+          passOptions?.onTranscript?.(
+            apiTranscript(sent, failureEntries(error, stream.currentMessage)),
+          );
           const sdkError = fromSdkError(error);
           // The same request without what was read was taken the round before.
           const modelError =
@@ -159,6 +162,7 @@ export const createClaudeAnalysisModel = (options: ClaudeAnalysisModelOptions): 
           rounds.push({ asked: message.content, given: served.map(({ result }) => result) });
           continue;
         }
+        passOptions?.onTranscript?.(apiTranscript(sent, answerEntries(message)));
 
         const usage = { pass, ...total };
         logger.info("Model pass finished", {

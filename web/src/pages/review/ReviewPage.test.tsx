@@ -313,21 +313,18 @@ describe("ReviewPage states", () => {
     expect(within(reviewBar()).queryByRole("button", { name: /findings so far/ })).toBeNull();
   });
 
-  it("follows Claude's run in the header, and changes the code only once it ends", async () => {
+  it("follows Claude's run in the bar, and changes the code only once it ends", async () => {
     const { setView } = renderReview({
       view: { ...fixture, analysis: analysisInProgress(analysis, 2) },
     });
     await loaded();
-    // The code's stages are done, so the strip is gone; Claude's run says so in the header.
+    // The code's stages are done, so the strip is gone; Claude's run says so in the bar.
     expect(screen.queryByRole("list", { name: "Analysis progress" })).toBeNull();
-    // The AI split is busy, says how far the run got, and the brief's status line says so too.
+    // The AI split is busy and says how far the run got.
     const reviewing = within(reviewBar()).getByRole("button", { name: /^Reviewing · \d of 2$/ });
     expect(reviewing.getAttribute("aria-disabled")).toBe("true");
     expect(within(reviewBar()).getByRole("status").textContent).toMatch(
       /^Claude is reading this PR, \d of 2 passes done$/,
-    );
-    expect(document.querySelector("[data-slot=ai-status]")?.textContent).toMatch(
-      /^AI review running.*\d of 2 passes$/,
     );
     expect(
       reviewBar().querySelector("[data-slot=model-hairline]")?.getAttribute("data-state"),
@@ -835,9 +832,6 @@ describe("header", () => {
           : undefined,
     });
     await loaded();
-    expect(document.querySelector("[data-slot=ai-status]")?.textContent).toContain(
-      "new commits since",
-    );
     await userEvent.click(
       within(reviewBar()).getByRole("button", { name: "Re-analyze · new commits" }),
     );
@@ -1768,7 +1762,7 @@ describe("the tour", () => {
     expect(layoutSwitch().queryByRole("button", { name: "Tour" })).toBeNull();
   });
 
-  it("shows the steps in order, their points, and what the tour didn't show", async () => {
+  it("shows the steps in order and their points", async () => {
     withTour();
     renderReview({ view: tourAnalysisView });
     await loaded();
@@ -1778,14 +1772,12 @@ describe("the tour", () => {
       "Step 2: cachedReceipt keeps each order's receipt in memory once it's rendered",
       "Step 3: Tax lines are fetched up to 3 times before the receipt fails",
       "Step 4: Receipt lines show prices through formatMoney and dates through dayjs",
-      "Not in the tour · 7 files",
     ]);
     expect(steps.getByText("lines 14–21")).toBeTruthy();
     const [firstChip] = steps.getAllByRole("button", { name: /^Finding/ });
     expect(firstChip?.textContent).toContain(
       "Any signed-in user can read every customer's receipt",
     );
-    expect(steps.getByRole("region", { name: "After the tour" })).toBeTruthy();
     expect(steps.queryByText("Suggested depth")).toBeNull();
     const strip = screen.getByRole("group", { name: "Directories on the tour" });
     expect(within(strip).getByRole("button", { name: /^src\/routes\/, step 1/ })).toBeTruthy();
@@ -2878,16 +2870,14 @@ describe("outside the pull request", () => {
     renderReview();
     await loaded();
     const card = cardOf(h.receiptFormatting);
-    const toggle = within(card).getByRole("button", {
-      name: "Used unchanged in 1 place and 1 test",
-    });
+    const toggle = within(card).getByRole("button", { name: "Used unchanged in 1 place" });
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     await userEvent.click(toggle);
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
     const uses = [...card.querySelectorAll("[data-slot=unchanged-use]")];
     expect(
       uses.map((use) => use.querySelector("[data-slot=unchanged-place]")?.textContent),
-    ).toEqual(["src/jobs/email-receipts.ts:14", "test/jobs/email-receipts.test.ts:31"]);
+    ).toEqual(["src/jobs/email-receipts.ts:14"]);
     const used = uses[0]?.querySelector("[data-slot=unchanged-line][data-used]");
     expect(used?.textContent).toBe("14    const text = await renderReceipt(order);");
     expect(uses[0]?.querySelectorAll("[data-slot=unchanged-line]")).toHaveLength(5);
@@ -3035,7 +3025,7 @@ describe("outside the pull request", () => {
 
     const card = cardOf(h.receiptFormatting);
     expect(
-      await within(card).findByRole("button", { name: "Used unchanged in 1 place and 1 test" }),
+      await within(card).findByRole("button", { name: "Used unchanged in 1 place" }),
     ).not.toBeNull();
     expect(document.querySelector("[data-landing]")?.getAttribute("data-landing")).toBe("done");
     expect(repositoryStatus().textContent).toBe("Whole repository");
@@ -3049,7 +3039,7 @@ describe("outside the pull request", () => {
     const note = await openRepository();
     expect(screen.getByText("The whole repository was read")).not.toBeNull();
     await waitFor(() =>
-      expect(note()).toBe("2 uses outside the PR. Read at 9e8d7c6 from your clone."),
+      expect(note()).toBe("1 use outside the PR. Read at 9e8d7c6 from your clone."),
     );
     expect(screen.getByText("your clone").getAttribute("title")).toBe("~/code/shop");
   });

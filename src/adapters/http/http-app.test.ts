@@ -38,6 +38,7 @@ import {
   InMemoryHarnessStore,
   InMemoryKnownCheckouts,
   InMemoryPreferenceStore,
+  InMemoryTranscriptStore,
   RecordingLogger,
   smallFeature,
   smallFeatureAnalysis,
@@ -45,7 +46,13 @@ import {
   smallFeatureThreadList,
 } from "../../application/testing/index.ts";
 import { createUseCases } from "../../application/use-cases/index.ts";
-import { type Analysis, AnalysisId, PublicationId, SignalKey } from "../../domain/review/index.ts";
+import {
+  type Analysis,
+  AnalysisId,
+  PublicationId,
+  SignalKey,
+  TranscriptId,
+} from "../../domain/review/index.ts";
 import { createHttpApp } from "./index.ts";
 
 const TOKEN = "session-token-0123456789abcdef";
@@ -61,6 +68,7 @@ const setupApp = (
     onlyGithub?: boolean;
     staticDir?: string;
     modelAvailable?: boolean;
+    transcripts?: InMemoryTranscriptStore;
   } = {},
 ) => {
   const clock = new FixedClock("2026-10-21T10:00:00Z");
@@ -111,6 +119,7 @@ const setupApp = (
       }),
       store,
       fileCache: new InMemoryFileCache(),
+      transcripts: options.transcripts ?? new InMemoryTranscriptStore(),
       preferences,
       history: { github: history },
       checkouts: new FakeLocalCheckouts(),
@@ -1110,6 +1119,30 @@ describe("GET /api/analyses/:id/attachment", () => {
     expect((await request(path("http://github.com/user-attachments/assets/1"))).status).toBe(400);
     expect((await request(`/api/analyses/${id}/attachment`)).status).toBe(400);
     expect((await request(path(ATTACHMENT).replace(id, "nope"))).status).toBe(400);
+  });
+});
+
+describe("GET /api/analyses/:id/transcripts/:transcript", () => {
+  const transcript = TranscriptId.parse("intent-1-1792573200000");
+  const path = (name: string, token?: string) =>
+    `/api/analyses/${id}/transcripts/${name}${token === undefined ? "" : `?token=${token}`}`;
+
+  it("serves a call's transcript as plain text, taking the token in the query", async () => {
+    const transcripts = new InMemoryTranscriptStore();
+    await transcripts.save(id, transcript, "intent, attempt 1\n\n━━ System ━━\n<b>PR</b>\n");
+    const { app } = await seeded(smallFeatureAnalysis, { transcripts });
+    const response = await app.request(path(transcript, TOKEN), { headers: { host: HOST } });
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("text/plain; charset=utf-8");
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(await response.text()).toBe("intent, attempt 1\n\n━━ System ━━\n<b>PR</b>\n");
+  });
+
+  it("refuses a missing token and a name that isn't a transcript's, and has none it wasn't given", async () => {
+    const { app, request } = await seeded();
+    expect((await app.request(path(transcript), { headers: { host: HOST } })).status).toBe(401);
+    expect((await request(path("..%2Fdb.sqlite"))).status).toBe(400);
+    expect((await request(path(transcript))).status).toBe(404);
   });
 });
 

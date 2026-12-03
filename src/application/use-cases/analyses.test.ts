@@ -16,6 +16,7 @@ import {
   pointsOf,
   type StageName,
   type StageStatus,
+  TranscriptId,
 } from "../../domain/review/index.ts";
 import { err, ok } from "../../domain/shared/index.ts";
 import { type AnalysisEvent, createAnalysisEvents } from "../events/index.ts";
@@ -47,6 +48,7 @@ import {
   InMemoryHarnessStore,
   InMemoryKnownCheckouts,
   InMemoryPreferenceStore,
+  InMemoryTranscriptStore,
   type PullRequestFixture,
   promptInjection,
   RecordingLogger,
@@ -94,6 +96,7 @@ const setup = (
     fixtures?: readonly PullRequestFixture[];
     linker?: FakeMismatchLinker;
     advisor?: FakeGuardrailAdvisor;
+    transcripts?: InMemoryTranscriptStore;
   } = {},
 ) => {
   const clock = options.clock ?? new FixedClock("2026-10-21T09:00:00Z");
@@ -145,6 +148,7 @@ const setup = (
       models,
       store,
       fileCache,
+      transcripts: options.transcripts ?? new InMemoryTranscriptStore(),
       harnessSource: () => options.harnessSource ?? null,
       harnessStore,
       preferences,
@@ -285,7 +289,7 @@ describe("the analysis pipeline", () => {
     expect(analysis.status).toBe("complete");
     expect(analysis.error).toBeNull();
     expect(Object.values(analysis.stages)).toEqual([...Array(4).fill("done"), "skipped"]);
-    expect(analysis.key.pipelineVersion).toBe("25");
+    expect(analysis.key.pipelineVersion).toBe("26");
     expect(analysis.modelError).toBeNull();
     expect(analysis.files.map((file) => ({ ...file, language: null }))).toEqual(
       smallFeatureFiles.map((file) => ({ ...file, language: null })),
@@ -521,6 +525,78 @@ describe("the analysis pipeline", () => {
         fields: expect.objectContaining({ pass: "intent", kind: "overloaded" }),
       }),
     );
+  });
+
+  it("keeps each call's whole conversation, answered or failed, and names it on the call", async () => {
+    const clock = new FixedClock("2026-10-21T09:00:00Z");
+    const model = new FakeAnalysisModel({ transcripts: true });
+    model.script("intent", err(modelError("overloaded", "Overloaded")));
+    const { analyze, useCases } = setup({ model, clock });
+    const analysis = await analyze();
+
+    const at = Date.parse(clock.now());
+    // The guardrail call's fake keeps no transcript here.
+    expect(analysis.modelCalls.map((call) => [call.pass, call.transcript])).toEqual([
+      ["intent", `intent-1-${at}`],
+      ["findings", `findings-1-${at}`],
+      ["guardrails", undefined],
+    ]);
+    const intent = await useCases.getTranscript(analysis.id, TranscriptId.parse(`intent-1-${at}`));
+    expect(intent).toEqual(
+      ok(
+        [
+          "intent, attempt 1",
+          "Model: Sonnet 5.5, through Fake",
+          "Started 2026-10-21T09:00:00.000Z, took 0.0 s",
+          "Outcome: Failed",
+          "Error: Overloaded",
+          "",
+          "━━ megareviewer ━━",
+          "intent",
+          "",
+          "━━ Fake: Error ━━",
+          "Overloaded",
+          "",
+        ].join("\n"),
+      ),
+    );
+    const findings = await useCases.getTranscript(
+      analysis.id,
+      TranscriptId.parse(`findings-1-${at}`),
+    );
+    expect(findings.ok && findings.value).toContain("━━ Model ━━\n[{");
+  });
+
+  it("runs on when a transcript can't be kept, its call without one", async () => {
+    const transcripts = new InMemoryTranscriptStore();
+    transcripts.save = async () => false;
+    const { analyze, logger } = setup({
+      model: new FakeAnalysisModel({ transcripts: true }),
+      transcripts,
+    });
+    const analysis = await analyze();
+
+    expect(analysis.modelCalls.map((call) => call.pass)).toEqual([
+      "intent",
+      "findings",
+      "guardrails",
+    ]);
+    expect(analysis.modelCalls.every((call) => call.transcript === undefined)).toBe(true);
+    expect(analysis.intent).not.toBeNull();
+    expect(logger.entries).toContainEqual(
+      expect.objectContaining({
+        level: "warn",
+        message: "A model call's transcript couldn't be written",
+      }),
+    );
+  });
+
+  it("has no transcript to give for a call that kept none", async () => {
+    const { analyze, useCases } = setup();
+    const analysis = await analyze();
+    expect(
+      await useCases.getTranscript(analysis.id, TranscriptId.parse("intent-1-1792573200000")),
+    ).toEqual(err({ code: "not-found", message: "No such transcript" }));
   });
 
   describe("collect", () => {
@@ -1242,7 +1318,7 @@ describe("without the model", () => {
       findings: "skipped",
       steps: "skipped",
     });
-    expect(analysis.key.pipelineVersion).toBe("25");
+    expect(analysis.key.pipelineVersion).toBe("26");
     expect(analysis.intent).toBeNull();
     expect(analysis.usage).toEqual([]);
     expect(analysis.risk.map((risk) => [risk.hunkId, risk.source])).toEqual(
@@ -1334,7 +1410,7 @@ describe("with a local checkout", () => {
       expect(analysis.status).toBe("complete");
       expect(analysis.checkout).toBe("read");
       expect(analysis.checkoutDir).toBe("/src/shop");
-      expect(analysis.key.pipelineVersion).toBe("25");
+      expect(analysis.key.pipelineVersion).toBe("26");
       expect(analysis.unchangedCallers).toEqual([
         {
           partId: ordersHunk,
@@ -1467,7 +1543,7 @@ describe("with a local checkout", () => {
       const analysis = await analyze();
       expect(analysis.checkout).toBe(status);
       expect(analysis.checkoutDir).toBe(namesRepo ? "/src/shop" : null);
-      expect(analysis.key.pipelineVersion).toBe("25");
+      expect(analysis.key.pipelineVersion).toBe("26");
       expect(analysis.unchangedCallers).toEqual([]);
       expect(reader.reads).toEqual([]);
     },

@@ -20,6 +20,7 @@ import type {
   PreferenceKind,
   StepDraft,
   Ticket,
+  Transcript,
 } from "../../domain/review/index.ts";
 import type { Result } from "../../domain/shared/index.ts";
 
@@ -127,6 +128,15 @@ export type PassError = ModelError & {
   readonly session?: ModelSession;
 };
 
+/** Options every model call takes. */
+export interface CallOptions {
+  /**
+   * Called once with the call's whole conversation when it ends, answered or failed, once anything
+   * was sent to the model. A call that crashes may not call it.
+   */
+  readonly onTranscript?: (transcript: Transcript) => void;
+}
+
 /** A pass's answer as the server read it, in the shape the pass answers in. */
 export type PreviousAnswer =
   | { readonly pass: "intent"; readonly intent: IntentDraft }
@@ -137,7 +147,7 @@ export type PreviousAnswer =
       readonly flow: DataFlow | null;
     };
 
-export interface PassOptions {
+export interface PassOptions extends CallOptions {
   /** Validation problems with the previous attempt's output, for the model to fix. */
   readonly feedback?: readonly string[];
   /**

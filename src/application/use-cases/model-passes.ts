@@ -60,6 +60,7 @@ import {
   describeUnknownInMismatch,
   hunkPlaces,
 } from "./call-problems.ts";
+import { type KeepTranscript, transcriptCatcher } from "./transcripts.ts";
 
 export interface PassResult<T> {
   readonly outcome: Result<T, ModelError>;
@@ -75,6 +76,8 @@ type PassCall<T> = (options?: PassOptions) => Promise<Result<PassOutput<T>, Pass
 export interface PassDeps {
   readonly logger: Logger;
   readonly clock: Clock;
+  /** Keeps each call's transcript; without it none is kept. */
+  readonly keepTranscript?: KeepTranscript;
 }
 
 /** An answer with each text of it the reviewer reads rewritten. */
@@ -170,7 +173,7 @@ const callChecked = async <T>(
   answerOf: (value: T) => PreviousAnswer,
   mend: (value: T) => Mended<T>,
   check: (value: T) => Checked,
-  { logger, clock }: PassDeps,
+  { logger, clock, keepTranscript }: PassDeps,
   /** How many harness files the pass's read tool can open; 0 when it has none. */
   readable: number,
 ): Promise<{
@@ -183,7 +186,8 @@ const callChecked = async <T>(
   const attemptOnce = async (options?: PassOptions): Promise<Result<Answered<T>, ModelError>> => {
     const number = modelCalls.length + 1;
     const startedAt = clock.now();
-    const called = await call(options);
+    const transcript = transcriptCatcher();
+    const called = await call({ ...options, onTranscript: transcript.onTranscript });
     const durationMs = Math.max(0, Date.parse(clock.now()) - Date.parse(startedAt));
     const result = called.ok ? ok({ ...called.value, ...mend(called.value.value) }) : called;
     const {
@@ -197,7 +201,7 @@ const callChecked = async <T>(
     if (result.ok) usage.push({ ...result.value.usage, startedAt, durationMs });
     const reads = (result.ok ? result.value.reads : result.error.reads) ?? [];
     const session = result.ok ? result.value.session : result.error.session;
-    modelCalls.push({
+    const record: ModelCall = {
       pass,
       attempt: number,
       startedAt,
@@ -212,7 +216,10 @@ const callChecked = async <T>(
           ? { reader: "off" as const }
           : { reader: "on" as const, readable }),
       ...(session === undefined ? {} : { session }),
-    });
+    };
+    modelCalls.push(
+      keepTranscript === undefined ? record : await keepTranscript(record, transcript.caught()),
+    );
     if (!result.ok) {
       logger.warn("Model call failed", {
         pass,

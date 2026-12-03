@@ -29,6 +29,7 @@ import {
   InMemoryHarnessStore,
   InMemoryKnownCheckouts,
   InMemoryPreferenceStore,
+  InMemoryTranscriptStore,
   type PullRequestFixture,
   smallFeature,
   smallFeatureStatus,
@@ -332,7 +333,7 @@ export const createFakeApp = async (options: {
 }): Promise<FakeApp> => {
   const clock = systemClock;
   const tour = new TourHold();
-  const fakeModel = new FakeAnalysisModel({ readsHarness: true });
+  const fakeModel = new FakeAnalysisModel({ readsHarness: true, transcripts: true });
   const copies = new FakeRepositoryCopies({
     commits: downloadedCommits,
     downloadFolder: options.download === true ? "/home/lee/.megareviewer/repos" : null,
@@ -401,6 +402,7 @@ export const createFakeApp = async (options: {
       preferences,
       history: { github: new FakeReviewHistory({ host: "github", comments: fakePastComments }) },
       fileCache: new InMemoryFileCache(),
+      transcripts: new InMemoryTranscriptStore(),
       harnessSource: harnessSourceIn(harnessSources),
       harnessStore,
       checkouts: new FakeLocalCheckouts(),

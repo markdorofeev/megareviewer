@@ -4,7 +4,13 @@ import {
   RecordingLogger,
   smallFeatureInput,
 } from "../../../application/testing/index.ts";
-import type { ModelBilling, ModelErrorKind, ModelPass } from "../../../domain/review/index.ts";
+import type {
+  ModelBilling,
+  ModelErrorKind,
+  ModelPass,
+  Transcript,
+  TranscriptEntry,
+} from "../../../domain/review/index.ts";
 import { GUIDANCE_BLOCK, withGuidance, withHarness } from "../shared/fixtures/guidance.ts";
 import { ANSWER_READ_ROUNDS } from "../shared/render-input.ts";
 import { createCodexAnalysisModel, OVERHEAD_TOKENS } from "./codex-analysis-model.ts";
@@ -25,7 +31,12 @@ const guidedInput = withGuidance(smallFeatureInput);
 
 const modelWith = (
   answer: Parameters<typeof createFakeRunCodex>[0] = recorded,
-  options: { billing?: ModelBilling; model?: string; contextWindow?: number } = {},
+  options: {
+    billing?: ModelBilling;
+    model?: string;
+    contextWindow?: number;
+    cliVersion?: string;
+  } = {},
 ) => {
   const fake = createFakeRunCodex(answer);
   const logger = new RecordingLogger();
@@ -36,6 +47,7 @@ const modelWith = (
     model: options.model ?? "gpt-6-luna",
     efforts: ["low", "medium", "high", "xhigh", "max"],
     ...(options.contextWindow === undefined ? {} : { contextWindow: options.contextWindow }),
+    ...(options.cliVersion === undefined ? {} : { cliVersion: options.cliVersion }),
     logger,
   });
   return { model, calls: fake.calls, logger };
@@ -81,6 +93,11 @@ const asks = (...paths: string[]) => ({
 });
 const NO_FINDINGS = { answer: { pass: "findings", findings: [] } };
 const isResume = (args: readonly string[]) => args[0] === "exec" && args[1] === "resume";
+
+const shape = (entry: TranscriptEntry) => (entry.kind === "transport" ? entry.label : entry.kind);
+
+const settingsOf = (entry: TranscriptEntry | undefined): unknown =>
+  JSON.parse(entry?.kind === "transport" ? entry.text : "null");
 
 describe("CodexAnalysisModel", () => {
   it("has a version of its own that names the model", () => {
@@ -274,6 +291,61 @@ describe("CodexAnalysisModel", () => {
       expect(calls[0]?.args).toContain("--ephemeral");
     });
 
+    it("hands over one transcript of every round, with what was served sent back", async () => {
+      const { model, calls } = modelWith((_pass, args) =>
+        isResume(args) ? turn(NO_FINDINGS) : turn(asks("harness/docs/rules.md")),
+      );
+      const given: Transcript[] = [];
+      await model.findings(reading, { onTranscript: (transcript) => given.push(transcript) });
+      expect(given).toHaveLength(1);
+      const entries = given[0]?.entries ?? [];
+      expect(entries.map(shape)).toEqual([
+        "Request",
+        "system",
+        "Output schema",
+        "user",
+        "Thread",
+        "text",
+        "Usage",
+        "Resume",
+        "user",
+        "Thread",
+        "text",
+        "Usage",
+      ]);
+      expect(entries[5]).toEqual({
+        kind: "text",
+        text: JSON.stringify(asks("harness/docs/rules.md")),
+      });
+      expect(entries[8]).toEqual({ kind: "user", text: calls[1]?.options.stdin });
+      expect(settingsOf(entries[7])).toMatchObject({
+        args: ["codex", ...(calls[1]?.args ?? [])],
+      });
+      expect(entries[10]).toEqual({ kind: "text", text: JSON.stringify(NO_FINDINGS) });
+    });
+
+    it("hands over the rounds up to a resume that failed, and why", async () => {
+      const { model } = modelWith((_pass, args) =>
+        isResume(args)
+          ? { code: 1, stderr: "Error: no rollout found for thread id 0199-thread" }
+          : turn(asks("harness/docs/rules.md")),
+      );
+      const given: Transcript[] = [];
+      await model.findings(reading, { onTranscript: (transcript) => given.push(transcript) });
+      expect(given).toHaveLength(1);
+      expect(given[0]?.entries.slice(-5)).toEqual([
+        expect.objectContaining({ label: "Resume" }),
+        expect.objectContaining({ kind: "user" }),
+        {
+          kind: "transport",
+          label: "stderr",
+          text: "Error: no rollout found for thread id 0199-thread",
+        },
+        { kind: "transport", label: "Exit", text: "Codex exited with code 1." },
+        expect.objectContaining({ label: "Failed", text: expect.stringMatching(/^After reading/) }),
+      ]);
+    });
+
     it("answers a pass that doesn't ask in one run", async () => {
       const { model, calls } = modelWith(() => turn(NO_FINDINGS));
       const result = await model.findings(reading);
@@ -352,6 +424,86 @@ describe("CodexAnalysisModel", () => {
       const lines = recordedLines("intent");
       const { result } = await intentWith([...lines.slice(0, 3), reasoning, ...lines.slice(3)]);
       expect(result.ok).toBe(true);
+    });
+  });
+
+  describe("transcript", () => {
+    const transcribed = async (
+      answer: readonly string[] | Partial<CodexRun>,
+      options: { cliVersion?: string } = {},
+    ) => {
+      const setup = modelWith(() => answer, options);
+      const given: Transcript[] = [];
+      const result = await setup.model.intent(smallFeatureInput, {
+        onTranscript: (transcript) => given.push(transcript),
+      });
+      return { ...setup, result, given };
+    };
+
+    it("hands over the whole conversation of an answered pass, once", async () => {
+      const { given, calls, result } = await transcribed(recordedLines("intent"));
+      expect(result.ok).toBe(true);
+      expect(given).toHaveLength(1);
+      expect(given[0]?.transport).toBe("Codex");
+      const entries = given[0]?.entries ?? [];
+      expect(entries.map(shape)).toEqual([
+        "Request",
+        "system",
+        "Output schema",
+        "user",
+        "Thread",
+        "Codex error",
+        "text",
+        "Usage",
+      ]);
+      expect(entries[1]).toEqual({
+        kind: "system",
+        text: calls[0]?.options.files?.[INSTRUCTIONS_FILE],
+      });
+      expect(entries[2]).toMatchObject({ text: calls[0]?.options.files?.[SCHEMA_FILE] });
+      expect(entries[3]).toEqual({ kind: "user", text: calls[0]?.options.stdin });
+      expect(settingsOf(entries[0])).toMatchObject({
+        model: "gpt-6-luna",
+        effort: "medium",
+        args: ["codex", ...(calls[0]?.args ?? [])],
+        env: { CODEX_HOME: "/tmp/run/home" },
+      });
+    });
+
+    it("names Codex's version when it's known", async () => {
+      const { given } = await transcribed(recordedLines("intent"), { cliVersion: "0.162.0" });
+      expect(given[0]?.transport).toBe("Codex 0.162.0");
+    });
+
+    it("hands over a failed pass's conversation, and why it failed", async () => {
+      const { given, result } = await transcribed({
+        lines: recordedLines("not-signed-in"),
+        code: 1,
+      });
+      if (result.ok) throw new Error("expected the pass to fail");
+      const entries = given[0]?.entries ?? [];
+      expect(entries.map(shape)).toContain("Turn failed");
+      expect(entries.at(-2)).toEqual({
+        kind: "transport",
+        label: "Exit",
+        text: "Codex exited with code 1.",
+      });
+      expect(entries.at(-1)).toEqual({ kind: "transport", label: "Failed", text: NOT_SIGNED_IN });
+    });
+
+    it("hands over what a session did up to the tool it was stopped at", async () => {
+      const { given } = await transcribed(recordedLines("command"));
+      expect((given[0]?.entries ?? []).slice(4).map(shape)).toEqual([
+        "Thread",
+        "tool-call",
+        "Stopped",
+        "Failed",
+      ]);
+    });
+
+    it("hands over none when Codex couldn't be started", async () => {
+      const { given } = await transcribed({ started: false, code: null });
+      expect(given).toEqual([]);
     });
   });
 

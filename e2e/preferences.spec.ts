@@ -293,6 +293,12 @@ test("a point says what it's from, a left-out one is shown, and a rule is saved 
       .getByRole("region", { name: "What the run read beside the code" })
       .getByRole("listitem"),
   ).toHaveCount(3);
+  const [transcript] = await Promise.all([
+    page.waitForEvent("popup"),
+    details.getByRole("link", { name: "Transcript" }).first().click(),
+  ]);
+  await expect(transcript.locator("body")).toContainText("intent, attempt 1");
+  await transcript.close();
   await page.keyboard.press("Escape");
 
   await leftOut.getByRole("button", { name: `Show: ${NAMING}` }).click();

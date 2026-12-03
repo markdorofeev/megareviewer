@@ -7,9 +7,10 @@ import {
   RecordingLogger,
   smallFeatureInput,
 } from "../../../application/testing/index.ts";
-import type { ModelErrorKind } from "../../../domain/review/index.ts";
-import { ok } from "../../../domain/shared/index.ts";
+import type { ModelErrorKind, Transcript } from "../../../domain/review/index.ts";
+import { err, ok } from "../../../domain/shared/index.ts";
 import { withGuidance } from "../shared/fixtures/guidance.ts";
+import { SYSTEM_PROMPT } from "../shared/prompts/system.ts";
 import {
   createFakeOpencodeClient,
   recorded,
@@ -23,7 +24,7 @@ import {
 } from "./opencode-analysis-model.ts";
 import type { OpencodeClient } from "./opencode-client.ts";
 import { readTurn } from "./opencode-output.ts";
-import { AGENT, PR_ENTRY } from "./opencode-request.ts";
+import { AGENT, opencodeRequest, PR_ENTRY } from "./opencode-request.ts";
 
 const HAIKU_VARIANTS = ["none", "low", "medium", "high", "xhigh", "max"];
 
@@ -36,6 +37,7 @@ const modelWith = (
     contextTokens?: number;
     wait?: (id: string) => Promise<void>;
     roundsPollMs?: number;
+    version?: string;
   } = {},
 ) => {
   const fake = createFakeOpencodeClient(
@@ -52,6 +54,7 @@ const modelWith = (
     contextTokens: options.contextTokens ?? 1_000_000,
     priced: options.priced ?? true,
     ...(options.roundsPollMs === undefined ? {} : { roundsPollMs: options.roundsPollMs }),
+    ...(options.version === undefined ? {} : { version: options.version }),
     logger,
   });
   return { model, calls: fake.calls, logger };
@@ -247,6 +250,105 @@ describe("OpencodeAnalysisModel", () => {
       "invalid-output",
       /answered the findings task instead of intent/,
     );
+  });
+
+  describe("transcript", () => {
+    const transcriptsOf = async (answer: unknown) => {
+      const transcripts: Transcript[] = [];
+      const result = await modelWith(() => answer, { version: "2.3.0" }).model.intent(
+        smallFeatureInput,
+        { onTranscript: (transcript) => transcripts.push(transcript) },
+      );
+      return { result, transcripts };
+    };
+
+    it("hands over the whole conversation once a pass answers", async () => {
+      const { result, transcripts } = await transcriptsOf(recorded("intent"));
+      expect(result.ok).toBe(true);
+      expect(transcripts).toHaveLength(1);
+      const [transcript] = transcripts;
+      expect(transcript?.transport).toBe("opencode 2.3.0");
+      expect(transcript?.entries[0]).toEqual({ kind: "system", text: SYSTEM_PROMPT });
+      expect(transcript?.entries[1]).toEqual({
+        kind: "system",
+        text: expect.stringContaining("<pull_request_data>"),
+      });
+      expect(transcript?.entries).toContainEqual({
+        kind: "user",
+        text: expect.stringMatching(/Task: intent\./),
+      });
+      expect(transcript?.entries).toContainEqual({ kind: "text", text: recordedIntentText() });
+      expect(transcript?.entries.map((entry) => entry.kind)).toContain("thinking");
+    });
+
+    it("hands over what a session that failed the lockdown held", async () => {
+      const tool = { type: "tool", name: "bash", state: { status: "error", input: { cmd: "ls" } } };
+      const { result, transcripts } = await transcriptsOf(intentAlso(tool));
+      expect(result.ok ? null : result.error.message).toMatch(/used a tool/);
+      expect(transcripts).toHaveLength(1);
+      expect(transcripts[0]?.entries).toContainEqual({
+        kind: "tool-call",
+        tool: "bash",
+        input: JSON.stringify({ cmd: "ls" }, null, 2),
+      });
+    });
+
+    it("hands over an answer it can't read, and the provider's failure", async () => {
+      const invalid = await transcriptsOf(intentSaying("I can't do that."));
+      expect(invalid.result.ok).toBe(false);
+      expect(invalid.transcripts[0]?.entries).toContainEqual({
+        kind: "text",
+        text: "I can't do that.",
+      });
+      const failed = await transcriptsOf(recorded("provider-error"));
+      expect(failed.result.ok).toBe(false);
+      expect(failed.transcripts[0]?.entries).toContainEqual({
+        kind: "transport",
+        label: "step end",
+        text: expect.stringContaining("assistant message prefill"),
+      });
+    });
+
+    it("hands over what a session that timed out held, after stopping it", async () => {
+      const fake = createFakeOpencodeClient();
+      const client: OpencodeClient = {
+        request: (method, path, request) =>
+          path.endsWith("/wait")
+            ? Promise.resolve(err({ kind: "timeout" }))
+            : fake.client.request(method, path, request),
+      };
+      const transcripts: Transcript[] = [];
+      const result = await runOpencodeCall(
+        client,
+        opencodeRequest("intent", "", "Task: intent.", { providerID: "anthropic", id: "m" }),
+        { onTranscript: (transcript) => transcripts.push(transcript) },
+      );
+      expect(result.ok ? null : result.error.message).toMatch(/10 minutes/);
+      const entries = transcripts[0]?.entries ?? [];
+      expect(entries.map((entry) => entry.kind)).toContain("text");
+      expect(entries.at(-1)).toEqual({
+        kind: "transport",
+        label: "error",
+        text: "opencode's server didn't answer in time",
+      });
+    });
+
+    it("hands over nothing when nothing reached the model", async () => {
+      const client: OpencodeClient = {
+        request: () =>
+          Promise.resolve(
+            err({ kind: "server", problem: { kind: "not-installed", message: "x" } }),
+          ),
+      };
+      const transcripts: Transcript[] = [];
+      const result = await runOpencodeCall(
+        client,
+        opencodeRequest("intent", "", "Task: intent.", { providerID: "anthropic", id: "m" }),
+        { onTranscript: (transcript) => transcripts.push(transcript) },
+      );
+      expect(result.ok).toBe(false);
+      expect(transcripts).toEqual([]);
+    });
   });
 
   describe("lockdown", () => {
@@ -447,9 +549,14 @@ describe("OpencodeAnalysisModel", () => {
       };
       const result = await runOpencodeCall(
         client,
-        { session: {}, entries: [], prompt: "Task: intent." },
-        1_000,
-        { harness: { directory: "/tmp/run", files: new Set(["harness/CLAUDE.md"]) } },
+        opencodeRequest("intent", "", "Task: intent.", {
+          providerID: "anthropic",
+          id: "claude-haiku-5-5",
+        }),
+        {
+          timeoutMs: 1_000,
+          reading: { harness: { directory: "/tmp/run", files: new Set(["harness/CLAUDE.md"]) } },
+        },
       );
       expect(queries).toEqual([
         "order=asc&limit=200",

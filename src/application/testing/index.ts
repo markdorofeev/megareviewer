@@ -40,6 +40,7 @@ export {
   describeTicketSourceContract,
   type TicketSourceContractSetup,
 } from "./contracts/ticket-source-contract.ts";
+export { describeTranscriptStoreContract } from "./contracts/transcript-store-contract.ts";
 export {
   FakeAnalysisModel,
   type ModelCall,
@@ -74,4 +75,5 @@ export { InMemoryFileCache } from "./in-memory-file-cache.ts";
 export { InMemoryHarnessStore } from "./in-memory-harness-store.ts";
 export { InMemoryKnownCheckouts } from "./in-memory-known-checkouts.ts";
 export { InMemoryPreferenceStore } from "./in-memory-preference-store.ts";
+export { InMemoryTranscriptStore } from "./in-memory-transcript-store.ts";
 export { type LogEntry, RecordingLogger } from "./recording-logger.ts";

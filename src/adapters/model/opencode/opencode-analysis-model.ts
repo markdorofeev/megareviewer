@@ -6,7 +6,12 @@ import {
   MAX_READ_ROUNDS,
   type PassError,
 } from "../../../application/ports/index.ts";
-import type { HarnessRead, ModelError, ModelUsage } from "../../../domain/review/index.ts";
+import type {
+  HarnessRead,
+  ModelError,
+  ModelUsage,
+  Transcript,
+} from "../../../domain/review/index.ts";
 import { err, ok, type Result } from "../../../domain/shared/index.ts";
 import { type Effort, retryEffort } from "../shared/effort.ts";
 import { invalidOutput, readerFailed, roundsUsedUp, tooLarge } from "../shared/errors.ts";
@@ -25,6 +30,7 @@ import {
   SessionMessages,
 } from "./opencode-output.ts";
 import { type OpencodeRequest, opencodeRequest, prEntry } from "./opencode-request.ts";
+import { opencodeTranscript } from "./opencode-transcript.ts";
 import { opencodeVersion } from "./version.ts";
 
 /**
@@ -111,6 +117,23 @@ const watchRounds = (
   };
 };
 
+export interface OpencodeCallOptions {
+  readonly timeoutMs?: number;
+  readonly reading?: { readonly harness: PassHarness; readonly pollMs?: number } | null;
+  readonly onToolCall?: (call: ToolCall) => void;
+  /** Called once the call ends, when its prompt was sent. */
+  readonly onTranscript?: (transcript: Transcript) => void;
+  /** opencode's, for the transcript, when known. */
+  readonly version?: string | null;
+}
+
+/** What a session held, filled in as the call goes, for its transcript. */
+interface Holding {
+  sent: boolean;
+  messages: unknown;
+  readonly failures: OpencodeHttpError[];
+}
+
 /**
  * Runs one pass in a session of its own, deleted afterwards so it stays out of the reviewer's
  * opencode history. A session that did anything but answer, or with a harness read its files, has
@@ -119,10 +142,27 @@ const watchRounds = (
 export const runOpencodeCall = async (
   client: OpencodeClient,
   request: OpencodeRequest,
-  timeoutMs: number = PASS_TIMEOUT_MS,
-  reading: { readonly harness: PassHarness; readonly pollMs?: number } | null = null,
-  onToolCall?: (call: ToolCall) => void,
+  options: OpencodeCallOptions = {},
 ): Promise<Result<OpencodeAnswer, PassError>> => {
+  const holding: Holding = { sent: false, messages: undefined, failures: [] };
+  const result = await runSession(client, request, options, holding);
+  if (holding.sent) {
+    options.onTranscript?.(opencodeTranscript(options.version ?? null, request, holding));
+  }
+  return result;
+};
+
+const runSession = async (
+  client: OpencodeClient,
+  request: OpencodeRequest,
+  options: OpencodeCallOptions,
+  holding: Holding,
+): Promise<Result<OpencodeAnswer, PassError>> => {
+  const { reading = null, onToolCall } = options;
+  const failedWith = (error: OpencodeHttpError) => {
+    if (holding.sent) holding.failures.push(error);
+    return err(fromHttpError(error));
+  };
   const created = await client.request("POST", "/api/session", { body: request.session });
   if (!created.ok) return err(fromHttpError(created.error));
   const session = Created.safeParse(created.value);
@@ -132,34 +172,39 @@ export const runOpencodeCall = async (
   const id = session.data.data.id;
   const harness = reading?.harness ?? null;
   try {
-    const steps = [
-      ...request.entries.map(
-        (entry) => () =>
-          client.request(
-            "PUT",
-            `/api/experimental/session/${id}/instructions/entries/${entry.key}`,
-            {
-              body: { value: entry.value },
-            },
-          ),
-      ),
-      () => client.request("POST", `/api/session/${id}/prompt`, { body: { text: request.prompt } }),
-    ];
-    for (const step of steps) {
-      const done = await step();
-      if (!done.ok) return err(fromHttpError(done.error));
+    for (const entry of request.entries) {
+      const put = await client.request(
+        "PUT",
+        `/api/experimental/session/${id}/instructions/entries/${entry.key}`,
+        { body: { value: entry.value } },
+      );
+      if (!put.ok) return failedWith(put.error);
     }
+    holding.sent = true;
+    const prompted = await client.request("POST", `/api/session/${id}/prompt`, {
+      body: { text: request.prompt },
+    });
+    if (!prompted.ok) return failedWith(prompted.error);
     const watch =
       harness === null ? null : watchRounds(client, id, harness, reading?.pollMs ?? ROUNDS_POLL_MS);
     const waited = await client
-      .request("POST", `/api/experimental/session/${id}/wait`, { body: {}, timeoutMs })
+      .request("POST", `/api/experimental/session/${id}/wait`, {
+        body: {},
+        timeoutMs: options.timeoutMs ?? PASS_TIMEOUT_MS,
+      })
       .finally(() => watch?.stop());
     if (!waited.ok) {
       await client.request("POST", `/api/session/${id}/interrupt`, { body: {} });
-      return err(fromHttpError(waited.error));
+      const failure = failedWith(waited.error);
+      // What it held when it was stopped, for the transcript.
+      const held = await messagesOf(client, id);
+      if (held.ok) holding.messages = held.value;
+      else holding.failures.push(held.error);
+      return failure;
     }
     const messages = await messagesOf(client, id);
-    if (!messages.ok) return err(fromHttpError(messages.error));
+    if (!messages.ok) return failedWith(messages.error);
+    holding.messages = messages.value;
     const turn = readTurn(messages.value, harness);
     if (turn === null) {
       return err(invalidOutput("opencode returned the session's messages in an unknown shape"));
@@ -201,6 +246,8 @@ export interface OpencodeAnalysisModelOptions {
   readonly timeoutMs?: number;
   /** Default: every 2 seconds. */
   readonly roundsPollMs?: number;
+  /** opencode's version, for the transcripts, when known. */
+  readonly version?: string | null;
   readonly logger: Logger;
 }
 
@@ -267,14 +314,19 @@ export const createOpencodeAnalysisModel = (
               harness,
             },
           ),
-          options.timeoutMs,
-          harness === null
-            ? null
-            : {
-                harness,
-                ...(options.roundsPollMs === undefined ? {} : { pollMs: options.roundsPollMs }),
-              },
-          toolCallLogger(logger, { transport: "opencode", pass }),
+          {
+            timeoutMs: options.timeoutMs,
+            reading:
+              harness === null
+                ? null
+                : {
+                    harness,
+                    ...(options.roundsPollMs === undefined ? {} : { pollMs: options.roundsPollMs }),
+                  },
+            onToolCall: toolCallLogger(logger, { transport: "opencode", pass }),
+            onTranscript: passOptions?.onTranscript,
+            version: options.version,
+          },
         );
       logger.debug("Model pass started", {
         pass,

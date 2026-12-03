@@ -299,4 +299,12 @@ export {
   type TableAlign,
 } from "./thread-body.ts";
 export { extractTicketKeys } from "./ticket-keys.ts";
+export {
+  renderTranscript,
+  type Transcript,
+  type TranscriptEntry,
+  type TranscriptHeading,
+  TranscriptId,
+  transcriptIdOf,
+} from "./transcript.ts";
 export { hunkNamed, knownHunkId, nearHunkId, validateHunkReferences } from "./validation.ts";

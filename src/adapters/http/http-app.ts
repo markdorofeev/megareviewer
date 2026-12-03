@@ -7,6 +7,7 @@ import { registerAttachmentRoute } from "./attachments.ts";
 import { registerEventsRoute } from "./events.ts";
 import { hostCheck, requestLog, securityHeaders, sessionToken } from "./middleware.ts";
 import { registerStaticFiles } from "./static-files.ts";
+import { registerTranscriptRoute } from "./transcripts.ts";
 
 export interface HttpAppOptions {
   readonly useCases: UseCases;
@@ -33,6 +34,7 @@ export const createHttpApp = (options: HttpAppOptions): Hono => {
   registerApiRoutes(app, useCases);
   registerEventsRoute(app, { useCases, events, logger });
   registerAttachmentRoute(app, useCases);
+  registerTranscriptRoute(app, useCases);
   if (options.staticDir !== null) registerStaticFiles(app, options.staticDir);
 
   app.notFound((c) =>

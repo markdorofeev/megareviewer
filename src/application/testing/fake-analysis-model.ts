@@ -17,6 +17,7 @@ import type {
   PassOutput,
   TourDraft,
 } from "../ports/index.ts";
+import { fakeTranscript } from "./fake-transcript.ts";
 
 export interface PassValues {
   intent: IntentDraft;
@@ -51,6 +52,7 @@ export class FakeAnalysisModel implements AnalysisModel {
   readonly readsHarness: boolean;
   readonly calls: ModelCall[] = [];
   private readonly maxInputTokens: number;
+  private readonly transcripts: boolean;
   private readonly scripts: { [P in ModelPass]: ScriptedPass<P>[] } = {
     intent: [],
     findings: [],
@@ -65,8 +67,17 @@ export class FakeAnalysisModel implements AnalysisModel {
 
   private readonly scriptedFlows: (DataFlow | null)[] = [];
 
-  constructor(options: { version?: string; maxInputTokens?: number; readsHarness?: boolean } = {}) {
+  constructor(
+    options: {
+      version?: string;
+      maxInputTokens?: number;
+      readsHarness?: boolean;
+      /** Hand over a transcript of each call, answered or failed. */
+      transcripts?: boolean;
+    } = {},
+  ) {
     this.version = options.version ?? "fake-model/1";
+    this.transcripts = options.transcripts ?? false;
     this.readsHarness = options.readsHarness ?? false;
     this.maxInputTokens = options.maxInputTokens ?? Number.POSITIVE_INFINITY;
   }
@@ -183,6 +194,7 @@ export class FakeAnalysisModel implements AnalysisModel {
     this.calls.push({ pass, input, options });
     options?.onAnswering?.();
     const answer = this.scripts[pass].shift() ?? ok(derive());
+    if (this.transcripts) fakeTranscript(options, pass, answer);
     if (!answer.ok) return answer;
     if (options?.onPartial !== undefined) {
       // As a transport that streams delivers it: the answer's text, a few characters more each time.

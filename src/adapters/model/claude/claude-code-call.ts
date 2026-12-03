@@ -1,5 +1,10 @@
 import type { PassError } from "../../../application/ports/index.ts";
-import type { HarnessRead, ModelError, ModelSession } from "../../../domain/review/index.ts";
+import type {
+  HarnessRead,
+  ModelError,
+  ModelSession,
+  Transcript,
+} from "../../../domain/review/index.ts";
 import { err, ok, type Result } from "../../../domain/shared/index.ts";
 import { readerFailed, readTooMuch, roundsUsedUp } from "../shared/errors.ts";
 import type { ToolCall } from "../shared/tool-calls.ts";
@@ -20,6 +25,7 @@ import {
   type StructuredCall,
   structuredCallRequest,
 } from "./claude-code-request.ts";
+import { claudeCodeTranscript } from "./claude-code-transcript.ts";
 import { costUsd, HIGHEST_PRICE, PRICES } from "./pricing.ts";
 import type { ClaudeRun, RunClaude } from "./run-claude.ts";
 
@@ -86,6 +92,7 @@ const takenResult = (model: string, { answer, turns }: TakenAnswer): ClaudeCodeR
  * called on each tool it calls, as the call arrives, before it's checked.
  * An answer Claude Code refuses that `takes` accepts stops the session once its turn's usage is
  * on the stream, and is the answer: megareviewer's checks decide, not Claude Code's validator.
+ * `onTranscript` is told the whole conversation once the process has run, answered or not.
  */
 export const runStructuredCall = async (
   run: RunClaude,
@@ -96,6 +103,7 @@ export const runStructuredCall = async (
     /** Told the answer so far as it's written: see `PassOptions.onPartial`. */
     readonly onPartial?: (text: string) => void;
     readonly takes?: (answer: unknown) => boolean;
+    readonly onTranscript?: (transcript: Transcript) => void;
   },
 ): Promise<Result<StructuredAnswer, PassError>> => {
   const request = structuredCallRequest(call);
@@ -151,19 +159,27 @@ export const runStructuredCall = async (
     const reason = error instanceof Error ? error.message : String(error);
     return err(readerFailed(`The harness's files couldn't be written: ${reason}`));
   }
+  const ended = (stopped: string | null = null): void => {
+    if (ran.started) call.onTranscript?.(claudeCodeTranscript(call, request, ran, stopped));
+  };
 
   const reads = readable === null ? [] : parseReads(ran.lines, cwd, new Set(readable.keys()));
   const session = parseSession(ran.lines);
   if (lockdown !== null) {
+    ended(`its session wasn't locked down: ${lockdown}`);
     const problem = notLockedDown(lockdown);
     return err(readable === null ? problem : readerFailed(problem.message));
   }
   if (outside !== null) {
+    ended(outside);
     return err({ ...readerFailed(`The pass was stopped: ${outside}.`), reads, session });
   }
   const stream = parseClaudeCodeStream(ran.lines);
   const { taken } = stop;
   if (taken !== null && stream.init !== null) {
+    ended(
+      "Claude Code refused an answer that megareviewer's own checks take, so that's the answer",
+    );
     const started = stream.init.model === null ? [] : [stream.init.model];
     return ok({
       answer: taken.answer,
@@ -175,6 +191,7 @@ export const runStructuredCall = async (
     });
   }
   const failure = fromClaudeCodeRun(ran, stream, claudeCodeOutputLimit(call.model));
+  ended();
   if (failure !== null) {
     if (readable === null) return err({ ...failure, session });
     const reading = readingFailure(failure, stream.result?.subtype ?? null, reads);

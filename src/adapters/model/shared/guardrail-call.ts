@@ -52,5 +52,5 @@ export const GUARDRAIL_CALL: OneCall<AdviceDraft> = {
 
 /** The guardrail call on a transport. */
 export const advisorOn = (run: RunOneCall): GuardrailAdvisor => ({
-  advise: (input) => callOn(run, GUARDRAIL_CALL, guardrailMessage(input)),
+  advise: (input, options) => callOn(run, GUARDRAIL_CALL, guardrailMessage(input), options),
 });

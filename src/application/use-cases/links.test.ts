@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { Hunk, HunkId } from "../../domain/diff/index.ts";
-import { type Finding, FindingId, type Intent } from "../../domain/review/index.ts";
+import {
+  type Finding,
+  FindingId,
+  type Intent,
+  type ModelCall,
+  type Transcript,
+  TranscriptId,
+} from "../../domain/review/index.ts";
 import { err, ok } from "../../domain/shared/index.ts";
 import {
   FakeMismatchLinker,
@@ -54,6 +61,39 @@ describe("hasLinks", () => {
 });
 
 describe("runLinkCall", () => {
+  it("keeps the call's transcript, answered or failed, and names it on the call", async () => {
+    const kept: (Transcript | null)[] = [];
+    const keepTranscript = async (call: ModelCall, transcript: Transcript | null) => {
+      kept.push(transcript);
+      return { ...call, transcript: TranscriptId.parse(`links-1-${kept.length}`) };
+    };
+    const linker = new FakeMismatchLinker({ transcripts: true });
+    linker.script(err({ kind: "overloaded", message: "Anthropic is overloaded" }));
+    const failed = await runLinkCall(
+      { ...deps(), keepTranscript },
+      linker,
+      intent,
+      findings,
+      hunks,
+    );
+    const answered = await runLinkCall(
+      { ...deps(), keepTranscript },
+      linker,
+      intent,
+      findings,
+      hunks,
+    );
+
+    expect([failed, answered].map((call) => call.modelCalls[0]?.transcript)).toEqual([
+      "links-1-1",
+      "links-1-2",
+    ]);
+    expect(kept.map((transcript) => transcript?.entries.at(-1))).toEqual([
+      { kind: "transport", label: "Error", text: "Anthropic is overloaded" },
+      { kind: "text", text: '{"links":[]}' },
+    ]);
+  });
+
   it("reads the mismatches with their hunks' files and the findings' words and lines, no code", async () => {
     const linker = new FakeMismatchLinker();
     await runLinkCall(deps(), linker, intent, findings, hunks);

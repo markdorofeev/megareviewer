@@ -7,6 +7,7 @@ import {
   type RepoRef,
 } from "../../domain/review/index.ts";
 import type { Result } from "../../domain/shared/index.ts";
+import type { CallOptions } from "./analysis-model.ts";
 
 /** A finding of the run, as the guardrail call reads it. */
 export interface AdvicePoint {
@@ -65,5 +66,5 @@ export interface AdviceOutput {
 
 /** The guardrail call: which of a run's findings a check could catch, and the check. */
 export interface GuardrailAdvisor {
-  advise(input: AdviceInput): Promise<Result<AdviceOutput, ModelError>>;
+  advise(input: AdviceInput, options?: CallOptions): Promise<Result<AdviceOutput, ModelError>>;
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { type Hunk, HunkId } from "../../domain/diff/index.ts";
 import { Guidance, type HarnessRead, PreferenceId } from "../../domain/review/index.ts";
 import { err, ok } from "../../domain/shared/index.ts";
-import type { AnalysisInput, FindingDraft } from "../ports/index.ts";
+import type { AnalysisInput, FindingDraft, PassOptions } from "../ports/index.ts";
 import {
   FakeAnalysisModel,
   FixedClock,
@@ -47,6 +47,12 @@ const input: AnalysisInput = {
 };
 const hunks = new Map<HunkId, Hunk>([route, tests].map((one) => [one.id, one] as const));
 const required = new Set(hunks.keys());
+
+/** What a pass was asked with, without the callback every call gets for its transcript. */
+const askedWith = ({ options }: { readonly options: PassOptions | undefined }) => {
+  const { onTranscript: _, ...asked } = options ?? {};
+  return asked;
+};
 
 describe("a ref of the run's guidance in text the reviewer reads", () => {
   const deps = () => ({
@@ -246,10 +252,7 @@ describe("a pass with the read tool", () => {
     model.script("findings", err(readerFailed));
     const { outcome, modelCalls, usage } = await findingsOf(model);
     expect(outcome.ok).toBe(true);
-    expect(model.callsTo("findings").map((call) => call.options)).toEqual([
-      undefined,
-      { withoutReader: true },
-    ]);
+    expect(model.callsTo("findings").map(askedWith)).toEqual([{}, { withoutReader: true }]);
     expect(modelCalls).toEqual([
       expect.objectContaining({
         attempt: 1,
@@ -285,7 +288,10 @@ describe("a pass with the read tool", () => {
     const { outcome } = await findingsOf(model);
     expect(outcome.ok).toBe(true);
     const [, retry, without] = model.callsTo("findings");
-    expect(without?.options).toEqual({ ...retry?.options, withoutReader: true });
+    expect(without && askedWith(without)).toEqual({
+      ...(retry && askedWith(retry)),
+      withoutReader: true,
+    });
   });
 
   it("says on each call whether it had the tool, and how many files it could open", async () => {
@@ -716,7 +722,7 @@ describe("a retry's answer", () => {
       ok([finding(route.id, "Kept")]),
     );
     await findingsOf(model);
-    expect(model.callsTo("findings")[1]?.options).toEqual({ feedback: ["Not JSON"] });
+    expect(model.callsTo("findings").map(askedWith)[1]).toEqual({ feedback: ["Not JSON"] });
   });
 
   it("is passed over for the first when it has more problems", async () => {

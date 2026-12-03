@@ -200,10 +200,11 @@ describe("readUnchangedCallers", () => {
     ).toEqual({ unchangedCallers: [], warnings: [] });
   });
 
-  it("reads only the files that mention a changed definition", async () => {
+  it("reads only the files that mention a changed definition, and no tests", async () => {
     const checkout = new FakeLocalCheckout({
       [SHA]: {
         "src/b.ts": 'import { save } from "./a.ts";\nsave();',
+        "src/b.test.ts": 'import { save } from "./a.ts";\nsave();',
         "src/c.ts": "other();",
         "src/a.ts": "export function save() {}",
         "src/d.py": "save()",

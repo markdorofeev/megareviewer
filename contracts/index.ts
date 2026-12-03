@@ -43,5 +43,6 @@ export {
   ThreadsResponse,
   TOKEN_HEADER,
   TOKEN_QUERY_PARAM,
+  transcriptRoute,
   UpdatePreferenceRequest,
 } from "./api.ts";

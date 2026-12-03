@@ -2,6 +2,7 @@ import {
   type ChangedDefinition,
   type FileChange,
   findUnchangedCallers,
+  isTestFile,
   languageFamily,
   mentionsAny,
   resolvesImports,
@@ -90,7 +91,7 @@ export const forgetOldCopies = ({
 const FILES_PER_READ = 500;
 
 /**
- * Parses only the files that could call a changed definition. A failure is a warning, never a
+ * Parses only the files that could call a changed definition, never tests. A failure is a warning, never a
  * failed analysis.
  */
 export const readUnchangedCallers = async (
@@ -114,7 +115,7 @@ export const readUnchangedCallers = async (
     files.flatMap((file) => (file.language === null ? [] : [languageFamily(file.language)])),
   );
   const candidates = mentioning.value.flatMap((path) => {
-    const language = changedPaths.has(path) ? null : parser.languageFor(path);
+    const language = changedPaths.has(path) || isTestFile(path) ? null : parser.languageFor(path);
     return language !== null && resolvesImports(language) && families.has(languageFamily(language))
       ? [{ path, language }]
       : [];

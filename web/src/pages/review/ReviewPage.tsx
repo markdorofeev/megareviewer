@@ -262,7 +262,7 @@ const lastLineShown = (point: Point, hunk: Hunk): { key: string; rows: number } 
 /** Bitbucket can't anchor a comment on a range of lines. */
 const RANGE_NOTES = {
   github: undefined,
-  bitbucket: "Bitbucket can't anchor a range, so the comment goes on the last line and names them.",
+  bitbucket: "Bitbucket can't anchor a range, so the comment goes on the last line.",
 } as const;
 
 // A number per analysis object, so a hunk's signature changes when the analysis does.
@@ -785,7 +785,7 @@ const Review = ({
     setLandingHeld((previous) => previous + 1);
   };
   const openFileFromTour = (path: string) => {
-    toCode(understand ? undefined : { kind: "overview", node: path });
+    toCode({ kind: "overview", node: path });
     scrollTo(
       files.some((group) => group.file.path === path) ? fileAnchor(path) : MECHANICAL_ANCHOR,
     );
@@ -1396,25 +1396,24 @@ const Review = ({
             copies={status?.downloadFolder}
           />
         }
+        rerun={
+          !modelRunning &&
+          !view.stale &&
+          hasModelRun(live) &&
+          !modelRunnable(live) && (
+            <RerunButton
+              analysis={live}
+              choice={modelChoice}
+              starting={runModel.pending}
+              harness={harness}
+              onRerun={() => setRerunning(true)}
+            />
+          )
+        }
         intent={
           <IntentLine
             analysis={live}
             running={landing.running}
-            stale={view.stale}
-            rerun={
-              !modelRunning &&
-              !view.stale &&
-              hasModelRun(live) &&
-              !modelRunnable(live) && (
-                <RerunButton
-                  analysis={live}
-                  choice={modelChoice}
-                  starting={runModel.pending}
-                  harness={harness}
-                  onRerun={() => setRerunning(true)}
-                />
-              )
-            }
             onDetails={() => {
               detailsReturnFocus.current = true;
               setShowDetails(true);
@@ -1658,7 +1657,6 @@ const Review = ({
           stateOf={(point) => stateOf(point.id)}
           renderExcerpt={excerptCard}
           onOpenPoint={(point) => goToPoint(point.id)}
-          onOpenFile={openFileFromTour}
           onOpenInCode={openInCode}
           onCurrentStep={(step) => {
             if (step !== null) writeSession(storedStepKey, step);
@@ -1732,6 +1730,7 @@ const Review = ({
           guidance={live.guidance}
           leftOut={points.filter((point) => point.guidance?.effect === "left-out").length}
           preferences={scopePath({ kind: "repo", repo: analysis.key.ref.repo })}
+          transcriptUrl={(transcript) => client.transcriptUrl(analysisId, transcript)}
         />
         {complete && !modelRunning && hasModelRun(live) && (
           // A new run of the code's stages under the same ID: the page starts afresh to follow it.

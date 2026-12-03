@@ -34,6 +34,7 @@ import {
   ThreadComment,
   ThreadId,
   ThreadList,
+  TranscriptId,
   WrittenFinding,
 } from "../src/domain/review/index.ts";
 
@@ -642,6 +643,16 @@ export const attachmentRoute = {
   path: "/api/analyses/:id/attachment",
   params: AnalysisParams,
   query: z.object({ url: z.url({ protocol: /^https$/ }) }).readonly(),
+} as const;
+
+/**
+ * A model call's transcript, its whole conversation as plain text, opened in a tab of its own from
+ * Run details. A link can't set headers, so this route also takes the token in the query.
+ */
+export const transcriptRoute = {
+  method: "GET",
+  path: "/api/analyses/:id/transcripts/:transcript",
+  params: z.object({ id: AnalysisId, transcript: TranscriptId }).readonly(),
 } as const;
 
 /** Fills a route path's `:name` segments with URL-encoded params. */

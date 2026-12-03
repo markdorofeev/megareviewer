@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { Transcript } from "../../../domain/review/index.ts";
 import { runStructuredCall } from "./claude-code-call.ts";
 import { SYSTEM_PROMPT_FILE } from "./claude-code-request.ts";
 import {
@@ -8,6 +9,7 @@ import {
   syntheticLines,
 } from "./fixtures/fake-run-claude.ts";
 import { costUsd, HIGHEST_PRICE, PRICES } from "./pricing.ts";
+import type { ClaudeRun } from "./run-claude.ts";
 
 const call = {
   model: "claude-opus-5-5",
@@ -184,6 +186,71 @@ describe("runStructuredCall", () => {
     const answered = await runStructuredCall(fake.run, call);
     if (answered.ok) throw new Error("expected the call to fail");
     expect(answered.error.message).toMatch(/no session/);
+  });
+
+  describe("its transcript", () => {
+    const transcriptsOf = async (lines: readonly string[] | Partial<ClaudeRun>, takes = false) => {
+      const transcripts: Transcript[] = [];
+      const fake = createFakeRunClaude(() => lines);
+      const answered = await runStructuredCall(fake.run, {
+        ...call,
+        takes: () => takes,
+        onTranscript: (transcript) => transcripts.push(transcript),
+      });
+      return { answered, transcripts };
+    };
+
+    it("is told once, with what was sent and the whole session, when the call answers", async () => {
+      const { answered, transcripts } = await transcriptsOf(recordedLines("intent"));
+      expect(answered.ok).toBe(true);
+      expect(transcripts).toHaveLength(1);
+      expect(transcripts[0]?.transport).toBe("Claude Code 2.1.303");
+      expect(transcripts[0]?.entries.slice(0, 2)).toEqual([
+        { kind: "system", text: call.systemPrompt },
+        { kind: "user", text: call.message },
+      ]);
+      expect(transcripts[0]?.entries.at(-1)).toMatchObject({ label: "Result" });
+    });
+
+    it("is told once when the call fails", async () => {
+      const { answered, transcripts } = await transcriptsOf(syntheticLines("overloaded"));
+      expect(answered.ok).toBe(false);
+      expect(transcripts).toHaveLength(1);
+      expect(transcripts[0]?.entries).toContainEqual({
+        kind: "transport",
+        label: "Error",
+        text: "server_error: API Error: 529 Overloaded",
+      });
+    });
+
+    it.each<[string, readonly string[], boolean, string]>([
+      [
+        "a session that isn't locked down",
+        [...syntheticLines("tools"), ...recordedLines("intent").slice(1)],
+        false,
+        "megareviewer stopped it: its session wasn't locked down: it had tools: Bash.",
+      ],
+      [
+        "an answer Claude Code refused that the checks take",
+        recordedLines("refused-partial"),
+        true,
+        "megareviewer stopped it: Claude Code refused an answer that megareviewer's own checks take, so that's the answer.",
+      ],
+    ])("says what happened up to the stop of %s", async (_, lines, takes, stopped) => {
+      const { transcripts } = await transcriptsOf(lines, takes);
+      expect(transcripts).toHaveLength(1);
+      expect(transcripts[0]?.entries.at(-1)).toEqual({
+        kind: "transport",
+        label: "Stopped",
+        text: stopped,
+      });
+    });
+
+    it("isn't told when Claude Code couldn't be started, since nothing was sent", async () => {
+      const { answered, transcripts } = await transcriptsOf({ started: false, code: null });
+      expect(answered.ok).toBe(false);
+      expect(transcripts).toEqual([]);
+    });
   });
 
   describe("with something to read", () => {

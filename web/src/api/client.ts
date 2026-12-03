@@ -19,6 +19,7 @@ import {
   type SuggestPreferencesRequest,
   TOKEN_HEADER,
   TOKEN_QUERY_PARAM,
+  transcriptRoute,
   type UpdatePreferenceRequest,
 } from "../../../contracts/index.ts";
 import type {
@@ -28,6 +29,7 @@ import type {
   PreferenceId,
   ProposalId,
   ThreadId,
+  TranscriptId,
 } from "../../../src/domain/review/index.ts";
 import { err, ok, type Result } from "../../../src/domain/shared/index.ts";
 import type { ApiError } from "./errors.ts";
@@ -125,6 +127,9 @@ export const createApiClient = (options: ApiClientOptions) => {
      */
     attachmentUrl: (id: AnalysisId, url: string): string =>
       `${routePath(attachmentRoute.path, { id })}?${new URLSearchParams({ url, [TOKEN_QUERY_PARAM]: options.token })}`,
+    /** A model call's transcript, for a link that opens it in a tab of its own. */
+    transcriptUrl: (id: AnalysisId, transcript: TranscriptId): string =>
+      `${routePath(transcriptRoute.path, { id, transcript })}?${new URLSearchParams({ [TOKEN_QUERY_PARAM]: options.token })}`,
   };
 };
 
