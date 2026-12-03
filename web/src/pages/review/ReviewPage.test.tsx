@@ -220,6 +220,9 @@ const scrolledTo = () =>
 
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
+  // Here rather than after each test: until cleanup unmounts the last test's page, a render of it
+  // writes its layout back into the address, and the next page would open on that layout.
+  window.history.replaceState(null, "", "/");
   window.localStorage.clear();
   // Off by default, which the layouts' own tests cover; the rest are written with it on.
   window.localStorage.setItem("megareviewer:overview", "true");
@@ -230,7 +233,6 @@ afterEach(() => {
   toast.dismiss();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
-  window.history.replaceState(null, "", "/");
 });
 
 describe("ReviewPage states", () => {

@@ -96,12 +96,14 @@ const stepTitle = () => reviewBar().querySelector("[data-slot=stepper-title]")?.
 
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
+  // Not after each test: until cleanup unmounts the last test's page, a render of it writes its
+  // layout back into the address.
+  window.history.replaceState(null, "", "/");
   window.localStorage.clear();
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
-  window.history.replaceState(null, "", "/");
 });
 
 describe("a review whose run read guidance", () => {
