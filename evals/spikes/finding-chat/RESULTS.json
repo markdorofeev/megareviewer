@@ -1,0 +1,115 @@
+{
+  "model": "claude-sonnet-5-5",
+  "finding": {
+    "title": "API rate limit raised 10 times with no link to receipts",
+    "explanation": "`rateLimit.perMinute` changes from 60 to 600. The description and SHOP-123 do not mention it. Every endpoint now accepts ten times more requests per client, which weakens abuse protection. Revert it, or move it to its own PR with a reason.",
+    "lines": {
+      "hunkId": "h_fbaf18305007c20a",
+      "side": "new",
+      "startLine": 13,
+      "line": 13
+    },
+    "type": "contract",
+    "severity": "major",
+    "suggestion": ["  perMinute: 60"],
+    "guidance": null
+  },
+  "sessionSavedAt": "/Users/markdorofeev/.claude/projects/-private-var-folders-bh-sbt9m8rd61j9g4n20g9pd0v80000gn-T-finding-chat-pass-qXwOsC",
+  "results": [
+    {
+      "name": "findings-pass",
+      "seconds": 13.069,
+      "tools": ["StructuredOutput"],
+      "firstRequest": {
+        "cacheRead": 0,
+        "cacheWrite": 8394,
+        "input": 2
+      },
+      "total": {
+        "cacheRead": 0,
+        "cacheWrite": 8394,
+        "input": 2,
+        "output": 1528
+      },
+      "turns": 2,
+      "costUsd": 0.04886,
+      "answer": "{\"answer\":{\"pass\":\"findings\",\"findings\":[{\"title\":\"API rate limit raised 10 times with no link to receipts\",\"explanation\":\"`rateLimit.perMinute` changes from 60 to 600. The description and SHOP-123 do not mention it. Every endpoint now accepts ten times more requests per client, which weakens abuse protection. Revert it, or move it to its own PR with a reason.\",\"lines\":{\"hunkId\":\"h_fbaf18305007c20a\",\"side\":\"new\",\"startLine\":13,\"line\":13},\"type\":\"contract\",\"severity\":\"major\",\"suggestion\":[\"  perMinute: 60\"],\"guidance\":null},{\"title\":\"Receipt cache time ignores the configurable setting\",\"explanation\":\"`RECEIPT_TTL_MS` is fixed at one hour in code. The new `cache.ttlSeconds.receipts` value in `config/app.yaml` is never read. SHOP-123 says the cache time must be configurable, so changing the config does nothing.\",\"lines\":{\"hunkId\":\"h_a2e0236601ffc778\",\"side\":\"new\",\"startLine\":3,\"line\":3},\"type\":\"logic\",\"severity\":\"major\",\"suggestion\":null,\"guidance\":null},{\"title\":\"Receipt cache grows forever\",\"explanation\":\"Entries in the `cache` Map are only replaced when the same order is asked for again. Expired entries are never deleted. Each order that gets a receipt stays in memory until the process restarts. Delete expired entries, or limit the cache size.\",\"lines\":{\"hunkId\":\"h_a2e0236601ffc778\",\"side\":\"new\",\"startLine\":9,\"line\":18},\"type\":\"logic\",\"severity\":\"major\",\"suggestion\":null,\"guidance\":null},{\"title\":\"New `receipts` config values are never used\",\"explanation\":\"`receipts.currency` and `receipts.footer` are added to `config/app.yaml`. `renderReceipt` does not read them. The receipt shows no currency and no footer, so changing these settings has no effect.\",\"lines\":{\"hunkId\":\"h_3822ea0f7192c70e\",\"side\":\"new\",\"startLine\":33,\"line\":35},\"type\":\"logic\",\"severity\":\"minor\",\"suggestion\":null,\"guidance\":null}]}}"
+    },
+    {
+      "name": "same-prefix",
+      "seconds": 4.385,
+      "tools": ["StructuredOutput"],
+      "firstRequest": {
+        "cacheRead": 5815,
+        "cacheWrite": 916,
+        "input": 2
+      },
+      "total": {
+        "cacheRead": 5815,
+        "cacheWrite": 916,
+        "input": 2,
+        "output": 273
+      },
+      "turns": 2,
+      "costUsd": 0.0069795000000000005,
+      "answer": "I can't point to a caller that handles this, and the data doesn't show one. The change is one value in config/app.yaml: rateLimit.perMinute goes from 60 to 600. The data has no code that reads that setting, so I can't show where it would break. Nothing in the data caps or compensates for it either. If a limiter reads this key, every route gets ten times the allowance, including the new receipt endpoint. The description and SHOP-123 never mention the change. So the finding isn't about a crash. It's an unexplained change to abuse protection. If the author has a reason, such as the receipt page making many requests, they should state it. The data doesn't settle that."
+    },
+    {
+      "name": "follow-up",
+      "seconds": 3.675,
+      "tools": ["StructuredOutput"],
+      "firstRequest": {
+        "cacheRead": 5815,
+        "cacheWrite": 1173,
+        "input": 2
+      },
+      "total": {
+        "cacheRead": 5815,
+        "cacheWrite": 1173,
+        "input": 2,
+        "output": 237
+      },
+      "turns": 2,
+      "costUsd": 0.0076475,
+      "answer": "The smallest fix is to change line 13 of config/app.yaml back to `perMinute: 60`. That is the only edit. It's a one-line revert in hunk h_fbaf18305007c20a. Nothing else in the PR depends on it. The receipt code in src/services/receipts.ts and src/routes/orders.ts never reads rateLimit. If the author does need a higher limit, for example because the receipt download makes many requests, they should raise it in a separate PR and state the reason. The data doesn't show that any such need exists."
+    },
+    {
+      "name": "plain-text",
+      "seconds": 4.991,
+      "tools": [],
+      "firstRequest": {
+        "cacheRead": 0,
+        "cacheWrite": 5136,
+        "input": 2
+      },
+      "total": {
+        "cacheRead": 0,
+        "cacheWrite": 5136,
+        "input": 2,
+        "output": 517
+      },
+      "turns": 1,
+      "costUsd": 0.025717999999999998,
+      "answer": "Nothing in the data shows a caller that handles this, and nothing shows it breaking. This pull request doesn't include the code that reads `rateLimit.perMinute`, and no unchanged callers were provided, so I can't tell whether another cap exists or whether the limit applies to every route.\n\nIt also wouldn't break in the crash sense. The value is only configuration, and the receipts code never reads it. The concern is policy. The limit goes from 60 to 600 per minute, which is a tenfold loosening, and neither the description nor SHOP-123 explains it.\n\nThe finding's \"every endpoint\" wording is an assumption. The unexplained, unrelated change is what the diff shows. The reviewer can ask the author for the reason, or check where the limiter is mounted."
+    },
+    {
+      "name": "resume",
+      "seconds": 5.542,
+      "tools": ["StructuredOutput"],
+      "firstRequest": {
+        "cacheRead": 8394,
+        "cacheWrite": 1912,
+        "input": 4
+      },
+      "total": {
+        "cacheRead": 8394,
+        "cacheWrite": 1912,
+        "input": 4,
+        "output": 281
+      },
+      "turns": 2,
+      "costUsd": 0.0601654,
+      "answer": "The data doesn't show a caller that breaks, so I can't point to one. No code in the data reads `rateLimit.perMinute`. I can't see the rate-limit middleware, or whether anything else caps requests, such as a gateway. The data also doesn't show who enforces the limit. What the data does show is the value going from 60 to 600 in `config/app.yaml`, and neither the description nor SHOP-123 mentions it. So the finding is about an unexplained change to a protection setting, not a proven failure. \"Contract\" is a stretch. It is better read as an unrequested change. Ask the author why they made it. If they have a reason, the finding can be dropped."
+    }
+  ]
+}
