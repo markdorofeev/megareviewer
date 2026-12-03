@@ -29,7 +29,7 @@ import { createOpencodeServer, createRunClaude, createRunCodex } from "../adapte
 import { openSqliteAnalysisStore, type SqliteAnalysisStore } from "../adapters/sqlite/index.ts";
 import { createFileTranscriptStore } from "../adapters/transcripts/index.ts";
 import { createTreeSitterCodeParser } from "../adapters/treesitter/index.ts";
-import { createAnalysisEvents } from "../application/events/index.ts";
+import { createAnalysisEvents, createClarificationEvents } from "../application/events/index.ts";
 import type {
   Clock,
   GitHost,
@@ -238,7 +238,7 @@ export const createTicketSource = (config: Pick<Config, "jira">, logger: Logger)
 
 /** Everything after the adapters, shared by the real composition and fake mode. */
 export const assemble = async (
-  deps: Omit<AppDeps, "events">,
+  deps: Omit<AppDeps, "events" | "clarificationEvents">,
   options: {
     readonly staticDir: string | null;
     readonly version: string;
@@ -247,11 +247,21 @@ export const assemble = async (
   },
 ): Promise<Composition> => {
   const events = createAnalysisEvents();
-  const useCases = createUseCases({ ...deps, events }, { version: options.version });
+  const clarificationEvents = createClarificationEvents();
+  const useCases = createUseCases(
+    { ...deps, events, clarificationEvents },
+    { version: options.version },
+  );
   const interrupted = await useCases.recoverInterruptedAnalyses();
   if (interrupted > 0) {
     deps.logger.info("Marked analyses interrupted by an earlier exit as failed", {
       count: interrupted,
+    });
+  }
+  const unanswered = await useCases.failInterruptedClarifications();
+  if (unanswered > 0) {
+    deps.logger.info("Marked questions an earlier exit left unanswered as failed", {
+      count: unanswered,
     });
   }
   await useCases.forgetOldCopies();
@@ -265,6 +275,7 @@ export const assemble = async (
       createHttpApp({
         useCases,
         events,
+        clarificationEvents,
         sessionToken,
         allowedHosts: allowedHosts(port),
         staticDir: options.staticDir,

@@ -495,6 +495,18 @@ export const routes = {
     request: PutPointStateRequest,
     response: PointReview,
   },
+  /**
+   * Asks Claude about one of the run's points, on the run's option: answers with the clarification,
+   * answering, whose events stream the answer. Answers conflict while one answers on that point,
+   * and model-unavailable, with why, when the option can't run now.
+   */
+  askAboutPoint: {
+    method: "POST",
+    path: "/api/analyses/:id/points/:pointId/clarifications",
+    params: PointParams,
+    request: AskAboutPointRequest,
+    response: Clarification,
+  },
   /** Exactly what publishing would post. */
   previewPublication: {
     method: "POST",

@@ -19,7 +19,11 @@ import {
   TranscriptId,
 } from "../../domain/review/index.ts";
 import { err, ok } from "../../domain/shared/index.ts";
-import { type AnalysisEvent, createAnalysisEvents } from "../events/index.ts";
+import {
+  type AnalysisEvent,
+  createAnalysisEvents,
+  createClarificationEvents,
+} from "../events/index.ts";
 import type {
   AnalysisInput,
   CodeParser,
@@ -160,6 +164,7 @@ const setup = (
       statuses: {},
       parser,
       events,
+      clarificationEvents: createClarificationEvents(),
       clock,
       logger,
     },
@@ -565,6 +570,25 @@ describe("the analysis pipeline", () => {
       TranscriptId.parse(`findings-1-${at}`),
     );
     expect(findings.ok && findings.value).toContain("━━ Model ━━\n[{");
+  });
+
+  it("keeps the input its passes were given, with whether it asked for the tour", async () => {
+    const transcripts = new InMemoryTranscriptStore();
+    const { analyze } = setup({ transcripts });
+    const analysis = await analyze();
+
+    const kept = await transcripts.readInput(analysis.id);
+    expect(kept?.tour).toBe(false);
+    expect(kept?.reads).toBe(false);
+    expect(kept?.input.pullRequest.title).toBe(analysis.pullRequest?.title);
+    expect(kept?.input.files.map((file) => file.path)).toEqual(
+      analysis.files.map((file) => file.path),
+    );
+
+    const toured = setup({ transcripts, modelEnabled: false });
+    const codeOnly = await toured.analyze(bitbucketBugfix);
+    await toured.runModel(codeOnly.id, undefined, true);
+    expect((await transcripts.readInput(codeOnly.id))?.tour).toBe(true);
   });
 
   it("runs on when a transcript can't be kept, its call without one", async () => {

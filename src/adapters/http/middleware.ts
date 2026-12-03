@@ -4,6 +4,7 @@ import type { MiddlewareHandler } from "hono";
 import {
   analysisEventsRoute,
   attachmentRoute,
+  clarificationEventsRoute,
   ERROR_STATUS,
   type ErrorResponse,
   TOKEN_HEADER,
@@ -57,13 +58,14 @@ const pathPattern = (path: string): RegExp =>
 /** Routes the browser loads without a script, which can't send a header. */
 const QUERY_TOKEN_PATHS = [
   pathPattern(analysisEventsRoute.path),
+  pathPattern(clarificationEventsRoute.path),
   pathPattern(attachmentRoute.path),
   pathPattern(transcriptRoute.path),
 ];
 
 /**
- * Every /api request carries the session token in a header. Only the events, attachment and
- * transcript routes may put it in the query string instead, because EventSource, `<img>`, `<video>`
+ * Every /api request carries the session token in a header. Only the two events routes, the
+ * attachment and the transcript routes may put it in the query string instead, because EventSource, `<img>`, `<video>`
  * and a link can't set headers.
  */
 export const sessionToken = (token: string): MiddlewareHandler => {

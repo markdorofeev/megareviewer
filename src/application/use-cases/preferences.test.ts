@@ -14,7 +14,7 @@ import {
   SignalKey,
 } from "../../domain/review/index.ts";
 import { err, ok } from "../../domain/shared/index.ts";
-import { createAnalysisEvents } from "../events/index.ts";
+import { createAnalysisEvents, createClarificationEvents } from "../events/index.ts";
 import type { PreferenceSuggester, ProposalDraft } from "../ports/index.ts";
 import {
   FakeCodeParser,
@@ -135,6 +135,7 @@ const setup = (
       copies: new FakeRepositoryCopies(),
       parser: new FakeCodeParser(),
       events: createAnalysisEvents(),
+      clarificationEvents: createClarificationEvents(),
       clock,
       logger,
     },

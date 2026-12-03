@@ -10,7 +10,11 @@ import {
   TranscriptId,
 } from "../../domain/review/index.ts";
 import { err, ok } from "../../domain/shared/index.ts";
-import { type AnalysisEvent, createAnalysisEvents } from "../events/index.ts";
+import {
+  type AnalysisEvent,
+  createAnalysisEvents,
+  createClarificationEvents,
+} from "../events/index.ts";
 import type { AdviceDraft } from "../ports/index.ts";
 import {
   FakeAnalysisModel,
@@ -149,6 +153,7 @@ const setup = (
       copies: new FakeRepositoryCopies(),
       parser: new FakeCodeParser(),
       events,
+      clarificationEvents: createClarificationEvents(),
       clock,
       logger: new RecordingLogger(),
     },

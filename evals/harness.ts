@@ -1,4 +1,7 @@
-import { createAnalysisEvents } from "../src/application/events/index.ts";
+import {
+  createAnalysisEvents,
+  createClarificationEvents,
+} from "../src/application/events/index.ts";
 import type {
   AnalysisInput,
   AnalysisModel,
@@ -144,6 +147,7 @@ export const analyzeCase = async (
       statuses: {},
       parser: options.parser,
       events,
+      clarificationEvents: createClarificationEvents(),
       clock: systemClock,
       logger: options.logger,
     },
