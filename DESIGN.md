@@ -57,7 +57,7 @@ The other decisions are in a file per part, under `docs/design/`. Read the one f
 | [tour.md](docs/design/tour.md) | The tour: what it shows, why by what the change makes true, and its layout |
 | [overview.md](docs/design/overview.md) | The overview: the flow paths' three forms, the data flow, and why it's off by default |
 | [intent.md](docs/design/intent.md) | Where intent comes from, comparing stated and inferred intent, and why it's one line |
-| [findings.md](docs/design/findings.md) | Points as findings, their types and severities, and why contract is the rules' alone |
+| [findings.md](docs/design/findings.md) | Points as findings, their types and severities, why contract is the rules' alone, and asking Claude about a point |
 | [preferences.md](docs/design/preferences.md) | The reviewer's preferences: what one is, where they come from, and how a point says which shaped it |
 | [harness.md](docs/design/harness.md) | A repository's rules: the guideline files, what they link, and what's never rules |
 | [guardrails.md](docs/design/guardrails.md) | Naming a check that would catch a finding, and how sure megareviewer is of it |

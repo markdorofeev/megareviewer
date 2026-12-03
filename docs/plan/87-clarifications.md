@@ -90,14 +90,14 @@ One agent, one PR per step, each passing `pnpm check`:
 
 ## Definition of done
 
-- [ ] A question on a finding and on a mismatch is answered through each of the four transports, streamed on Claude Code and the API; through Claude Code a second question on another point reads the PR from the cache, which a live check records.
-- [ ] A follow-up carries the point's earlier exchanges and no other point's; a test holds the message's shape and the escaping.
-- [ ] The fingerprints prove each transport's clarification shares its passes' prefix byte for byte up to the message.
-- [ ] A run keeps its input; an analysis without one is answered from a rebuilt input.
-- [ ] One answer at a time per point; a reload mid-answer follows it; a server stopped mid-answer marks it failed at start; a new run and Remove AI review remove the conversations.
-- [ ] The card in light, dark and the color-blind palette in the design-system page, WCAG 2.2 AA; an e2e spec asks, watches the answer stream, reloads and sees it end.
+- [x] A question on a finding and on a mismatch is answered through each of the four transports, streamed on Claude Code and the API; through Claude Code a second question on another point reads the PR from the cache, which a live check records. Live on Claude Code and Codex; on the API and opencode by the adapters' tests, their live checks open (see the notes).
+- [x] A follow-up carries the point's earlier exchanges and no other point's; a test holds the message's shape and the escaping.
+- [x] The fingerprints prove each transport's clarification shares its passes' prefix byte for byte up to the message.
+- [x] A run keeps its input; an analysis without one is answered from a rebuilt input.
+- [x] One answer at a time per point; a reload mid-answer follows it; a server stopped mid-answer marks it failed at start; a new run and Remove AI review remove the conversations.
+- [x] The card in light, dark and the color-blind palette in the design-system page, WCAG 2.2 AA; an e2e spec asks, watches the answer stream, reloads and sees it end.
 - [ ] The evals' report for the union's change is under `evals/reports/`.
-- [ ] `pnpm check` and the e2e suite pass.
+- [x] `pnpm check` and the e2e suite pass.
 
 ## Out of scope
 
@@ -113,4 +113,7 @@ One agent, one PR per step, each passing `pnpm check`:
 - **Live check on Codex** (`node evals/clarification-live-check.ts codex`, 2026-12-03, signed in with ChatGPT, GPT-6 Luna): the question, the follow-up and a question about another point each took 7.3 to 8.2 s, read nothing from the cache, as expected of a new thread, and cost about $0.0009 each at OpenAI's prices: 8,800 to 8,930 input tokens and 97 to 126 output.
 - **Open: the live checks on the API and opencode.** `node evals/clarification-live-check.ts api` and `… opencode --model anthropic/claude-haiku-5-5` are ready; on 2026-12-03 the API refused the environment's `ANTHROPIC_API_KEY`, and opencode's one provider was that key. The tests hold that each sends its passes' request byte for byte up to the task, so each reads the cache where its passes did.
 - **opencode's harness directory is known by its files,** not by the run's input object: opencode puts the directory's path ahead of the PR, and a question reads the run's input again from `input.json`, a new object, so it would have run in a new directory and read nothing from the cache. One directory instance is shared by the passes and the questions; after a restart the path is new, as a new `mkdtemp`.
+- **The card's field opens from a button.** Ask Claude, among the card's buttons, opens the field and Send; once a point has a conversation, it and the field stay. A field on every card was what this doc said; it's a box under each of up to ten cards that most points never need. Enter sends, as in the preferences' one-line field.
+- **The view's clarifications drive the card.** The page follows each clarification still answering on its own stream and reads the view again when one ends or a question is asked, so the POST's answer isn't kept apart. The dev server's mock answers every question at once, and the fake server holds answers mid-way with `POST /__fake/hold-answers` and `/release-answers`.
+- **Codex doesn't ask to read in a question,** and a question isn't run again without the reader when its reading fails, as a pass is: it fails and says why.
 - **Prompt versions:** the union's variant moved Claude Code's to 25 and Codex's to 22, and `PIPELINE_VERSION` to 27, as decided, though pipeline.md says the model isn't in it: without the bump an analysis whose run sent the old union keeps it, and a question about it reads nothing from the cache. The later steps' requests changed only within this branch, so they moved the fingerprints and not the versions again.

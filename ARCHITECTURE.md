@@ -77,16 +77,16 @@ Each part of the system is described in a file of its own under `docs/architectu
 | [local-checkout.md](docs/architecture/local-checkout.md) | Finding a clone with the PR's head commit, and megareviewer's own downloaded copy |
 | [credentials.md](docs/architecture/credentials.md) | Where each service's credentials come from, the model providers, and the local server's token |
 | [pipeline.md](docs/architecture/pipeline.md) | The analysis: the cache key, callers added in place, collect, and the deterministic prep |
-| [model-passes.md](docs/architecture/model-passes.md) | Model options and providers, the four transports, the passes, their checks, the lockdown, size and cost |
+| [model-passes.md](docs/architecture/model-passes.md) | Model options and providers, the four transports, the passes, their checks, questions about a point, the lockdown, size and cost |
 | [preferences.md](docs/architecture/preferences.md) | Preferences in a run's guidance, marks, review signals, proposals and their routes |
 | [harness.md](docs/architecture/harness.md) | Guideline files and what they link, how the harness is walked, stored and read by the passes |
 | [guardrails.md](docs/architecture/guardrails.md) | The guardrail call, check configs, the server's checks and how marks land |
-| [storage.md](docs/architecture/storage.md) | The SQLite tables |
+| [storage.md](docs/architecture/storage.md) | The SQLite tables, and the transcripts and run inputs beside them |
 | [releases.md](docs/architecture/releases.md) | Publishing to npm and GitHub releases, and `install.sh` |
 | [ui-main-pages.md](docs/architecture/ui-main-pages.md) | The PR picker, history between pages, Connections, review activity and the preferences page |
 | [ui-review-page.md](docs/architecture/ui-review-page.md) | The review page's header, the PR's status on its host, and the bar |
 | [ui-layouts.md](docs/architecture/ui-layouts.md) | The map and its file tree, calls opening their code, the tour, the overview and its forms |
-| [ui-points.md](docs/architecture/ui-points.md) | Findings on the code, guidance marks, and Claude's run landing on the page |
+| [ui-points.md](docs/architecture/ui-points.md) | Findings on the code, guidance marks, Claude's run landing on the page, and asking Claude about a point |
 | [ui-publishing.md](docs/architecture/ui-publishing.md) | Approve, Revoke approval, Submit review, line comments and Comment now |
 | [ui-threads.md](docs/architecture/ui-threads.md) | The PR's review threads, going round them, and how comment bodies are read |
 | [ui-design-system.md](docs/architecture/ui-design-system.md) | Indigo Calm, the review components, syntax colors, fonts, the keymap and accessibility checks |
@@ -100,6 +100,6 @@ Later, in rough order:
 1. Read more of the local git checkout. It's read for unchanged callers already, and the PR's head commit is always at hand, from a clone or from megareviewer's own copy. Left are the PR's own files instead of the host's API (no rate limits, other git hosts), which also needs the base commit in the copy, unchanged functions on a call path between two changed hunks, and callers of callers.
 2. Carry point states over when a PR gets new commits.
 3. Agent transcripts (e.g. Claude Code sessions) as an intent source.
-4. Ask the code (principle 7).
+4. Ask the code (principle 7) about the whole PR, or across points. A question about one point is in its card already (see [Model passes](docs/architecture/model-passes.md#questions-about-a-point)).
 5. A CI step (GitHub Action, Bitbucket Pipelines) that precomputes the analysis and attaches it to the PR.
 6. Desktop app via Tauri.

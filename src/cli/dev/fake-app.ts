@@ -12,6 +12,7 @@ import type {
 import {
   allFixtures,
   FakeAnalysisModel,
+  FakeClarifier,
   FakeGitHost,
   type FakeHarnessSource,
   FakeLocalCheckouts,
@@ -147,9 +148,14 @@ export const fakePastComments: readonly PastComment[] = [
  * Claude's three models on Claude Code, which the fake model answers for, and on the Anthropic
  * API, which has no credentials, as on a machine signed in to Claude Code only.
  */
-const fakeModels = (model: AnalysisModel, available: boolean): FakeModelCatalog =>
+const fakeModels = (
+  model: AnalysisModel,
+  available: boolean,
+  clarifier: FakeClarifier,
+): FakeModelCatalog =>
   new FakeModelCatalog({
     model,
+    clarifier,
     suggester: new FakePreferenceSuggester({ drafts: fakeProposalDrafts }),
     advisor: checkedAdvisor(),
     defaultModel: "claude-sonnet-5-5",
@@ -214,6 +220,8 @@ export const controlRoutes = (options: {
   readonly threads: readonly FakeReviewThreads[];
   readonly copies: FakeRepositoryCopies;
   readonly tour: TourHold;
+  /** What answers a question about a point, whose answers can be held mid-way. */
+  readonly clarifier: FakeClarifier;
   /** The fake model, which a scenario's replay takes the place of. */
   readonly model: FakeAnalysisModel | null;
   readonly sessionToken: string;
@@ -229,6 +237,7 @@ export const controlRoutes = (options: {
 
   let releaseDownloads = () => {};
   let releaseFindings = () => {};
+  let releaseAnswers = () => {};
 
   return new Hono()
     .use(async (c, next) => {
@@ -275,6 +284,14 @@ export const controlRoutes = (options: {
     })
     .post("/release-findings", (c) => {
       releaseFindings();
+      return c.json({});
+    })
+    .post("/hold-answers", (c) => {
+      releaseAnswers = options.clarifier.hold();
+      return c.json({});
+    })
+    .post("/release-answers", (c) => {
+      releaseAnswers();
       return c.json({});
     })
     .post("/hold-tour", (c) => {
@@ -334,6 +351,7 @@ export const createFakeApp = async (options: {
   const clock = systemClock;
   const tour = new TourHold();
   const fakeModel = new FakeAnalysisModel({ readsHarness: true, transcripts: true });
+  const clarifier = new FakeClarifier({ transcripts: true });
   const copies = new FakeRepositoryCopies({
     commits: downloadedCommits,
     downloadFolder: options.download === true ? "/home/lee/.megareviewer/repos" : null,
@@ -397,6 +415,7 @@ export const createFakeApp = async (options: {
           tour,
         ),
         options.modelAvailable !== false,
+        clarifier,
       ),
       store: new InMemoryAnalysisStore(clock),
       preferences,
@@ -435,6 +454,7 @@ export const createFakeApp = async (options: {
         threads: [threads.github, threads.bitbucket],
         copies,
         tour,
+        clarifier,
         model: options.scenario === undefined ? fakeModel : null,
         sessionToken: composition.sessionToken,
         allowedHosts: allowedHosts(port),

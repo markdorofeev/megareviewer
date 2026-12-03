@@ -4,6 +4,7 @@ import {
   ApiContext,
   createApiClient,
   type EventStream,
+  followClarification,
   subscribeToAnalysis,
 } from "../api/index.ts";
 import { PageDisplayProvider } from "../lib/page-display.tsx";
@@ -43,6 +44,8 @@ export const App = ({ token, fetch, openEventStream }: AppProps) => {
     return {
       client,
       subscribe: (id, onEvent) => subscribeToAnalysis(id, value, onEvent, openEventStream),
+      followClarification: (id, clarificationId, onEvent) =>
+        followClarification(id, clarificationId, value, onEvent, openEventStream),
     };
   }, [fetch, openEventStream, token, value]);
 

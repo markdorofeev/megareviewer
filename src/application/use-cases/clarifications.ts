@@ -10,6 +10,7 @@ import {
   nextOrder,
   type PointId,
   pointsOf,
+  reviewInProgress,
 } from "../../domain/review/index.ts";
 import { err, ok, type Result } from "../../domain/shared/index.ts";
 import type {
@@ -89,6 +90,10 @@ export const createClarificationUseCases = (deps: AppDeps) => {
   const check = async (id: AnalysisId, pointId: PointId): Promise<Result<Asking, UseCaseError>> => {
     const analysis = await deps.store.getAnalysis(id);
     if (analysis === null) return err(appError("not-found", `No analysis ${id}`));
+    // A run still going will replace its points, and their conversations with them.
+    if (analysis.status !== "complete" || reviewInProgress(analysis)) {
+      return err(appError("analysis-not-complete", "The review hasn't landed yet"));
+    }
     const point = clarifiedPoint(analysis, pointId);
     if (point === null) return err(appError("not-found", `No point ${pointId} in analysis ${id}`));
     const run = analysis.modelOption;

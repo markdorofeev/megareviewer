@@ -9,6 +9,8 @@ import type { PartId } from "../../../../src/domain/diff/index.ts";
 import {
   type Analysis,
   AnalysisId,
+  type Clarification,
+  clarificationId,
   type IntentMismatch,
   PointId,
   type PublicationReceipt,
@@ -3254,5 +3256,64 @@ describe("review threads", () => {
       );
       expect(reviewBar().querySelector("[data-slot=thread-stepper]")).toBeNull();
     });
+  });
+});
+
+describe("asking Claude about a point", () => {
+  const f1 = PointId.parse("f1");
+  const asked = (changes: Partial<Clarification> = {}): Clarification => ({
+    id: clarificationId(id, f1, 1),
+    pointId: f1,
+    order: 1,
+    question: "Isn't the route scoped already?",
+    answer: null,
+    state: "answering",
+    error: null,
+    askedAt: "2026-12-03T10:00:00Z",
+    endedAt: null,
+    call: null,
+    usage: null,
+    ...changes,
+  });
+
+  it("asks in the point's card, and shows the answer once it's in the view", async () => {
+    const user = userEvent.setup();
+    const { requests } = renderReview();
+    await loaded();
+    const card = pointCard(FINDING);
+    await user.click(within(card).getByRole("button", { name: /^Ask Claude: Any signed-in/ }));
+    await user.type(within(card).getByRole("textbox"), "Isn't the route scoped already?{Enter}");
+    await waitFor(() =>
+      expect(pointCard(FINDING).textContent).toContain("The mock answers every question"),
+    );
+    expect(
+      requests.find((request) => request.url.endsWith("/points/f1/clarifications"))?.body,
+    ).toEqual({ question: "Isn't the route scoped already?" });
+  });
+
+  it("follows an answer being written, as a reloaded page finds it, until it ends", async () => {
+    const { setView, emitClarification, followers } = renderReview({
+      view: { ...fixture, clarifications: [asked()] },
+    });
+    await loaded();
+    const question = clarificationId(id, f1, 1);
+    await waitFor(() => expect(followers(question)).toBe(1));
+    act(() => emitClarification(question, { type: "text", text: "Yes: line 15 reads" }));
+    expect(pointCard(FINDING).textContent).toContain("Yes: line 15 reads");
+    const send = within(pointCard(FINDING)).getByRole<HTMLButtonElement>("button", {
+      name: "Send",
+    });
+    expect(send.disabled).toBe(true);
+    const answered = asked({
+      state: "answered",
+      answer: "Yes: line 15 reads `req.user.id`.",
+      endedAt: "2026-12-03T10:00:04Z",
+    });
+    act(() => emitClarification(question, { type: "ended", clarification: answered }));
+    setView({ ...fixture, clarifications: [answered] });
+    await waitFor(() =>
+      expect(pointCard(FINDING).textContent).toContain("Yes: line 15 reads `req.user.id`."),
+    );
+    await waitFor(() => expect(followers(question)).toBe(0));
   });
 });

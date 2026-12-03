@@ -233,6 +233,15 @@ describe("askAboutPoint", () => {
     expect(await useCases.askAboutPoint(id, PointId.parse("f9"), "?")).toEqual(
       err({ code: "not-found", message: `No point f9 in analysis ${id}` }),
     );
+    const running = await setup({
+      analysis: {
+        ...smallFeatureAnalysis,
+        stages: { ...smallFeatureAnalysis.stages, findings: "running" },
+      },
+    });
+    expect(await running.useCases.askAboutPoint(id, f1, "?")).toEqual(
+      err({ code: "analysis-not-complete", message: "The review hasn't landed yet" }),
+    );
     const noRun = await setup({ analysis: { ...smallFeatureAnalysis, modelOption: null } });
     expect((await noRun.useCases.askAboutPoint(id, f1, "?")).ok).toBe(false);
     const signedOut = await setup({ available: false });

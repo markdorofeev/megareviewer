@@ -2,10 +2,16 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { type Point, PointId, PreferenceId } from "../../../../src/domain/review/index.ts";
+import {
+  clarificationId,
+  type Point,
+  PointId,
+  PreferenceId,
+} from "../../../../src/domain/review/index.ts";
 import { fixtureAnalysisView } from "../../../dev/fixtures/index.ts";
 import { scopeOptions } from "../preferences/rule.tsx";
 import { FindingCard } from "./PointCard.tsx";
+import type { ShownClarification } from "./useClarifications.ts";
 
 const analysis = fixtureAnalysisView.analysis;
 const [file] = analysis.files;
@@ -427,5 +433,89 @@ describe("Don't flag things like this", () => {
     render(<FindingCard point={finding} {...actions} {...findingProps} readOnly />);
     const menu = screen.getByRole("button", { name: /^More ways to dismiss/ });
     expect(menu.hasAttribute("disabled")).toBe(true);
+  });
+});
+
+describe("a point's questions to the model", () => {
+  const exchange = (
+    order: number,
+    changes: Partial<ShownClarification> = {},
+  ): ShownClarification => ({
+    id: clarificationId(analysis.id, finding.id, order),
+    pointId: finding.id,
+    order,
+    question: `Question ${order}?`,
+    answer: `Answer ${order}.`,
+    state: "answered",
+    error: null,
+    askedAt: "2026-12-03T10:00:00Z",
+    endedAt: "2026-12-03T10:00:04Z",
+    call: null,
+    usage: null,
+    written: null,
+    ...changes,
+  });
+  const card = (
+    exchanges: readonly ShownClarification[],
+    onAsk: (question: string) => Promise<string | null> = async () => null,
+  ) =>
+    render(
+      <FindingCard
+        point={finding}
+        {...actions}
+        {...findingProps}
+        conversation={{ exchanges, onAsk, askable: true }}
+      />,
+    );
+
+  it("opens a field from Ask Claude, sends the question, and empties it", async () => {
+    const user = userEvent.setup();
+    const onAsk = vi.fn(async () => null);
+    card([], onAsk);
+    expect(screen.queryByRole("textbox")).toBeNull();
+    await user.click(screen.getByRole("button", { name: `Ask Claude: ${finding.title}` }));
+    const field = screen.getByRole<HTMLTextAreaElement>("textbox", {
+      name: `Ask Claude about ${finding.title}`,
+    });
+    expect(document.activeElement).toBe(field);
+    const send = screen.getByRole<HTMLButtonElement>("button", { name: "Send" });
+    expect(send.disabled).toBe(true);
+    await user.type(field, "Why does it matter?{Enter}");
+    expect(onAsk).toHaveBeenCalledWith("Why does it matter?");
+    expect(field.value).toBe("");
+  });
+
+  it("shows each question and its answer, and keeps the field once there's one", () => {
+    card([exchange(1), exchange(2, { state: "failed", answer: null, error: "Overloaded" })]);
+    const conversation = screen.getByRole("region", { name: "Questions to Claude" });
+    expect(within(conversation).getByText("Question 1?")).toBeTruthy();
+    expect(within(conversation).getByText("Answer 1.")).toBeTruthy();
+    expect(within(conversation).getByText("Overloaded")).toBeTruthy();
+    expect(within(conversation).getByRole("textbox")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Ask Claude/ })).toBeNull();
+  });
+
+  it("shows an answer as it's written, and sends nothing more until it ends", async () => {
+    const user = userEvent.setup();
+    const onAsk = vi.fn(async () => null);
+    card(
+      [exchange(1, { state: "answering", answer: null, endedAt: null, written: "Becau" })],
+      onAsk,
+    );
+    expect(screen.getByText("Becau").getAttribute("aria-busy")).toBe("true");
+    await user.type(screen.getByRole("textbox"), "And?{Enter}");
+    expect(onAsk).not.toHaveBeenCalled();
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Send" }).disabled).toBe(true);
+  });
+
+  it("says why a question wasn't asked, and keeps it in the field", async () => {
+    const user = userEvent.setup();
+    card(
+      [exchange(1)],
+      vi.fn(async () => "Claude is still answering a question about this point."),
+    );
+    await user.type(screen.getByRole("textbox"), "Again?{Enter}");
+    expect((await screen.findByRole("status")).textContent).toContain("still answering");
+    expect(screen.getByRole<HTMLTextAreaElement>("textbox").value).toBe("Again?");
   });
 });
