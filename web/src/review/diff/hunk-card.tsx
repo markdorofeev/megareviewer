@@ -22,7 +22,7 @@ import { cn } from "../../lib/utils.ts";
 import { Button } from "../../ui/button.tsx";
 import { StatusBadge } from "../../ui/status-badge.tsx";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../ui/tabs.tsx";
-import { Textarea } from "../../ui/textarea.tsx";
+import { MarkdownField } from "../editor/markdown-field.tsx";
 import { KeyHintLine } from "../shell/key-hint.tsx";
 import {
   CHIP,
@@ -679,15 +679,15 @@ const CommentRow = ({
                 <TabsTrigger value="preview">Preview</TabsTrigger>
               </TabsList>
               <TabsContent value="write">
-                <Textarea
+                <MarkdownField
                   ref={field}
                   rows={2}
                   aria-label={label}
                   placeholder="Leave a comment"
                   value={body}
+                  suggestion={startingLines}
                   onChange={(event) => onChange?.({ ...draft, body: event.target.value })}
                   onSubmitShortcut={close}
-                  className="min-h-14 bg-background"
                 />
               </TabsContent>
               <TabsContent

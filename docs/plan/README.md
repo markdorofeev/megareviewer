@@ -346,6 +346,16 @@ The time before the first model call (collect and prep again, guidance, fitting 
 
 One after the other, for one agent, since all four change `run-pipeline.ts` and the model adapters. Stage 83 changes no prompt and needs no evals. Stage 84 changes what the findings pass reads and is the only one measured on the evals; it can stop there. Not in this slice, and measured first if taken up: the findings pass's effort by risk, splitting it by flow on large PRs, retries of what the server mends anyway, and a smaller input.
 
+## Twenty-second slice: writing a comment
+
+A comment here is typed into a bare textarea, while both hosts' own boxes have tools for formatting and for suggesting a change. This slice gives every comment field the tools the two hosts share, writing a body that reads the same on either once it's posted.
+
+| # | Stage | Depends on | Owns |
+|---|---|---|---|
+| 87 | [A comment editor on both hosts](87-comment-editor.md) | 23, 40 | `web/src/review/editor/`, the comment fields of the draft, the reply and the summary, the format keys, a range's anchor on Bitbucket |
+
+Its first task is a live check on a scratch PR on each host, which decides which formats each host's toolbar offers and whether Bitbucket anchors a range. Mentions, saved replies, editing posted comments and attachments need the hosts' APIs and are a later slice; attachments have no public API on either host.
+
 ## How to pick up a stage
 
 1. Check the stage doc's **Status** line. Only start a stage that says *Not started* and whose dependencies say *Done*.

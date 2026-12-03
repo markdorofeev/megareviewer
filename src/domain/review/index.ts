@@ -288,6 +288,7 @@ export {
 export {
   type BodyBlock,
   composeBody,
+  fenceFor,
   type ListItem,
   type ParsedBody,
   parseBlocks,

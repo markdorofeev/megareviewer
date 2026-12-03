@@ -10,7 +10,10 @@ export type ShortcutId =
   | "extendUp"
   | "submit"
   | "close"
-  | "openInNewTab";
+  | "openInNewTab"
+  | "bold"
+  | "italic"
+  | "link";
 
 /** One key press: `key` as KeyboardEvent.key has it, and the modifiers that must be held. */
 export interface KeyChord {
@@ -34,6 +37,10 @@ export const KEYMAP: readonly Shortcut[] = [
   { id: "submit", chords: [{ key: "Enter", mod: true }] },
   { id: "close", chords: [{ key: "Escape" }] },
   { id: "openInNewTab", chords: [{ key: "Enter", mod: true }] },
+  // In a comment field, as in every editor the reviewer writes in.
+  { id: "bold", chords: [{ key: "b", mod: true }] },
+  { id: "italic", chords: [{ key: "i", mod: true }] },
+  { id: "link", chords: [{ key: "k", mod: true }] },
 ];
 
 const BY_ID: ReadonlyMap<ShortcutId, Shortcut> = new Map(KEYMAP.map((entry) => [entry.id, entry]));

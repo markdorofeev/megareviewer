@@ -829,7 +829,7 @@ export const suggestionOf = (body: string): readonly string[] | null => {
 };
 
 /** A fence longer than any run of backticks starting a line, so the lines can't close it. */
-const fenceFor = (lines: readonly string[]): string => {
+export const fenceFor = (lines: readonly string[]): string => {
   const longest = Math.max(2, ...lines.map((line) => /^`*/.exec(line)?.[0].length ?? 0));
   return "`".repeat(longest + 1);
 };
