@@ -47,8 +47,8 @@ import {
   setLink,
   URL_PATTERN,
 } from "./commands.ts";
-import { type CommentFieldProps, FIELD_BOX } from "./comment-field.tsx";
 import { bodyOf, fragmentOf, openBody } from "./document.ts";
+import { type CommentFieldProps, FIELD_BOX } from "./field-props.ts";
 import { FORMAT_GROUPS, FORMATS, type Format } from "./formats.ts";
 import type { SuggestTool } from "./host-comments.ts";
 import { nodes, schema } from "./schema.ts";
@@ -266,6 +266,9 @@ const caretTo = (view: EditorView) => {
   view.focus();
 };
 
+/** The field in view, as a textarea's focus brings it: ProseMirror focuses without scrolling. */
+const inView = (view: EditorView) => view.dom.scrollIntoView?.({ block: "nearest" });
+
 const stateFor = (body: string, plugins: readonly Plugin[]) =>
   EditorState.create({ doc: openBody(body), plugins: [...plugins] });
 
@@ -467,6 +470,7 @@ const CommentEditor = ({
     if (autoFocus) {
       made.dispatch(made.state.tr.setSelection(endOf(made.state.doc)));
       made.focus();
+      inView(made);
     }
     return () => {
       made.destroy();
@@ -516,6 +520,7 @@ const CommentEditor = ({
         if (current === null) return;
         current.dispatch(current.state.tr.setSelection(endOf(current.state.doc)));
         caretTo(current);
+        inView(current);
       },
       quote: (text: string) => {
         const current = view.current;
