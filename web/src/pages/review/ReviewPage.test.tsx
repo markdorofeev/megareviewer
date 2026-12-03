@@ -292,21 +292,18 @@ describe("ReviewPage states", () => {
     expect(within(reviewBar()).queryByRole("button", { name: /findings so far/ })).toBeNull();
   });
 
-  it("follows Claude's run in the header, and changes the code only once it ends", async () => {
+  it("follows Claude's run in the bar, and changes the code only once it ends", async () => {
     const { setView } = renderReview({
       view: { ...fixture, analysis: analysisInProgress(analysis, 2) },
     });
     await loaded();
-    // The code's stages are done, so the strip is gone; Claude's run says so in the header.
+    // The code's stages are done, so the strip is gone; Claude's run says so in the bar.
     expect(screen.queryByRole("list", { name: "Analysis progress" })).toBeNull();
-    // The AI split is busy, says how far the run got, and the brief's status line says so too.
+    // The AI split is busy and says how far the run got.
     const reviewing = within(reviewBar()).getByRole("button", { name: /^Reviewing · \d of 2$/ });
     expect(reviewing.getAttribute("aria-disabled")).toBe("true");
     expect(within(reviewBar()).getByRole("status").textContent).toMatch(
       /^Claude is reading this PR, \d of 2 passes done$/,
-    );
-    expect(document.querySelector("[data-slot=ai-status]")?.textContent).toMatch(
-      /^AI review running.*\d of 2 passes$/,
     );
     expect(
       reviewBar().querySelector("[data-slot=model-hairline]")?.getAttribute("data-state"),
@@ -814,9 +811,6 @@ describe("header", () => {
           : undefined,
     });
     await loaded();
-    expect(document.querySelector("[data-slot=ai-status]")?.textContent).toContain(
-      "new commits since",
-    );
     await userEvent.click(
       within(reviewBar()).getByRole("button", { name: "Re-analyze · new commits" }),
     );
@@ -1852,15 +1846,6 @@ describe("the tour", () => {
     await userEvent.click(layoutSwitch().getByRole("button", { name: "Tour" }));
     await waitFor(() => expect(layoutIs("tour")).toBe(true));
     expect(document.activeElement?.textContent).toContain("Step 3:");
-  });
-
-  it("is opened from the brief's link, which shows only with a tour", async () => {
-    renderReview({ view: tourAnalysisView });
-    await loaded();
-    expect(layoutIs("map")).toBe(true);
-    await userEvent.click(await screen.findByRole("button", { name: "Tour · 4 steps" }));
-    await waitFor(() => expect(layoutIs("tour")).toBe(true));
-    expect(screen.getByRole("region", { name: "Tour steps" })).toBeTruthy();
   });
 
   it("lands the review before the tour, keeping the tour's place until it arrives", async () => {

@@ -30,7 +30,6 @@ test("with the Tour switch off, a run asks for no tour and there's no Tour layou
   const run = page.waitForRequest((request) => /\/model$/.test(request.url()));
   await openReview(page, PR.receiptsTour, TITLE);
   expect((await run).postDataJSON()).not.toHaveProperty("tour");
-  await expect(page.getByRole("button", { name: /^Tour · / })).toHaveCount(0);
   await page.getByRole("button", { name: "Display" }).click();
   await expect(page.getByRole("menuitemcheckbox", { name: "Tour (preview)" })).toHaveAttribute(
     "aria-checked",
@@ -45,7 +44,7 @@ test("scrolling the tour moves its steps by what was scrolled, under a compact s
   page,
 }) => {
   await openReview(page, PR.receiptsTour, TITLE);
-  await page.getByRole("button", { name: "Tour · 3 steps" }).click();
+  await page.getByRole("group", { name: "Layout" }).getByRole("button", { name: "Tour" }).click();
   await expect(page.locator("[data-slot=tour-step]").first()).toBeVisible();
 
   // One strip that shrank as it stuck under the bar threw the steps forward by the difference.
@@ -82,8 +81,7 @@ for (const theme of ["light", "dark"] as const) {
     await openReview(page, PR.receiptsTour, TITLE);
     expect((await run).postDataJSON()).toMatchObject({ tour: true });
 
-    // The brief's link opens the tour.
-    await page.getByRole("button", { name: "Tour · 3 steps" }).click();
+    await page.getByRole("group", { name: "Layout" }).getByRole("button", { name: "Tour" }).click();
     await expect(layout(page)).toHaveAttribute("data-layout", "tour");
     const steps = page.getByRole("region", { name: "Tour steps" });
     await expect(steps.getByRole("heading", { level: 2, name: /^Step \d/ })).toHaveCount(3);
@@ -140,7 +138,6 @@ test("lands the review before a tour written after it, which comes in without mo
     "aria-disabled",
     "true",
   );
-  await expect(page.getByRole("button", { name: "Tour · 3 steps" })).toHaveCount(0);
 
   // The code, read further down, stays where it is when the tour comes, and the review doesn't
   // land again.
@@ -173,7 +170,6 @@ test("lands the review before a tour written after it, which comes in without mo
   await server.request.post("/__fake/release-tour");
   await expect(tour).not.toHaveAttribute("aria-disabled", "true");
   await expect(layouts.getByRole("status")).toHaveText("The tour is ready");
-  await expect(page.getByRole("button", { name: "Tour · 3 steps" })).toBeVisible();
   expect(Math.abs(((await line.boundingBox())?.y ?? Number.NaN) - top)).toBeLessThan(1);
   expect(await page.evaluate(() => Reflect.get(window, "landingsLeft"))).toEqual([]);
 
