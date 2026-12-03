@@ -17,7 +17,8 @@ const NONE: readonly ShownClarification[] = [];
 /**
  * The questions about the run's points, from the view, each answering one followed as its answer
  * is written: a page opened or reloaded mid-answer follows it too. An answer's end, and a question
- * asked, read the view again.
+ * asked, read the view again. A point's conversation starts closed, unless an answer is being
+ * written in it, and stays as the reviewer leaves it until the page is reloaded.
  */
 export const useClarifications = (
   analysisId: AnalysisId,
@@ -31,6 +32,22 @@ export const useClarifications = (
   const all = useMemo(() => stored.map((one) => ended.get(one.id) ?? one), [stored, ended]);
   const answering = all.flatMap((one) => (one.state === "answering" ? [one.id] : []));
   const following = answering.join(" ");
+  const [opened, setOpened] = useState<ReadonlyMap<PointId, boolean>>(new Map());
+  const answeringIn = useMemo(
+    () => new Set(all.flatMap((one) => (one.state === "answering" ? [one.pointId] : []))),
+    [all],
+  );
+
+  // An answer being written keeps its conversation open once it ends, unless the reviewer closed it.
+  useEffect(() => {
+    setOpened((previous) => {
+      const unset = [...answeringIn].filter((pointId) => !previous.has(pointId));
+      if (unset.length === 0) return previous;
+      const next = new Map(previous);
+      for (const pointId of unset) next.set(pointId, true);
+      return next;
+    });
+  }, [answeringIn]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `following` names the answering ones.
   useEffect(() => {
@@ -66,6 +83,7 @@ export const useClarifications = (
   /** Asks about a point; answers why it couldn't, or null. */
   const ask = useCallback(
     async (pointId: PointId, question: string): Promise<string | null> => {
+      setOpened((previous) => new Map(previous).set(pointId, true));
       const asked = await client.askAboutPoint(analysisId, pointId, { question });
       if (!asked.ok) return errorMessage(asked.error);
       await refetch();
@@ -75,5 +93,14 @@ export const useClarifications = (
   );
 
   const of = useCallback((pointId: PointId) => byPoint.get(pointId) ?? NONE, [byPoint]);
-  return { of, ask };
+  const isOpen = useCallback(
+    (pointId: PointId) => opened.get(pointId) ?? answeringIn.has(pointId),
+    [opened, answeringIn],
+  );
+  const setOpen = useCallback(
+    (pointId: PointId, open: boolean) =>
+      setOpened((previous) => new Map(previous).set(pointId, open)),
+    [],
+  );
+  return { of, ask, isOpen, setOpen };
 };

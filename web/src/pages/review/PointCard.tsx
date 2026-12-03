@@ -13,8 +13,10 @@ import {
   Fragment,
   memo,
   type ReactNode,
+  type Ref,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -39,6 +41,7 @@ import {
 } from "../../lib/status.ts";
 import { cn, cssVars } from "../../lib/utils.ts";
 import { CHIP, lineRef, RefChip, SuggestionDiff, ThreadBody } from "../../review/thread/index.ts";
+import { Badge } from "../../ui/badge.tsx";
 import { Button } from "../../ui/button.tsx";
 import {
   DropdownMenu,
@@ -413,10 +416,24 @@ export interface PointConversation {
   readonly onAsk: (question: string) => Promise<string | null>;
   /** The analysis is complete and no run is going: a question can be asked. */
   readonly askable: boolean;
+  /** Shown under the card's buttons. */
+  readonly open: boolean;
+  readonly onOpen: (open: boolean) => void;
 }
 
-/** The answer as written so far, or as stored, or why there's none. */
+/** Where the answer has got to: after its text, or at the end of its last block. */
+const CURSOR = "after:animate-pulse after:content-['▍']";
+const CURSOR_AFTER_LAST = "[&>:last-child]:after:animate-pulse [&>:last-child]:after:content-['▍']";
+
+/**
+ * The answer as written so far, or as stored, or why there's none: the model's words, drawn as a
+ * comment's are, but a link stays text. A partial answer parses too, and a code span shows as text
+ * until its closing backtick comes.
+ */
 const Answer = ({ exchange }: { readonly exchange: ShownClarification }) => {
+  const answering = exchange.state === "answering";
+  const text = (answering ? exchange.written : exchange.answer) ?? "";
+  const blocks = useMemo(() => parseBody(text).blocks, [text]);
   if (exchange.state === "failed") {
     return (
       <p className="flex items-start gap-1.5 text-ui text-destructive">
@@ -425,47 +442,47 @@ const Answer = ({ exchange }: { readonly exchange: ShownClarification }) => {
       </p>
     );
   }
-  const text = exchange.state === "answering" ? exchange.written : exchange.answer;
   return (
-    <p
-      aria-busy={exchange.state === "answering"}
-      className={cn(
-        "text-ui break-words whitespace-pre-wrap",
-        exchange.state === "answering" && "after:animate-pulse after:content-['▍']",
+    <div aria-busy={answering}>
+      {blocks.length === 0 ? (
+        <p className={cn("text-body", answering && CURSOR)} />
+      ) : (
+        <ThreadBody blocks={blocks} links={false} className={cn(answering && CURSOR_AFTER_LAST)} />
       )}
-    >
-      {text}
-    </p>
+    </div>
   );
 };
 
 /**
- * The questions the reviewer asked the model about a point, each with its answer as it's written,
- * and a field for the next. A follow-up carries the point's earlier exchanges; one at a time.
+ * The questions the reviewer asked the model about a point, each a quote with its answer under it
+ * as it's written, and a field for the next. A follow-up carries the point's earlier exchanges;
+ * one at a time.
  */
 const Conversation = ({
+  id,
   point,
   conversation,
   family,
+  focus,
   onClose,
 }: {
+  readonly id: string;
   readonly point: Point;
   readonly conversation: PointConversation;
   readonly family: string;
-  /** Takes the empty field away again; absent once there's a conversation. */
-  readonly onClose?: () => void;
+  /** Opened on purpose with nothing to read yet: the field takes the focus. */
+  readonly focus: boolean;
+  /** Escape in an empty field. */
+  readonly onClose: () => void;
 }) => {
-  const id = useId();
   const [question, setQuestion] = useState("");
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const answering = conversation.exchanges.some((exchange) => exchange.state === "answering");
-  // Opened on purpose, the field takes the focus; a conversation already there doesn't.
-  const opened = useRef(onClose !== undefined);
   useEffect(() => {
-    if (opened.current) field.current?.focus();
-  }, []);
+    if (focus) field.current?.focus();
+  }, [focus]);
 
   const send = async (event: FormEvent) => {
     event.preventDefault();
@@ -480,18 +497,31 @@ const Conversation = ({
 
   return (
     <section
+      id={id}
       aria-label={`Questions to ${family}`}
       data-slot="conversation"
-      className="flex flex-col gap-2 rounded-md border border-ai-soft-bd bg-ai-soft px-3 py-2"
+      className="flex flex-col gap-3 rounded-md border border-ai-soft-bd bg-ai-soft px-3 py-2.5"
     >
       {conversation.exchanges.length > 0 && (
-        <ol className="flex flex-col gap-2" aria-live="polite">
+        <ol className="flex flex-col gap-3" aria-live="polite">
           {conversation.exchanges.map((exchange) => (
-            <li key={exchange.id} className="flex flex-col gap-1">
-              <p className="text-ui font-medium break-words whitespace-pre-wrap">
+            <li
+              key={exchange.id}
+              className="flex flex-col gap-1.5 border-t border-ai-soft-bd pt-3 first:border-t-0 first:pt-0"
+            >
+              <div
+                data-slot="question"
+                className="flex flex-col gap-2 border-l-2 border-border pl-3 text-ui break-words text-muted-foreground"
+              >
                 <span className="sr-only">You asked: </span>
-                {exchange.question}
-              </p>
+                {/* Paragraphs as an answer's, so exchanges stay the furthest apart. */}
+                {exchange.question.split(/\n\s*\n/).map((paragraph, at) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: a paragraph's place is its identity.
+                  <p key={at} className="whitespace-pre-wrap">
+                    {paragraph}
+                  </p>
+                ))}
+              </div>
               <div>
                 <span className="sr-only">{family} answered: </span>
                 <Answer exchange={exchange} />
@@ -509,7 +539,7 @@ const Conversation = ({
           id={`${id}-question`}
           rows={1}
           maxLength={MAX_QUESTION_LENGTH}
-          className="min-h-8 flex-1 resize-none bg-card py-1 text-ui"
+          className="max-h-40 min-h-8 flex-1 resize-none overflow-y-auto bg-card py-1 text-ui"
           placeholder={`Ask ${family}`}
           value={question}
           disabled={!conversation.askable}
@@ -518,7 +548,7 @@ const Conversation = ({
             setProblem(null);
           }}
           onKeyDown={(event) => {
-            if (event.key === "Escape" && question === "" && onClose !== undefined) {
+            if (event.key === "Escape" && question === "") {
               onClose();
               return;
             }
@@ -542,6 +572,50 @@ const Conversation = ({
         </p>
       )}
     </section>
+  );
+};
+
+/**
+ * Ask Claude, which shows and hides the point's conversation under the card's buttons, with how
+ * many questions it has.
+ */
+const AskToggle = ({
+  point,
+  conversation,
+  family,
+  controls,
+  ref,
+  onClick,
+}: {
+  readonly point: Point;
+  readonly conversation: PointConversation;
+  readonly family: string;
+  readonly controls: string;
+  readonly ref: Ref<HTMLButtonElement>;
+  readonly onClick: () => void;
+}) => {
+  const asked = conversation.exchanges.length;
+  return (
+    <Button
+      ref={ref}
+      variant="ghost"
+      size="sm"
+      data-slot="ask"
+      // A conversation can be read while no question can be asked.
+      disabled={!conversation.askable && asked === 0}
+      aria-expanded={conversation.open}
+      aria-controls={conversation.open ? controls : undefined}
+      aria-label={`Ask ${family}: ${point.title}${asked === 0 ? "" : `, ${asked} asked`}`}
+      onClick={onClick}
+    >
+      <MessageCircleQuestionIcon aria-hidden="true" />
+      Ask {family}
+      {asked > 0 && (
+        <Badge variant="secondary" className="h-4 min-w-4 px-1 tabular-nums">
+          {asked}
+        </Badge>
+      )}
+    </Button>
   );
 };
 
@@ -597,8 +671,9 @@ export const FindingCard = memo(function FindingCard({
   const id = useId();
   const { card, show } = useShown(leftOut, onShow, point.id);
   const rule = useRule(point, onRule);
+  const ask = useRef<HTMLButtonElement>(null);
+  // Opened from Ask with nothing asked yet, so the field takes the focus; a card drawn again doesn't.
   const [asking, setAsking] = useState(false);
-  const talked = conversation !== undefined && conversation.exchanges.length > 0;
   if (state === "dismissed") {
     return (
       <Folded
@@ -701,21 +776,6 @@ export const FindingCard = memo(function FindingCard({
           language={language}
         />
       )}
-      {conversation !== undefined && (talked || asking) && (
-        <Conversation
-          point={point}
-          conversation={conversation}
-          family={family}
-          {...(talked
-            ? {}
-            : {
-                onClose: () => {
-                  setAsking(false);
-                  card.current?.focus();
-                },
-              })}
-        />
-      )}
       {rule.writing ? (
         <RuleForm
           point={point}
@@ -728,17 +788,18 @@ export const FindingCard = memo(function FindingCard({
         />
       ) : (
         <div className="flex flex-wrap items-center justify-end gap-2">
-          {conversation !== undefined && !talked && !asking && (
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={!conversation.askable}
-              aria-label={`Ask ${family}: ${point.title}`}
-              onClick={() => setAsking(true)}
-            >
-              <MessageCircleQuestionIcon aria-hidden="true" />
-              Ask {family}
-            </Button>
+          {conversation !== undefined && (
+            <AskToggle
+              ref={ask}
+              point={point}
+              conversation={conversation}
+              family={family}
+              controls={`${id}-conversation`}
+              onClick={() => {
+                setAsking(!conversation.open && conversation.exchanges.length === 0);
+                conversation.onOpen(!conversation.open);
+              }}
+            />
           )}
           <Dismiss
             point={point}
@@ -769,6 +830,20 @@ export const FindingCard = memo(function FindingCard({
             </>
           )}
         </div>
+      )}
+      {conversation?.open === true && (
+        <Conversation
+          id={`${id}-conversation`}
+          point={point}
+          conversation={conversation}
+          family={family}
+          focus={asking}
+          onClose={() => {
+            setAsking(false);
+            conversation.onOpen(false);
+            (ask.current ?? card.current)?.focus();
+          }}
+        />
       )}
     </article>
   );

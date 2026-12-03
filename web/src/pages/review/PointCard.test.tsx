@@ -455,25 +455,40 @@ describe("a point's questions to the model", () => {
     written: null,
     ...changes,
   });
-  const card = (
-    exchanges: readonly ShownClarification[],
-    onAsk: (question: string) => Promise<string | null> = async () => null,
-  ) =>
-    render(
+  const Talking = ({
+    exchanges,
+    onAsk,
+    open,
+  }: {
+    readonly exchanges: readonly ShownClarification[];
+    readonly onAsk: (question: string) => Promise<string | null>;
+    readonly open: boolean;
+  }) => {
+    const [shown, setShown] = useState(open);
+    return (
       <FindingCard
         point={finding}
         {...actions}
         {...findingProps}
-        conversation={{ exchanges, onAsk, askable: true }}
-      />,
+        conversation={{ exchanges, onAsk, askable: true, open: shown, onOpen: setShown }}
+      />
     );
+  };
+  const card = (
+    exchanges: readonly ShownClarification[],
+    onAsk: (question: string) => Promise<string | null> = async () => null,
+    open = true,
+  ) => render(<Talking exchanges={exchanges} onAsk={onAsk} open={open} />);
+  const askButton = () => screen.getByRole("button", { name: /^Ask Claude: / });
 
   it("opens a field from Ask Claude, sends the question, and empties it", async () => {
     const user = userEvent.setup();
     const onAsk = vi.fn(async () => null);
-    card([], onAsk);
+    card([], onAsk, false);
     expect(screen.queryByRole("textbox")).toBeNull();
+    expect(askButton().getAttribute("aria-expanded")).toBe("false");
     await user.click(screen.getByRole("button", { name: `Ask Claude: ${finding.title}` }));
+    expect(askButton().getAttribute("aria-expanded")).toBe("true");
     const field = screen.getByRole<HTMLTextAreaElement>("textbox", {
       name: `Ask Claude about ${finding.title}`,
     });
@@ -485,6 +500,32 @@ describe("a point's questions to the model", () => {
     expect(field.value).toBe("");
   });
 
+  it("closes an empty field on Escape, back to Ask Claude", async () => {
+    const user = userEvent.setup();
+    card([], async () => null, false);
+    await user.click(askButton());
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(document.activeElement).toBe(askButton());
+  });
+
+  it("keeps the finding's buttons above the conversation, and Ask Claude shows and hides it", async () => {
+    const user = userEvent.setup();
+    card([exchange(1), exchange(2)], async () => null, false);
+    expect(screen.queryByRole("region", { name: "Questions to Claude" })).toBeNull();
+    expect(askButton().getAttribute("aria-label")).toBe(`Ask Claude: ${finding.title}, 2 asked`);
+    expect(askButton().textContent).toContain("2");
+    await user.click(askButton());
+    const conversation = screen.getByRole("region", { name: "Questions to Claude" });
+    const add = screen.getByRole("button", { name: `Add to review: ${finding.title}` });
+    expect(
+      add.compareDocumentPosition(conversation) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(document.activeElement).toBe(askButton());
+    await user.click(askButton());
+    expect(screen.queryByRole("region", { name: "Questions to Claude" })).toBeNull();
+  });
+
   it("shows each question and its answer, and keeps the field once there's one", () => {
     card([exchange(1), exchange(2, { state: "failed", answer: null, error: "Overloaded" })]);
     const conversation = screen.getByRole("region", { name: "Questions to Claude" });
@@ -492,7 +533,22 @@ describe("a point's questions to the model", () => {
     expect(within(conversation).getByText("Answer 1.")).toBeTruthy();
     expect(within(conversation).getByText("Overloaded")).toBeTruthy();
     expect(within(conversation).getByRole("textbox")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /^Ask Claude/ })).toBeNull();
+  });
+
+  it("draws an answer's code and paragraphs as a comment's, and its links as text", () => {
+    card([
+      exchange(1, {
+        answer:
+          "No: `submitOrder` calls `send` once.\n\nSee [the guide](https://example.com/guide).",
+      }),
+    ]);
+    const conversation = screen.getByRole("region", { name: "Questions to Claude" });
+    expect(within(conversation).getByText("submitOrder").tagName).toBe("CODE");
+    const body = conversation.querySelector("[data-slot=thread-body]");
+    expect(body?.textContent).not.toContain("`");
+    expect(body?.querySelectorAll(":scope > p")).toHaveLength(2);
+    expect(within(conversation).getByText("See the guide.")).toBeTruthy();
+    expect(conversation.querySelector("a")).toBeNull();
   });
 
   it("shows an answer as it's written, and sends nothing more until it ends", async () => {
@@ -502,10 +558,19 @@ describe("a point's questions to the model", () => {
       [exchange(1, { state: "answering", answer: null, endedAt: null, written: "Becau" })],
       onAsk,
     );
-    expect(screen.getByText("Becau").getAttribute("aria-busy")).toBe("true");
+    expect(screen.getByText("Becau").closest("[aria-busy]")?.getAttribute("aria-busy")).toBe(
+      "true",
+    );
     await user.type(screen.getByRole("textbox"), "And?{Enter}");
     expect(onAsk).not.toHaveBeenCalled();
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Send" }).disabled).toBe(true);
+  });
+
+  it("shows a code span being written as text until it closes", () => {
+    card([exchange(1, { state: "answering", answer: null, endedAt: null, written: "Call `sub" })]);
+    const conversation = screen.getByRole("region", { name: "Questions to Claude" });
+    expect(within(conversation).getByText("Call `sub")).toBeTruthy();
+    expect(conversation.querySelector("code")).toBeNull();
   });
 
   it("says why a question wasn't asked, and keeps it in the field", async () => {

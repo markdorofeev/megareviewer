@@ -102,14 +102,19 @@ const Media = ({
   );
 };
 
-type MediaUrl = ((url: string) => string) | undefined;
+/** How a body's runs draw what can reach outside the page: attachments and links. */
+interface Inline {
+  readonly mediaUrl: ((url: string) => string) | undefined;
+  /** Off, a link is its text. */
+  readonly links: boolean;
+}
 
 /**
  * One run of a paragraph. An image or video the host keeps loads through the local server; one
  * from anywhere else is only named, so a PR's author can't learn who's reviewing. A link opens
  * only when the reviewer follows it, and only to http(s).
  */
-const SpanView = ({ span, mediaUrl }: { readonly span: Span; readonly mediaUrl: MediaUrl }) => {
+const SpanView = ({ span, inline }: { readonly span: Span; readonly inline: Inline }) => {
   switch (span.kind) {
     case "text":
       return <>{span.text}</>;
@@ -120,24 +125,24 @@ const SpanView = ({ span, mediaUrl }: { readonly span: Span; readonly mediaUrl: 
     case "strong":
       return (
         <strong className="font-semibold">
-          <Spans spans={span.spans} mediaUrl={mediaUrl} />
+          <Spans spans={span.spans} inline={inline} />
         </strong>
       );
     case "emphasis":
       return (
         <em>
-          <Spans spans={span.spans} mediaUrl={mediaUrl} />
+          <Spans spans={span.spans} inline={inline} />
         </em>
       );
     case "strike":
       return (
         <del>
-          <Spans spans={span.spans} mediaUrl={mediaUrl} />
+          <Spans spans={span.spans} inline={inline} />
         </del>
       );
     case "link":
-      return span.url === null ? (
-        <Spans spans={span.spans} mediaUrl={mediaUrl} />
+      return span.url === null || !inline.links ? (
+        <Spans spans={span.spans} inline={inline} />
       ) : (
         // Underlined, so it doesn't read as a link by its color alone.
         <a
@@ -147,13 +152,20 @@ const SpanView = ({ span, mediaUrl }: { readonly span: Span; readonly mediaUrl: 
           rel="noreferrer noopener nofollow"
           className="underline"
         >
-          <Spans spans={span.spans} mediaUrl={mediaUrl} />
+          <Spans spans={span.spans} inline={inline} />
         </a>
       );
     case "image":
     case "video": {
-      if (span.url !== null && mediaUrl) {
-        return <Media kind={span.kind} alt={span.text} src={mediaUrl(span.url)} size={span.size} />;
+      if (span.url !== null && inline.mediaUrl) {
+        return (
+          <Media
+            kind={span.kind}
+            alt={span.text}
+            src={inline.mediaUrl(span.url)}
+            size={span.size}
+          />
+        );
       }
       const what = span.kind === "image" ? "Image" : "Video";
       return (
@@ -170,16 +182,10 @@ const SpanView = ({ span, mediaUrl }: { readonly span: Span; readonly mediaUrl: 
   }
 };
 
-const Spans = ({
-  spans,
-  mediaUrl,
-}: {
-  readonly spans: readonly Span[];
-  readonly mediaUrl: MediaUrl;
-}) =>
+const Spans = ({ spans, inline }: { readonly spans: readonly Span[]; readonly inline: Inline }) =>
   spans.map((span, index) => (
     // biome-ignore lint/suspicious/noArrayIndexKey: spans have no identity but their place.
-    <SpanView key={`${span.kind}:${index}`} span={span} mediaUrl={mediaUrl} />
+    <SpanView key={`${span.kind}:${index}`} span={span} inline={inline} />
   ));
 
 /** A heading's weight by its level: a comment's headings aren't the page's, so they're text. */
@@ -196,8 +202,8 @@ const ALIGN: Record<Exclude<TableAlign, null>, string> = {
 };
 
 interface BlocksProps {
-  readonly suggestion: (lines: readonly string[]) => ReactNode;
-  readonly mediaUrl: MediaUrl;
+  readonly suggestion: ((lines: readonly string[]) => ReactNode) | undefined;
+  readonly inline: Inline;
 }
 
 const Blocks = ({ blocks, ...props }: BlocksProps & { readonly blocks: readonly BodyBlock[] }) =>
@@ -206,20 +212,20 @@ const Blocks = ({ blocks, ...props }: BlocksProps & { readonly blocks: readonly 
     <BlockView key={`${block.kind}:${at}`} block={block} {...props} />
   ));
 
-const BlockView = ({
-  block,
-  suggestion,
-  mediaUrl,
-}: BlocksProps & { readonly block: BodyBlock }) => {
+const BlockView = ({ block, suggestion, inline }: BlocksProps & { readonly block: BodyBlock }) => {
   switch (block.kind) {
     case "suggestion":
-      return <div>{suggestion(block.lines)}</div>;
+      return suggestion === undefined ? (
+        <CodeBlock text={block.lines.join("\n")} language={null} />
+      ) : (
+        <div>{suggestion(block.lines)}</div>
+      );
     case "code":
       return <CodeBlock text={block.text} language={block.language} />;
     case "paragraph":
       return (
         <p className="whitespace-pre-wrap">
-          <Spans spans={block.spans} mediaUrl={mediaUrl} />
+          <Spans spans={block.spans} inline={inline} />
         </p>
       );
     case "heading":
@@ -228,13 +234,13 @@ const BlockView = ({
           data-slot="thread-heading"
           className={cn("whitespace-pre-wrap", HEADING[block.level] ?? "font-semibold")}
         >
-          <Spans spans={block.spans} mediaUrl={mediaUrl} />
+          <Spans spans={block.spans} inline={inline} />
         </p>
       );
     case "quote":
       return (
         <blockquote className="flex flex-col gap-2 border-l-2 border-border pl-3 text-muted-foreground">
-          <Blocks blocks={block.blocks} suggestion={suggestion} mediaUrl={mediaUrl} />
+          <Blocks blocks={block.blocks} suggestion={suggestion} inline={inline} />
         </blockquote>
       );
     case "list": {
@@ -251,7 +257,7 @@ const BlockView = ({
               <span className="sr-only">{item.checked ? "Done: " : "Not done: "}</span>
             )}
             <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <Blocks blocks={item.blocks} suggestion={suggestion} mediaUrl={mediaUrl} />
+              <Blocks blocks={item.blocks} suggestion={suggestion} inline={inline} />
             </div>
           </div>
         </li>
@@ -279,7 +285,7 @@ const BlockView = ({
                       ALIGN[block.align[index] ?? "left"],
                     )}
                   >
-                    <Spans spans={cell} mediaUrl={mediaUrl} />
+                    <Spans spans={cell} inline={inline} />
                   </th>
                 ))}
               </tr>
@@ -294,7 +300,7 @@ const BlockView = ({
                       key={index}
                       className={cn("border px-2 py-1", ALIGN[block.align[index] ?? "left"])}
                     >
-                      <Spans spans={cell} mediaUrl={mediaUrl} />
+                      <Spans spans={cell} inline={inline} />
                     </td>
                   ))}
                 </tr>
@@ -311,19 +317,27 @@ const BlockView = ({
 /**
  * A comment's blocks as elements built from its text: paragraphs, headings, quotes, lists and
  * tables with their emphasis, code spans and links, and code blocks colored like the diff.
- * Nothing in a body becomes HTML. `suggestion` draws a suggestion block.
+ * Nothing in a body becomes HTML. `suggestion` draws a suggestion block, which is code without it.
  */
 export const ThreadBody = ({
   blocks,
   suggestion,
   mediaUrl,
+  links = true,
+  className,
 }: {
   readonly blocks: readonly BodyBlock[];
-  readonly suggestion: (lines: readonly string[]) => ReactNode;
+  readonly suggestion?: (lines: readonly string[]) => ReactNode;
   /** Where an attachment loads from; without it, attachments are only named. */
   readonly mediaUrl?: (url: string) => string;
+  /** Off, a link shows as its text: for a model's words, which can repeat any URL it read. */
+  readonly links?: boolean;
+  readonly className?: string;
 }) => (
-  <div data-slot="thread-body" className="flex flex-col gap-2 text-body break-words">
-    <Blocks blocks={blocks} suggestion={suggestion} mediaUrl={mediaUrl} />
+  <div
+    data-slot="thread-body"
+    className={cn("flex flex-col gap-2 text-body break-words", className)}
+  >
+    <Blocks blocks={blocks} suggestion={suggestion} inline={{ mediaUrl, links }} />
   </div>
 );

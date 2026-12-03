@@ -45,6 +45,17 @@ test("asks Claude about a finding, watches the answer come, reloads mid-answer a
   await card.getByRole("textbox").press("Enter");
   await expect(card.getByText("Answer to: And the smallest fix?", { exact: true })).toBeVisible();
 
+  // Ask Claude hides the conversation and shows it again; a reload starts it closed.
+  const ask = card.getByRole("button", { name: `Ask Claude: ${title}, 2 asked` });
+  await expect(ask).toHaveAttribute("aria-expanded", "true");
+  await ask.click();
+  await expect(card.getByText(answer, { exact: true })).toBeHidden();
+  await ask.click();
+  await expect(card.getByText(answer, { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(ask).toHaveAttribute("aria-expanded", "false");
+  await expect(card.getByText(answer, { exact: true })).toBeHidden();
+
   await page.getByRole("button", { name: "Run details…" }).click();
   const details = page.getByRole("dialog");
   await expect(details.getByRole("row", { name: new RegExp(question.slice(0, 20)) })).toBeVisible();

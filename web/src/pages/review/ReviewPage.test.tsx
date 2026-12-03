@@ -3293,6 +3293,26 @@ describe("asking Claude about a point", () => {
     ).toEqual({ question: "Isn't the route scoped already?" });
   });
 
+  it("starts a reloaded page's answered conversation closed, with its count on Ask Claude", async () => {
+    const user = userEvent.setup();
+    renderReview({
+      view: {
+        ...fixture,
+        clarifications: [
+          asked({ state: "answered", answer: "Yes.", endedAt: "2026-12-03T10:00:04Z" }),
+        ],
+      },
+    });
+    await loaded();
+    const ask = within(pointCard(FINDING)).getByRole("button", {
+      name: /^Ask Claude: .*, 1 asked$/,
+    });
+    expect(ask.getAttribute("aria-expanded")).toBe("false");
+    expect(within(pointCard(FINDING)).queryByText("Yes.")).toBeNull();
+    await user.click(ask);
+    expect(within(pointCard(FINDING)).getByText("Yes.")).toBeTruthy();
+  });
+
   it("follows an answer being written, as a reloaded page finds it, until it ends", async () => {
     const { setView, emitClarification, followers } = renderReview({
       view: { ...fixture, clarifications: [asked()] },
@@ -3314,8 +3334,12 @@ describe("asking Claude about a point", () => {
     act(() => emitClarification(question, { type: "ended", clarification: answered }));
     setView({ ...fixture, clarifications: [answered] });
     await waitFor(() =>
-      expect(pointCard(FINDING).textContent).toContain("Yes: line 15 reads `req.user.id`."),
+      expect(pointCard(FINDING).textContent).toContain("Yes: line 15 reads req.user.id."),
     );
     await waitFor(() => expect(followers(question)).toBe(0));
+    // Open because it was answering when the page came, and it stays open once it's answered.
+    expect(
+      within(pointCard(FINDING)).getByRole("button", { name: /^Ask Claude: / }).ariaExpanded,
+    ).toBe("true");
   });
 });
