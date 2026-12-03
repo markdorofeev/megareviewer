@@ -572,21 +572,6 @@ const analysis: Analysis = {
             ],
           },
         },
-        {
-          path: "test/jobs/email-receipts.test.ts",
-          line: 31,
-          use: "call",
-          excerpt: {
-            start: 29,
-            lines: [
-              '  it("mails one receipt per completed order", async () => {',
-              "    const orders = [completedOrder(), completedOrder()];",
-              '    expect(await renderReceipt(orders[0])).toContain("Total");',
-              "    await emailReceipts(orders);",
-              "    expect(sent).toHaveLength(2);",
-            ],
-          },
-        },
       ],
       more: 0,
     },

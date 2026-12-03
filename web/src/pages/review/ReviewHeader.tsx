@@ -62,12 +62,13 @@ const Branch = ({ name }: { readonly name: string }) => (
  * The PR, named once: its title with its number, a link to it on the host, its state and review
  * status, then its CI and reviewers at the row's other end; one line of where it is, how much of
  * its repository was read, who wants to merge what, when it was updated and how much it changes;
- * and its intent as a brief. It scrolls away; the bar under it stays. The threads are counted in
+ * Re-run once Claude's run has finished; and its intent as a brief. It scrolls away; the bar under it stays. The threads are counted in
  * the bar, and the files in the tree.
  */
 export const ReviewHeader = ({
   view,
   repository,
+  rerun = null,
   intent,
   totals,
   status,
@@ -78,6 +79,8 @@ export const ReviewHeader = ({
   readonly view: AnalysisView;
   /** Whether the repository was read, after its name, with the dot before it. */
   readonly repository: ReactNode;
+  /** Re-run, under the byline once Claude's run has finished. */
+  readonly rerun?: ReactNode;
   /** The intent's brief, under the byline. */
   readonly intent: ReactNode;
   /** What every file of the PR changes. */
@@ -187,6 +190,11 @@ export const ReviewHeader = ({
           </>
         )}
       </p>
+      {rerun !== null && rerun !== false && (
+        <div data-slot="header-rerun" className="mt-2 flex">
+          {rerun}
+        </div>
+      )}
       <div className="mt-3 max-w-[980px]">{intent}</div>
       {warnings.length > 0 && warnings.length <= SHOWN_WARNINGS && (
         <ul className="flex flex-col gap-2" aria-label="Warnings">

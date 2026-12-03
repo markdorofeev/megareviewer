@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { inlineComment } from "./publish.ts";
 
 describe("inlineComment", () => {
-  it("anchors a range on its last line and says which lines it's about", () => {
+  it("anchors a range on its last line and leaves its body as it is", () => {
     expect(inlineComment({ path: "a.py", line: 7, startLine: 5, side: "old", body: "x" })).toEqual({
-      content: { raw: "_Lines 5–7:_\n\nx" },
+      content: { raw: "x" },
       inline: { path: "a.py", from: 7 },
     });
   });

@@ -49,7 +49,6 @@ export const TourDemo = () => {
             stateOf={(point) => (point.id === "f2" ? "dismissed" : "open")}
             renderExcerpt={excerptCard}
             onOpenPoint={() => {}}
-            onOpenFile={() => {}}
             onOpenInCode={() => {}}
           />
         )}

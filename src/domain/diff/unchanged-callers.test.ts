@@ -308,7 +308,7 @@ describe("findUnchangedCallers", () => {
     expect(callersOf([caller])).toEqual([]);
   });
 
-  it("finds tests calling code, after the code", () => {
+  it("never finds a test calling code", () => {
     const imports = [{ module: "services.sources", names: ["clone_credentials"] }];
     const test = unchanged(
       "tests/test_sources.py",
@@ -322,10 +322,8 @@ describe("findUnchangedCallers", () => {
       [["clone_credentials", 1]],
       imports,
     );
-    expect(callersOf([test, code])[0]?.uses.map((use) => use.path)).toEqual([
-      "z/late.py",
-      "tests/test_sources.py",
-    ]);
+    expect(callersOf([test, code])[0]?.uses.map((use) => use.path)).toEqual(["z/late.py"]);
+    expect(callersOf([test])).toEqual([]);
   });
 
   it("never finds code calling into a test", () => {

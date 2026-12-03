@@ -1,5 +1,6 @@
 import { FolderTreeIcon } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 import type { AnalysisView } from "../../../../contracts/index.ts";
 import {
   type Hunk,
@@ -15,6 +16,7 @@ import {
   hasModelRun,
   MODEL_STAGES,
   modelFamily,
+  modelRunnable,
   type Point,
   PointId,
   type PointState,
@@ -61,7 +63,7 @@ import { Skeleton } from "../../ui/skeleton.tsx";
 import type { RuleFields } from "../preferences/PreferenceForm.tsx";
 import { scopeOptions, scopePath } from "../preferences/rule.tsx";
 import { failureReason } from "../preferences/view.ts";
-import { ClaudeElement, type Narrowing, stillEnding } from "./ClaudeElement.tsx";
+import { ClaudeElement, type Narrowing, RerunButton, stillEnding } from "./ClaudeElement.tsx";
 import { callMarks } from "./calls.tsx";
 import { DataFlow } from "./DataFlow.tsx";
 import { Dialog } from "./Dialog.tsx";
@@ -72,7 +74,7 @@ import { FlowRows } from "./FlowRows.tsx";
 import { flowPaths } from "./flow-paths.ts";
 import { DraftGuardrail } from "./Guardrail.tsx";
 import { type HunkDeps, hunkAnchor } from "./HunkView.tsx";
-import { barButtons, verdictAfter, verdictLabel } from "./header-buttons.ts";
+import { barButtons, submittedLabel, verdictAfter } from "./header-buttons.ts";
 import { IntentLine } from "./IntentLine.tsx";
 import { IntentPanel } from "./IntentPanel.tsx";
 import { LayoutSwitch, type TourSwitch } from "./LayoutSwitch.tsx";
@@ -131,6 +133,9 @@ import { useThreads } from "./useThreads.ts";
 const NO_COMMENTS: readonly HunkComment[] = [];
 const parseHunkComments = (stored: unknown): readonly HunkComment[] | undefined =>
   HunkComment.array().safeParse(stored).data;
+const NO_POINT_IDS: readonly PointId[] = [];
+const parsePointIds = (stored: unknown): readonly PointId[] | undefined =>
+  PointId.array().safeParse(stored).data;
 
 export const ReviewPage = ({ analysisId }: { readonly analysisId: AnalysisId }) => {
   // A retry, or a re-analysis of an unchanged PR, runs again under the same ID. A new run starts
@@ -257,7 +262,7 @@ const lastLineShown = (point: Point, hunk: Hunk): { key: string; rows: number } 
 /** Bitbucket can't anchor a comment on a range of lines. */
 const RANGE_NOTES = {
   github: undefined,
-  bitbucket: "Bitbucket can't anchor a range, so the comment goes on the last line and names them.",
+  bitbucket: "Bitbucket can't anchor a range, so the comment goes on the last line.",
 } as const;
 
 // A number per analysis object, so a hunk's signature changes when the analysis does.
@@ -486,6 +491,16 @@ const Review = ({
   // there, or the tour, on its step.
   const [returnTo, setReturnTo] = useState<ReturnTo | null>(null);
   const [currentPoint, setCurrentPoint] = useState<PointId | null>(null);
+  // The findings the reviewer went to, so Approve isn't the bar's strongest button before then.
+  const [seenPoints, setSeenPoints] = useStoredState(
+    `seen-points:${analysisId}`,
+    NO_POINT_IDS,
+    parsePointIds,
+  );
+  const goneTo = (id: PointId) => {
+    setCurrentPoint(id);
+    setSeenPoints((seen) => (seen.includes(id) ? seen : [...seen, id]));
+  };
   // What the pager walks, when not every finding: a type picked in its list, or the threads.
   const [narrowed, setNarrowed] = useState<Narrowing | null>(null);
   // The thread last gone to.
@@ -688,7 +703,7 @@ const Review = ({
       toCode();
       scrollTo(pointAnchor(id));
     }
-    setCurrentPoint(id);
+    goneTo(id);
   };
   // The tour's place across the layouts: the step the map was opened from, which the map marks and
   // Back goes back to, and the step last current, kept per analysis in the tab.
@@ -770,7 +785,7 @@ const Review = ({
     setLandingHeld((previous) => previous + 1);
   };
   const openFileFromTour = (path: string) => {
-    toCode(understand ? undefined : { kind: "overview", node: path });
+    toCode({ kind: "overview", node: path });
     scrollTo(
       files.some((group) => group.file.path === path) ? fileAnchor(path) : MECHANICAL_ANCHOR,
     );
@@ -933,7 +948,7 @@ const Review = ({
         body: draft.body === "" ? text : `${draft.body}\n\n${text}`,
       });
     }
-    setCurrentPoint(point.id);
+    goneTo(point.id);
     const state = pointStates.stateOf(point.id);
     void pointStates.setState(point.id, "raised");
     if (add) return;
@@ -979,12 +994,19 @@ const Review = ({
           ?.verdict ?? null);
   const fresh = justDid !== null && justDid.over === prStatus.status;
   const yourVerdict = fresh ? justDid.verdict : hostVerdict;
-  const verdictKnown = fresh || (prStatus.status !== null && view.currentUserId !== null);
-  // The line comments the review last submitted from the page posted, which the bar says went.
-  const [posted, setPosted] = useState(0);
-  const did = (verdict: ReviewerVerdict | null, postedNow = 0) => {
+  // What a review just sent, with a link to it on the host; the header's reviewers say it after.
+  const announce = (verdict: PublicationVerdict, posted: number, url: string | null) =>
+    toast.success(submittedLabel(verdict, posted), {
+      ...(url !== null && {
+        action: (
+          <a href={url} target="_blank" rel="noreferrer" className="ml-auto text-primary">
+            Open review
+          </a>
+        ),
+      }),
+    });
+  const did = (verdict: ReviewerVerdict | null) => {
     setJustDid({ verdict, over: latestStatus.current });
-    setPosted(postedNow);
     prStatus.reload();
   };
   // Approve posts the verdict alone. Its ID stays until the host answers, so a retry after a lost
@@ -1004,6 +1026,7 @@ const Review = ({
     if (!result.ok) return;
     approveId.current = null;
     did("approved");
+    announce("approve", 0, result.value.url);
     threads.reload();
     void refetch();
   };
@@ -1022,6 +1045,9 @@ const Review = ({
     isAuthor: view.isAuthor,
     stale: view.stale,
     verdict: yourVerdict,
+    unseen: walked.some(
+      (point) => !seenPoints.includes(point.id) && pointStates.stateOf(point.id) === "open",
+    ),
   });
   const totals = useMemo(() => changeTotals(analysis.files), [analysis.files]);
   const failureTitle =
@@ -1370,16 +1396,24 @@ const Review = ({
             copies={status?.downloadFolder}
           />
         }
+        rerun={
+          !modelRunning &&
+          !view.stale &&
+          hasModelRun(live) &&
+          !modelRunnable(live) && (
+            <RerunButton
+              analysis={live}
+              choice={modelChoice}
+              starting={runModel.pending}
+              harness={harness}
+              onRerun={() => setRerunning(true)}
+            />
+          )
+        }
         intent={
           <IntentLine
             analysis={live}
             running={landing.running}
-            stale={view.stale}
-            tour={
-              tourReady && tour !== null
-                ? { steps: tour.steps.length, onOpen: () => enterTour(0) }
-                : null
-            }
             onDetails={() => {
               detailsReturnFocus.current = true;
               setShowDetails(true);
@@ -1399,6 +1433,7 @@ const Review = ({
               layout={layout}
               overview={overviewOn}
               tour={tourSwitch}
+              steps={tourReady && tour !== null ? tour.steps.length : null}
               family={family}
               onChange={chooseLayout}
             />
@@ -1432,7 +1467,6 @@ const Review = ({
                   }
                 : null
             }
-            onRerun={() => setRerunning(true)}
             points={walked}
             leftOut={folded.size}
             threads={threadChip(orderedThreads)}
@@ -1492,7 +1526,6 @@ const Review = ({
             />
           )
         }
-        verdict={verdictLabel(yourVerdict, verdictKnown, publication, posted)}
         hairline={landing.running ? "running" : landing.phase === "landing" ? "finishing" : null}
       />
 
@@ -1624,7 +1657,6 @@ const Review = ({
           stateOf={(point) => stateOf(point.id)}
           renderExcerpt={excerptCard}
           onOpenPoint={(point) => goToPoint(point.id)}
-          onOpenFile={openFileFromTour}
           onOpenInCode={openInCode}
           onCurrentStep={(step) => {
             if (step !== null) writeSession(storedStepKey, step);
@@ -1737,12 +1769,14 @@ const Review = ({
           published={publication !== null}
           verdict={submitting}
           onClose={() => setSubmitting(null)}
-          onPublished={(_, verdict, count) => {
+          onPublished={(receipt, verdict, count) => {
             setSubmitting(null);
             // The drafts are threads on the host now; read those instead of keeping both.
             setHunkComments(() => []);
             threads.reload();
-            did(verdictAfter(verdict, yourVerdict), count);
+            did(verdictAfter(verdict, yourVerdict));
+            // The drafts leave the page at once; this says they went.
+            announce(verdict, count, receipt.url);
             void refetch();
           }}
         />

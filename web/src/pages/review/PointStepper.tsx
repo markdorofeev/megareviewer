@@ -74,6 +74,7 @@ export const Stepper = ({
   icon,
   count,
   countWords,
+  countTone = null,
   qualifier = null,
   summary = null,
   summaryWords = null,
@@ -101,9 +102,11 @@ export const Stepper = ({
   readonly count: number;
   /** The words after the count: "findings", "logic findings", "unresolved". */
   readonly countWords: string;
+  /** Before the first step, the count's color, when its words name a severity. */
+  readonly countTone?: string | null;
   /**
-   * Before the first step, what the steps add up to, after their count. With one the pager has its
-   * full width from the start, so Next is where Start was.
+   * Before the first step, what the steps add up to, after their count. With one and Start the
+   * pager has its full width from the start, so Next is where Start was.
    */
   readonly summary?: ReactNode;
   /** The summary in words, for a screen reader: "1 blocking, 2 minor". */
@@ -130,13 +133,13 @@ export const Stepper = ({
   };
   const Kind = `${kind.charAt(0).toUpperCase()}${kind.slice(1)}`;
   const before = at === null && !started;
-  const wide = !before || summary !== null;
+  const wide = !before || (start && summary !== null);
   const position =
     at === null ? (
       <>
         {icon}
         {/* Below 768px the icon and count leave Start its room. */}
-        <span className={cn(before && "font-semibold")}>
+        <span className={cn(before && cn("font-semibold", countTone))}>
           <CountUp count={count} /> <span className="max-md:hidden">{countWords}</span>
         </span>
         {before && summary}
@@ -310,6 +313,8 @@ export const PointStepper = ({
     return count === 0 ? [] : [{ severity, count }];
   });
   const worst: PointTone = severities[0]?.severity ?? "mismatch";
+  // One severity is said in the count, "3 major findings", rather than again after it.
+  const [only] = severities.length === 1 ? severities : [];
 
   return (
     <Stepper
@@ -329,7 +334,12 @@ export const PointStepper = ({
         />
       }
       count={steps.length}
-      countWords={typeLabel === null ? many : `${typeLabel} ${many}`}
+      countWords={[
+        ...(only === undefined ? [] : [SEVERITY_STATUS[only.severity].label]),
+        ...(typeLabel === null ? [] : [typeLabel]),
+        many,
+      ].join(" ")}
+      countTone={only === undefined ? null : POINT_TONE[only.severity].text}
       summary={
         // One row high and wrapping: a severity the bar has no room for is on a row out of sight.
         <span
@@ -337,21 +347,22 @@ export const PointStepper = ({
           aria-hidden="true"
           className="ml-1.5 flex h-6.5 w-0 flex-1 flex-wrap content-start gap-x-3 overflow-hidden max-md:hidden"
         >
-          {severities.map(({ severity, count }) => (
-            <span
-              key={severity}
-              className={cn("flex h-6.5 shrink-0 items-center gap-1", POINT_TONE[severity].text)}
-            >
-              {SEVERITY_STATUS[severity].glyph}
-              <span>
-                {count} <span className="max-xl:hidden">{SEVERITY_STATUS[severity].label}</span>
+          {only === undefined &&
+            severities.map(({ severity, count }) => (
+              <span
+                key={severity}
+                className={cn("flex h-6.5 shrink-0 items-center gap-1", POINT_TONE[severity].text)}
+              >
+                {SEVERITY_STATUS[severity].glyph}
+                <span>
+                  {count} <span className="max-xl:hidden">{SEVERITY_STATUS[severity].label}</span>
+                </span>
               </span>
-            </span>
-          ))}
+            ))}
         </span>
       }
       summaryWords={
-        severities.length === 0
+        severities.length === 0 || only !== undefined
           ? null
           : severities
               .map(({ severity, count }) => `${count} ${SEVERITY_STATUS[severity].label}`)

@@ -690,6 +690,16 @@
   animation: landing-fade-in var(--duration-slow) var(--motion-ease) var(--duration-base) both;
 }
 
+/* The tour arriving on the page: its tint pulses out from the Tour button once. Five times the
+   slow duration, so none under reduced motion. */
+[data-slot="layout-switch"] [data-arrived] {
+  animation: tour-arrive calc(var(--duration-slow) * 5) var(--motion-ease) 1;
+}
+@keyframes tour-arrive {
+  from { box-shadow: 0 0 0 0 var(--ai-soft-bd-strong); }
+  to { box-shadow: 0 0 0 0.5rem transparent; }
+}
+
 /* The receipt: chips one by one, each rising as its count rolls up, then what follows them. */
 [data-landing="landing"] [data-land="rise"] {
   animation: landing-rise var(--duration-slow) var(--motion-ease) both;

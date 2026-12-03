@@ -124,6 +124,7 @@ const BarDemo = ({
   readonly written?: readonly WrittenFinding[];
 }) => {
   const [current, setCurrent] = useState<PointId | null>(start);
+  const [seen, setSeen] = useState<readonly PointId[]>(start === null ? [] : [start]);
   const [layout, setLayout] = useState<Layout>("map");
   const [thread, setThread] = useState<ThreadId | null>(startThread);
   const choice = useDemoChoice(models);
@@ -139,21 +140,18 @@ const BarDemo = ({
         <ReviewBar
           layout={
             tour === undefined ? null : (
-              <LayoutSwitch layout={layout} overview tour={tour} onChange={setLayout} />
+              <LayoutSwitch
+                layout={layout}
+                overview
+                tour={tour}
+                steps={tour === "ready" ? 3 : null}
+                onChange={setLayout}
+              />
             )
           }
           title={PULL_REQUEST.title}
           stuck={stuck}
           hairline={hairline}
-          verdict={
-            verdict === null
-              ? null
-              : {
-                  kind: verdict,
-                  url: `${PULL_REQUEST.url}#pullrequestreview-1`,
-                  posted: verdict === "approved" ? 0 : 2,
-                }
-          }
           claude={
             <ClaudeElement
               analysis={run}
@@ -173,7 +171,6 @@ const BarDemo = ({
                 }
               }}
               onRun={() => {}}
-              onRerun={() => {}}
               reanalyze={stale ? { starting: false, onReanalyze: () => {} } : null}
               filesChanged={7}
             >
@@ -189,6 +186,7 @@ const BarDemo = ({
                     // Going to a finding of another type lets go of the filter.
                     setNarrowed((type) => (type === point?.type ? type : null));
                     setCurrent(id);
+                    setSeen((ids) => (ids.includes(id) ? ids : [...ids, id]));
                   }}
                 />
               ) : (
@@ -207,6 +205,9 @@ const BarDemo = ({
               isAuthor={isAuthor}
               stale={stale}
               verdict={verdict}
+              unseen={points.some(
+                (point) => !seen.includes(point.id) && stateOf(point.id) === "open",
+              )}
             />
           }
         />
@@ -223,6 +224,7 @@ const Verdicts = ({
   isAuthor,
   stale,
   verdict,
+  unseen,
 }: {
   readonly run: ClaudeRun;
   readonly running: boolean;
@@ -230,6 +232,7 @@ const Verdicts = ({
   readonly isAuthor: boolean;
   readonly stale: boolean;
   readonly verdict: ReviewerVerdict | null;
+  readonly unseen: boolean;
 }) => (
   <SubmitButtons
     buttons={barButtons({
@@ -239,6 +242,7 @@ const Verdicts = ({
       isAuthor,
       stale,
       verdict,
+      unseen,
     })}
     onApprove={() => undefined}
     onRevoke={() => undefined}
@@ -302,7 +306,13 @@ export const ReviewBarStates = (): ReactNode => (
         <WrittenList findings={WRITTEN} family="Claude" />
       </div>
     </div>
-    <BarDemo label="Before the first step: the count, how many of each severity, and Start, in the worst one's color" />
+    <BarDemo label="Before the first step: the count, how many of each severity, and Start, in the worst one's color; Approve in outline until every finding is gone to" />
+    <BarDemo
+      label="Findings of one severity: it's said in the count"
+      points={MORE_POINTS.flatMap((point) =>
+        point.severity === null ? [] : [{ ...point, severity: "major" as const }],
+      )}
+    />
     <BarDemo label="Mid-list" start={PointId.parse("f2")} />
     <BarDemo
       label="A type picked in the list, narrowing the pager to it"
@@ -310,7 +320,11 @@ export const ReviewBarStates = (): ReactNode => (
       start={PointId.parse("f2")}
     />
     <BarDemo label="On a dismissed finding" start={PointId.parse("f2")} dismissed={["f2"]} />
-    <BarDemo label="One finding" points={POINTS.slice(0, 1)} start={PointId.parse("f1")} />
+    <BarDemo
+      label="One finding, gone to: Approve is filled"
+      points={POINTS.slice(0, 1)}
+      start={PointId.parse("f1")}
+    />
     <BarDemo
       label="What's missing, and why"
       run={{
@@ -380,19 +394,14 @@ export const ReviewBarStates = (): ReactNode => (
       start={PointId.parse("f1")}
     />
     <BarDemo
-      label="The tour has arrived: the Tour layout is a click away"
+      label="The tour has arrived: Tour, in the AI's tint with its count of steps, is a click away"
       run={{ ...RAN, stages: { ...RAN.stages, steps: "done" } }}
       tour="ready"
       start={PointId.parse("f1")}
     />
     <BarDemo
-      label="Stuck to the top: the PR's title after the AI review's button, with room kept for it from 1280px"
+      label="Stuck to the top: the PR's title after the pager, with room kept for it from 1280px"
       stuck
-      start={PointId.parse("f1")}
-    />
-    <BarDemo
-      label="After comments: Commented, and the comments that went with the review"
-      verdict="commented"
       start={PointId.parse("f1")}
     />
     <BarDemo

@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
+import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import type { AnalysisView } from "../../../../contracts/index.ts";
@@ -12,6 +13,7 @@ import {
   PointId,
   type PublicationReceipt,
   type PullRequestStatus,
+  pointsOf,
 } from "../../../../src/domain/review/index.ts";
 import {
   fixtureAnalysisView,
@@ -33,6 +35,7 @@ import { PageDisplayProvider } from "../../lib/page-display.tsx";
 import { type Highlighter, HighlighterContext } from "../../review/index.ts";
 import { testApi } from "../../testing/api.tsx";
 import { fakeFetch, jsonResponse, type RecordedRequest } from "../../testing/fetch.ts";
+import { Toaster } from "../../ui/sonner.tsx";
 import { firstSentence } from "./IntentLine.tsx";
 import { ReviewPage } from "./ReviewPage.tsx";
 
@@ -84,6 +87,7 @@ const renderReview = (
         <PageDisplayProvider>
           <DisplayMenu />
           {children}
+          <Toaster />
         </PageDisplayProvider>
       </HighlighterContext.Provider>
     </api.wrapper>
@@ -190,6 +194,21 @@ const openSubmit = async (item?: string) => {
 };
 const comesBefore = (a: Element, b: Element) =>
   (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+/** The toast that says what a review just sent, once it shows `text`. */
+const announced = (text: string) =>
+  waitFor(() => {
+    const toast = [...document.querySelectorAll<HTMLElement>("[data-sonner-toast]")].find((one) =>
+      one.textContent?.includes(text),
+    );
+    expect(toast).toBeTruthy();
+    return toast as HTMLElement;
+  });
+/** As if the reviewer had gone to every finding, so Approve is filled as it would be after. */
+const seeEveryFinding = () =>
+  window.localStorage.setItem(
+    `megareviewer:seen-points:${id}`,
+    JSON.stringify(pointsOf(analysis).map((point) => point.id)),
+  );
 const RETRIES = /Retries the tax service back to back/;
 const FINDING = /Any signed-in user can read/;
 const putRequests = (requests: readonly RecordedRequest[]) =>
@@ -207,6 +226,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  // Sonner keeps its toasts in a module, which would show them on the next test's page.
+  toast.dismiss();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   window.history.replaceState(null, "", "/");
@@ -292,21 +313,18 @@ describe("ReviewPage states", () => {
     expect(within(reviewBar()).queryByRole("button", { name: /findings so far/ })).toBeNull();
   });
 
-  it("follows Claude's run in the header, and changes the code only once it ends", async () => {
+  it("follows Claude's run in the bar, and changes the code only once it ends", async () => {
     const { setView } = renderReview({
       view: { ...fixture, analysis: analysisInProgress(analysis, 2) },
     });
     await loaded();
-    // The code's stages are done, so the strip is gone; Claude's run says so in the header.
+    // The code's stages are done, so the strip is gone; Claude's run says so in the bar.
     expect(screen.queryByRole("list", { name: "Analysis progress" })).toBeNull();
-    // The AI split is busy, says how far the run got, and the brief's status line says so too.
+    // The AI split is busy and says how far the run got.
     const reviewing = within(reviewBar()).getByRole("button", { name: /^Reviewing · \d of 2$/ });
     expect(reviewing.getAttribute("aria-disabled")).toBe("true");
     expect(within(reviewBar()).getByRole("status").textContent).toMatch(
       /^Claude is reading this PR, \d of 2 passes done$/,
-    );
-    expect(document.querySelector("[data-slot=ai-status]")?.textContent).toMatch(
-      /^AI review running.*\d of 2 passes$/,
     );
     expect(
       reviewBar().querySelector("[data-slot=model-hairline]")?.getAttribute("data-state"),
@@ -814,9 +832,6 @@ describe("header", () => {
           : undefined,
     });
     await loaded();
-    expect(document.querySelector("[data-slot=ai-status]")?.textContent).toContain(
-      "new commits since",
-    );
     await userEvent.click(
       within(reviewBar()).getByRole("button", { name: "Re-analyze · new commits" }),
     );
@@ -1477,7 +1492,6 @@ describe("points", () => {
       },
     });
     await loaded();
-    expect(screen.getByRole("link", { name: "Submitted" }).getAttribute("href")).toBe(receipt.url);
     expect(within(reviewBar()).getByRole("button", { name: "Other verdicts" })).toBeTruthy();
     expect(pointCard(FINDING).dataset.state).toBe("raised");
     expect(addToReview(FINDING).hasAttribute("disabled")).toBe(true);
@@ -1748,7 +1762,7 @@ describe("the tour", () => {
     expect(layoutSwitch().queryByRole("button", { name: "Tour" })).toBeNull();
   });
 
-  it("shows the steps in order, their points, and what the tour didn't show", async () => {
+  it("shows the steps in order and their points", async () => {
     withTour();
     renderReview({ view: tourAnalysisView });
     await loaded();
@@ -1758,14 +1772,12 @@ describe("the tour", () => {
       "Step 2: cachedReceipt keeps each order's receipt in memory once it's rendered",
       "Step 3: Tax lines are fetched up to 3 times before the receipt fails",
       "Step 4: Receipt lines show prices through formatMoney and dates through dayjs",
-      "Not in the tour · 7 files",
     ]);
     expect(steps.getByText("lines 14–21")).toBeTruthy();
     const [firstChip] = steps.getAllByRole("button", { name: /^Finding/ });
     expect(firstChip?.textContent).toContain(
       "Any signed-in user can read every customer's receipt",
     );
-    expect(steps.getByRole("region", { name: "After the tour" })).toBeTruthy();
     expect(steps.queryByText("Suggested depth")).toBeNull();
     const strip = screen.getByRole("group", { name: "Directories on the tour" });
     expect(within(strip).getByRole("button", { name: /^src\/routes\/, step 1/ })).toBeTruthy();
@@ -1856,11 +1868,15 @@ describe("the tour", () => {
     expect(document.activeElement?.textContent).toContain("Step 3:");
   });
 
-  it("is opened from the brief's link, which shows only with a tour", async () => {
+  it("is opened from the layout switch, which shows only with a tour", async () => {
     renderReview({ view: tourAnalysisView });
     await loaded();
     expect(layoutIs("map")).toBe(true);
-    await userEvent.click(await screen.findByRole("button", { name: "Tour · 4 steps" }));
+    const tour = layoutSwitch().getByRole("button", { name: "Tour" });
+    // It says how long the tour is, beside its name and to a screen reader.
+    expect(tour.textContent).toContain("4");
+    expect(description(tour)).toBe("4 steps");
+    await userEvent.click(tour);
     await waitFor(() => expect(layoutIs("tour")).toBe(true));
     expect(screen.getByRole("region", { name: "Tour steps" })).toBeTruthy();
   });
@@ -1899,7 +1915,7 @@ describe("the tour", () => {
     const tour = layoutSwitch().getByRole("button", { name: "Tour" });
     expect(tour.getAttribute("aria-disabled")).toBe("true");
     expect(description(tour)).toBe("Claude is still writing the tour");
-    const rerun = within(reviewBar()).getByRole("button", { name: "Re-run" });
+    const rerun = screen.getByRole("button", { name: "Re-run" });
     expect(rerun.getAttribute("aria-disabled")).toBe("true");
     expect(description(rerun)).toBe("Claude is still writing the tour");
     const remove = screen.getByRole("button", { name: "Remove AI review…" });
@@ -2411,7 +2427,7 @@ describe("publishing", () => {
     await userEvent.click(
       within(dialog).getByRole("button", { name: "Submit and request changes" }),
     );
-    expect(await screen.findByRole("link", { name: "Changes requested" })).toBeTruthy();
+    await announced("Changes requested");
     expect(
       requests.find((request) => request.url === `${viewPath}/publication`)?.body,
     ).toMatchObject({ verdict: "request_changes" });
@@ -2427,7 +2443,10 @@ describe("publishing", () => {
     const { requests } = renderReview();
     await loaded();
     await approve(await openDialog());
-    expect(await screen.findByRole("link", { name: "Approved" })).toBeTruthy();
+    const toast = await announced("Approved");
+    expect(within(toast).getByRole("link", { name: "Open review" }).getAttribute("href")).toMatch(
+      /^https:\/\//,
+    );
     expect(screen.queryByRole("dialog")).toBeNull();
     // The drafts posted with it are threads on the host now.
     expect(window.localStorage.getItem(`megareviewer:hunk-comments:${id}`)).toBe("[]");
@@ -2447,7 +2466,7 @@ describe("publishing", () => {
     const first = await openDialog();
     await userEvent.type(within(first).getByLabelText("Summary"), "One question first.");
     await userEvent.click(within(first).getByRole("button", { name: "Submit the summary" }));
-    expect(await screen.findByRole("link", { name: "Commented" })).toBeTruthy();
+    await announced("Commented");
 
     const second = await openDialog();
     expect(within(second).getByText(/^Your earlier review is on the pull request\./)).toBeTruthy();
@@ -2520,7 +2539,7 @@ describe("publishing", () => {
       await within(dialog).findByText("This PR changed since the analysis. Submit anyway?"),
     ).toBeTruthy();
     await userEvent.click(within(dialog).getByRole("button", { name: "Submit anyway" }));
-    expect(await screen.findByRole("link", { name: "Approved" })).toBeTruthy();
+    await announced("Approved");
     const publishes = requests.filter((request) => request.url === `${viewPath}/publication`);
     const publicationId = expect.stringMatching(/^[0-9a-f-]{36}$/);
     const review = { publicationId, summary: "", hunkComments: [], verdict: "approve" };
@@ -2550,7 +2569,7 @@ describe("publishing", () => {
     const alert = await within(dialog).findByRole("alert");
     expect(alert.textContent).toContain("The git host returned an error: GitHub returned 502.");
     await userEvent.click(within(dialog).getByRole("button", { name: "Retry" }));
-    expect(await screen.findByRole("link", { name: "Approved" })).toBeTruthy();
+    await announced("Approved");
   });
 
   it("closes with Cancel without publishing", async () => {
@@ -2568,7 +2587,21 @@ describe("the bar's verdicts", () => {
   const submitButton = () => within(reviewBar()).getByRole("button", { name: /^Submit review…/ });
   const menuButton = () => within(reviewBar()).getByRole("button", { name: "Other verdicts" });
 
-  it("fills Approve once Claude's run is done and nothing waits, and approves at once", async () => {
+  it("keeps Approve in outline until every finding is gone to", async () => {
+    renderReview();
+    await loaded();
+    expect(approveButton().className).not.toContain("bg-review-approved");
+    const bar = within(reviewBar());
+    await userEvent.click(bar.getByRole("button", { name: "Start" }));
+    for (const _ of pointsOf(analysis).slice(1)) {
+      expect(approveButton().className).not.toContain("bg-review-approved");
+      await userEvent.click(bar.getByRole("button", { name: "Next finding" }));
+    }
+    expect(approveButton().className).toContain("bg-review-approved");
+  });
+
+  it("fills Approve once Claude's run is done, every finding is gone to and nothing waits, and approves at once", async () => {
+    seeEveryFinding();
     const { requests } = renderReview();
     await loaded();
     expect(approveButton().className).toContain("bg-review-approved");
@@ -2584,7 +2617,7 @@ describe("the bar's verdicts", () => {
 
     await userEvent.click(approveButton());
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(await within(reviewBar()).findByRole("link", { name: "Approved" })).toBeTruthy();
+    await announced("Approved");
     expect(requests.find((request) => request.url === `${viewPath}/publication`)?.body).toEqual({
       publicationId: expect.stringMatching(/^[0-9a-f-]{36}$/),
       summary: "",
@@ -2626,8 +2659,7 @@ describe("the bar's verdicts", () => {
     await userEvent.click(
       within(dialog).getByRole("button", { name: "Submit 1 comment and approve" }),
     );
-    const verdict = await within(reviewBar()).findByRole("link", { name: /^Approved/ });
-    expect(verdict.textContent).toBe("Approved · 1 comment posted");
+    await announced("Approved · 1 comment posted");
     const body = z
       .object({ verdict: z.string(), hunkComments: z.array(z.unknown()) })
       .parse(requests.find((request) => request.url === `${viewPath}/publication`)?.body);
@@ -2659,16 +2691,12 @@ describe("the bar's verdicts", () => {
     const revoke = await within(reviewBar()).findByRole("button", { name: "Revoke approval" });
     expect(revoke.getAttribute("aria-disabled")).toBeNull();
     expect(revoke.className).not.toContain("bg-review-approved");
-    // An approval is the whole review: nothing to submit, and no link, since it wasn't sent from here.
-    const verdict = () => reviewBar().querySelector("[data-slot=your-verdict]");
-    expect(verdict()?.textContent).toBe("Approved");
-    expect(verdict()?.querySelector("a")).toBeNull();
+    // An approval is the whole review: nothing to submit.
     expect(within(reviewBar()).queryByRole("group", { name: "Submit review" })).toBeNull();
 
     await userEvent.click(revoke);
     const approve = await within(reviewBar()).findByRole("button", { name: "Approve" });
     expect(approve.getAttribute("aria-disabled")).not.toBe("true");
-    expect(verdict()).toBeNull();
     expect(menuButton()).toBeTruthy();
     expect(
       requests.filter(
@@ -2698,7 +2726,8 @@ describe("the bar's verdicts", () => {
     ]);
   });
 
-  it("says the reviewer requested changes, and doesn't fill Approve after it", async () => {
+  it("doesn't fill Approve after the reviewer requested changes", async () => {
+    seeEveryFinding();
     renderReview({
       respond: (request) =>
         request.url === statusPath
@@ -2711,7 +2740,10 @@ describe("the bar's verdicts", () => {
           : undefined,
     });
     await loaded();
-    expect(await within(reviewBar()).findByText("Changes requested")).toBeTruthy();
+    // The header's reviewers say it once the status is read.
+    expect(
+      await screen.findByRole("button", { name: /requested changes, show reviewers$/ }),
+    ).toBeTruthy();
     expect(approveButton().className).not.toContain("bg-review-approved");
   });
 
@@ -2815,7 +2847,7 @@ describe("the bar's verdicts", () => {
       },
     });
     await loaded();
-    await userEvent.click(within(reviewBar()).getByRole("button", { name: "Re-run" }));
+    await userEvent.click(screen.getByRole("button", { name: "Re-run" }));
     const dialog = await screen.findByRole("dialog", { name: "Re-run AI review" });
     expect(dialog.textContent).toContain("Sonnet 5.5 through Claude Code, on your Pro plan");
     await userEvent.click(within(dialog).getByRole("button", { name: "Re-run" }));
@@ -2838,16 +2870,14 @@ describe("outside the pull request", () => {
     renderReview();
     await loaded();
     const card = cardOf(h.receiptFormatting);
-    const toggle = within(card).getByRole("button", {
-      name: "Used unchanged in 1 place and 1 test",
-    });
+    const toggle = within(card).getByRole("button", { name: "Used unchanged in 1 place" });
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     await userEvent.click(toggle);
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
     const uses = [...card.querySelectorAll("[data-slot=unchanged-use]")];
     expect(
       uses.map((use) => use.querySelector("[data-slot=unchanged-place]")?.textContent),
-    ).toEqual(["src/jobs/email-receipts.ts:14", "test/jobs/email-receipts.test.ts:31"]);
+    ).toEqual(["src/jobs/email-receipts.ts:14"]);
     const used = uses[0]?.querySelector("[data-slot=unchanged-line][data-used]");
     expect(used?.textContent).toBe("14    const text = await renderReceipt(order);");
     expect(uses[0]?.querySelectorAll("[data-slot=unchanged-line]")).toHaveLength(5);
@@ -2995,7 +3025,7 @@ describe("outside the pull request", () => {
 
     const card = cardOf(h.receiptFormatting);
     expect(
-      await within(card).findByRole("button", { name: "Used unchanged in 1 place and 1 test" }),
+      await within(card).findByRole("button", { name: "Used unchanged in 1 place" }),
     ).not.toBeNull();
     expect(document.querySelector("[data-landing]")?.getAttribute("data-landing")).toBe("done");
     expect(repositoryStatus().textContent).toBe("Whole repository");
@@ -3009,7 +3039,7 @@ describe("outside the pull request", () => {
     const note = await openRepository();
     expect(screen.getByText("The whole repository was read")).not.toBeNull();
     await waitFor(() =>
-      expect(note()).toBe("2 uses outside the PR. Read at 9e8d7c6 from your clone."),
+      expect(note()).toBe("1 use outside the PR. Read at 9e8d7c6 from your clone."),
     );
     expect(screen.getByText("your clone").getAttribute("title")).toBe("~/code/shop");
   });

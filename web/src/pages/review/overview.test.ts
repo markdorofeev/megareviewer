@@ -490,10 +490,10 @@ describe("fileOverview outside the pull request", () => {
     return [...overview.rows.flat(), ...overview.strip].map((node) => [node.key, node.uses]);
   };
 
-  it("counts on a directory the places that use what its files change, tests aside", () => {
+  it("counts on a directory the places that use what its files change", () => {
     const callers = [
       usedBy(1, "main", ["jobs/sync.py"]),
-      usedBy(2, "save", ["jobs/sync.py", "jobs/nightly.py", "tests/test_sync.py"], 4),
+      usedBy(2, "save", ["jobs/sync.py", "jobs/nightly.py"]),
       usedBy(4, "make_store", ["jobs/fixtures.py"]),
     ];
     expect(usesOf(callers)).toEqual([
@@ -503,7 +503,7 @@ describe("fileOverview outside the pull request", () => {
     expect(usesOf(callers, ["group:app"])).toContainEqual(["app/store.py", 2]);
   });
 
-  it("counts the uses past the limit when they can be code", () => {
+  it("counts the uses past the limit", () => {
     expect(usesOf([usedBy(3, "slug", ["jobs/a.py", "jobs/b.py"], 7)])).toContainEqual([
       "group:lib",
       9,

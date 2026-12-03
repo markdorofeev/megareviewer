@@ -125,7 +125,7 @@ export const ModelMenu = ({
   readonly disabled: boolean;
   /** The button's beside it, so the two read as one control. */
   readonly variant: "default" | "outline" | "ai" | "ai-strong" | "ai-quiet";
-  readonly size?: "sm" | "default";
+  readonly size?: "xs" | "sm" | "default";
 }) => {
   const id = useId();
   return (
@@ -142,7 +142,7 @@ export const ModelMenu = ({
             }
             className={cn(
               "rounded-l-none px-0",
-              size === "sm" ? "w-6" : "w-7",
+              size === "default" ? "w-7" : "w-6",
               // Its left border divides it from the button, which leaves its own right one out.
               variant === "default" && "border-l-primary-foreground/30",
               variant === "outline" && "border-l-0",

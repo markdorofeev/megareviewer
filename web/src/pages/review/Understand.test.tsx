@@ -17,25 +17,23 @@ const draw = (changes: Partial<TourView> = {}) => {
       stateOf={() => "open"}
       renderExcerpt={() => null}
       onOpenPoint={() => {}}
-      onOpenFile={() => {}}
       onOpenInCode={() => {}}
     />,
   );
   return within(screen.getByRole("region", { name: "Tour steps" }));
 };
 
-describe("what the tour didn't show", () => {
-  it("is a section of its own, its parts headed at the steps' level", () => {
+describe("the findings outside the steps", () => {
+  it("are a section of their own, headed at the steps' level", () => {
     const steps = draw({ outside: pointsOf(analysis).slice(0, 1) });
     const end = within(steps.getByRole("region", { name: "After the tour" }));
     expect(end.getAllByRole("heading", { level: 2 }).map((one) => one.textContent)).toEqual([
-      "Not in the tour · 7 files",
       "Findings outside the steps",
     ]);
   });
 
-  it("isn't drawn when every line is on a step and every finding on one too", () => {
-    const steps = draw({ ledger: [], outside: [] });
+  it("aren't drawn when every finding is on a step", () => {
+    const steps = draw({ outside: [] });
     expect(steps.queryByRole("region", { name: "After the tour" })).toBeNull();
   });
 });

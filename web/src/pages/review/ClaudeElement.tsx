@@ -91,8 +91,9 @@ const ThreadChip = ({
       style={cssVars({ "--landing-i": at })}
       onClick={() => onPressed(!pressed)}
       className={cn(
-        // A pressed chip is told by a border in its text's color, as well as by its fill.
-        "flex min-h-6 shrink-0 items-center gap-1.5 rounded-full border border-border bg-background px-2 text-caption font-medium text-foreground aria-pressed:border-current aria-pressed:ring-1 aria-pressed:ring-current",
+        // Quiet beside the findings, which matter more: no border until it's pressed, and then
+        // one in its text's color, so pressed isn't told by color alone.
+        "flex min-h-6 shrink-0 items-center gap-1.5 rounded-md border border-transparent px-1.5 text-caption text-muted-foreground hover:text-foreground aria-pressed:border-current aria-pressed:text-foreground",
       )}
     >
       <MessageSquareIcon aria-hidden="true" className="size-3.5" />
@@ -122,6 +123,7 @@ const AiSplit = ({
   choice,
   variant,
   compact,
+  size: sizeAs = null,
   icon: Icon,
   label,
   note,
@@ -138,6 +140,8 @@ const AiSplit = ({
   readonly variant: AiVariant;
   /** Small, after the chips; full size where it's the row's call to action. */
   readonly compact: boolean;
+  /** Smaller still, in a line of text. */
+  readonly size?: "xs" | null;
   readonly icon: LucideIcon;
   readonly label: ReactNode;
   readonly note: string | null;
@@ -156,7 +160,7 @@ const AiSplit = ({
   readonly onClick?: () => void;
 }) => {
   const descriptionId = useId();
-  const size = compact ? "sm" : "default";
+  const size = sizeAs ?? (compact ? "sm" : "default");
   const button = (
     <Button
       variant={variant}
@@ -304,9 +308,9 @@ export interface Reanalyze {
 /**
  * The AI review in the bar. First the pager, through Claude's findings or the PR's threads, and
  * the threads' chip, a toggle for which it walks; then, after a divider, the AI review's split
- * button: Request
- * AI review before a run, with a line of what it would do; Reviewing while it runs; Re-run after
- * it; Try again after a run that didn't finish; Re-analyze when the PR has new commits.
+ * button while there's something to do about it: Request AI review before a run, with a line of
+ * what it would do; Reviewing while it runs; Try again after a run that didn't finish; Re-analyze
+ * when the PR has new commits. Re-run, never urgent, is on the AI review's line in the header.
  */
 export const ClaudeElement = ({
   analysis,
@@ -321,7 +325,6 @@ export const ClaudeElement = ({
   narrowed,
   onNarrow,
   onRun,
-  onRerun,
   reanalyze = null,
   filesChanged = null,
   harness = null,
@@ -350,8 +353,6 @@ export const ClaudeElement = ({
   readonly narrowed: Narrowing | null;
   readonly onNarrow: (kind: "thread" | null) => void;
   readonly onRun: () => void;
-  /** Re-run after a finished run: asks, then takes the run off and runs again. */
-  readonly onRerun?: () => void;
   /** The PR has new commits since the analysis. */
   readonly reanalyze?: Reanalyze | null;
   /** How many files the PR changes, for what a run would cover. */
@@ -382,7 +383,6 @@ export const ClaudeElement = ({
   // The review's passes: the tour lands after them, so it isn't counted.
   const passes = MODEL_STAGES;
   const done = passes.filter((stage) => analysis.stages[stage] === "done").length;
-  const ending = stillEnding(analysis, family);
   const count = written.length;
   const split = running ? (
     <AiSplit
@@ -448,28 +448,7 @@ export const ClaudeElement = ({
       slot="request-review"
       onClick={onRun}
     />
-  ) : (
-    onRerun !== undefined && (
-      <AiSplit
-        choice={choice}
-        variant="ai-quiet"
-        compact
-        icon={RefreshCwIcon}
-        // Below 1024px its icon is enough for the pager beside it; a screen reader hears the word.
-        label={<span className="max-lg:sr-only">{starting ? "Starting…" : "Re-run"}</span>}
-        note={
-          ending ??
-          locked ??
-          (chosen === null ? null : `Runs ${chosen.modelName} through ${chosen.via} again`)
-        }
-        detail={ending === null ? runDetail : null}
-        locked={ending === null && locked !== null}
-        disabled={runDisabled || ending !== null}
-        slot="rerun"
-        onClick={onRerun}
-      />
-    )
-  );
+  ) : null;
 
   // Before any run: what one would do, beside the button.
   const prompt = !running && reanalyze === null && !ran && (
@@ -539,16 +518,18 @@ export const ClaudeElement = ({
   return (
     <span className="flex min-w-0 items-center gap-2">
       {left}
-      <span
-        {...after(1)}
-        className={cn(
-          "flex min-w-0 shrink-0 items-center gap-2",
-          left !== false && "border-l pl-2",
-        )}
-      >
-        {prompt}
-        {split}
-      </span>
+      {(prompt !== false || split !== null) && (
+        <span
+          {...after(1)}
+          className={cn(
+            "flex min-w-0 shrink-0 items-center gap-2",
+            left !== false && "border-l pl-2",
+          )}
+        >
+          {prompt}
+          {split}
+        </span>
+      )}
       {reason !== null && (
         // The bar is one row: a long reason is cut there, down to 128px before the pager gives any
         // room, and whole on hover and when read out.
@@ -562,5 +543,48 @@ export const ClaudeElement = ({
         </span>
       )}
     </span>
+  );
+};
+
+/**
+ * Re-run, at the end of the AI review's line in the header once a run has finished: asks, then
+ * takes the run off and runs again. Disabled, saying why, while its tour or guardrail call runs.
+ */
+export const RerunButton = ({
+  analysis,
+  choice,
+  starting,
+  harness = null,
+  onRerun,
+}: {
+  readonly analysis: ClaudeRun;
+  readonly choice: ModelChoice;
+  readonly starting: boolean;
+  /** What a run would read of the repository's harness. */
+  readonly harness?: HarnessUse | null;
+  readonly onRerun: () => void;
+}) => {
+  const family = modelFamily(analysis.modelOption ?? choice.chosen);
+  const { chosen, locked } = choice;
+  const ending = stillEnding(analysis, family);
+  return (
+    <AiSplit
+      choice={choice}
+      variant="ai-quiet"
+      compact
+      size="xs"
+      icon={RefreshCwIcon}
+      label={starting ? "Starting…" : "Re-run"}
+      note={
+        ending ??
+        locked ??
+        (chosen === null ? null : `Runs ${chosen.modelName} through ${chosen.via} again`)
+      }
+      detail={ending === null && locked === null && chosen !== null ? harnessLine(harness) : null}
+      locked={ending === null && locked !== null}
+      disabled={starting || locked !== null || chosen === null || ending !== null}
+      slot="rerun"
+      onClick={onRerun}
+    />
   );
 };
