@@ -363,8 +363,9 @@ A comment here is typed into a bare textarea, while both hosts' own boxes have t
 | # | Stage | Depends on | Owns |
 |---|---|---|---|
 | 88 | [A comment editor on both hosts](88-comment-editor.md) | 23, 40 | `web/src/review/editor/`, the comment fields of the draft, the reply and the summary, the format keys, a range's anchor on Bitbucket |
+| 89 | [A comment field that shows the comment](89-rich-comment-editor.md) | 88 | `web/src/review/editor/` rewritten on ProseMirror, `src/domain/review/body-markdown.ts`, the parser's source text, the ProseMirror packages |
 
-Its first task is a live check on a scratch PR on each host, which decides which formats each host's toolbar offers and whether Bitbucket anchors a range. Mentions, saved replies, editing posted comments and attachments need the hosts' APIs and are a later slice; attachments have no public API on either host.
+Stage 88's first task is a live check on a scratch PR on each host, which decides which formats each host's toolbar offers and whether Bitbucket anchors a range. Mentions, saved replies, editing posted comments and attachments need the hosts' APIs and are a later slice; attachments have no public API on either host. Stage 89 replaces stage 88's textarea, which made the reviewer write Markdown, with a field that shows the comment as it will read and writes the Markdown itself.
 
 ## How to pick up a stage
 
