@@ -1,6 +1,6 @@
 import { MAX_READ_ROUNDS } from "../../../application/ports/index.ts";
 import type { ModelPass } from "../../../domain/review/index.ts";
-import { type Effort, PASS_EFFORT } from "../shared/effort.ts";
+import { type Effort, type ModelTask, PASS_EFFORT } from "../shared/effort.ts";
 import { PASS_ANSWER_FORMAT, passAnswerFormat } from "../shared/output-schema.ts";
 import { SYSTEM_PROMPT } from "../shared/prompts/system.ts";
 import { claudeModel, effortFor } from "./models.ts";
@@ -157,11 +157,12 @@ export const structuredCallRequest = (call: StructuredCall): ClaudeCodeRequest =
 };
 
 /**
- * Everything but the effort is the same for every pass of a run, so later passes read the cache.
- * `tour`: the run asked for the tour, so every pass sends the schema with the steps pass's variant.
+ * Everything but the effort is the same for every pass of a run, so later passes read the cache,
+ * and a question about a point after them. `tour`: the run asked for the tour, so every pass sends
+ * the schema with the steps pass's variant.
  */
 export const passCall = (
-  pass: ModelPass,
+  pass: ModelTask,
   renderedInput: string,
   message: string,
   model: string = MODEL,
@@ -186,7 +187,7 @@ export const claudeCodePassArgs = (pass: ModelPass, model: string = MODEL): stri
   );
 
 export const claudeCodeRequest = (
-  pass: ModelPass,
+  pass: ModelTask,
   renderedInput: string,
   message: string,
   model: string = MODEL,

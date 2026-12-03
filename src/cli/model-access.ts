@@ -12,6 +12,7 @@ import {
   compareVersions,
   createClaudeAnalysisModel,
   createClaudeCodeAnalysisModel,
+  createClaudeCodeClarifier,
   createClaudeCodeOneCall,
   createClaudeOneCall,
   createCodexAnalysisModel,
@@ -353,6 +354,8 @@ export const createModelCatalog = (options: ModelCatalogOptions): ModelCatalog =
         createClaudeCodeAnalysisModel({ run: runClaude, billing: status.billing, model, logger }),
       oneCall: (model, status) =>
         createClaudeCodeOneCall({ run: runClaude, billing: status.billing, model, logger }),
+      clarifier: (model, status) =>
+        createClaudeCodeClarifier({ run: runClaude, billing: status.billing, model, logger }),
     },
     {
       id: "anthropic-api",

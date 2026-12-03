@@ -8,6 +8,7 @@ export {
   estimateTokens,
 } from "./claude/claude-code-analysis-model.ts";
 export { runStructuredCall, type StructuredAnswer } from "./claude/claude-code-call.ts";
+export { createClaudeCodeClarifier } from "./claude/claude-code-clarifier.ts";
 export {
   type ClaudeCodeOneCallOptions,
   createClaudeCodeAdvisor,

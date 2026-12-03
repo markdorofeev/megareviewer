@@ -109,4 +109,5 @@ One agent, one PR per step, each passing `pnpm check`:
 
 ## Notes for later stages
 
-None yet.
+- **Live check on Claude Code** (`node evals/clarification-live-check.ts claude-code`, 2026-12-03, Claude Code 2.1.303 on a Pro plan, Sonnet 5.5, small-feature with a fresh line in its description): the intent pass wrote 6,946 tokens in 4.9 s; the findings pass then read 5,816 and wrote 2,579 in 13.6 s. A question about the first finding read 5,816 and wrote 1,045 in 4.2 s, $0.0084 at API prices; the follow-up with that exchange in its message read 5,816 and wrote 1,382 in 2.8 s, $0.0089; a question about the second point read 5,816 and wrote 1,034 in 5.6 s, $0.0083. Each answer streamed, in 47 to 79 pieces. The first question's stream is the adapter's fixture, `clarification.jsonl`.
+- **Prompt versions:** the union's variant moved Claude Code's to 25 and Codex's to 22, and `PIPELINE_VERSION` to 27, as decided, though pipeline.md says the model isn't in it: without the bump an analysis whose run sent the old union keeps it, and a question about it reads nothing from the cache. The later steps' requests changed only within this branch, so they moved the fingerprints and not the versions again.

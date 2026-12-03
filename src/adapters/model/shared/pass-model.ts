@@ -42,6 +42,12 @@ export const parseAnswer = (json: unknown): Result<Answer, ModelError> => {
     : err(invalidOutput(z.prettifyError(answer.error)));
 };
 
+/** The text of a clarification's answer, or null for an answer that isn't one. */
+export const clarificationText = (json: unknown): string | null => {
+  const answer = parseAnswer(json);
+  return answer.ok && answer.value.pass === "clarification" ? answer.value.answer : null;
+};
+
 /** The passes over a transport's `runPass`, which every pass shares. */
 export const createPassModel = (transport: {
   readonly version: string;

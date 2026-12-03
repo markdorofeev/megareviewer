@@ -43,6 +43,7 @@ describe("readingAnswerFormat", () => {
     expect(variants(readingAnswerFormat(false))).toEqual([
       '"const":"intent"',
       '"const":"findings"',
+      '"const":"clarification"',
       '"const":"read"',
     ]);
     expect(variants(readingAnswerFormat(true))).toEqual([
