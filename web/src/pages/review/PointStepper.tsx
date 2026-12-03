@@ -102,8 +102,8 @@ export const Stepper = ({
   /** The words after the count: "findings", "logic findings", "unresolved". */
   readonly countWords: string;
   /**
-   * Before the first step, what the steps add up to, after their count. With one the pager has its
-   * full width from the start, so Next is where Start was.
+   * Before the first step, what the steps add up to, after their count. With one and Start the
+   * pager has its full width from the start, so Next is where Start was.
    */
   readonly summary?: ReactNode;
   /** The summary in words, for a screen reader: "1 blocking, 2 minor". */
@@ -130,7 +130,7 @@ export const Stepper = ({
   };
   const Kind = `${kind.charAt(0).toUpperCase()}${kind.slice(1)}`;
   const before = at === null && !started;
-  const wide = !before || summary !== null;
+  const wide = !before || (start && summary !== null);
   const position =
     at === null ? (
       <>
