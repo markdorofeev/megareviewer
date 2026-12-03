@@ -1,5 +1,6 @@
 import { CodeXmlIcon, Loader2Icon, type LucideIcon, NetworkIcon, RouteIcon } from "lucide-react";
 import { useId, useState } from "react";
+import { cn } from "../../lib/utils.ts";
 import { Button } from "../../ui/button.tsx";
 import { Toggle } from "../../ui/toggle.tsx";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../../ui/tooltip.tsx";
@@ -11,16 +12,23 @@ import type { Layout } from "./model.ts";
  */
 export type TourSwitch = "ready" | "writing" | null;
 
+/** The AI's tint, pressed or not: a pressed Tour is told by the toggle's ring. */
+const AI_TINT =
+  "bg-ai-soft text-primary hover:bg-ai-soft-hover hover:text-primary aria-pressed:bg-ai-soft aria-pressed:text-primary";
+
 /**
  * The code, the overview while it's on, or the tour once there's one, at the start of the bar so
  * it's in reach wherever the reader is. Its words go below 1536px, where the bar needs the room,
  * and stay its accessible names. While the tour is written its button is in place, disabled, so
- * the switch doesn't grow and move the pager when it arrives.
+ * the switch doesn't grow and move the pager when it arrives. Tour is in the AI's tint, since
+ * Claude wrote it, with its count of steps, so it's seen as something to take rather than a
+ * second way to show the code; when it arrives on the page its tint pulses once (globals.css).
  */
 export const LayoutSwitch = ({
   layout,
   overview,
   tour,
+  steps = null,
   family = "Claude",
   onChange,
 }: {
@@ -28,11 +36,14 @@ export const LayoutSwitch = ({
   /** The Display menu's Overview switch is on. */
   readonly overview: boolean;
   readonly tour: TourSwitch;
+  /** How many steps the tour has, once it's ready. */
+  readonly steps?: number | null;
   /** Who writes the tour: "Claude". */
   readonly family?: string;
   readonly onChange: (layout: Layout) => void;
 }) => {
   const writingId = useId();
+  const stepsId = useId();
   // Said once, when a tour this page saw being written arrives.
   const [seen, setSeen] = useState<{ tour: TourSwitch; arrived: boolean }>({
     tour,
@@ -42,6 +53,8 @@ export const LayoutSwitch = ({
     setSeen({ tour, arrived: seen.arrived || (seen.tour === "writing" && tour === "ready") });
   }
   const writing = `${family} is still writing the tour`;
+  const count =
+    tour === "ready" && steps !== null ? `${steps} ${steps === 1 ? "step" : "steps"}` : null;
   const options: readonly { value: Layout; label: string; Icon: LucideIcon }[] = [
     { value: "map", label: "Code", Icon: CodeXmlIcon },
     ...(overview ? [{ value: "overview" as const, label: "Overview", Icon: NetworkIcon }] : []),
@@ -70,12 +83,16 @@ export const LayoutSwitch = ({
                     disabled
                     focusableWhenDisabled
                     aria-describedby={writingId}
-                    className="h-6 aria-disabled:cursor-progress"
+                    className={cn("h-6 aria-disabled:cursor-progress", AI_TINT)}
                   />
                 ) : (
                   <Toggle
                     size="sm"
-                    className="h-6"
+                    className={cn("h-6", value === "tour" && AI_TINT)}
+                    data-arrived={
+                      (value === "tour" && seen.arrived && tour === "ready") || undefined
+                    }
+                    aria-describedby={value === "tour" && count !== null ? stepsId : undefined}
                     pressed={layout === value}
                     onPressedChange={(pressed) => {
                       if (pressed) onChange(value);
@@ -93,9 +110,19 @@ export const LayoutSwitch = ({
                 <Icon aria-hidden="true" />
               )}
               <span className="max-2xl:sr-only">{label}</span>
+              {value === "tour" && steps !== null && tour === "ready" && (
+                // Kept at every width: it says how long the tour is.
+                <span aria-hidden="true" className="tabular font-normal">
+                  {steps}
+                </span>
+              )}
             </TooltipTrigger>
             <TooltipContent side="bottom" align="start">
-              {disabled ? writing : label}
+              {disabled
+                ? writing
+                : value === "tour" && count !== null
+                  ? `${label} · ${count}`
+                  : label}
             </TooltipContent>
           </Tooltip>
         );
@@ -103,6 +130,11 @@ export const LayoutSwitch = ({
       {tour === "writing" && (
         <span id={writingId} hidden>
           {writing}
+        </span>
+      )}
+      {count !== null && (
+        <span id={stepsId} hidden>
+          {count}
         </span>
       )}
       {/* There while the tour is written, so its arrival is read out. */}

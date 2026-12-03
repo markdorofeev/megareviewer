@@ -1434,6 +1434,7 @@ const Review = ({
               layout={layout}
               overview={overviewOn}
               tour={tourSwitch}
+              steps={tourReady && tour !== null ? tour.steps.length : null}
               family={family}
               onChange={chooseLayout}
             />

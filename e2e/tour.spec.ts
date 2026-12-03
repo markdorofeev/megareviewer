@@ -170,6 +170,9 @@ test("lands the review before a tour written after it, which comes in without mo
   await server.request.post("/__fake/release-tour");
   await expect(tour).not.toHaveAttribute("aria-disabled", "true");
   await expect(layouts.getByRole("status")).toHaveText("The tour is ready");
+  // Its count of steps comes with it, and its tint pulses once.
+  await expect(tour).toHaveAccessibleDescription("3 steps");
+  await expect(tour).toHaveAttribute("data-arrived", "true");
   expect(Math.abs(((await line.boundingBox())?.y ?? Number.NaN) - top)).toBeLessThan(1);
   expect(await page.evaluate(() => Reflect.get(window, "landingsLeft"))).toEqual([]);
 

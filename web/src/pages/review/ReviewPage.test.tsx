@@ -1880,7 +1880,11 @@ describe("the tour", () => {
     renderReview({ view: tourAnalysisView });
     await loaded();
     expect(layoutIs("map")).toBe(true);
-    await userEvent.click(layoutSwitch().getByRole("button", { name: "Tour" }));
+    const tour = layoutSwitch().getByRole("button", { name: "Tour" });
+    // It says how long the tour is, beside its name and to a screen reader.
+    expect(tour.textContent).toContain("4");
+    expect(description(tour)).toBe("4 steps");
+    await userEvent.click(tour);
     await waitFor(() => expect(layoutIs("tour")).toBe(true));
     expect(screen.getByRole("region", { name: "Tour steps" })).toBeTruthy();
   });

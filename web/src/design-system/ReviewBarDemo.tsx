@@ -140,7 +140,13 @@ const BarDemo = ({
         <ReviewBar
           layout={
             tour === undefined ? null : (
-              <LayoutSwitch layout={layout} overview tour={tour} onChange={setLayout} />
+              <LayoutSwitch
+                layout={layout}
+                overview
+                tour={tour}
+                steps={tour === "ready" ? 3 : null}
+                onChange={setLayout}
+              />
             )
           }
           title={PULL_REQUEST.title}
@@ -388,7 +394,7 @@ export const ReviewBarStates = (): ReactNode => (
       start={PointId.parse("f1")}
     />
     <BarDemo
-      label="The tour has arrived: the Tour layout is a click away"
+      label="The tour has arrived: Tour, in the AI's tint with its count of steps, is a click away"
       run={{ ...RAN, stages: { ...RAN.stages, steps: "done" } }}
       tour="ready"
       start={PointId.parse("f1")}
