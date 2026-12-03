@@ -1,6 +1,6 @@
 # Stage 87: Asking Claude about a point
 
-**Status:** Not started
+**Status:** In progress (branch claude/fervent-rosalind-a5b404)
 **Depends on:** 83, 84, 85, 86
 **Owns:** the clarification in `src/domain/review/` and in ENGINEERING.md's language; the `Clarifier` port, the catalog's `clarifier` and a store for a run's input in `src/application/ports/`; `askAboutPoint` and the input a run keeps in `src/application/use-cases/`; the clarification events in `src/application/events/`; the `clarifications` table in `src/adapters/sqlite/`; the clarification variant, its prompt and each transport's call in `src/adapters/model/`; the routes in `src/adapters/http/` and `contracts/`; the conversation in `web/src/pages/review/PointCard.tsx` and Run details; this stage's text in DESIGN.md, ARCHITECTURE.md, `docs/design/findings.md`, `docs/architecture/model-passes.md`, `storage.md` and `ui-points.md`
 
