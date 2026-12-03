@@ -137,7 +137,7 @@ const media = (
 });
 
 /** A link's URL when it's one the page may open: http(s) only. */
-const linkUrl = (raw: string): string | null => {
+export const linkUrl = (raw: string): string | null => {
   if (!/^https?:\/\//i.test(raw)) return null;
   try {
     return new URL(raw).href;
@@ -160,6 +160,23 @@ const trimUrl = (url: string): string => {
   }
   return url.slice(0, end);
 };
+
+/** The bare URL the parser links at `at`, as GitHub and Bitbucket link them, or null. */
+export const bareUrlAt = (text: string, at: number): string | null => {
+  const before = text[at - 1];
+  if (before !== undefined && !/[\s(*_~]/.test(before)) return null;
+  BARE_URL.lastIndex = at;
+  const match = BARE_URL.exec(text)?.[0];
+  if (match === undefined) return null;
+  const url = trimUrl(match);
+  return /^https?:\/\/[^/]/i.test(url) ? url : null;
+};
+
+/** A bare URL's span: a link, or a video when it's a GitHub attachment alone on its line. */
+export const bareUrlSpan = (url: string, alone: boolean): Span =>
+  alone && GITHUB_ASSET.test(url)
+    ? media("video", "", url)
+    : { kind: "link", url: linkUrl(url), spans: [{ kind: "text", text: url }] };
 
 interface Destination {
   readonly url: string;
@@ -403,21 +420,15 @@ class InlineReader {
    */
   private bareUrlAt(at: number): number | null {
     const { text } = this;
-    const before = text[at - 1];
-    if (before !== undefined && !/[\s(*_~]/.test(before)) return null;
-    BARE_URL.lastIndex = at;
-    const match = BARE_URL.exec(text)?.[0];
-    if (match === undefined) return null;
-    const url = trimUrl(match);
-    if (!/^https?:\/\/[^/]/i.test(url)) return null;
+    const url = bareUrlAt(text, at);
+    if (url === null) return null;
     const end = at + url.length;
     const lineStart = text.lastIndexOf("\n", at - 1) + 1;
     const lineEnd = text.indexOf("\n", end);
     const alone =
       text.slice(lineStart, at).trim() === "" &&
       text.slice(end, lineEnd === -1 ? text.length : lineEnd).trim() === "";
-    if (alone && GITHUB_ASSET.test(url)) this.push(media("video", "", url));
-    else this.push({ kind: "link", url: linkUrl(url), spans: [{ kind: "text", text: url }] });
+    this.push(bareUrlSpan(url, alone));
     return end;
   }
 
@@ -635,13 +646,25 @@ class BlockReader {
     return item !== null && item.content.trim() !== "" && (!item.ordered || item.number === 1);
   }
 
-  read(): BodyBlock[] {
+  /** Each block `read` gives, with the lines it was read from. */
+  readSourced(): SourcedBlock[] {
     const { lines } = this;
+    const read: SourcedBlock[] = [];
     const blocks: BodyBlock[] = [];
+    const keep = (from: number, to: number) => {
+      const block = blocks.at(-1);
+      if (block !== undefined && read.length < blocks.length) {
+        read.push({ block, source: lines.slice(from, to).join("\n") });
+      }
+    };
     let paragraph: string[] = [];
-    const endParagraph = () => {
+    let paragraphStart = 0;
+    const endParagraph = (at: number) => {
       const text = paragraph.join("\n").trim();
-      if (text !== "") blocks.push({ kind: "paragraph", spans: parseSpans(text) });
+      if (text !== "") {
+        blocks.push({ kind: "paragraph", spans: parseSpans(text) });
+        keep(paragraphStart, at);
+      }
       paragraph = [];
     };
     let at = 0;
@@ -653,21 +676,27 @@ class BlockReader {
         continue;
       }
       if (isBlank(line)) {
-        endParagraph();
+        endParagraph(at);
         at += 1;
         continue;
       }
-      endParagraph();
+      endParagraph(at);
       const next = this.blockAt(at, blocks);
       if (next !== null) {
+        keep(at, next);
         at = next;
         continue;
       }
+      paragraphStart = at;
       paragraph.push(line.trimEnd());
       at += 1;
     }
-    endParagraph();
-    return blocks;
+    endParagraph(at);
+    return read;
+  }
+
+  read(): BodyBlock[] {
+    return this.readSourced().map((one) => one.block);
   }
 
   /** Reads the block starting at `at` into `blocks` and returns where the next starts, or null. */
@@ -817,6 +846,16 @@ class BlockReader {
  */
 export const parseBlocks = (body: string): BodyBlock[] =>
   new BlockReader(body.replaceAll("\r\n", "\n").split("\n"), 0).read();
+
+/** A block at the top of a body, with the lines it was read from. */
+export interface SourcedBlock {
+  readonly block: BodyBlock;
+  readonly source: string;
+}
+
+/** A body's top-level blocks, each with the text it was read from, so it can be kept as written. */
+export const parseSourced = (body: string): SourcedBlock[] =>
+  new BlockReader(body.replaceAll("\r\n", "\n").split("\n"), 0).readSourced();
 
 /** A body read for showing, as its blocks. */
 export const parseBody = (body: string): ParsedBody => ({ blocks: parseBlocks(body) });

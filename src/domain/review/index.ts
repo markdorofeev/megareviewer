@@ -45,6 +45,7 @@ export {
   withoutModelRun,
 } from "./analysis.ts";
 export { attachmentHost } from "./attachments.ts";
+export { type RawBlock, readBody, type WrittenBlock, writeBody } from "./body-markdown.ts";
 export {
   answeringOn,
   answerSoFar,
