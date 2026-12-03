@@ -1,4 +1,9 @@
-import type { AnalysisModel, Logger, PassError } from "../../../application/ports/index.ts";
+import type {
+  AnalysisModel,
+  Clarifier,
+  Logger,
+  PassError,
+} from "../../../application/ports/index.ts";
 import type {
   HarnessRead,
   ModelBilling,
@@ -8,7 +13,8 @@ import type {
 import { err, ok, type Result } from "../../../domain/shared/index.ts";
 import { type Effort, retryEffort } from "../shared/effort.ts";
 import { invalidOutput, readerFailed, roundsUsedUp, tooLarge } from "../shared/errors.ts";
-import { createPassModel } from "../shared/pass-model.ts";
+import { clarificationText, createPassModel } from "../shared/pass-model.ts";
+import { clarificationMessage } from "../shared/prompts/clarification.ts";
 import { passMessage } from "../shared/prompts/passes.ts";
 import { ANSWER_READ_ROUNDS, renderInput } from "../shared/render-input.ts";
 import type { NextCommand } from "../shared/run-command.ts";
@@ -291,4 +297,57 @@ export const createCodexAnalysisModel = (options: CodexAnalysisModelOptions): An
       return ok({ answer: answered.value.answer, usage, ...read });
     },
   });
+};
+
+/**
+ * Questions about a point through Codex: one `codex exec` with the run's instructions file and
+ * the union as `--output-schema`, `--ephemeral`. A new thread is a new cache key, so it rarely
+ * reads the PR from the cache. It doesn't ask to read: the reading variant would keep the session.
+ */
+export const createCodexClarifier = (
+  options: Omit<CodexAnalysisModelOptions, "contextWindow" | "effort">,
+): Clarifier => {
+  const run = options.run ?? createRunCodex();
+  const { logger, billing, model } = options;
+  const price = codexModel(model)?.price ?? null;
+  return {
+    async clarify(given, shape, point, earlier, question, callOptions) {
+      const input = shape.reads ? given : { ...given, harness: null };
+      const transcript = createCodexTranscript(options.cliVersion);
+      const called = await runCodexCall(
+        run,
+        codexRequest(
+          "clarification",
+          renderInput(input, "answer"),
+          clarificationMessage(point, earlier, question, "union"),
+          model,
+          {
+            ...(options.efforts === undefined ? {} : { efforts: options.efforts }),
+            ...(shape.tour ? { tour: true } : {}),
+          },
+        ),
+        toolCallLogger(logger, { transport: "codex", pass: "clarification" }),
+        transcript,
+      );
+      const answer = called.ok ? clarificationText(called.value.answer) : null;
+      if (!called.ok || answer === null) {
+        const error = called.ok ? invalidOutput("the answer isn't a clarification") : called.error;
+        transcript.end(callOptions?.onTranscript, error.message);
+        logger.warn("A question about a point failed", {
+          kind: error.kind,
+          message: error.message,
+        });
+        return err(error);
+      }
+      transcript.end(callOptions?.onTranscript);
+      return ok({
+        answer,
+        usage: {
+          ...called.value.usage,
+          costUsd: codexCostUsd(price, called.value.usage),
+          billing,
+        },
+      });
+    },
+  };
 };

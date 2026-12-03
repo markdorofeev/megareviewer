@@ -1,7 +1,7 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { ModelPass } from "../../../domain/review/index.ts";
-import { type Effort, PASS_EFFORT } from "../shared/effort.ts";
+import { type Effort, type ModelTask, PASS_EFFORT } from "../shared/effort.ts";
 import type { OneCall } from "../shared/one-call.ts";
 import { passAnswerFormat } from "../shared/output-schema.ts";
 import { SYSTEM_PROMPT } from "../shared/prompts/system.ts";
@@ -159,11 +159,12 @@ export interface CodexPassRequest extends CodexRequest {
 }
 
 /**
- * One pass. Everything but the effort and the task on stdin is the same for every pass of a PR,
- * so a later pass can read the PR from cache when OpenAI routes it there.
+ * One pass, or a question about a point. Everything but the effort and the task on stdin is the
+ * same for every pass of a PR, so a later pass can read the PR from cache when OpenAI routes it
+ * there.
  */
 export const codexRequest = (
-  pass: ModelPass,
+  pass: ModelTask,
   renderedInput: string,
   message: string,
   model: string,

@@ -4,6 +4,7 @@ import { MODEL_STAGES, ModelPass } from "../../../domain/review/index.ts";
 import { fnv1a64 } from "../../../domain/shared/index.ts";
 import { withHarness } from "../shared/fixtures/guidance.ts";
 import { GUARDRAIL_CALL } from "../shared/guardrail-call.ts";
+import { clarificationMessage } from "../shared/prompts/clarification.ts";
 import { passMessage } from "../shared/prompts/passes.ts";
 import { renderInput } from "../shared/render-input.ts";
 import {
@@ -22,9 +23,12 @@ import {
   codexVersion,
 } from "./version.ts";
 
-/** The review's two passes, or with the tour every pass, the steps pass among them. */
-const requests = (model = "gpt-6-luna", tour = false) =>
-  (tour ? ModelPass.options : MODEL_STAGES).map((pass) =>
+/**
+ * The review's two passes, or with the tour every pass, the steps pass among them, then a question
+ * about a point after them.
+ */
+const requests = (model = "gpt-6-luna", tour = false) => [
+  ...(tour ? ModelPass.options : MODEL_STAGES).map((pass) =>
     codexRequest(
       pass,
       renderInput(smallFeatureInput),
@@ -33,7 +37,25 @@ const requests = (model = "gpt-6-luna", tour = false) =>
       // A home of a fixed path, so the fingerprints don't depend on the machine.
       { codexHome: "/me/.codex", ...(tour ? { tour } : {}) },
     ),
-  );
+  ),
+  codexRequest(
+    "clarification",
+    renderInput(smallFeatureInput),
+    clarificationMessage(
+      {
+        kind: "mismatch",
+        mismatchKind: "unrequested",
+        description: "The rate limit is raised.",
+        paths: ["config/app.yaml"],
+      },
+      [],
+      "Why does it matter?",
+      "union",
+    ),
+    model,
+    { codexHome: "/me/.codex", ...(tour ? { tour } : {}) },
+  ),
+];
 
 /** The same, for a run with a harness to read, which every pass can ask for. */
 const reading = (model = "gpt-6-luna") => {
@@ -52,6 +74,19 @@ const reading = (model = "gpt-6-luna") => {
 const valueAfter = (args: readonly string[], flag: string) => args[args.indexOf(flag) + 1];
 
 describe("codexRequest", () => {
+  it.each([false, true])(
+    "sends a question the passes' instructions, schema and arguments, its message alone its own (tour: %s)",
+    (tour) => {
+      const all = requests("gpt-6-luna", tour);
+      const intent = all[0];
+      const question = all.at(-1);
+      // The intent runs at medium, as a question does.
+      expect(question?.args("/tmp/run")).toEqual(intent?.args("/tmp/run"));
+      expect(question?.files).toEqual(intent?.files);
+      expect(question?.stdin).toMatch(/^Task: clarification\./);
+    },
+  );
+
   it("locks the session down: read-only sandbox, no user config, every tool feature off", () => {
     const args = requests()[0]?.args("/tmp/run") ?? [];
     expect(args.slice(0, 1)).toEqual(["exec"]);
@@ -71,7 +106,7 @@ describe("codexRequest", () => {
     expect(args.at(-1)).toBe("-");
   });
 
-  it("sends each pass at its own effort, and the model asked for", () => {
+  it("sends each pass and a question at its own effort, and the model asked for", () => {
     const efforts = requests("gpt-6-sol").map((request) => {
       const args = request.args("/tmp/run");
       return [valueAfter(args, "--model"), args.find((arg) => arg.startsWith("model_reasoning"))];
@@ -79,10 +114,11 @@ describe("codexRequest", () => {
     expect(efforts).toEqual([
       ["gpt-6-sol", "model_reasoning_effort=medium"],
       ["gpt-6-sol", "model_reasoning_effort=high"],
+      ["gpt-6-sol", "model_reasoning_effort=medium"],
     ]);
   });
 
-  it("keeps the cached part byte-identical across the passes of one input", () => {
+  it("keeps the cached part byte-identical across the passes of one input, and a question", () => {
     const all = requests();
     expect(new Set(all.map((request) => JSON.stringify(request.files))).size).toBe(1);
     expect(all[0]?.files[INSTRUCTIONS_FILE]).toContain("<pull_request_data>");
@@ -90,7 +126,10 @@ describe("codexRequest", () => {
       request.args("/tmp/run").filter((arg) => !arg.startsWith("model_reasoning_effort=")),
     );
     expect(new Set(withoutEffort.map((args) => JSON.stringify(args))).size).toBe(1);
-    expect(all.map((request) => /^Task: (\w+)/m.exec(request.stdin)?.[1])).toEqual(MODEL_STAGES);
+    expect(all.map((request) => /^Task: (\w+)/m.exec(request.stdin)?.[1])).toEqual([
+      ...MODEL_STAGES,
+      "clarification",
+    ]);
   });
 });
 

@@ -17,6 +17,7 @@ import {
   createClaudeCodeOneCall,
   createClaudeOneCall,
   createCodexAnalysisModel,
+  createCodexClarifier,
   createCodexOneCall,
   createOpencodeAnalysisModel,
   createOpencodeClarifier,
@@ -403,6 +404,15 @@ export const createModelCatalog = (options: ModelCatalogOptions): ModelCatalog =
           ...(codexVersion === undefined ? {} : { cliVersion: codexVersion }),
         });
       },
+      clarifier: (model, status) =>
+        createCodexClarifier({
+          run: runCodex,
+          billing: status.billing,
+          model,
+          efforts: codexCatalog?.find((candidate) => candidate.slug === model)?.efforts ?? [],
+          logger,
+          ...(codexVersion === undefined ? {} : { cliVersion: codexVersion }),
+        }),
       oneCall: (model, status) =>
         createCodexOneCall({
           run: runCodex,

@@ -1,5 +1,5 @@
 // Live check of asking about a point, through one transport, on small-feature:
-// node evals/clarification-live-check.ts [claude-code|api|opencode] [--model <id>] [--record]
+// node evals/clarification-live-check.ts [claude-code|api|opencode|codex] [--model <id>] [--record]
 // Spends the reviewer's plan or account: the intent and findings passes as a run makes them, then
 // a question about the first finding, a follow-up with that exchange, and a question about another
 // point, each a call of its own with the run's prefix. A fresh line in the description makes the
@@ -18,10 +18,13 @@ import {
   createClaudeClarifier,
   createClaudeCodeAnalysisModel,
   createClaudeCodeClarifier,
+  createCodexAnalysisModel,
+  createCodexClarifier,
   createOpencodeAnalysisModel,
   createOpencodeClarifier,
   createOpencodeClient,
   createOpencodeServer,
+  createRunCodex,
   createRunOpencode,
   opencodeStatus,
 } from "../src/adapters/model/index.ts";
@@ -93,6 +96,16 @@ const setUp = async (): Promise<{
       return {
         model: createClaudeAnalysisModel({ client, model, logger }),
         clarifier: createClaudeClarifier({ client, model, logger }),
+        close: () => {},
+      };
+    }
+    case "codex": {
+      const run = createRunCodex();
+      const model = modelArg ?? "gpt-6-luna";
+      const common = { run, billing: "plan" as const, model, logger };
+      return {
+        model: createCodexAnalysisModel(common),
+        clarifier: createCodexClarifier(common),
         close: () => {},
       };
     }

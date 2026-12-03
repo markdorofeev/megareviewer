@@ -46,6 +46,7 @@ export {
 export {
   type CodexAnalysisModelOptions,
   createCodexAnalysisModel,
+  createCodexClarifier,
   runCodexCall,
 } from "./codex/codex-analysis-model.ts";
 export {
