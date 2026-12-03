@@ -95,9 +95,7 @@ describe("runStructuredCall", () => {
     expect(answered.value.answer).toEqual({ verdict: "no", note: "second" });
     expect(answered.value.session).toEqual({
       turns: 2,
-      refusals: [
-        'Output does not match required schema: /verdict: must be equal to one of the allowed values: ["yes","no"]',
-      ],
+      refusals: ['It didn\'t match the answer\'s schema: verdict must be one of "yes", "no"'],
       emptySearches: [],
       stopped: false,
     });

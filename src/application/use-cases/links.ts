@@ -93,16 +93,30 @@ export const runLinkCall = async (
   const mismatches = intent.mismatches.length;
   const linked = new Map<string, MismatchId>();
   const problems: string[] = [];
+  const titles = new Map<string, string>(findings.map(({ id, title }) => [id, title]));
+  // The reviewer knows a finding by its title and a mismatch by its words, never by the ID the call uses.
+  const findingNamed = (id: string) => {
+    const title = titles.get(id);
+    return title === undefined ? `finding ${id || "(none)"}` : `the finding “${title}”`;
+  };
+  const mismatchNamed = (id: string) => {
+    const description = intent.mismatches[Number(id.slice(1)) - 1]?.description;
+    return description === undefined
+      ? `mismatch ${id || "(none)"}`
+      : `the mismatch “${description}”`;
+  };
   for (const [index, link] of answered.value.value.links.entries()) {
     const finding = link.finding.trim();
     const mismatch = MismatchId.safeParse(link.mismatch.trim());
-    const at = `Link ${index + 1}, of ${finding || "no finding"} to ${link.mismatch.trim() || "no mismatch"}`;
+    const at = `Link ${index + 1}, of ${findingNamed(finding)} to ${mismatchNamed(link.mismatch.trim())}`;
     if (!known.has(finding)) {
-      problems.push(`${at}: left out, since the run has no such finding`);
+      problems.push(`${at}: left out, since the run has no finding ${finding || "(none)"}`);
     } else if (!mismatch.success || Number(mismatch.data.slice(1)) > mismatches) {
       problems.push(`${at}: left out, since the intent has no such mismatch`);
     } else if (linked.has(finding)) {
-      problems.push(`${at}: left out, since an earlier link is on that finding`);
+      problems.push(
+        `${at}: left out, since an earlier link already puts that finding on a mismatch`,
+      );
     } else {
       linked.set(finding, mismatch.data);
     }

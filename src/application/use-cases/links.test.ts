@@ -102,10 +102,10 @@ describe("runLinkCall", () => {
     expect(linked.findings.map((one) => one.mismatch)).toEqual(["m2", null]);
     expect(linked.modelCalls[0]?.outcome).toBe("problems");
     expect(linked.modelCalls[0]?.problems).toEqual([
-      "Link 1, of f9 to m1: left out, since the run has no such finding",
-      "Link 2, of f1 to m3: left out, since the intent has no such mismatch",
-      "Link 3, of f1 to x: left out, since the intent has no such mismatch",
-      "Link 5, of f1 to m1: left out, since an earlier link is on that finding",
+      "Link 1, of finding f9 to the mismatch “Caches receipts”: left out, since the run has no finding f9",
+      "Link 2, of the finding “Finding f1” to mismatch m3: left out, since the intent has no such mismatch",
+      "Link 3, of the finding “Finding f1” to mismatch x: left out, since the intent has no such mismatch",
+      "Link 5, of the finding “Finding f1” to the mismatch “Caches receipts”: left out, since an earlier link already puts that finding on a mismatch",
     ]);
   });
 

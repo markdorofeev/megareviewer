@@ -191,15 +191,18 @@ export const runGuardrailCall = async (
   const known = new Set(points.map((point) => point.ref));
   const marked = new Map<string, Guardrail>();
   const problems: string[] = [];
+  const titles = new Map(points.map(({ ref, title }) => [ref, title]));
   for (const [index, mark] of answered.value.value.marks.entries()) {
     const point = mark.point.trim();
-    const at = `Mark ${index + 1}, on ${point || "no point"}`;
+    const title = titles.get(point);
+    // The reviewer knows a point by its title, never by the ref the call uses.
+    const at = `Mark ${index + 1}, on ${title === undefined ? `point ${point || "(none)"}` : `“${title}”`}`;
     if (!known.has(point)) {
       problems.push(`${at}: left out, since the run has no such point`);
       continue;
     }
     if (marked.has(point)) {
-      problems.push(`${at}: left out, since an earlier mark is on that point`);
+      problems.push(`${at}: left out, since an earlier mark is already on that point`);
       continue;
     }
     const guardrail = guardrailOf(mark.guardrail, files.configs, changedPaths);

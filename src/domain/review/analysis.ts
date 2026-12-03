@@ -110,7 +110,7 @@ export const ModelSession = z
   .object({
     /** The model's turns, a request each: a round of reading, an answer, an answer again. */
     turns: z.number().int().nonnegative(),
-    /** Why Claude Code refused each answer it refused, cut to its first 300 characters. */
+    /** Why Claude Code refused each answer it refused, in words: its schema errors said plainly. */
     refusals: z.array(z.string()).readonly(),
     emptySearches: z.array(EmptySearch).readonly(),
     /** Stopped after a refusal, its refused answer taken: megareviewer's checks accepted it. */

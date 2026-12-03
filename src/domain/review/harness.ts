@@ -95,9 +95,7 @@ export const HarnessRead = z
     tool: z.enum(["read", "search", "loaded"]).optional(),
     /** For a search, what it looked for and where; `path` is then a file it showed lines of. */
     search: z.object({ pattern: z.string(), path: z.string() }).readonly().optional(),
-    /** How many characters the tool gave the model; for a search, its whole answer. */
-    chars: z.number().int().nonnegative().optional(),
-    /** For a refusal, what the tool told the model, or why there was no answer. */
+    /** For a refusal, why, as Run details says it: the tool's message when megareviewer doesn't know it. */
     reason: z.string().optional(),
   })
   .readonly();

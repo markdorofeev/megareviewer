@@ -51,6 +51,15 @@ import type {
   PreviousAnswer,
   TourDraft,
 } from "../ports/index.ts";
+import {
+  describeFindingProblem,
+  describeFlowProblem,
+  describeReadAs,
+  describeRefTakenOut,
+  describeStepProblem,
+  describeUnknownInMismatch,
+  hunkPlaces,
+} from "./call-problems.ts";
 
 export interface PassResult<T> {
   readonly outcome: Result<T, ModelError>;
@@ -86,10 +95,6 @@ const mendBoth =
     return { value: twice.value, notes: [...once.notes, ...twice.notes] };
   };
 
-/** A hunk reference read as the hunk it nearly names, as the call's problems say it. */
-const readAs = (where: string, { from, to }: { from: string; to: HunkId }): string =>
-  `${where} named ${from}, read as ${to}, the one hunk it nearly names`;
-
 /** The refs a run's prose can't have, by the guidance it was given and the pull request's own text. */
 const proseRefs = (guidance: Guidance | null, { pullRequest, files }: AnalysisInput): RefNames =>
   refNames(guidance, [
@@ -115,18 +120,20 @@ const refsOutOf = <T>(
       for (const ref of refs) found.add(ref);
       return text;
     });
-    const notes = [...found].map((ref) => {
-      const path = names.get(ref) ?? null;
-      const mended = path === null ? "taken out" : `replaced with ${path}`;
-      return `${ref} in text the reviewer reads: ${mended}`;
-    });
+    const notes = [...found].map((ref) => describeRefTakenOut(ref, names.get(ref) ?? null));
     return { value, notes };
   };
 };
 
-/** What the checks found wrong with an answer, which a retry is told, and whether one is worth it. */
+/** Something the checks found wrong: what a retry is told, and what the call's record says. */
+interface Problem {
+  readonly told: string;
+  readonly said: string;
+}
+
+/** What the checks found wrong with an answer, and whether a retry is worth it. */
 interface Checked {
-  readonly problems: string[];
+  readonly problems: readonly Problem[];
   /** False when repairing the answer loses nothing a retry would be likely to save. */
   readonly retry: boolean;
   /** Kept on the call and never told: what the checks can't tell is wrong. */
@@ -134,11 +141,15 @@ interface Checked {
 }
 
 /** Worth a retry for any problem. */
-const retryingAny = (problems: string[]): Checked => ({ problems, retry: problems.length > 0 });
+const retryingAny = (problems: readonly Problem[]): Checked => ({
+  problems,
+  retry: problems.length > 0,
+});
 
 interface Answered<T> {
   readonly value: T;
-  readonly problems: string[];
+  /** What a retry is told. */
+  readonly problems: readonly string[];
   readonly retry: boolean;
 }
 
@@ -180,7 +191,9 @@ const callChecked = async <T>(
       retry,
       unsure = [],
     } = result.ok ? check(result.value.value) : retryingAny([]);
-    const found = result.ok ? [...problems, ...unsure, ...result.value.notes] : [];
+    const found = result.ok
+      ? [...problems.map(({ said }) => said), ...unsure, ...result.value.notes]
+      : [];
     if (result.ok) usage.push({ ...result.value.usage, startedAt, durationMs });
     const reads = (result.ok ? result.value.reads : result.error.reads) ?? [];
     const session = result.ok ? result.value.session : result.error.session;
@@ -218,7 +231,7 @@ const callChecked = async <T>(
       problems: found,
       reads: reads.length,
     });
-    return ok({ value: result.value.value, problems, retry });
+    return ok({ value: result.value.value, problems: problems.map(({ told }) => told), retry });
   };
   let withoutReader = false;
   const attempt = async (options?: PassOptions): Promise<Result<Answered<T>, ModelError>> => {
@@ -295,7 +308,7 @@ const checkedMark = (
 
 const readableIn = ({ harness }: AnalysisInput): number => harness?.files.length ?? 0;
 
-const describeUnknown = (hunkId: string): string => `${hunkId} isn't a hunk of this pull request.`;
+const unknownFeedback = (hunkId: string): string => `${hunkId} isn't a hunk of this pull request.`;
 
 const intentTexts: Rewrite<IntentDraft> = ({ stated, inferred, mismatches }, text) => ({
   stated: stated === null ? null : { ...stated, summary: text(stated.summary) },
@@ -319,9 +332,21 @@ export const runIntent = async (
       knownHunks,
       intent.mismatches.flatMap((mismatch) => mismatch.hunkIds),
     );
+  // A hunk is told once, however many mismatches name it, and said for each that does.
+  const unknownProblems = (intent: IntentDraft): Problem[] =>
+    unknownIn(intent).map((hunkId) => ({
+      told: unknownFeedback(hunkId),
+      said: intent.mismatches
+        .flatMap((mismatch, at) =>
+          mismatch.hunkIds.includes(hunkId) ? [describeUnknownInMismatch(intent, at, hunkId)] : [],
+        )
+        .join("; "),
+    }));
+  const places = hunkPlaces(input);
   const mendHunks = (intent: IntentDraft): Mended<IntentDraft> => {
     const { intent: value, mended } = mendMismatchHunks(intent, knownHunks);
-    return { value, notes: mended.map((one) => readAs(`Mismatch ${one.mismatch + 1}`, one)) };
+    const notes = mended.map((one) => describeReadAs(`Mismatch ${one.mismatch + 1}`, one, places));
+    return { value, notes };
   };
   const { outcome, usage, modelCalls } = await callChecked(
     "intent",
@@ -329,7 +354,7 @@ export const runIntent = async (
       model.intent(input, onAnswering === undefined ? options : { ...options, onAnswering }),
     (intent) => ({ pass: "intent", intent }),
     mendBoth(mendHunks, refsOutOf(guidance, input, intentTexts)),
-    (intent) => retryingAny(unknownIn(intent).map(describeUnknown)),
+    (intent) => retryingAny(unknownProblems(intent)),
     deps,
     readableIn(input),
   );
@@ -344,7 +369,7 @@ export const runIntent = async (
   return { outcome: ok(intentOf(draft, knownHunks)), usage, modelCalls, warnings: [] };
 };
 
-const FINDING_FEEDBACK = (problem: FindingProblem): string => {
+const findingFeedback = (problem: FindingProblem): string => {
   const finding = `Finding ${problem.index + 1}`;
   switch (problem.kind) {
     case "unknown-hunk":
@@ -402,16 +427,24 @@ export const runFindings = async (
 ): Promise<PassResult<Finding[]>> => {
   const streamed =
     onProgress === null ? null : reportingProgress(onProgress, proseRefs(guidance, input));
+  const places = hunkPlaces(input);
   const mendHunks = (drafts: FindingDraft[]): Mended<FindingDraft[]> => {
     const { findings, mended } = mendFindingHunks(drafts, hunks);
-    return { value: findings, notes: mended.map((one) => readAs(`Finding ${one.index + 1}`, one)) };
+    const notes = mended.map((one) => describeReadAs(`Finding ${one.index + 1}`, one, places));
+    return { value: findings, notes };
   };
   const { outcome, usage, modelCalls } = await callChecked(
     "findings",
     (options) => model.findings(input, streamed === null ? options : streamed(options)),
     (findings) => ({ pass: "findings", findings }),
     mendBoth(mendHunks, refsOutOf(guidance, input, findingTexts)),
-    (drafts) => retryingAny(validateFindings(drafts, hunks).map(FINDING_FEEDBACK)),
+    (drafts) =>
+      retryingAny(
+        validateFindings(drafts, hunks).map((problem) => ({
+          told: findingFeedback(problem),
+          said: describeFindingProblem(problem, drafts, hunks),
+        })),
+      ),
     deps,
     readableIn(input),
   );
@@ -456,7 +489,7 @@ export const askingForTour = (model: AnalysisModel): AnalysisModel => ({
   steps: (input, options) => model.steps(input, { ...options, tour: true }),
 });
 
-const describeStepProblem = (problem: StepProblem): string => {
+const stepFeedback = (problem: StepProblem): string => {
   const step = `Step ${problem.step + 1}`;
   switch (problem.kind) {
     case "unknown-hunk":
@@ -476,7 +509,7 @@ const describeStepProblem = (problem: StepProblem): string => {
   }
 };
 
-const describeFlowProblem = (problem: DataFlowProblem): string => {
+const flowFeedback = (problem: DataFlowProblem): string => {
   const station = `Station ${problem.station + 1} of the flow`;
   switch (problem.kind) {
     case "unknown-file":
@@ -538,10 +571,11 @@ export const runSteps = async (
 ): Promise<TourResult> => {
   const flowProblems = (flow: DataFlow | null) =>
     flow === null ? [] : validateDataFlow(flow, flowContext);
+  const places = hunkPlaces(input);
   const mendHunks = (tour: TourDraft): Mended<TourDraft> => {
     const { steps, mended } = mendStepHunks(tour.steps, context);
     const notes = mended.map((one) =>
-      readAs(`Step ${one.step + 1}'s excerpt ${one.excerpt + 1}`, one),
+      describeReadAs(`Step ${one.step + 1}'s excerpt ${one.excerpt + 1}`, one, places),
     );
     return { value: { ...tour, steps }, notes };
   };
@@ -562,11 +596,17 @@ export const runSteps = async (
         flow !== null && wrongInFlow.length > 0 && keptDataFlow(flow, flowContext) === null;
       return {
         problems: [
-          ...stepProblems.map(describeStepProblem),
-          ...wrongInFlow.map(describeFlowProblem),
+          ...stepProblems.map((problem) => ({
+            told: stepFeedback(problem),
+            said: describeStepProblem(problem, { steps, flow }, context.hunks),
+          })),
+          ...wrongInFlow.map((problem) => ({
+            told: flowFeedback(problem),
+            said: describeFlowProblem(problem, flow),
+          })),
         ],
         retry: tourLost || flowLost,
-        unsure: unjoined.map(describeFlowProblem),
+        unsure: unjoined.map((problem) => describeFlowProblem(problem, flow)),
       };
     },
     deps,
@@ -577,7 +617,7 @@ export const runSteps = async (
   const leftInFlow = flowProblems(drafted);
   if (leftInFlow.length > 0) {
     deps.logger.warn("Repaired the data flow the checks found wrong", {
-      problems: leftInFlow.map(describeFlowProblem),
+      problems: leftInFlow.map(flowFeedback),
     });
   }
   const flow = drafted === null ? null : keptDataFlow(drafted, flowContext);
@@ -585,7 +625,7 @@ export const runSteps = async (
   const problems = validateSteps(drafts, context);
   if (problems.length > 0) {
     deps.logger.warn("Repaired the steps the checks found wrong", {
-      problems: problems.map(describeStepProblem),
+      problems: problems.map(stepFeedback),
     });
   }
   const steps = keptSteps(drafts, problems, context);

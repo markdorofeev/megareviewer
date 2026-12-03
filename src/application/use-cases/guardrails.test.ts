@@ -284,9 +284,9 @@ describe("a model run's guardrail call", () => {
     expect(analysis.modelCalls.find((call) => call.pass === "guardrails")).toMatchObject({
       outcome: "problems",
       problems: [
-        "Mark 1, on f9: left out, since the run has no such point",
-        "Mark 2, on f1: left out, since its rule is one the repository already has, or it names no valid check",
-        "Mark 4, on f1: left out, since an earlier mark is on that point",
+        "Mark 1, on point f9: left out, since the run has no such point",
+        "Mark 2, on “Drops a promise”: left out, since its rule is one the repository already has, or it names no valid check",
+        "Mark 4, on “Drops a promise”: left out, since an earlier mark is already on that point",
       ],
     });
   });

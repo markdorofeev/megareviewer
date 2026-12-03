@@ -68,9 +68,7 @@ describe("parseSession", () => {
   it("counts the turn of an answer Claude Code refused, with why it did", () => {
     const refused = {
       turns: 2,
-      refusals: [
-        'Output does not match required schema: /verdict: must be equal to one of the allowed values: ["yes","no"]',
-      ],
+      refusals: ['It didn\'t match the answer\'s schema: verdict must be one of "yes", "no"'],
       emptySearches: [],
       stopped: false,
     };

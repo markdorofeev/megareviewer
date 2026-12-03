@@ -21,7 +21,6 @@ describe("serveRead", () => {
         outcome: "read",
         round: 2,
         tool: "read",
-        chars: 18,
       },
     });
   });
@@ -43,18 +42,17 @@ describe("serveRead", () => {
       outcome: "read",
       round: 2,
       tool: "read",
-      chars: content.length,
     });
   });
 
   it.each([
-    { first_line: 5 },
-    { first_line: 3, last_line: 2 },
-    { first_line: 0 },
-    { last_line: -1 },
-    { first_line: 1.5 },
-    { first_line: "3" },
-  ])("refuses the lines %j, and says which there are", (lines) => {
+    [{ first_line: 5 }, "line 5 onward"],
+    [{ first_line: 3, last_line: 2 }, "lines 3–2"],
+    [{ first_line: 0 }, "line 0 onward"],
+    [{ last_line: -1 }, "lines up to -1"],
+    [{ first_line: 1.5 }, "line 1.5 onward"],
+    [{ first_line: "3" }, 'line "3" onward'],
+  ])("refuses the lines %j, and says which there are", (lines, asked) => {
     const { result, read } = use({ path: RULES, ...lines });
     expect(result).toMatchObject({
       is_error: true,
@@ -67,7 +65,7 @@ describe("serveRead", () => {
       outcome: "refused",
       round: 2,
       tool: "read",
-      reason: `${RULES} has no such lines: its lines are 1 to 4.`,
+      reason: `it asked for ${asked}, and the file's lines are 1 to 4`,
     });
   });
 
@@ -95,7 +93,7 @@ describe("serveRead", () => {
         outcome: "refused",
         round: 2,
         tool: "read",
-        reason: `${path} isn't one of the files to read.`,
+        reason: "it isn't one of the harness's files",
       },
     });
   });

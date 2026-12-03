@@ -84,7 +84,7 @@ describe("ModelCalls", () => {
     ]);
   });
 
-  it("logs the reader's uses by round: what each gave, a search once, and why one was refused", () => {
+  it("logs each read by round, a search once per file it showed, and why one was refused", () => {
     const reading: ModelCall = {
       ...failed,
       outcome: "ok",
@@ -99,7 +99,6 @@ describe("ModelCalls", () => {
           outcome: "read",
           round: 1,
           tool: "read",
-          chars: 1_204,
         },
         ...["harness/docs/rules.md", "harness/docs/plan.md"].map((path) => ({
           path,
@@ -109,7 +108,6 @@ describe("ModelCalls", () => {
           round: 2,
           tool: "search" as const,
           search: { pattern: "cents", path: "harness" },
-          chars: 80,
         })),
         {
           path: "harness/none.md",
@@ -118,7 +116,7 @@ describe("ModelCalls", () => {
           outcome: "refused",
           round: 3,
           tool: "read",
-          reason: "File does not exist.",
+          reason: "the file doesn't exist",
         },
       ],
     };
@@ -133,9 +131,10 @@ describe("ModelCalls", () => {
         .getAllByRole("listitem")
         .map((item) => item.textContent),
     ).toEqual([
-      "R1Read harness/CLAUDE.md · 1,204 characters",
-      "R2Searched “cents” in harness: harness/docs/rules.md, harness/docs/plan.md · 80 characters",
-      "R3Refused harness/none.md: File does not exist.",
+      "R1Read harness/CLAUDE.md",
+      "R2Searched “cents” in harness: harness/docs/rules.md",
+      "R2Searched “cents” in harness: harness/docs/plan.md",
+      "R3Refused harness/none.md: the file doesn't exist",
     ]);
     expect(second?.textContent).toContain("Without the read tool");
   });

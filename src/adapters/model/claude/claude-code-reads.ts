@@ -2,6 +2,7 @@ import { realpathSync } from "node:fs";
 import { relative, resolve, sep } from "node:path";
 import { z } from "zod";
 import type { HarnessRead } from "../../../domain/review/index.ts";
+import { describeRefusal, NO_ANSWER } from "../shared/refusal.ts";
 import type { ToolCall } from "../shared/tool-calls.ts";
 import { READ_TOOLS, STRUCTURED_OUTPUT_TOOL } from "./claude-code-request.ts";
 
@@ -224,11 +225,13 @@ export const parseReads = (
           ...WHOLE,
           outcome: "refused",
           ...log,
-          reason: "It had no answer: the pass was stopped.",
+          reason: NO_ANSWER,
         },
       ];
     }
-    if (ran.refused) return [{ path, ...WHOLE, outcome: "refused", ...log, reason: ran.text }];
-    return given(use, path, ran.result, readable, { ...log, chars: ran.text.length });
+    if (ran.refused) {
+      return [{ path, ...WHOLE, outcome: "refused", ...log, reason: describeRefusal(ran.text) }];
+    }
+    return given(use, path, ran.result, readable, log);
   });
 };

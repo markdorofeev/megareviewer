@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { EmptySearch, ModelSession } from "../../../domain/review/index.ts";
 import { STRUCTURED_OUTPUT_TOOL } from "./claude-code-request.ts";
 import type { TokenCounts } from "./pricing.ts";
+import { describeRefusedAnswer } from "./refused-answer.ts";
 
 const Init = z.object({
   type: z.literal("system"),
@@ -246,7 +247,8 @@ export const parseSession = (lines: readonly string[]): ModelSession => {
       const use = result.success ? uses.get(result.data.tool_use_id) : undefined;
       if (!result.success || use === undefined) continue;
       if (use.name === STRUCTURED_OUTPUT_TOOL && result.data.is_error === true) {
-        refusals.push(cut(textOf(result.data.content)));
+        const said = textOf(result.data.content);
+        refusals.push(describeRefusedAnswer(said) ?? cut(said));
       }
       const search = SearchInput.safeParse(use.input);
       if (use.name === "Grep" && search.success) {

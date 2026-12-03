@@ -44,30 +44,6 @@ const outcomeLabel = (call: ModelCall): string => {
 const readLabel = ({ path, fromLine, toLine }: HarnessRead): string =>
   fromLine === null || toLine === null ? path : `${path}, lines ${fromLine}–${toLine}`;
 
-/** One use of the reader: a search that showed several files is one entry. */
-interface ReadEntry {
-  readonly first: HarnessRead;
-  readonly shown: readonly string[];
-}
-
-const sameSearch = (a: HarnessRead, b: HarnessRead): boolean =>
-  a.tool === "search" &&
-  b.tool === "search" &&
-  a.round === b.round &&
-  a.outcome === b.outcome &&
-  a.search?.pattern === b.search?.pattern &&
-  a.search?.path === b.search?.path;
-
-const entriesOf = (reads: readonly HarnessRead[]): ReadEntry[] => {
-  const entries: { first: HarnessRead; shown: string[] }[] = [];
-  for (const read of reads) {
-    const last = entries.at(-1);
-    if (last !== undefined && sameSearch(last.first, read)) last.shown.push(read.path);
-    else entries.push({ first: read, shown: [read.path] });
-  }
-  return entries;
-};
-
 const VERBS: Readonly<Record<NonNullable<HarnessRead["tool"]>, string>> = {
   read: "Read",
   search: "Searched",
@@ -79,57 +55,44 @@ const verbOf = ({ outcome, tool }: HarnessRead): string => {
   return tool === undefined ? "Read" : VERBS[tool];
 };
 
-/** What the entry asked for: a file and its lines, or what a search looked for and where. */
-const askedOf = ({ first, shown }: ReadEntry): string => {
-  if (first.search === undefined) return readLabel(first);
-  const where = `“${first.search.pattern}” in ${first.search.path}`;
-  const files = shown.filter((path) => path !== first.search?.path);
-  return files.length === 0 ? where : `${where}: ${files.join(", ")}`;
+/** What the read asked for: a file and its lines, or what a search looked for, where, and a file it showed. */
+const askedOf = (read: HarnessRead): string => {
+  if (read.search === undefined) return readLabel(read);
+  const where = `“${read.search.pattern}” in ${read.search.path}`;
+  return read.path === read.search.path ? where : `${where}: ${read.path}`;
 };
 
-/** The reader's log of one call: whether it had the tool, then each use in order, by round. */
+/** The reader's log of one call: whether it had the tool, then each read in order, by round. */
 const ReadLog = ({ call }: { readonly call: ModelCall }) => {
-  const entries = entriesOf(call.reads);
   const header =
     call.reader === "on"
-      ? `Read tool on ${call.readable ?? 0} ${call.readable === 1 ? "file" : "files"}${entries.length === 0 ? ", nothing read" : ""}`
+      ? `Read tool on ${call.readable ?? 0} ${call.readable === 1 ? "file" : "files"}${call.reads.length === 0 ? ", nothing read" : ""}`
       : call.reader === "off"
         ? "Without the read tool"
         : null;
-  if (header === null && entries.length === 0) return null;
+  if (header === null && call.reads.length === 0) return null;
   return (
     <div className="mt-1 text-muted-foreground">
       {header}
-      {entries.length > 0 && (
+      {call.reads.length > 0 && (
         <ol aria-label="What it read" className="flex flex-col gap-0.5">
-          {entries.map((entry, index) => {
-            const { first } = entry;
-            return (
-              // biome-ignore lint/suspicious/noArrayIndexKey: the log is fixed and can repeat a read.
-              <li key={index} className="flex gap-2">
-                <span className="tabular w-6 shrink-0 text-caption">
-                  {first.round === undefined ? "" : `R${first.round}`}
+          {call.reads.map((read, index) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: the log is fixed and can repeat a read.
+            <li key={index} className="flex gap-2">
+              <span className="tabular w-6 shrink-0 text-caption">
+                {read.round === undefined ? "" : `R${read.round}`}
+              </span>
+              <span className="min-w-0">
+                <span className={read.outcome === "refused" ? "text-destructive" : undefined}>
+                  {verbOf(read)}
+                </span>{" "}
+                <span className="font-mono text-code-compact break-all text-foreground">
+                  {askedOf(read)}
                 </span>
-                <span className="min-w-0">
-                  <span className={first.outcome === "refused" ? "text-destructive" : undefined}>
-                    {verbOf(first)}
-                  </span>{" "}
-                  <span className="font-mono text-code-compact break-all text-foreground">
-                    {askedOf(entry)}
-                  </span>
-                  {first.chars !== undefined && (
-                    <span className="tabular">
-                      {" "}
-                      · {first.chars.toLocaleString("en-US")} characters
-                    </span>
-                  )}
-                  {first.reason !== undefined && (
-                    <span className="break-words">: {first.reason}</span>
-                  )}
-                </span>
-              </li>
-            );
-          })}
+                {read.reason !== undefined && <span className="break-words">: {read.reason}</span>}
+              </span>
+            </li>
+          ))}
         </ol>
       )}
     </div>

@@ -466,7 +466,6 @@ describe("ClaudeAnalysisModel", () => {
           outcome: "read",
           round: 1,
           tool: "read",
-          chars: 20,
         },
       ]);
 
@@ -523,15 +522,15 @@ describe("ClaudeAnalysisModel", () => {
       if (!result.ok) throw new Error(result.error.message);
       const log = { round: 1, tool: "read" };
       expect(result.value.reads).toEqual([
-        { path: RULES, fromLine: null, toLine: null, outcome: "read", ...log, chars: 20 },
-        { path: PLAN, fromLine: 3, toLine: 3, outcome: "read", ...log, chars: 8 },
+        { path: RULES, fromLine: null, toLine: null, outcome: "read", ...log },
+        { path: PLAN, fromLine: 3, toLine: 3, outcome: "read", ...log },
         {
           path: "/etc/hosts",
           fromLine: null,
           toLine: null,
           outcome: "refused",
           ...log,
-          reason: "/etc/hosts isn't one of the files to read.",
+          reason: "it isn't one of the harness's files",
         },
       ]);
       const results = resultsIn(requests[1]);
@@ -556,7 +555,7 @@ describe("ClaudeAnalysisModel", () => {
           outcome: "refused",
           round: 1,
           tool: "read",
-          reason: "../../.ssh/id_rsa isn't one of the files to read.",
+          reason: "it isn't one of the harness's files",
         },
       ]);
       expect(resultsIn(requests[1])[0]).toMatchObject({ is_error: true });

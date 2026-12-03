@@ -17,14 +17,13 @@ const whole = { fromLine: null, toLine: null, outcome: "read" };
 
 describe("parseReads", () => {
   it("reads a recorded call: whole files, lines, searches that show lines, and what failed", () => {
-    const cents = (round: number, chars: number) => ({
+    const cents = (round: number) => ({
       round,
       tool: "search",
       search: { pattern: "cents", path: "harness" },
-      chars,
     });
     expect(parseReads(recordedLines("reads"), "/work", READABLE)).toEqual([
-      { path: "harness/CLAUDE.md", ...whole, round: 1, tool: "read", chars: 31 },
+      { path: "harness/CLAUDE.md", ...whole, round: 1, tool: "read" },
       {
         path: "harness/docs/rules.md",
         fromLine: 3,
@@ -32,43 +31,41 @@ describe("parseReads", () => {
         outcome: "read",
         round: 2,
         tool: "read",
-        chars: 38,
       },
       // The directory's search showed a line of each of these.
-      { path: "harness/docs/rules.md", ...whole, ...cents(3, 80) },
-      { path: "harness/docs/plan.md", ...whole, ...cents(3, 80) },
+      { path: "harness/docs/rules.md", ...whole, ...cents(3) },
+      { path: "harness/docs/plan.md", ...whole, ...cents(3) },
       {
         path: "harness/docs/plan.md",
         ...whole,
         round: 4,
         tool: "search",
         search: { pattern: "Money", path: "harness/docs/plan.md" },
-        chars: 23,
       },
       // A search that only names files is of the directory.
-      { path: "harness", ...whole, ...cents(5, 56) },
+      { path: "harness", ...whole, ...cents(5) },
       {
         path: "harness/none.md",
         ...whole,
         outcome: "refused",
         round: 6,
         tool: "read",
-        reason: "File does not exist. Note: your current working directory is /work.",
+        reason: "the file doesn't exist",
       },
     ]);
   });
 
-  it("reads what a recorded call was refused, and what Claude Code told it", () => {
+  it("reads what a recorded call was refused, and says why without the session's directory", () => {
     const outside = (path: string, round: number) => ({
       path,
       ...whole,
       outcome: "refused",
       round,
       tool: "read",
-      reason: `${path} is outside /work; --restricted confines the file tools to the working directory.`,
+      reason: "it's outside the harness, which is all the tool may read",
     });
     expect(parseReads(recordedLines("read-outside"), "/work", READABLE)).toEqual([
-      { path: "harness/docs/plan.md", ...whole, round: 1, tool: "read", chars: 38 },
+      { path: "harness/docs/plan.md", ...whole, round: 1, tool: "read" },
       outside("/outside/canary.md", 2),
       outside("/parent/system.txt", 3),
     ]);
@@ -88,7 +85,7 @@ describe("parseReads", () => {
         outcome: "refused",
         round: 1,
         tool: "read",
-        reason: "It had no answer: the pass was stopped.",
+        reason: "the pass ended before the tool answered",
       },
     ]);
   });

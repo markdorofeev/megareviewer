@@ -492,7 +492,7 @@ describe("the analysis pipeline", () => {
     const { analyze, logger } = setup({ model, clock });
     const analysis = await analyze();
 
-    const missing = `Finding 1 rests on ${unknownHunk}, which isn't a hunk of this pull request.`;
+    const missing = `Finding 1, “Serves a stale receipt”, is on ${unknownHunk}, a hunk this pull request doesn't have`;
     const call = { startedAt: clock.now(), durationMs: 0, problems: [], error: null, reads: [] };
     expect(analysis.modelCalls).toEqual([
       {
@@ -2310,7 +2310,11 @@ describe("a run with the tour", () => {
     const after = await runModel(analysis.id, undefined, true);
     expect(after.steps).toHaveLength(3);
     expect(after.modelCalls.filter((call) => call.pass === "steps")).toMatchObject([
-      { problems: [`Step 4's excerpt 1 has lines ${outside.hunkId} doesn't show on that side.`] },
+      {
+        problems: [
+          "Step 4, “Past the hunk”, has excerpt 1 on lines 30–31 of src/services/receipts.ts, outside its hunk, which shows lines 1–20",
+        ],
+      },
     ]);
   });
 
@@ -2388,8 +2392,8 @@ describe("a run with the tour", () => {
     const after = await runModel(analysis.id, undefined, true);
     expect(model.callsTo("steps")).toHaveLength(1);
     expect(after.modelCalls.find((call) => call.pass === "steps")?.problems).toEqual([
-      "Station 3 of the flow lists src/made-up.ts, which isn't a changed file of this pull request. Use paths as the data gives them.",
-      "Nothing the code found joins station 2 of the flow to station 3: none of their files calls, names or requests one of the other's. Kept, its arrow marked not checked.",
+      "Station 3 of the flow, “Read the config”, lists src/made-up.ts, which this pull request doesn't change",
+      "Nothing the code shows joins station 2, “Render the receipt”, to station 3, “Read the config”: neither's files call, name or request the other's. Kept, with its arrow marked not checked",
     ]);
     expect(after.steps).toHaveLength(3);
     expect(after.dataFlow?.stations.map((one) => one.files)).toEqual([

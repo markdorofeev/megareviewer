@@ -71,8 +71,8 @@ describe("a ref of the run's guidance in text the reviewer reads", () => {
   const said = "By the handbook (g2) and the tenant rule (p1).";
   const clean = "By the handbook (docs/handbook.md) and the tenant rule.";
   const notes = [
-    "g2 in text the reviewer reads: replaced with docs/handbook.md",
-    "p1 in text the reviewer reads: taken out",
+    "The answer's text named docs/handbook.md by its ref, g2: replaced with the path",
+    "The answer's text named a preference by its ref, p1: taken out",
   ];
   const lines = { hunkId: route.id, side: "new" as const, startLine: 2, line: 2 };
 
@@ -196,7 +196,10 @@ describe("a ref of the run's guidance in text the reviewer reads", () => {
     model.script("intent", ok({ ...smallFeatureIntent, mismatches: [] }));
     const result = await runIntent(model, input, required, deps(), undefined, guidance);
     const told = "h_0000000000000000 isn't a hunk of this pull request.";
-    expect(result.modelCalls[0]?.problems).toEqual([told, ...notes]);
+    expect(result.modelCalls[0]?.problems).toEqual([
+      "Mismatch 1, “x”, names h_0000000000000000, a hunk this pull request doesn't have",
+      ...notes,
+    ]);
     expect(model.callsTo("intent")[1]?.options?.feedback).toEqual([told]);
   });
 });
@@ -398,9 +401,7 @@ describe("a step whose two excerpts show the same lines", () => {
       passDeps(),
     );
     expect(modelCalls.map((call) => call.problems)).toEqual([
-      [
-        "Step 1's two excerpts show some of the same lines. Give one excerpt, or two that share no line.",
-      ],
+      ["Step 1, “A receipt”, has two excerpts that show some of the same lines"],
     ]);
     if (!outcome.ok) throw new Error(outcome.error.message);
     expect(outcome.value.map((kept) => kept.excerpts)).toEqual([
@@ -503,12 +504,15 @@ describe("the steps pass's retry", () => {
       passDeps(),
     );
     const unjoined =
-      "Nothing the code found joins station 1 of the flow to station 2: none of their files calls, names or requests one of the other's. Kept, its arrow marked not checked.";
-    expect(model.callsTo("steps")[1]?.options?.feedback).not.toContain(unjoined);
+      "Nothing the code shows joins station 1, “Serve the receipt”, to station 2, “Serve the receipt”: neither's files call, name or request the other's. Kept, with its arrow marked not checked";
+    expect(model.callsTo("steps")[1]?.options?.feedback).toEqual([
+      `Step 2's excerpt 1 rests on ${far}, which isn't a hunk of this pull request.`,
+      `Step 3's excerpt 1 rests on ${far}, which isn't a hunk of this pull request.`,
+    ]);
     expect(modelCalls.map((call) => call.problems)).toEqual([
       [
-        `Step 2's excerpt 1 rests on ${far}, which isn't a hunk of this pull request.`,
-        `Step 3's excerpt 1 rests on ${far}, which isn't a hunk of this pull request.`,
+        `Step 2, “An export route”, has excerpt 1 on ${far}, a hunk this pull request doesn't have`,
+        `Step 3, “Another user's order is a 404”, has excerpt 1 on ${far}, a hunk this pull request doesn't have`,
         unjoined,
       ],
       [unjoined],
@@ -588,7 +592,7 @@ describe("an answer wrong in one place", () => {
     expect(modelCalls).toHaveLength(1);
     expect(modelCalls[0]?.outcome).toBe("problems");
     expect(modelCalls[0]?.problems).toEqual([
-      `Step 4's excerpt 2 named ${nearTests}, read as ${tests.id}, the one hunk it nearly names`,
+      `Step 4's excerpt 2 named ${nearTests}, a hunk this pull request doesn't have; read as ${tests.path}, lines 1–10, the one hunk it nearly names`,
     ]);
     if (!outcome.ok) throw new Error(outcome.error.message);
     expect(outcome.value.at(-1)?.excerpts).toEqual([on(route, 3, 3), on(tests, 6, 10)]);
@@ -604,7 +608,7 @@ describe("an answer wrong in one place", () => {
       NO_FLOW,
       deps(),
     );
-    const problem = `Step 4's excerpt 2 rests on ${far}, which isn't a hunk of this pull request.`;
+    const problem = `Step 4, “Non-admins are said to be rejected”, has excerpt 2 on ${far}, a hunk this pull request doesn't have`;
     expect(modelCalls.map((call) => call.problems)).toEqual([[problem]]);
     if (!outcome.ok) throw new Error(outcome.error.message);
     expect(outcome.value.map((step) => step.excerpts)).toEqual([
@@ -634,7 +638,7 @@ describe("an answer wrong in one place", () => {
     );
     const { outcome, modelCalls } = await findingsOf(model);
     expect(modelCalls[0]?.problems).toEqual([
-      "Finding 2 rests on not-a-hunk, which isn't a hunk of this pull request.",
+      "Finding 2, “Serves another user's receipt”, is on not-a-hunk, a hunk this pull request doesn't have",
     ]);
     expect(modelCalls).toHaveLength(2);
     if (!outcome.ok) throw new Error(outcome.error.message);

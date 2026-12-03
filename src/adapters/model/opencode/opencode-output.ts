@@ -1,6 +1,7 @@
 import { relative, resolve, sep } from "node:path";
 import { z } from "zod";
 import type { HarnessRead } from "../../../domain/review/index.ts";
+import { describeRefusal, NO_ANSWER } from "../shared/refusal.ts";
 import type { ToolCall } from "../shared/tool-calls.ts";
 
 /** What opencode says went wrong, on an assistant message or the turn's end. */
@@ -182,7 +183,8 @@ const readOf = (
   const { inside, path } = place(harness.directory, state.input.path);
   const log = { round, tool: "read" } as const;
   if (state.status !== "completed") {
-    const reason = reasonOf(state.error) ?? "It had no answer: the pass was stopped.";
+    const said = reasonOf(state.error);
+    const reason = said === null ? NO_ANSWER : describeRefusal(said);
     return {
       read: { path, ...WHOLE, outcome: "refused", ...log, reason },
       outside: inside ? null : `read of ${path}`,
@@ -191,7 +193,7 @@ const readOf = (
   if (!inside || !harness.files.has(path)) return { read: null, outside: `read of ${path}` };
   const text = state.content?.find((part) => part.text !== undefined)?.text ?? "";
   const lines = linesOf(text, state.metadata?.truncated === true);
-  return { read: { path, ...lines, outcome: "read", ...log, chars: text.length }, outside: null };
+  return { read: { path, ...lines, outcome: "read", ...log }, outside: null };
 };
 
 const ToolItem = z

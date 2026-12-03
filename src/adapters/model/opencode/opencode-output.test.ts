@@ -24,13 +24,26 @@ const turnOf = (json: unknown, given: PassHarness | null = harness) => {
 };
 
 const logOf = (json: unknown, given: PassHarness = harness) =>
-  (readTurn(json, given)?.reads ?? []).map(({ path, round, tool, chars, reason }) => ({
+  (readTurn(json, given)?.reads ?? []).map(({ path, round, tool, reason }) => ({
     path,
     round,
     tool,
-    chars,
     reason,
   }));
+
+const OUTSIDE = "it's outside the harness, which is all the tool may read";
+const NOT_IN_HARNESS = "it isn't one of the harness's files";
+
+/** "Permission denied: external_directory" and "Permission denied: read", as Run details says them. */
+const REFUSED_LOG = [
+  ["docs/notes.md", undefined],
+  ["/tmp/outside/canary.md", OUTSIDE],
+  ["/outside/canary.md", OUTSIDE],
+  ["link.md", NOT_IN_HARNESS],
+  ["link.md", NOT_IN_HARNESS],
+  ["linked/canary.md", NOT_IN_HARNESS],
+  ["CLAUDE.md", undefined],
+];
 
 const read = (path: string, lines: readonly [number, number] | null = null) => ({
   path,
@@ -89,27 +102,19 @@ describe("readTurn with a harness", () => {
     expect(turn.tools).toEqual(["read of /tmp/outside/canary.md", "read of /outside/canary.md"]);
   });
 
-  it("logs each read's round, what it gave, and why one was refused", () => {
+  it("logs each read's round, and says why one was refused", () => {
     expect(logOf(recordedReads("reads-answer"))).toEqual([
-      { path: "docs/notes.md", round: 1, tool: "read", chars: 88, reason: undefined },
-      { path: "CLAUDE.md", round: 2, tool: "read", chars: 136, reason: undefined },
+      { path: "docs/notes.md", round: 1, tool: "read", reason: undefined },
+      { path: "CLAUDE.md", round: 2, tool: "read", reason: undefined },
     ]);
-    expect(logOf(recordedReads("reads-refused")).slice(0, 2)).toEqual([
-      { path: "docs/notes.md", round: 1, tool: "read", chars: 88, reason: undefined },
-      {
-        path: "/tmp/outside/canary.md",
-        round: 1,
-        tool: "read",
-        chars: undefined,
-        reason: "Permission denied: external_directory",
-      },
-    ]);
+    expect(logOf(recordedReads("reads-refused")).map(({ path, reason }) => [path, reason])).toEqual(
+      REFUSED_LOG,
+    );
     const inside = { ...harness, files: new Set([...harness.files, "docs/AGENTS.md"]) };
     expect(logOf(recordedReads("reads-nested"), inside)[1]).toEqual({
       path: "docs/AGENTS.md",
       round: 1,
       tool: "loaded",
-      chars: undefined,
       reason: undefined,
     });
   });
