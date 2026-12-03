@@ -27,6 +27,7 @@ import { createHttpApp } from "../adapters/http/index.ts";
 import { createJiraTicketSource, createUnconfiguredTicketSource } from "../adapters/jira/index.ts";
 import { createOpencodeServer, createRunClaude, createRunCodex } from "../adapters/model/index.ts";
 import { openSqliteAnalysisStore, type SqliteAnalysisStore } from "../adapters/sqlite/index.ts";
+import { createFileTranscriptStore } from "../adapters/transcripts/index.ts";
 import { createTreeSitterCodeParser } from "../adapters/treesitter/index.ts";
 import { createAnalysisEvents } from "../application/events/index.ts";
 import type {
@@ -254,6 +255,7 @@ export const assemble = async (
     });
   }
   await useCases.forgetOldCopies();
+  await useCases.forgetOldTranscripts();
   const sessionToken = options.sessionToken ?? newSessionToken();
   return {
     useCases,
@@ -329,6 +331,11 @@ export const compose = async (
           preferences: store,
           history: createReviewHistories(config, { version: options.version, clock, logger }),
           fileCache: store,
+          transcripts: createFileTranscriptStore({
+            dir: join(config.home, "transcripts"),
+            clock,
+            logger,
+          }),
           harnessSource: harnessSourceIn(
             createHarnessSources(config, { version: options.version, clock, logger }),
           ),

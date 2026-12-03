@@ -1,3 +1,4 @@
+import type { CallOptions } from "../../../application/ports/index.ts";
 import type { ModelError, ModelUsage } from "../../../domain/review/index.ts";
 import { ok, type Result } from "../../../domain/shared/index.ts";
 import type { Effort } from "./effort.ts";
@@ -37,6 +38,7 @@ export interface OneCallAnswer {
 export type RunOneCall = (
   call: OneCall<unknown>,
   message: string,
+  options?: CallOptions,
 ) => Promise<Result<OneCallAnswer, ModelError>>;
 
 /** The call on a transport, its answer parsed. */
@@ -44,8 +46,9 @@ export const callOn = async <T>(
   run: RunOneCall,
   call: OneCall<T>,
   message: string,
+  options?: CallOptions,
 ): Promise<Result<{ value: T; usage: Omit<ModelUsage, "pass"> }, ModelError>> => {
-  const called = await run(call, message);
+  const called = await run(call, message, options);
   if (!called.ok) return called;
   const parsed = call.parse(called.value.answer);
   return parsed.ok ? ok({ value: parsed.value, usage: called.value.usage }) : parsed;

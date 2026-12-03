@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { RecordingLogger } from "../../../application/testing/index.ts";
+import type { Transcript } from "../../../domain/review/index.ts";
 import { guardrailAnswer, guardrailInput } from "../shared/fixtures/guardrail-call.ts";
 import { GUARDRAIL_ANSWER_FORMAT } from "../shared/guardrail-call.ts";
 import { GUARDRAILS_SYSTEM_PROMPT } from "../shared/prompts/guardrails.ts";
-import { createFakeOpencodeClient, sessionWith } from "./fixtures/fake-opencode-client.ts";
+import {
+  createFakeOpencodeClient,
+  recorded,
+  sessionWith,
+} from "./fixtures/fake-opencode-client.ts";
 import { createOpencodeAdvisor } from "./opencode-one-call.ts";
 import { GUARDRAILS_AGENT, opencodeConfig } from "./opencode-request.ts";
 
@@ -59,6 +64,35 @@ describe("OpencodeAdvisor's guardrail call", () => {
         permissions: [{ action: "*", resource: "*", effect: "deny" }],
       },
     });
+  });
+
+  it("hands over the whole conversation, answered or failed", async () => {
+    const cases: [unknown, boolean][] = [
+      [saying(JSON.stringify(guardrailAnswer)), true],
+      [saying('{"groups":[]}'), false],
+      [recorded("provider-error"), false],
+    ];
+    for (const [answer, answered] of cases) {
+      const transcripts: Transcript[] = [];
+      const result = await advisorWith(answer).advisor.advise(guardrailInput, {
+        onTranscript: (transcript) => transcripts.push(transcript),
+      });
+      expect(result.ok).toBe(answered);
+      expect(transcripts).toHaveLength(1);
+      expect(transcripts[0]?.entries[0]).toEqual({
+        kind: "system",
+        text: GUARDRAILS_SYSTEM_PROMPT,
+      });
+      expect(transcripts[0]?.entries).toContainEqual({
+        kind: "transport",
+        label: "agent",
+        text: GUARDRAILS_AGENT,
+      });
+      expect(transcripts[0]?.entries).toContainEqual({
+        kind: "user",
+        text: expect.stringMatching(/^<guardrail_data>/),
+      });
+    }
   });
 
   it("fails an answer outside the schema as invalid output", async () => {

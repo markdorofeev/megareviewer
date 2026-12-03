@@ -32,13 +32,41 @@ export const PR_ENTRY = "pull-request";
  */
 export const MAX_ENTRY_BYTES = 250_000;
 
-const agent = (description: string, system: string) => ({
-  mode: "primary",
-  hidden: true,
-  description,
-  system,
-  permissions: [{ action: "*", resource: "*", effect: "deny" }],
-});
+/** A rule of opencode's permissions; the last that matches wins. */
+export interface OpencodePermission {
+  readonly action: string;
+  readonly resource: string;
+  readonly effect: "allow" | "deny";
+}
+
+/** Every agent's own permissions, before a session's. */
+export const AGENT_PERMISSIONS: readonly OpencodePermission[] = [
+  { action: "*", resource: "*", effect: "deny" },
+];
+
+const AGENTS: Readonly<Record<string, { readonly description: string; readonly system: string }>> =
+  {
+    [AGENT]: {
+      description: "One pass of megareviewer's analysis of a pull request",
+      system: SYSTEM_PROMPT,
+    },
+    [SUGGEST_AGENT]: {
+      description: "megareviewer's proposals of review preferences from a reviewer's history",
+      system: SUGGESTION_CALL.systemPrompt,
+    },
+    [GUARDRAILS_AGENT]: {
+      description: "megareviewer's marks of the checks that could catch a review's findings",
+      system: GUARDRAIL_CALL.systemPrompt,
+    },
+    [LINKS_AGENT]: {
+      description:
+        "megareviewer's pairs of a review's findings and the intent mismatches they show",
+      system: LINK_CALL.systemPrompt,
+    },
+  };
+
+/** The system prompt the server's config gives an agent of megareviewer's, or null for another. */
+export const agentSystem = (agent: string): string | null => AGENTS[agent]?.system ?? null;
 
 /**
  * The config megareviewer passes in `OPENCODE_CONFIG_CONTENT`, on top of the reviewer's own: an
@@ -47,21 +75,12 @@ const agent = (description: string, system: string) => ({
  * background work.
  */
 export const opencodeConfig = (): Record<string, unknown> => ({
-  agents: {
-    [AGENT]: agent("One pass of megareviewer's analysis of a pull request", SYSTEM_PROMPT),
-    [SUGGEST_AGENT]: agent(
-      "megareviewer's proposals of review preferences from a reviewer's history",
-      SUGGESTION_CALL.systemPrompt,
-    ),
-    [GUARDRAILS_AGENT]: agent(
-      "megareviewer's marks of the checks that could catch a review's findings",
-      GUARDRAIL_CALL.systemPrompt,
-    ),
-    [LINKS_AGENT]: agent(
-      "megareviewer's pairs of a review's findings and the intent mismatches they show",
-      LINK_CALL.systemPrompt,
-    ),
-  },
+  agents: Object.fromEntries(
+    Object.entries(AGENTS).map(([name, { description, system }]) => [
+      name,
+      { mode: "primary", hidden: true, description, system, permissions: AGENT_PERMISSIONS },
+    ]),
+  ),
   share: "disabled",
   update: "disable",
   snapshots: false,
@@ -160,13 +179,26 @@ export interface OpencodeModelRef {
  * What a session with a harness is given beside its agent: its directory, and the agent's denials
  * followed by leave to `read` each file megareviewer wrote there, and nothing else.
  */
-const harnessSession = ({ directory, files }: PassHarness) => ({
+const harnessSession = ({
+  directory,
+  files,
+}: PassHarness): Pick<OpencodeSession, "location" | "permissions"> => ({
   location: { directory },
   permissions: [...files].map((resource) => ({ action: "read", resource, effect: "allow" })),
 });
 
+/** The body that creates a session. */
+export interface OpencodeSession {
+  readonly agent: string;
+  readonly title: string;
+  readonly model: { readonly providerID: string; readonly id: string; readonly variant?: string };
+  readonly location?: { readonly directory: string };
+  /** After the agent's own. */
+  readonly permissions?: readonly OpencodePermission[];
+}
+
 export interface OpencodeRequest {
-  readonly session: Record<string, unknown>;
+  readonly session: OpencodeSession;
   readonly entries: readonly InstructionEntry[];
   readonly prompt: string;
 }

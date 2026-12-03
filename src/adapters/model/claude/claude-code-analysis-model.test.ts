@@ -4,7 +4,12 @@ import {
   RecordingLogger,
   smallFeatureInput,
 } from "../../../application/testing/index.ts";
-import type { ModelBilling, ModelErrorKind, ModelPass } from "../../../domain/review/index.ts";
+import type {
+  ModelBilling,
+  ModelErrorKind,
+  ModelPass,
+  Transcript,
+} from "../../../domain/review/index.ts";
 import type { Effort } from "../shared/effort.ts";
 import { GUIDANCE_BLOCK, withGuidance } from "../shared/fixtures/guidance.ts";
 import { createClaudeCodeAnalysisModel, OVERHEAD_TOKENS } from "./claude-code-analysis-model.ts";
@@ -110,6 +115,24 @@ describe("a pass whose answer Claude Code refused", () => {
 });
 
 describe("ClaudeCodeAnalysisModel", () => {
+  it.each<[string, readonly string[] | Partial<ClaudeRun>, boolean]>([
+    ["answers", recordedLines("intent"), true],
+    ["fails", syntheticLines("overloaded"), false],
+  ])("hands over a pass's transcript once when it %s", async (_, answer, answered) => {
+    const transcripts: Transcript[] = [];
+    const { model } = modelWith(() => answer);
+    const result = await model.intent(smallFeatureInput, {
+      onTranscript: (transcript) => transcripts.push(transcript),
+    });
+    expect(result.ok).toBe(answered);
+    expect(transcripts).toHaveLength(1);
+    expect(transcripts[0]?.transport).toBe("Claude Code 2.1.303");
+    expect(transcripts[0]?.entries[1]).toMatchObject({
+      kind: "user",
+      text: expect.stringMatching(/^Task: intent\./m),
+    });
+  });
+
   it("has a version of its own, so the API's analyses aren't served for it", () => {
     expect(modelWith().model.version).toMatch(/^claude-code\/claude-haiku-5-5\/p\d+$/);
     expect(CLAUDE_CODE_VERSION).toMatch(/^claude-code\/claude-sonnet-5-5\/p\d+$/);

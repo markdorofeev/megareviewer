@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { RecordingLogger } from "../../../application/testing/index.ts";
+import type { Transcript } from "../../../domain/review/index.ts";
 import { guardrailAnswer, guardrailInput } from "../shared/fixtures/guardrail-call.ts";
 import { GUARDRAIL_ANSWER_FORMAT } from "../shared/guardrail-call.ts";
 import { GUARDRAILS_SYSTEM_PROMPT } from "../shared/prompts/guardrails.ts";
@@ -78,6 +79,22 @@ describe("ClaudeCodeAdvisor's guardrail call", () => {
     expect(calls[0]?.result.killed).toBe("rejected");
     if (result.ok) throw new Error("expected the call to fail");
     expect(result.error.message).toContain("so the guardrail call was stopped");
+  });
+
+  it.each<[string, readonly string[], boolean]>([
+    ["answers", answering(guardrailAnswer), true],
+    ["fails", syntheticLines("prompt-too-long"), false],
+  ])("hands over the call's transcript once when it %s", async (_, answer, answered) => {
+    const transcripts: Transcript[] = [];
+    const result = await advisorWith(answer).advisor.advise(guardrailInput, {
+      onTranscript: (transcript) => transcripts.push(transcript),
+    });
+    expect(result.ok).toBe(answered);
+    expect(transcripts).toHaveLength(1);
+    expect(transcripts[0]?.entries[0]).toEqual({
+      kind: "system",
+      text: GUARDRAILS_SYSTEM_PROMPT,
+    });
   });
 
   it("fails an answer outside the schema as invalid output, and logs a failure", async () => {

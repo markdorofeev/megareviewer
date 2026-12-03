@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   type ModelCall,
   ModelCall as ModelCallSchema,
+  TranscriptId,
 } from "../../../../src/domain/review/index.ts";
 import { fixtureAnalysisView } from "../../../dev/fixtures/index.ts";
 import { chronological, formatOffset, ModelCalls } from "./ModelCalls.tsx";
@@ -48,6 +49,25 @@ describe("ModelCalls", () => {
       "✕ Failed: overloaded",
     );
     expect(within(dialog).getByText("Anthropic is overloaded or failing: 529")).toBeTruthy();
+  });
+
+  it("links each call's transcript to open in a tab of its own, and no call that kept none", () => {
+    const kept = { ...failed, transcript: TranscriptId.parse("decisions-1-1792573231200") };
+    render(
+      <ModelCalls
+        calls={[...calls, kept]}
+        option={fixtureAnalysisView.analysis.modelOption}
+        transcriptUrl={(transcript) => `/t/${transcript}`}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Run details…" }));
+    const dialog = screen.getByRole("dialog", { name: "Claude's calls" });
+
+    const links = within(dialog).getAllByRole("link", { name: "Transcript" });
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([
+      "/t/decisions-1-1792573231200",
+    ]);
+    expect(links[0]?.getAttribute("target")).toBe("_blank");
   });
 
   it("lists what each call read of the harness, and what it was refused", () => {

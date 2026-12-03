@@ -319,6 +319,9 @@ export const createModelCatalog = (options: ModelCatalogOptions): ModelCatalog =
   };
   // What Codex last said it offers: the models it lists, their context windows and efforts.
   let codexCatalog: readonly CodexCatalogModel[] | null = null;
+  // Each CLI's version as it last said it, which names a call's transcript.
+  let codexVersion: string | undefined;
+  let opencodeVersion: string | undefined;
   // What opencode's server last listed, and its default model.
   let opencodeOffered: readonly OpencodeModel[] = [];
   let opencodeDefault: string | null = null;
@@ -377,6 +380,7 @@ export const createModelCatalog = (options: ModelCatalogOptions): ModelCatalog =
           return { available: false, reason: problem ?? "Codex can't run" };
         }
         codexCatalog = status.models;
+        codexVersion = status.version;
         return { available: true, via: describeCodex(status.billing), billing: status.billing };
       },
       model: (model, status) => {
@@ -388,6 +392,7 @@ export const createModelCatalog = (options: ModelCatalogOptions): ModelCatalog =
           contextWindow: offered?.contextWindow ?? null,
           efforts: offered?.efforts ?? [],
           logger,
+          ...(codexVersion === undefined ? {} : { cliVersion: codexVersion }),
         });
       },
       oneCall: (model, status) =>
@@ -397,6 +402,7 @@ export const createModelCatalog = (options: ModelCatalogOptions): ModelCatalog =
           model,
           efforts: codexCatalog?.find((candidate) => candidate.slug === model)?.efforts ?? [],
           logger,
+          ...(codexVersion === undefined ? {} : { cliVersion: codexVersion }),
         }),
     },
     {
@@ -414,6 +420,7 @@ export const createModelCatalog = (options: ModelCatalogOptions): ModelCatalog =
           return { available: false, reason: problem ?? "opencode can't run" };
         }
         opencodeOffered = status.models;
+        opencodeVersion = status.version;
         const listed = opencodeModels(status.models);
         opencodeDefault = listed.some((model) => model.id === status.defaultModel)
           ? status.defaultModel
@@ -430,6 +437,7 @@ export const createModelCatalog = (options: ModelCatalogOptions): ModelCatalog =
           contextTokens: offered.contextTokens,
           priced: offered.priced,
           logger,
+          ...(opencodeVersion === undefined ? {} : { version: opencodeVersion }),
         });
       },
       oneCall: (model) => {
@@ -441,6 +449,7 @@ export const createModelCatalog = (options: ModelCatalogOptions): ModelCatalog =
           variants: offered.variants,
           priced: offered.priced,
           logger,
+          ...(opencodeVersion === undefined ? {} : { version: opencodeVersion }),
         });
       },
     },

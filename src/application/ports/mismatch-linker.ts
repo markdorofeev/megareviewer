@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { IntentMismatchKind, ModelError, ModelUsage } from "../../domain/review/index.ts";
 import type { Result } from "../../domain/shared/index.ts";
+import type { CallOptions } from "./analysis-model.ts";
 
 /** An intent mismatch, as the link call reads it. */
 export interface LinkMismatch {
@@ -50,5 +51,5 @@ export interface LinkOutput {
  * the reviewer reads the two once. One call after the passes, on the run's option.
  */
 export interface MismatchLinker {
-  link(input: LinkInput): Promise<Result<LinkOutput, ModelError>>;
+  link(input: LinkInput, options?: CallOptions): Promise<Result<LinkOutput, ModelError>>;
 }

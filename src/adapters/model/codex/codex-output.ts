@@ -37,7 +37,7 @@ const StreamError = z.object({ type: z.literal("error"), message: z.string() });
  * WebSockets to HTTPS transport"). Every other item is a tool the model used: a command, an MCP
  * call, a file change, a web search, an agent, or one this version doesn't know yet.
  */
-const MODEL_ITEMS: ReadonlySet<string> = new Set(["reasoning", "agent_message", "error"]);
+export const MODEL_ITEMS: ReadonlySet<string> = new Set(["reasoning", "agent_message", "error"]);
 
 export interface CodexUsage {
   /** Neither read from nor written to cache. */

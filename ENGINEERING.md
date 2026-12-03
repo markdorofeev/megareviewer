@@ -47,6 +47,7 @@ Code, UI and docs use these names, and only these names, for these concepts. A n
 | Model provider | What runs the model passes and decides who pays: Claude Code, the Anthropic API, Codex, opencode |
 | Model option | A model on a provider, which the reviewer can choose when its provider can run it, with the reason when it can't |
 | Model call | One request of a model pass or of a run's guardrail call, with when it ran, how long it took, and what came of it: an answer, an answer with problems, which a retry is told or the server mended, or an error |
+| Transcript | A model call's whole conversation as its transport saw it: what megareviewer sent, what the model thought, wrote and called, the tools' answers and what the transport said. A file beside the analysis, which Run details links |
 | Analysis | All of the above for one PR at one head SHA and pipeline version |
 | Publication | A review sent back to the git host. An analysis can send several, numbered from 1 |
 | Review thread | A conversation the host keeps on lines of a file: its comments, whether it's resolved or outdated. Read live, never part of an analysis |
@@ -96,7 +97,7 @@ domain  ←  application  ←  adapters  ←  cli (composition root)
 src/
   domain/
   application/
-  adapters/{github,bitbucket,jira,model,sqlite,treesitter,git,http}/
+  adapters/{github,bitbucket,jira,model,sqlite,treesitter,git,http,transcripts}/
   cli/
 contracts/   HTTP API schemas shared by server and web
 web/

@@ -6,6 +6,8 @@ import {
   FindingId,
   MODEL_STAGES,
   pointsOf,
+  type Transcript,
+  TranscriptId,
 } from "../../domain/review/index.ts";
 import { err, ok } from "../../domain/shared/index.ts";
 import { type AnalysisEvent, createAnalysisEvents } from "../events/index.ts";
@@ -25,6 +27,7 @@ import {
   InMemoryHarnessStore,
   InMemoryKnownCheckouts,
   InMemoryPreferenceStore,
+  InMemoryTranscriptStore,
   type PullRequestFixture,
   RecordingLogger,
   smallFeature,
@@ -136,6 +139,7 @@ const setup = (
       models: new FakeModelCatalog({ model, advisor }),
       store,
       fileCache: new InMemoryFileCache(),
+      transcripts: new InMemoryTranscriptStore(),
       preferences: new InMemoryPreferenceStore(),
       history: {},
       checkouts: new FakeLocalCheckouts(),
@@ -320,6 +324,36 @@ describe("a model run's guardrail call", () => {
       engine: "Biome",
       does: "Reports a promise that is neither awaited nor handled.",
     });
+  });
+
+  it("keeps the call's transcript and names it on the call", async () => {
+    const clock = new FixedClock("2026-11-10T10:00:00.000Z");
+    const github = new FakeGitHost({ host: "github", fixtures: [withBiome], clock });
+    const advisor = new FakeGuardrailAdvisor({ answer: { marks: [] }, transcripts: true });
+    const kept: (Transcript | null)[] = [];
+    const call = await runGuardrailCall(
+      {
+        hosts: { github },
+        fileCache: new InMemoryFileCache(),
+        clock,
+        logger: new RecordingLogger(),
+        keepTranscript: async (record, transcript) => {
+          kept.push(transcript);
+          return { ...record, transcript: TranscriptId.parse("guardrails-1-1") };
+        },
+      },
+      advisor,
+      withBiome.pullRequest,
+      [firstHunk.path],
+      new Map(hunks.map((hunk) => [hunk.id, hunk])),
+      [{ ...findingOn(firstHunk, "Drops a promise"), id: FindingId.parse("f1") }],
+    );
+
+    expect(call.modelCalls[0]?.transcript).toBe("guardrails-1-1");
+    expect(kept[0]?.entries).toEqual([
+      { kind: "user", text: "guardrails" },
+      { kind: "text", text: '{"marks":[]}' },
+    ]);
   });
 
   it("lands the review when the passes end, and says the call's end apart", async () => {

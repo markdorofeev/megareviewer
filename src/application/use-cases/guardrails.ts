@@ -20,6 +20,8 @@ import { err, type Result } from "../../domain/shared/index.ts";
 import type { AdvicePoint, GuardrailAdvisor } from "../ports/index.ts";
 import type { AppDeps } from "./deps.ts";
 import { readRootFiles } from "./guidance.ts";
+import type { PassDeps } from "./model-passes.ts";
+import { transcriptCatcher } from "./transcripts.ts";
 
 /** Longer than this, the call is left, and the review stays as the passes made it. */
 export const GUARDRAIL_CALL_MS = 30_000;
@@ -130,7 +132,8 @@ const TIMED_OUT: ModelError = {
  * were, with the call's record saying why. Never throws.
  */
 export const runGuardrailCall = async (
-  deps: Pick<AppDeps, "fileCache" | "hosts" | "clock" | "logger">,
+  deps: Pick<AppDeps, "fileCache" | "hosts" | "clock" | "logger"> &
+    Pick<PassDeps, "keepTranscript">,
   advisor: GuardrailAdvisor,
   pullRequest: PullRequest,
   changedPaths: readonly string[],
@@ -149,9 +152,15 @@ export const runGuardrailCall = async (
     ...new Set(points.map((point) => point.path)),
   ]);
 
+  const transcript = transcriptCatcher();
+  const keep = (call: ModelCall) =>
+    deps.keepTranscript === undefined ? call : deps.keepTranscript(call, transcript.caught());
   const answered = await Promise.race([
     advisor
-      .advise({ repo, points, configs: files.configs, buildFiles: files.buildFiles })
+      .advise(
+        { repo, points, configs: files.configs, buildFiles: files.buildFiles },
+        { onTranscript: transcript.onTranscript },
+      )
       .catch(
         (error: unknown): Result<never, ModelError> =>
           err({ kind: "unexpected", message: `The guardrail call crashed: ${String(error)}` }),
@@ -173,7 +182,7 @@ export const runGuardrailCall = async (
       findings,
       usage: [],
       modelCalls: [
-        {
+        await keep({
           pass: "guardrails",
           attempt: 1,
           startedAt,
@@ -182,7 +191,7 @@ export const runGuardrailCall = async (
           problems: [],
           error: answered.error,
           reads: [],
-        },
+        }),
       ],
       ok: false,
     };
@@ -229,7 +238,7 @@ export const runGuardrailCall = async (
     }),
     usage: [{ ...answered.value.usage, pass: "guardrails", startedAt, durationMs }],
     modelCalls: [
-      {
+      await keep({
         pass: "guardrails",
         attempt: 1,
         startedAt,
@@ -238,7 +247,7 @@ export const runGuardrailCall = async (
         problems,
         error: null,
         reads: [],
-      },
+      }),
     ],
     ok: true,
   };

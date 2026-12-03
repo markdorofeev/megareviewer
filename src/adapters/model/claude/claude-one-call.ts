@@ -9,6 +9,7 @@ import { invalidOutput, maxTokens, refusal } from "../shared/errors.ts";
 import { advisorOn } from "../shared/guardrail-call.ts";
 import type { RunOneCall } from "../shared/one-call.ts";
 import { suggesterOn } from "../shared/suggestion.ts";
+import { answerEntries, apiTranscript, failureEntries } from "./claude-transcript.ts";
 import { fromSdkError } from "./errors.ts";
 import { answerText, apiUsage, type Message } from "./message.ts";
 import { apiLimits, MODEL, oneCallRequest } from "./request.ts";
@@ -27,16 +28,22 @@ export const createClaudeOneCall = (options: ClaudeOneCallOptions): RunOneCall =
   const model = options.model ?? MODEL;
   const { logger } = options;
 
-  return async (call, text) => {
+  return async (call, text, callOptions) => {
+    const sent = oneCallRequest(call, text, model);
+    const stream = client.beta.messages.stream(sent);
     let message: Message;
     try {
-      message = await client.beta.messages.stream(oneCallRequest(call, text, model)).finalMessage();
+      message = await stream.finalMessage();
     } catch (error) {
+      callOptions?.onTranscript?.(
+        apiTranscript(sent, failureEntries(error, stream.currentMessage)),
+      );
       const failure = call.error(fromSdkError(error));
       logger.warn(call.failed, { ...failure });
       return err(failure);
     }
 
+    callOptions?.onTranscript?.(apiTranscript(sent, answerEntries(message)));
     const usage = apiUsage(message, logger);
     logger.info(call.answered, {
       ...usage,

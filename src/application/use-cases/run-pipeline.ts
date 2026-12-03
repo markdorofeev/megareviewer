@@ -30,6 +30,7 @@ import { hasLinks, runLinkCall } from "./links.ts";
 import { buildAnalysisInput, fitToModel } from "./model-input.ts";
 import { askingForTour, runFindings, runIntent, runSteps } from "./model-passes.ts";
 import { prep } from "./prep.ts";
+import { transcriptKeeper } from "./transcripts.ts";
 import type { CheckoutAt } from "./unchanged-callers.ts";
 
 type Patch = Partial<Analysis> | ((analysis: Analysis) => Partial<Analysis>);
@@ -456,6 +457,10 @@ const modelStages = async (
     files.flatMap((file) => file.hunks.map((hunk) => [hunk.id, hunk] as const)),
   );
   const knownHunks = new Set<HunkId>(hunks.keys());
+  const passDeps = {
+    ...deps,
+    keepTranscript: transcriptKeeper(deps, tracker.current.id, option),
+  };
   // The last of the review's passes to end says, in the same write, whether the guardrail call runs,
   // so the review's end is never announced as the run's.
   let ended = 0;
@@ -475,7 +480,7 @@ const modelStages = async (
   // it's there, to read it rather than write it again. A transport that can't tell starts them at
   // the intent's end.
   const { promise: cached, resolve: cacheWritten } = Promise.withResolvers<void>();
-  const intentRun = runIntent(model, input, knownHunks, deps, cacheWritten, guidance).then(
+  const intentRun = runIntent(model, input, knownHunks, passDeps, cacheWritten, guidance).then(
     async (result) => {
       cacheWritten();
       await tracker.setStage(
@@ -496,7 +501,7 @@ const modelStages = async (
   const findingsRun = inCache.then(async () => {
     // The findings written so far, said and not stored: they're the model's words before the checks.
     const analysisId = tracker.current.id;
-    const result = await runFindings(model, input, hunks, deps, guidance, (findings) =>
+    const result = await runFindings(model, input, hunks, passDeps, guidance, (findings) =>
       deps.events.emit(analysisId, { type: "progress", findings }),
     );
     const intent = await intentRun;
@@ -505,7 +510,7 @@ const modelStages = async (
       intent.ok &&
       linker !== null &&
       hasLinks(intent.value, result.outcome.value)
-        ? await runLinkCall(deps, linker, intent.value, result.outcome.value, hunks)
+        ? await runLinkCall(passDeps, linker, intent.value, result.outcome.value, hunks)
         : null;
     await tracker.setStage(
       "findings",
@@ -538,7 +543,7 @@ const modelStages = async (
     if (advisor === null || passed.guardrails !== "running") return;
     await tracker.finishGuardrails(
       await runGuardrailCall(
-        deps,
+        passDeps,
         advisor,
         pullRequest,
         files.map((file) => file.path),
@@ -564,7 +569,7 @@ const modelStages = async (
               definitionCalls: prepared.definitionCalls,
               fileLinks: prepared.fileLinks,
             }),
-            deps,
+            passDeps,
             guidance,
           ),
         )

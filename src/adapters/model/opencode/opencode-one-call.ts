@@ -21,6 +21,8 @@ export interface OpencodeOneCallOptions {
   /** Whether opencode prices the model; without, its cost is unknown, not zero. */
   readonly priced: boolean;
   readonly timeoutMs?: number;
+  /** opencode's version, for the transcripts, when known. */
+  readonly version?: string | null;
   readonly logger: Logger;
 }
 
@@ -31,13 +33,16 @@ export interface OpencodeOneCallOptions {
 export const createOpencodeOneCall = (options: OpencodeOneCallOptions): RunOneCall => {
   const { client, logger, providerID, model } = options;
 
-  return async (call, message) => {
+  return async (call, message, callOptions) => {
     const called = await runOpencodeCall(
       client,
       opencodeOneCallRequest(call, message, { providerID, id: model }, options.variants),
-      options.timeoutMs,
-      null,
-      toolCallLogger(logger, { transport: "opencode", call: call.name }),
+      {
+        timeoutMs: options.timeoutMs,
+        onToolCall: toolCallLogger(logger, { transport: "opencode", call: call.name }),
+        onTranscript: callOptions?.onTranscript,
+        version: options.version,
+      },
     );
     if (!called.ok) {
       const failure = call.error(called.error);

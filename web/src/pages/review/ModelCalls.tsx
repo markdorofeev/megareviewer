@@ -8,6 +8,7 @@ import {
   type ModelRunOption,
   type ModelSession,
   modelFamily,
+  type TranscriptId,
 } from "../../../../src/domain/review/index.ts";
 import { Link } from "../../app/Link.tsx";
 import { PREFERENCES_PATH } from "../../app/router.ts";
@@ -216,6 +217,7 @@ export const ModelCalls = ({
   guidance = null,
   leftOut = 0,
   preferences = PREFERENCES_PATH,
+  transcriptUrl,
 }: {
   readonly calls: readonly ModelCall[];
   /** The option of the latest run. */
@@ -226,6 +228,8 @@ export const ModelCalls = ({
   readonly leftOut?: number;
   /** The preferences page on the PR's repository. */
   readonly preferences?: string;
+  /** Where a call's transcript opens; without it, no call links its transcript. */
+  readonly transcriptUrl?: (transcript: TranscriptId) => string;
 }) => {
   const [open, setOpen] = useState(false);
   const ordered = chronological(calls);
@@ -268,6 +272,16 @@ export const ModelCalls = ({
                     <th scope="row">
                       {PASS_NAMES[call.pass]}
                       {call.attempt > 1 && <span className="text-muted-foreground"> · again</span>}
+                      {call.transcript !== undefined && transcriptUrl !== undefined && (
+                        <a
+                          href={transcriptUrl(call.transcript)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="block text-caption text-muted-foreground underline hover:text-foreground"
+                        >
+                          Transcript
+                        </a>
+                      )}
                     </th>
                     <td>{formatOffset(Date.parse(call.startedAt) - start)}</td>
                     <td>{formatDuration(call.durationMs)}</td>

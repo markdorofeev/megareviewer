@@ -50,5 +50,5 @@ export const LINK_CALL: OneCall<LinkDraft> = {
 
 /** The link call on a transport. */
 export const linkerOn = (run: RunOneCall): MismatchLinker => ({
-  link: (input) => callOn(run, LINK_CALL, linkMessage(input)),
+  link: (input, options) => callOn(run, LINK_CALL, linkMessage(input), options),
 });

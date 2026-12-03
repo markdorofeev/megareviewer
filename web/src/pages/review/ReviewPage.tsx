@@ -1698,6 +1698,7 @@ const Review = ({
           guidance={live.guidance}
           leftOut={points.filter((point) => point.guidance?.effect === "left-out").length}
           preferences={scopePath({ kind: "repo", repo: analysis.key.ref.repo })}
+          transcriptUrl={(transcript) => client.transcriptUrl(analysisId, transcript)}
         />
         {complete && !modelRunning && hasModelRun(live) && (
           // A new run of the code's stages under the same ID: the page starts afresh to follow it.

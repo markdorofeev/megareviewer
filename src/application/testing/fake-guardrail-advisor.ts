@@ -1,6 +1,13 @@
 import type { ModelError } from "../../domain/review/index.ts";
 import { ok, type Result } from "../../domain/shared/index.ts";
-import type { AdviceDraft, AdviceInput, AdviceOutput, GuardrailAdvisor } from "../ports/index.ts";
+import type {
+  AdviceDraft,
+  AdviceInput,
+  AdviceOutput,
+  CallOptions,
+  GuardrailAdvisor,
+} from "../ports/index.ts";
+import { fakeTranscript } from "./fake-transcript.ts";
 
 /**
  * Answers scripted results in order, then `answer` on every call, no marks by default. `calls`
@@ -11,8 +18,16 @@ export class FakeGuardrailAdvisor implements GuardrailAdvisor {
   private readonly answer: AdviceDraft;
   private readonly scripts: Result<AdviceDraft, ModelError>[] = [];
   private held: Promise<void> | null = null;
+  private readonly transcripts: boolean;
 
-  constructor(options: { readonly answer?: AdviceDraft } = {}) {
+  constructor(
+    options: {
+      readonly answer?: AdviceDraft;
+      /** Hand over a transcript of each call, answered or failed. */
+      readonly transcripts?: boolean;
+    } = {},
+  ) {
+    this.transcripts = options.transcripts ?? false;
     this.answer = options.answer ?? { marks: [] };
   }
 
@@ -30,10 +45,14 @@ export class FakeGuardrailAdvisor implements GuardrailAdvisor {
     };
   }
 
-  async advise(input: AdviceInput): Promise<Result<AdviceOutput, ModelError>> {
+  async advise(
+    input: AdviceInput,
+    options?: CallOptions,
+  ): Promise<Result<AdviceOutput, ModelError>> {
     this.calls.push(input);
     if (this.held !== null) await this.held;
     const answer = this.scripts.shift() ?? ok(this.answer);
+    if (this.transcripts) fakeTranscript(options, "guardrails", answer);
     if (!answer.ok) return answer;
     return ok({
       value: answer.value,

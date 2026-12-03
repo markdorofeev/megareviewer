@@ -18,6 +18,7 @@ import type {
   ReviewHistory,
   ReviewThreads,
   TicketSource,
+  TranscriptStore,
 } from "../ports/index.ts";
 
 export interface AppDeps {
@@ -46,6 +47,8 @@ export interface AppDeps {
   readonly knownCheckouts: KnownCheckouts;
   /** megareviewer's own copies, for a repository no checkout on the machine has the commit of. */
   readonly copies: RepositoryCopies;
+  /** Every model call's whole conversation, kept for Run details. */
+  readonly transcripts: TranscriptStore;
   readonly events: AnalysisEvents;
   readonly clock: Clock;
   readonly logger: Logger;

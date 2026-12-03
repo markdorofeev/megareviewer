@@ -20,6 +20,7 @@ import {
   InMemoryHarnessStore,
   InMemoryKnownCheckouts,
   InMemoryPreferenceStore,
+  InMemoryTranscriptStore,
   type PullRequestFixture,
 } from "../src/application/testing/index.ts";
 import { createUseCases } from "../src/application/use-cases/index.ts";
@@ -131,6 +132,7 @@ export const analyzeCase = async (
       }),
       store,
       fileCache: new InMemoryFileCache(),
+      transcripts: new InMemoryTranscriptStore(),
       preferences,
       history: {},
       checkouts,

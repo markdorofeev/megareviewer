@@ -8,6 +8,7 @@ import {
   type ErrorResponse,
   TOKEN_HEADER,
   TOKEN_QUERY_PARAM,
+  transcriptRoute,
 } from "../../../contracts/index.ts";
 import type { Logger } from "../../application/ports/index.ts";
 
@@ -57,12 +58,13 @@ const pathPattern = (path: string): RegExp =>
 const QUERY_TOKEN_PATHS = [
   pathPattern(analysisEventsRoute.path),
   pathPattern(attachmentRoute.path),
+  pathPattern(transcriptRoute.path),
 ];
 
 /**
- * Every /api request carries the session token in a header. Only the events and attachment routes
- * may put it in the query string instead, because EventSource, `<img>` and `<video>` can't set
- * headers.
+ * Every /api request carries the session token in a header. Only the events, attachment and
+ * transcript routes may put it in the query string instead, because EventSource, `<img>`, `<video>`
+ * and a link can't set headers.
  */
 export const sessionToken = (token: string): MiddlewareHandler => {
   const expected = Buffer.from(token);

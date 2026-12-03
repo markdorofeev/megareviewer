@@ -24,6 +24,8 @@ The pipeline version changes whenever prompts or schemas change, which invalidat
 
 megareviewer's copies of repositories are beside the database, in `~/.megareviewer/repos` (see [megareviewer's own copy](local-checkout.md#megareviewers-own-copy)).
 
+Each model call's **transcript** is a text file beside the database too, in `~/.megareviewer/transcripts/<analysis ID>/<pass>-<attempt>-<start in ms>.txt`, which only the reviewer's account can read. The call's record names it (`ModelCall.transcript`), and an analysis's folder is removed at startup once nothing has been written to it for 30 days. Files, not the database: a pass's transcript holds the whole PR, so a run's five calls are megabytes, which the page would load with every analysis in its result JSON; and a file is served to the browser as it is, and opens in any editor. A table read by its own route was the alternative, for the same bytes in a database the reviewer can't open. They hold the PR's code and the harness's files, as the database does, and never leave the machine.
+
 The four preference tables don't reference `analyses`: a preference is for every pull request, and a signal outlives its analysis. Nor does `known_checkouts`: a folder is the repository's, for any pull request. Nor do the harness's: a harness is for every pull request on its base commit.
 
 `file_contents` keeps every file fetched from a host. A file at a commit never changes, so an analysis that failed partway, or another analysis of the same commits, doesn't fetch it again. Rows older than 30 days are dropped when megareviewer starts. A file over 1 MB isn't kept, because the analysis doesn't use it.

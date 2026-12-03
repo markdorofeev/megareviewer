@@ -10,6 +10,8 @@ import {
 import { err, type Result } from "../../domain/shared/index.ts";
 import type { LinkOutput, MismatchLinker } from "../ports/index.ts";
 import type { AppDeps } from "./deps.ts";
+import type { PassDeps } from "./model-passes.ts";
+import { transcriptCatcher } from "./transcripts.ts";
 
 /** How long the landing waits for the link call. */
 export const LINK_CALL_MS = 20_000;
@@ -38,13 +40,16 @@ export const hasLinks = (intent: Intent | null, findings: readonly Finding[]): b
  * call's record saying why. Never throws.
  */
 export const runLinkCall = async (
-  deps: Pick<AppDeps, "clock" | "logger">,
+  deps: Pick<AppDeps, "clock" | "logger"> & Pick<PassDeps, "keepTranscript">,
   linker: MismatchLinker,
   intent: Intent,
   findings: readonly Finding[],
   hunks: ReadonlyMap<HunkId, Hunk>,
 ): Promise<LinkCall> => {
   const startedAt = deps.clock.now();
+  const transcript = transcriptCatcher();
+  const keep = (call: ModelCall) =>
+    deps.keepTranscript === undefined ? call : deps.keepTranscript(call, transcript.caught());
   const pathOf = (hunkId: HunkId): string | null => hunks.get(hunkId)?.path ?? null;
   const input = {
     mismatches: intent.mismatches.map((mismatch, index) => ({
@@ -65,7 +70,7 @@ export const runLinkCall = async (
   };
   const answered = await Promise.race([
     linker
-      .link(input)
+      .link(input, { onTranscript: transcript.onTranscript })
       .catch(
         (error: unknown): Result<LinkOutput, ModelError> =>
           err({ kind: "unexpected", message: `The link call crashed: ${String(error)}` }),
@@ -85,7 +90,9 @@ export const runLinkCall = async (
     return {
       findings,
       usage: [],
-      modelCalls: [{ ...record, outcome: "failed", problems: [], error: answered.error }],
+      modelCalls: [
+        await keep({ ...record, outcome: "failed", problems: [], error: answered.error }),
+      ],
     };
   }
 
@@ -132,7 +139,12 @@ export const runLinkCall = async (
     findings: findings.map((finding) => ({ ...finding, mismatch: linked.get(finding.id) ?? null })),
     usage: [{ ...answered.value.usage, pass: "links", startedAt, durationMs }],
     modelCalls: [
-      { ...record, outcome: problems.length > 0 ? "problems" : "ok", problems, error: null },
+      await keep({
+        ...record,
+        outcome: problems.length > 0 ? "problems" : "ok",
+        problems,
+        error: null,
+      }),
     ],
   };
 };

@@ -22,6 +22,7 @@ import { Sha, Timestamp } from "./primitives.ts";
 import { PullRequest, PullRequestRef } from "./pull-request.ts";
 import { RiskAssessment } from "./risk.ts";
 import { Step } from "./step.ts";
+import { TranscriptId } from "./transcript.ts";
 
 export const StageName = z.enum(["collect", "prep", "intent", "findings", "steps"]);
 export type StageName = z.infer<typeof StageName>;
@@ -140,6 +141,8 @@ export const ModelCall = z
     readable: z.number().int().nonnegative().optional(),
     /** Absent on another transport, and on a call stored before sessions were recorded. */
     session: ModelSession.optional(),
+    /** Its whole conversation's file; absent when it wasn't kept, and on calls stored before. */
+    transcript: TranscriptId.optional(),
   })
   .readonly();
 export type ModelCall = z.infer<typeof ModelCall>;

@@ -11,11 +11,13 @@ import { invalidOutput, readerFailed, roundsUsedUp, tooLarge } from "../shared/e
 import { createPassModel } from "../shared/pass-model.ts";
 import { passMessage } from "../shared/prompts/passes.ts";
 import { ANSWER_READ_ROUNDS, renderInput } from "../shared/render-input.ts";
+import type { NextCommand } from "../shared/run-command.ts";
 import { type ToolCall, toolCallLogger } from "../shared/tool-calls.ts";
 import { fromCodexRun, usedTool } from "./codex-errors.ts";
 import { type CodexUsage, parseCodexStream, toolCallOf, toolOf } from "./codex-output.ts";
 import { afterReads, ReadRequest, servePicks } from "./codex-reads.ts";
 import { type CodexRequest, codexInstructions, codexRequest } from "./codex-request.ts";
+import { type CodexTranscript, createCodexTranscript } from "./codex-transcript.ts";
 import { codexCostUsd, codexModel } from "./models.ts";
 import { type CodexRun, createRunCodex, type RunCodex } from "./run-codex.ts";
 import { codexVersion } from "./version.ts";
@@ -49,6 +51,8 @@ export interface CodexAnalysisModelOptions {
   /** Default: each pass's own. One for every pass, only to measure it. */
   readonly effort?: Effort;
   readonly logger: Logger;
+  /** The Codex CLI's version, from its status, which names it in transcripts. */
+  readonly cliVersion?: string;
 }
 
 export interface CodexAnswer {
@@ -96,6 +100,32 @@ const toolWatch = (onToolCall?: (call: ToolCall) => void) => {
   };
 };
 
+/** The request's arguments in the run's directory, written to the transcript as they're made. */
+const recordedArgs =
+  (request: CodexRequest, transcript: CodexTranscript | undefined) => (dir: string) => {
+    const args = request.args(dir);
+    transcript?.request(request.files, { args, stdin: request.stdin, env: request.env(dir) });
+    return args;
+  };
+
+const recordedResume = (
+  next: NextCommand,
+  request: CodexRequest,
+  transcript: CodexTranscript,
+): NextCommand => ({
+  ...next,
+  args: (dir) => {
+    const args = next.args(dir);
+    transcript.resume({
+      args,
+      stdin: next.stdin,
+      env: request.env(dir),
+      ...(next.workDir === undefined ? {} : { workDir: next.workDir }),
+    });
+    return args;
+  },
+});
+
 /**
  * Runs one request through Codex. The stream is read as it comes, and the first item that shows a
  * tool kills the process: the answer of a session that used one is never read, so whatever a tool
@@ -105,9 +135,14 @@ export const runCodexCall = async (
   run: RunCodex,
   request: CodexRequest,
   onToolCall?: (call: ToolCall) => void,
+  transcript?: CodexTranscript,
 ): Promise<Result<CodexAnswer, ModelError>> => {
   const watch = toolWatch(onToolCall);
-  const ran = await run(request.args, { ...runOptions(request), onLine: watch.onLine });
+  const ran = await run(recordedArgs(request, transcript), {
+    ...runOptions(request),
+    onLine: watch.onLine,
+  });
+  transcript?.ran(ran);
   const answered = answerOf(ran, watch.tool());
   return answered.ok
     ? ok({ answer: answered.value.answer, usage: answered.value.usage })
@@ -183,15 +218,17 @@ export const createCodexAnalysisModel = (options: CodexAnalysisModelOptions): An
 
       const logToolCall = toolCallLogger(logger, { transport: "codex", pass });
       const watch = toolWatch(logToolCall);
+      const transcript = createCodexTranscript(options.cliVersion);
       const reads: HarnessRead[] = [];
       const rounds: ReturnType<typeof answerOf>[] = [];
       let asked = 0;
       let thread: string | null = null;
       let before: CodexUsage | null = null;
-      await run(request.args, {
+      await run(recordedArgs(request, transcript), {
         ...runOptions(request),
         onLine: watch.onLine,
         next(ran) {
+          transcript.ran(ran);
           const round = answerOf(ran, watch.tool());
           rounds.push(round);
           if (!round.ok) return null;
@@ -208,10 +245,15 @@ export const createCodexAnalysisModel = (options: CodexAnalysisModelOptions): An
           for (const pick of picks) logToolCall({ tool: "read", input: pick });
           const served = servePicks(picks, harness, asked);
           reads.push(...served.reads);
-          return request.resume(thread, `${served.block}\n\n${afterReads(pass, asked)}`);
+          return recordedResume(
+            request.resume(thread, `${served.block}\n\n${afterReads(pass, asked)}`),
+            request,
+            transcript,
+          );
         },
       });
       const failed = (error: ModelError): Result<never, PassError> => {
+        transcript.end(passOptions?.onTranscript, error.message);
         logger.warn("Model pass failed", { pass, kind: error.kind, message: error.message });
         return err(reads.length > 0 ? { ...error, reads } : error);
       };
@@ -239,6 +281,7 @@ export const createCodexAnalysisModel = (options: CodexAnalysisModelOptions): An
         costUsd: codexCostUsd(price, answered.value.usage),
         billing,
       };
+      transcript.end(passOptions?.onTranscript);
       logger.info("Model pass finished", {
         ...usage,
         transport: "codex",

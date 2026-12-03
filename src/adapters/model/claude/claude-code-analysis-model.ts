@@ -105,6 +105,9 @@ export const createClaudeCodeAnalysisModel = (
         },
         ...(passOptions?.onAnswering === undefined ? {} : { onAnswering: passOptions.onAnswering }),
         ...(passOptions?.onPartial === undefined ? {} : { onPartial: passOptions.onPartial }),
+        ...(passOptions?.onTranscript === undefined
+          ? {}
+          : { onTranscript: passOptions.onTranscript }),
       });
       if (!called.ok) {
         logger.warn("Model pass failed", {

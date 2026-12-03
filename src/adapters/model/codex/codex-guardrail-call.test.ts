@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { RecordingLogger } from "../../../application/testing/index.ts";
+import type { Transcript } from "../../../domain/review/index.ts";
 import { guardrailAnswer, guardrailInput } from "../shared/fixtures/guardrail-call.ts";
 import { GUARDRAIL_ANSWER_FORMAT } from "../shared/guardrail-call.ts";
 import { GUARDRAILS_SYSTEM_PROMPT } from "../shared/prompts/guardrails.ts";
@@ -57,6 +58,41 @@ describe("CodexAdvisor's guardrail call", () => {
     expect(result.error.message).toMatch(
       /so the guardrail call was stopped and its answer discarded/,
     );
+  });
+
+  it("hands over its conversation when it's answered", async () => {
+    const { advisor, calls } = advisorWith();
+    const given: Transcript[] = [];
+    await advisor.advise(guardrailInput, { onTranscript: (transcript) => given.push(transcript) });
+    expect(given).toHaveLength(1);
+    const entries = given[0]?.entries ?? [];
+    expect(entries.slice(1, 4)).toEqual([
+      { kind: "system", text: GUARDRAILS_SYSTEM_PROMPT },
+      {
+        kind: "transport",
+        label: "Output schema",
+        text: JSON.stringify(GUARDRAIL_ANSWER_FORMAT.schema),
+      },
+      { kind: "user", text: calls[0]?.options.stdin },
+    ]);
+    expect(entries).toContainEqual({ kind: "text", text: JSON.stringify(guardrailAnswer) });
+    expect(entries.some((entry) => entry.kind === "transport" && entry.label === "Failed")).toBe(
+      false,
+    );
+  });
+
+  it("hands over its conversation when it fails, in the call's words", async () => {
+    const given: Transcript[] = [];
+    await advisorWith(recordedLines("command")).advisor.advise(guardrailInput, {
+      onTranscript: (transcript) => given.push(transcript),
+    });
+    expect(given).toHaveLength(1);
+    expect(given[0]?.entries.at(-1)).toEqual({
+      kind: "transport",
+      label: "Failed",
+      text: expect.stringMatching(/so the guardrail call was stopped/),
+    });
+    expect(given[0]?.entries).toContainEqual(expect.objectContaining({ kind: "tool-call" }));
   });
 
   it("fails an answer outside the schema as invalid output", async () => {
