@@ -22,13 +22,11 @@ import {
   useEffect,
   useId,
   useImperativeHandle,
-  useLayoutEffect,
   useRef,
   useState,
 } from "react";
 import { readBody, type Span, type WrittenBlock } from "../../../../src/domain/review/index.ts";
 import { chordKeys, isMac, matchesChord, type ShortcutId, shortcut } from "../../lib/keymap.ts";
-import { cn } from "../../lib/utils.ts";
 import { Button } from "../../ui/button.tsx";
 import { Input } from "../../ui/input.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "../../ui/popover.tsx";
@@ -543,6 +541,7 @@ const CommentEditor = ({
     view.current?.setProps({});
   }, [label, invalid, placeholder]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `whenMade` reads the view when it's called.
   useImperativeHandle(
     ref,
     () => ({
@@ -569,95 +568,91 @@ const CommentEditor = ({
   const pressed = (format: Format) => state !== null && isActive(state, format);
 
   return (
-    <>
-      <Toolbar.Root
-        aria-label="Formatting"
-        className="flex flex-wrap items-center gap-0.5 border-b px-1 py-0.5"
-      >
-        {groups.map((group, at) => (
-          <Toolbar.Group key={group[0]} className="flex items-center gap-0.5">
-            {at > 0 && <Toolbar.Separator className={SEPARATOR} />}
-            {group.map((format) => {
-              const tool = TOOLS[format];
-              const icon = <tool.icon aria-hidden="true" />;
-              if (format === "link") {
-                return (
-                  <Popover key={format} open={linking} onOpenChange={setLinking}>
-                    <Tooltip>
-                      <TooltipTrigger
-                        render={
-                          <PopoverTrigger
-                            render={
-                              <Toolbar.Button
-                                render={
-                                  <Button
-                                    variant="ghost"
-                                    size="icon-xs"
-                                    className="aria-pressed:bg-muted"
-                                  />
-                                }
-                                aria-label={tool.label}
-                                aria-pressed={pressed(format)}
-                                disabled={disabled}
-                                onMouseDown={keepFocus}
-                              />
-                            }
-                          />
-                        }
-                      >
-                        {icon}
-                      </TooltipTrigger>
-                      <TooltipContent shortcut={keyHint(tool.key, mac)}>
-                        {tool.label}
-                      </TooltipContent>
-                    </Tooltip>
-                    <PopoverContent
-                      align="start"
-                      finalFocus={editable}
-                      onKeyDown={(event) => {
-                        // Esc closes the link's field, not the comment.
-                        if (event.key === "Escape") event.stopPropagation();
-                      }}
-                    >
-                      <LinkForm
-                        href={href}
-                        onLink={(url) => {
-                          setLinking(false);
-                          run(setLink(url));
-                        }}
-                      />
-                    </PopoverContent>
-                  </Popover>
-                );
-              }
+    <Toolbar.Root
+      aria-label="Formatting"
+      className="flex flex-wrap items-center gap-0.5 border-b px-1 py-0.5"
+    >
+      {groups.map((group, at) => (
+        <Toolbar.Group key={group[0]} className="flex items-center gap-0.5">
+          {at > 0 && <Toolbar.Separator className={SEPARATOR} />}
+          {group.map((format) => {
+            const tool = TOOLS[format];
+            const icon = <tool.icon aria-hidden="true" />;
+            if (format === "link") {
               return (
-                <ToolButton
-                  key={format}
-                  label={tool.label}
-                  hint={keyHint(tool.key, mac)}
-                  pressed={pressed(format)}
-                  disabled={disabled}
-                  onClick={() => run(formatCommand(format))}
-                >
-                  {icon}
-                </ToolButton>
+                <Popover key={format} open={linking} onOpenChange={setLinking}>
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={
+                        <PopoverTrigger
+                          render={
+                            <Toolbar.Button
+                              render={
+                                <Button
+                                  variant="ghost"
+                                  size="icon-xs"
+                                  className="aria-pressed:bg-muted"
+                                />
+                              }
+                              aria-label={tool.label}
+                              aria-pressed={pressed(format)}
+                              disabled={disabled}
+                              onMouseDown={keepFocus}
+                            />
+                          }
+                        />
+                      }
+                    >
+                      {icon}
+                    </TooltipTrigger>
+                    <TooltipContent shortcut={keyHint(tool.key, mac)}>{tool.label}</TooltipContent>
+                  </Tooltip>
+                  <PopoverContent
+                    align="start"
+                    finalFocus={editable}
+                    onKeyDown={(event) => {
+                      // Esc closes the link's field, not the comment.
+                      if (event.key === "Escape") event.stopPropagation();
+                    }}
+                  >
+                    <LinkForm
+                      href={href}
+                      onLink={(url) => {
+                        setLinking(false);
+                        run(setLink(url));
+                      }}
+                    />
+                  </PopoverContent>
+                </Popover>
               );
-            })}
-          </Toolbar.Group>
-        ))}
-        {suggest !== undefined && (
-          <>
-            <Toolbar.Separator className={SEPARATOR} />
-            <SuggestButton
-              tool={suggest}
-              present={holdsSuggestion}
-              disabled={disabled}
-              onSuggest={(lines) => run(insertSuggestion(lines))}
-            />
-          </>
-        )}
-      </Toolbar.Root>
-    </>
+            }
+            return (
+              <ToolButton
+                key={format}
+                label={tool.label}
+                hint={keyHint(tool.key, mac)}
+                pressed={pressed(format)}
+                disabled={disabled}
+                onClick={() => run(formatCommand(format))}
+              >
+                {icon}
+              </ToolButton>
+            );
+          })}
+        </Toolbar.Group>
+      ))}
+      {suggest !== undefined && (
+        <>
+          <Toolbar.Separator className={SEPARATOR} />
+          <SuggestButton
+            tool={suggest}
+            present={holdsSuggestion}
+            disabled={disabled}
+            onSuggest={(lines) => run(insertSuggestion(lines))}
+          />
+        </>
+      )}
+    </Toolbar.Root>
   );
 };
 

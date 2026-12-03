@@ -86,6 +86,7 @@ export const CommentField = (props: CommentFieldProps) => {
             {placeholder}
           </span>
         )}
+        {/* biome-ignore lint/a11y/useSemanticElements: the editor takes this element over, and ProseMirror edits a contenteditable, not a textarea. */}
         <div
           ref={editable}
           role="textbox"
