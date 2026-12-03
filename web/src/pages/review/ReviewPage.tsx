@@ -1087,6 +1087,8 @@ const Review = ({
     exchanges: clarifications.of(point.id),
     onAsk: (question) => clarifications.ask(point.id, question),
     askable: complete && !modelRunning,
+    open: clarifications.isOpen(point.id),
+    onOpen: (open) => clarifications.setOpen(point.id, open),
   });
   const actionsOf = (point: Point): PointActions => ({
     state: pointStates.stateOf(point.id),
@@ -1311,9 +1313,9 @@ const Review = ({
     for (const point of cards) {
       parts.push(point.id, pointStates.stateOf(point.id), pointStates.isSaving(point.id));
       parts.push(activePoint === point.id, folded.has(point.id), commented.has(point.id));
-      // Its conversation, the answer being written among it, and whether it can be added to.
+      // Its conversation, the answer being written among it, whether it's open and can be added to.
       for (const one of clarifications.of(point.id)) parts.push(one.id, one.state, one.written);
-      parts.push(complete && !modelRunning);
+      parts.push(clarifications.isOpen(point.id), complete && !modelRunning);
     }
     for (const point of mentions) parts.push(point.id);
     for (const point of [...cards, ...mentions]) {

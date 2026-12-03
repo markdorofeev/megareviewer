@@ -521,7 +521,7 @@ const CONVERSATION: readonly ShownClarification[] = [
     order: 1,
     question: "Doesn't the caller retry on its own anyway?",
     answer:
-      "No: `submitOrder` in `checkout.ts` calls `send` once and returns its error to the page, line 41. Only this loop retries, so a lost answer is paid for twice.",
+      "No: `submitOrder` in `checkout.ts` calls `send` once and returns its error to the page, line 41. Only this loop retries, so a lost answer is paid for twice.\n\nThe [payments guide](https://example.com/payments) says the same: retry a charge only with the key it was sent with.",
     state: "answered",
     error: null,
     askedAt: "2026-12-03T10:00:00Z",
@@ -542,7 +542,7 @@ const CONVERSATION: readonly ShownClarification[] = [
     endedAt: null,
     call: null,
     usage: null,
-    written: "Send an idempotency key with the charge, so",
+    written: "Send an idempotency key with the charge, so `send` can",
   },
 ];
 
@@ -560,6 +560,7 @@ const Card = ({ children }: { readonly children: ReactNode }) => (
 const PointStates = () => {
   const [finding, mismatch] = POINTS;
   const [shown, setShown] = useState(false);
+  const [talking, setTalking] = useState(true);
   if (finding === undefined || mismatch === undefined) return null;
   const actions = {
     state: "open",
@@ -669,6 +670,8 @@ const PointStates = () => {
           exchanges: CONVERSATION,
           onAsk: async () => null,
           askable: true,
+          open: talking,
+          onOpen: setTalking,
         }}
       />
       {hunk !== undefined && (

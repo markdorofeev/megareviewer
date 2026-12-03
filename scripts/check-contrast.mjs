@@ -129,6 +129,10 @@ const PAIRS = [
   ["Step line's number in the map", "primary", "ai-soft-bg", 4.5],
   ["Step line's rail (non-text)", "primary", "ai-soft-bg", 3],
   ["Tour landing sentence", "foreground", "ai-soft-bg", 4.5],
+  // A point's conversation: the question quoted, the answer's code spans and why it failed.
+  ["Question in a conversation", "muted-foreground", "ai-soft-bg", 4.5],
+  ["Code span in an answer", "foreground", "muted", 4.5],
+  ["Answer that failed", "destructive", "ai-soft-bg", 4.5],
   ["Ledger + lines on card", "stat-add", "card", 4.5],
   ["Ledger − lines on card", "stat-del", "card", 4.5],
   ...["review-approved", "review-approved-hover", "review-approved-active"].map((surface) => [
