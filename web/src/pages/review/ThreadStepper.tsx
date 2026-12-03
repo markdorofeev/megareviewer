@@ -85,7 +85,7 @@ export const ThreadStepper = ({
         files === 0 ? null : (
           <span
             aria-hidden="true"
-            className="w-0 flex-1 truncate text-left font-normal text-muted-foreground max-md:hidden"
+            className="min-w-0 truncate text-left font-normal text-muted-foreground max-md:hidden"
           >
             {inFiles}
           </span>
