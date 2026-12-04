@@ -40,7 +40,8 @@ describe("a comment field whose editor is still loading", () => {
     // Saved as it's typed, so closing the box before the editor is in loses nothing.
     expect(body("New")).toBe("Typed _early_");
 
-    await screen.findAllByRole("toolbar", { name: "Formatting" });
+    // The chunk's first import is transformed here, which under the whole suite takes over a second.
+    await screen.findAllByRole("toolbar", { name: "Formatting" }, { timeout: 10_000 });
     // The same element, now the editor, showing the text as it will read.
     expect(screen.getByRole("textbox", { name: "New" })).toBe(fresh);
     expect(fresh.querySelector("em")?.textContent).toBe("early");
