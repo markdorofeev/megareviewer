@@ -42,8 +42,10 @@ export class SuggestionView implements NodeView {
     );
     title.textContent = "Suggested change";
     // Only the code scrolls sideways, as the diff's does: the header stays above it, and the − and
-    // + stay at its edge, with the caret kept clear of them.
-    const code = element("div", "overflow-x-auto scroll-pl-5", { "data-slot": "suggestion-code" });
+    // + stay at its edge, with the caret kept clear of them. The browser moves the caret for Home
+    // and the arrows, and keeps it this padding from the edge: the gutter's 20 px and the line's
+    // own 8, so a caret at a line's start scrolls the code all the way back.
+    const code = element("div", "overflow-x-auto scroll-pl-7", { "data-slot": "suggestion-code" });
     const rows = element("div", "w-max min-w-full");
     code.append(rows);
     for (const line of removed ?? []) {

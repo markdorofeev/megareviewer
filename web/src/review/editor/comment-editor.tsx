@@ -353,8 +353,9 @@ const CommentEditor = ({
       { mount: element },
       {
         state: stateFor(written.current, plugins.current),
-        // A caret ProseMirror scrolls to stays clear of a suggestion's sticky − and + column.
-        scrollMargin: { left: 24, right: 8, top: 5, bottom: 5 },
+        // A caret ProseMirror scrolls to stays clear of a suggestion's sticky − and + column and
+        // the line's padding after it, as the block's `scroll-pl-7` does for the browser's moves.
+        scrollMargin: { left: 28, right: 8, top: 5, bottom: 5 },
         nodeViews: {
           suggestion: (node) => new SuggestionView(node, removed.current),
         },
