@@ -3,6 +3,7 @@ import { HunkId, type PartId } from "../../domain/diff/index.ts";
 import {
   type Analysis,
   AnalysisId,
+  type Effort,
   following,
   type HostError,
   inProgress,
@@ -185,9 +186,14 @@ const setup = (
   };
 
   /** Runs the model on a complete analysis, as the button does, and resolves once it's done. */
-  const runModel = async (id: AnalysisId, optionId?: string, tour = false): Promise<Analysis> => {
+  const runModel = async (
+    id: AnalysisId,
+    optionId?: string,
+    tour = false,
+    findingsEffort?: Effort,
+  ): Promise<Analysis> => {
     const before = doneCount(id);
-    const ran = await useCases.runModel(id, optionId, tour);
+    const ran = await useCases.runModel(id, optionId, tour, findingsEffort);
     if (!ran.ok) throw new Error(ran.error.message);
     await done(id, before + 1);
     return stored(id);
@@ -2331,6 +2337,54 @@ describe("the findings written so far", () => {
     release();
     await ready.done(analysis.id, 2);
     expect(ready.events.latestProgress(analysis.id)).toBeNull();
+  });
+});
+
+describe("a run's effort for the findings pass", () => {
+  const codeOnly = async () => {
+    const model = new FakeAnalysisModel();
+    const ready = setup({ modelEnabled: false, model });
+    return { ...ready, model, analysis: await ready.analyze() };
+  };
+  const effortsAsked = (model: FakeAnalysisModel) =>
+    model.calls
+      .filter((call) => call.pass !== "checkSize")
+      .map((call) => [call.pass, call.options?.effort]);
+
+  it("is high when the run asks for none, asked of the findings pass alone and kept", async () => {
+    const { analysis, runModel, model } = await codeOnly();
+    expect(analysis.findingsEffort).toBeNull();
+    const after = await runModel(analysis.id, undefined, true);
+    expect(after.findingsEffort).toBe("high");
+    expect(effortsAsked(model)).toEqual(
+      expect.arrayContaining([
+        ["intent", undefined],
+        ["findings", "high"],
+        ["steps", undefined],
+      ]),
+    );
+  });
+
+  it("is the run's, asked of the findings pass alone and kept on the analysis", async () => {
+    const { analysis, runModel, model } = await codeOnly();
+    const after = await runModel(analysis.id, undefined, true, "medium");
+    expect(after.findingsEffort).toBe("medium");
+    expect(effortsAsked(model)).toEqual(
+      expect.arrayContaining([
+        ["intent", undefined],
+        ["findings", "medium"],
+        ["steps", undefined],
+      ]),
+    );
+    expect(effortsAsked(model)).toHaveLength(3);
+  });
+
+  it("goes with the run when it's removed, and the next run's replaces it", async () => {
+    const { analysis, runModel, useCases } = await codeOnly();
+    await runModel(analysis.id, undefined, false, "low");
+    const removed = await useCases.removeModelRun(analysis.id);
+    expect(removed.ok && removed.value.analysis.findingsEffort).toBeNull();
+    expect((await runModel(analysis.id)).findingsEffort).toBe("high");
   });
 });
 

@@ -9,6 +9,7 @@ import type {
 import type {
   Commit,
   DataFlow,
+  Effort,
   FindingDraft,
   GuidanceRef,
   HarnessHeading,
@@ -152,7 +153,7 @@ export interface PassOptions extends CallOptions {
   readonly feedback?: readonly string[];
   /**
    * The previous attempt's answer, when it parsed, for the model to change only where `feedback`
-   * says. A retry given one runs at low effort.
+   * says. A retry given one runs at low effort, whatever `effort` asks.
    */
   readonly previous?: PreviousAnswer;
   /**
@@ -173,6 +174,11 @@ export interface PassOptions extends CallOptions {
   readonly tour?: boolean;
   /** The pass runs on the prompt alone: its read tool failed, or it ran out of rounds. */
   readonly withoutReader?: boolean;
+  /**
+   * The effort the run asks of this pass, in place of the pass's own. A model that doesn't take it
+   * gets the nearest it does. A retry given its `previous` answer runs at low all the same.
+   */
+  readonly effort?: Effort;
 }
 
 // The passes' drafts are the domain's: model output is untrusted input, which the adapter parses

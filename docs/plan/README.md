@@ -344,7 +344,7 @@ The time before the first model call (collect and prep again, guidance, fitting 
 | 85 | [The review lands before the tour](85-review-lands-before-the-tour.md) | 84 | A run's end, the tour's late arrival on the page |
 | 86 | [Findings as they're written](86-findings-as-they-are-written.md) | 83, 84, 85 | The partial answer, the progress event, the bar's running label |
 
-One after the other, for one agent, since all four change `run-pipeline.ts` and the model adapters. Stage 83 changes no prompt and needs no evals. Stage 84 changes what the findings pass reads and is the only one measured on the evals; it can stop there. Not in this slice, and measured first if taken up: the findings pass's effort by risk, splitting it by flow on large PRs, retries of what the server mends anyway, and a smaller input.
+One after the other, for one agent, since all four change `run-pipeline.ts` and the model adapters. Stage 83 changes no prompt and needs no evals. Stage 84 changes what the findings pass reads and is the only one measured on the evals; it can stop there. Not in this slice, and measured first if taken up: the findings pass's effort by risk, splitting it by flow on large PRs, retries of what the server mends anyway, and a smaller input. The findings pass's effort as a whole was measured on 2026-12-04 and 2026-12-05: high stays, and the reviewer can choose another for a run ([Model passes](../architecture/model-passes.md)).
 
 ## Twenty-second slice: asking Claude about a point
 

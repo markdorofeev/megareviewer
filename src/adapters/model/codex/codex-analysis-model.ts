@@ -11,7 +11,7 @@ import type {
   ModelUsage,
 } from "../../../domain/review/index.ts";
 import { err, ok, type Result } from "../../../domain/shared/index.ts";
-import { type Effort, retryEffort } from "../shared/effort.ts";
+import { callEffort, type Effort } from "../shared/effort.ts";
 import { invalidOutput, readerFailed, roundsUsedUp, tooLarge } from "../shared/errors.ts";
 import { clarificationText, createPassModel } from "../shared/pass-model.ts";
 import { clarificationMessage } from "../shared/prompts/clarification.ts";
@@ -203,7 +203,7 @@ export const createCodexAnalysisModel = (options: CodexAnalysisModelOptions): An
     async runPass(pass, given, passOptions) {
       const input = passOptions?.withoutReader === true ? { ...given, harness: null } : given;
       const { harness } = input;
-      const passEffort = effort ?? retryEffort(passOptions);
+      const passEffort = effort ?? callEffort(passOptions);
       const request = codexRequest(
         pass,
         renderInput(input, "answer"),

@@ -171,7 +171,7 @@ export const passCall = (
   readable: ReadonlyMap<string, string> | null = null,
 ): StructuredCall => ({
   model,
-  effort: effort ?? effortFor(claudeModel(model), PASS_EFFORT[pass]),
+  effort: effortFor(claudeModel(model), effort ?? PASS_EFFORT[pass]),
   systemPrompt: claudeCodeSystemPrompt(renderedInput),
   schema: passAnswerFormat(tour).schema,
   message,

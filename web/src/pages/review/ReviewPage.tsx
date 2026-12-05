@@ -12,6 +12,7 @@ import {
 import {
   type Analysis,
   type AnalysisId,
+  DEFAULT_FINDINGS_EFFORT,
   type HostKind,
   HunkComment,
   hasModelRun,
@@ -87,10 +88,12 @@ import {
   changeTotals,
   commentedPoints,
   commentsInParts,
+  FINDINGS_EFFORTS,
   type Layout,
   mapFiles,
   OVERVIEW_FORMS,
   openedOn,
+  parseFindingsEffort,
   parseOverviewForm,
   partIndex,
   pointPlaces,
@@ -329,6 +332,12 @@ const Review = ({
   const [tourOn, setTourOn] = useStoredState("tour", true, parseBoolean);
   // Off until the reviewer turns it on: off, there's no Overview layout and its form isn't asked for.
   const [overviewOn, setOverviewOn] = useStoredState("overview", false, parseBoolean);
+  // What a run started here asks of its findings pass; a run already on the page keeps its own.
+  const [findingsEffort, setFindingsEffort] = useStoredState(
+    "findings-effort",
+    DEFAULT_FINDINGS_EFFORT,
+    parseFindingsEffort,
+  );
   const points = useMemo(() => pointsOf(analysis), [analysis]);
   const pointIds = useMemo(() => points.map((point) => point.id), [points]);
   const pointStates = usePoints(analysisId, view.pointReviews);
@@ -911,17 +920,26 @@ const Review = ({
       { label: "Overview", checked: overviewOn, onChange: (on) => setOverviewOn(() => on) },
       { label: "Tour (preview)", checked: tourOn, onChange: (on) => setTourOn(() => on) },
     ],
-    ...(overviewOn
-      ? {
-          more: {
-            label: "Overview (preview)",
-            options: OVERVIEW_FORMS,
-            value: overviewForm,
-            onChange: (next: string) =>
-              setOverviewForm((previous) => parseOverviewForm(next) ?? previous),
-          },
-        }
-      : {}),
+    choices: [
+      ...(overviewOn
+        ? [
+            {
+              label: "Overview (preview)",
+              options: OVERVIEW_FORMS,
+              value: overviewForm,
+              onChange: (next: string) =>
+                setOverviewForm((previous) => parseOverviewForm(next) ?? previous),
+            },
+          ]
+        : []),
+      {
+        label: "Findings effort (preview)",
+        options: FINDINGS_EFFORTS,
+        value: findingsEffort,
+        onChange: (next: string) =>
+          setFindingsEffort((previous) => parseFindingsEffort(next) ?? previous),
+      },
+    ],
   });
 
   /**
@@ -1502,6 +1520,7 @@ const Review = ({
               const result = await runModel.run(analysisId, {
                 ...(optionId === undefined ? {} : { optionId }),
                 ...(explained ? { tour: true } : {}),
+                findingsEffort,
               });
               if (!result.ok) return;
               follow();
@@ -1753,6 +1772,7 @@ const Review = ({
           calls={live.modelCalls}
           clarifications={view.clarifications}
           option={live.modelOption}
+          findingsEffort={live.findingsEffort}
           guidance={live.guidance}
           leftOut={points.filter((point) => point.guidance?.effect === "left-out").length}
           preferences={scopePath({ kind: "repo", repo: analysis.key.ref.repo })}
@@ -1783,6 +1803,7 @@ const Review = ({
           family={family}
           chosen={modelChoice.chosen}
           tour={explained}
+          findingsEffort={findingsEffort}
           onClose={() => setRerunning(false)}
           onRestart={(seed) => restart(seed)}
         />

@@ -4,6 +4,7 @@ import {
   type DataFlow,
   type DataFlowContext,
   type DataFlowProblem,
+  type Effort,
   type Finding,
   FindingId,
   type FindingProblem,
@@ -494,6 +495,16 @@ export const askingForTour = (model: AnalysisModel): AnalysisModel => ({
   intent: (input, options) => model.intent(input, { ...options, tour: true }),
   findings: (input, options) => model.findings(input, { ...options, tour: true }),
   steps: (input, options) => model.steps(input, { ...options, tour: true }),
+});
+
+/** The model with its findings pass asked for `effort`; the other passes keep their own. */
+export const askingFindingsFor = (model: AnalysisModel, effort: Effort): AnalysisModel => ({
+  version: model.version,
+  readsHarness: model.readsHarness,
+  checkSize: (input) => model.checkSize(input),
+  intent: (input, options) => model.intent(input, options),
+  findings: (input, options) => model.findings(input, { ...options, effort }),
+  steps: (input, options) => model.steps(input, options),
 });
 
 const stepFeedback = (problem: StepProblem): string => {

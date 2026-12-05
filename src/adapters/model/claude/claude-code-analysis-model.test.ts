@@ -173,11 +173,33 @@ describe("ClaudeCodeAnalysisModel", () => {
     ]);
   });
 
-  it("keeps one effort for every pass when asked, a retry's too", async () => {
+  it("runs a pass at the effort the run asks of it, and still at low a retry given its answer", async () => {
+    const { model, calls } = modelWith();
+    const previous = { pass: "findings" as const, findings: [] };
+    await model.findings(smallFeatureInput, { effort: "medium" });
+    await model.findings(smallFeatureInput, { effort: "medium", feedback: ["x"], previous });
+    await model.findings(smallFeatureInput, { effort: "medium", feedback: ["x"] });
+    await model.intent(smallFeatureInput);
+    expect(calls.map((call) => call.args[call.args.indexOf("--effort") + 1])).toEqual([
+      "medium",
+      "low",
+      "medium",
+      "medium",
+    ]);
+    const low = modelWith();
+    await low.model.findings(smallFeatureInput, { effort: "low" });
+    expect(low.calls[0]?.args[(low.calls[0]?.args.indexOf("--effort") ?? 0) + 1]).toBe("low");
+  });
+
+  it("keeps one effort for every pass when asked, a retry's and a run's own too", async () => {
     const { model, calls } = modelWith(recorded, { effort: "medium" });
     const previous = { pass: "findings" as const, findings: [] };
     await model.findings(smallFeatureInput, { feedback: ["x"], previous });
-    expect(calls[0]?.args[(calls[0]?.args.indexOf("--effort") ?? 0) + 1]).toBe("medium");
+    await model.findings(smallFeatureInput, { effort: "low" });
+    expect(calls.map((call) => call.args[call.args.indexOf("--effort") + 1])).toEqual([
+      "medium",
+      "medium",
+    ]);
   });
 
   it("warns when Claude Code answers on another model than the one asked for", async () => {

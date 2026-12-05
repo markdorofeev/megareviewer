@@ -420,6 +420,7 @@ describe("ReviewPage states", () => {
     expect(requests.find((request) => request.url === `${viewPath}/model`)?.body).toEqual({
       optionId: "claude-code/claude-sonnet-5-5",
       tour: true,
+      findingsEffort: "high",
     });
     // Following the analysis again loads it again, without leaving the page.
     await waitFor(() => expect(loads()).toBe(before + 1));
@@ -510,6 +511,7 @@ describe("ReviewPage states", () => {
     expect(first.requests.find((request) => request.url === `${viewPath}/model`)?.body).toEqual({
       optionId: "claude-code/claude-opus-5-5",
       tour: true,
+      findingsEffort: "high",
     });
     first.unmount();
 
@@ -2840,11 +2842,57 @@ describe("the bar's verdicts", () => {
       expect(requests.find((request) => request.url === `${viewPath}/model`)?.body).toEqual({
         optionId: "claude-code/claude-sonnet-5-5",
         ...asked,
+        findingsEffort: "high",
       });
     },
   );
 
-  it("re-runs Claude after asking: takes the run off and runs the chosen model again", async () => {
+  it("asks a run for the findings effort chosen in the Feature flags menu, and keeps the choice", async () => {
+    window.localStorage.setItem("megareviewer:overview", "true");
+    const { requests } = renderReview({
+      view: codeOnly,
+      respond: (request) =>
+        request.url === `${viewPath}/model` ? jsonResponse(200, { analysisId: id }) : undefined,
+    });
+    await loaded();
+    await userEvent.click(screen.getByRole("button", { name: "Feature flags" }));
+    const menu = within(await screen.findByRole("menu"));
+    // The page's two choices, each a group of its own.
+    const efforts = within(menu.getByRole("group", { name: "Findings effort (preview)" }));
+    expect(menu.getByRole("group", { name: "Overview (preview)" })).toBeTruthy();
+    expect(
+      efforts.getAllByRole("menuitemradio").map((item) => [item.textContent, item.ariaChecked]),
+    ).toEqual([
+      ["High", "true"],
+      ["Medium", "false"],
+      ["Low", "false"],
+    ]);
+    await userEvent.click(efforts.getByRole("menuitemradio", { name: "Medium" }));
+    expect(window.localStorage.getItem("megareviewer:findings-effort")).toBe('"medium"');
+    expect(efforts.getByRole("menuitemradio", { name: "Medium" }).ariaChecked).toBe("true");
+    await userEvent.keyboard("{Escape}");
+
+    const button = within(reviewBar()).getByRole("button", { name: "Request AI review" });
+    await waitFor(() => expect(description(button)).toContain("Sonnet 5.5"));
+    await userEvent.click(button);
+    expect(requests.find((request) => request.url === `${viewPath}/model`)?.body).toEqual({
+      optionId: "claude-code/claude-sonnet-5-5",
+      tour: true,
+      findingsEffort: "medium",
+    });
+  });
+
+  it("starts from high when the effort kept isn't one of the three", async () => {
+    window.localStorage.setItem("megareviewer:findings-effort", '"max"');
+    renderReview({ view: codeOnly });
+    await loaded();
+    await userEvent.click(screen.getByRole("button", { name: "Feature flags" }));
+    const efforts = within(await screen.findByRole("group", { name: "Findings effort (preview)" }));
+    expect(efforts.getByRole("menuitemradio", { name: "High" }).ariaChecked).toBe("true");
+  });
+
+  it("re-runs Claude after asking: takes the run off and runs the chosen model again, at the effort kept", async () => {
+    window.localStorage.setItem("megareviewer:findings-effort", '"low"');
     let running = false;
     const { requests } = renderReview({
       respond: (request) => {
@@ -2867,7 +2915,11 @@ describe("the bar's verdicts", () => {
     expect(await within(reviewBar()).findByRole("button", { name: /^Reviewing · / })).toBeTruthy();
     const model = requests.filter((request) => request.url === `${viewPath}/model`);
     expect(model.map((request) => request.method)).toEqual(["DELETE", "POST"]);
-    expect(model[1]?.body).toEqual({ optionId: "claude-code/claude-sonnet-5-5", tour: true });
+    expect(model[1]?.body).toEqual({
+      optionId: "claude-code/claude-sonnet-5-5",
+      tour: true,
+      findingsEffort: "low",
+    });
     expect(screen.queryByRole("status", { name: "Loading the analysis" })).toBeNull();
   });
 });

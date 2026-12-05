@@ -4,6 +4,8 @@ import {
   type AnalysisKey,
   analysisId,
   type BeforeModel,
+  DEFAULT_FINDINGS_EFFORT,
+  type Effort,
   following,
   hasModelRun,
   inProgress,
@@ -144,6 +146,7 @@ const newAnalysis = (
   error: null,
   modelError: null,
   modelOption: null,
+  findingsEffort: null,
   guidance: null,
   beforeModel: null,
   guardrails: null,
@@ -431,13 +434,14 @@ export const createAnalysisRunner = (deps: AppDeps) => {
 
     /**
      * Runs the model's passes on a complete analysis, adding to it, and the steps pass beside them
-     * when `tour` asks for the page's tour. A run already going is joined; one that's done or can't
-     * run is refused.
+     * when `tour` asks for the page's tour, with the findings pass at `findingsEffort`. A run
+     * already going is joined; one that's done or can't run is refused.
      */
     async runModel(
       id: AnalysisId,
       optionId?: ModelOptionId,
       tour = false,
+      findingsEffort: Effort = DEFAULT_FINDINGS_EFFORT,
     ): Promise<Result<{ analysisId: AnalysisId }, UseCaseError>> {
       let analysis = await deps.store.getAnalysis(id);
       if (analysis === null) return err(appError("not-found", `No analysis ${id}`));
@@ -492,6 +496,7 @@ export const createAnalysisRunner = (deps: AppDeps) => {
           advisor: deps.models.advisor(chosen.value.option.id),
           linker: deps.models.linker(chosen.value.option.id),
           tour,
+          findingsEffort,
         })
           .catch((error: unknown) => {
             deps.logger.error("Couldn't record the model run", { analysisId: id, error });

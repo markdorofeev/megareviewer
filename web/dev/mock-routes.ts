@@ -22,6 +22,8 @@ import {
   canEnable,
   clarificationId,
   composeBody,
+  DEFAULT_FINDINGS_EFFORT,
+  type Effort,
   hasModelRun,
   isEmptyPublication,
   MAX_ENABLED_PREFERENCES,
@@ -246,6 +248,8 @@ export const createMockApi = (
   let modelStagesDone: number | null = null;
   /** The run asked for the tour, which the fixture's steps answer once it ends. */
   let tourAsked = false;
+  /** The effort the run asked of its findings pass, which Run details says. */
+  let effortAsked: Effort = DEFAULT_FINDINGS_EFFORT;
 
   let stagesDone = CODE_STAGES;
   let failAt: StageName | null = null;
@@ -273,7 +277,10 @@ export const createMockApi = (
       return stagesDone >= CODE_STAGES ? fixture : analysisInProgress(fixture, stagesDone);
     }
     // Claude's run: each pass's results appear as its stage finishes, then the scenario's end.
-    const ended = afterModelRun(fixtureView.analysis, scenario);
+    const ended = {
+      ...afterModelRun(fixtureView.analysis, scenario),
+      findingsEffort: effortAsked,
+    };
     if (modelStagesDone >= MODEL_STAGES.length) {
       return tourAsked
         ? {
@@ -450,7 +457,9 @@ export const createMockApi = (
       if (scenario === undefined) {
         return failure("model-unavailable", "the mock API doesn't run Claude");
       }
-      tourAsked = routes.runModel.request.safeParse(body).data?.tour === true;
+      const asked = routes.runModel.request.safeParse(body).data;
+      tourAsked = asked?.tour === true;
+      effortAsked = asked?.findingsEffort ?? DEFAULT_FINDINGS_EFFORT;
       // A run that ended plays again, as Try again does on the server.
       if (timer === null) {
         modelStagesDone = 0;

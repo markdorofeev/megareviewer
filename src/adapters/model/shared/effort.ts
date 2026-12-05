@@ -1,7 +1,7 @@
-import type { ModelPass } from "../../../domain/review/index.ts";
+import { DEFAULT_FINDINGS_EFFORT, Effort, type ModelPass } from "../../../domain/review/index.ts";
 
-export const EFFORTS = ["low", "medium", "high"] as const;
-export type Effort = (typeof EFFORTS)[number];
+export const EFFORTS = Effort.options;
+export type { Effort };
 
 /** A call with the passes' prefix: one of the passes, or a question about a point. */
 export type ModelTask = ModelPass | "clarification";
@@ -9,15 +9,16 @@ export type ModelTask = ModelPass | "clarification";
 /** ARCHITECTURE.md's pass table, and a question's. */
 export const PASS_EFFORT: Readonly<Record<ModelTask, Effort>> = {
   intent: "medium",
-  findings: "high",
+  findings: DEFAULT_FINDINGS_EFFORT,
   steps: "medium",
   clarification: "medium",
 };
 
 /**
- * A retry given its previous answer changes it where it's wrong, which takes less thought than
- * writing it: low, else the pass's own.
+ * The effort a call runs at in place of its pass's own, or none. A retry given its previous answer
+ * changes it where it's wrong, which takes less thought than writing it: low. Else what the run
+ * asks of the pass.
  */
-export const retryEffort = (
-  options: { readonly previous?: unknown } | undefined,
-): Effort | undefined => (options?.previous === undefined ? undefined : "low");
+export const callEffort = (
+  options: { readonly previous?: unknown; readonly effort?: Effort } | undefined,
+): Effort | undefined => (options?.previous === undefined ? options?.effort : "low");

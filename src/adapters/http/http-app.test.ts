@@ -1178,6 +1178,31 @@ describe("POST /api/analyses/:id/model", () => {
       expect(model.callsTo("steps")).toHaveLength(tour === true ? 1 : 0);
     }
   });
+
+  it("runs the findings pass at the effort the body asks for, high without one", async () => {
+    for (const findingsEffort of [undefined, "medium"] as const) {
+      const model = new GatedModel();
+      const { call, complete, events, store } = setupApp({ model });
+      const started = await call("startAnalysis", { body: { url: smallFeature.pullRequest.url } });
+      const analysisId = AnalysisId.parse(started.body?.analysisId ?? "");
+      await complete(analysisId);
+      const ended = new Promise<void>((resolve) => {
+        events.subscribe(analysisId, (event) => {
+          if (event.type === "done") resolve();
+        });
+      });
+      await call("runModel", {
+        params: { id: analysisId },
+        ...(findingsEffort === undefined ? {} : { body: { findingsEffort } }),
+      });
+      model.release();
+      await ended;
+      expect(model.callsTo("findings").map((one) => one.options?.effort)).toEqual([
+        findingsEffort ?? "high",
+      ]);
+      expect((await store.getAnalysis(analysisId))?.findingsEffort).toBe(findingsEffort ?? "high");
+    }
+  });
 });
 
 /** The fixture's run, on the option the fake catalog serves. */

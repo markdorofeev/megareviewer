@@ -10,7 +10,7 @@ import {
 } from "../../../application/ports/index.ts";
 import type { HarnessRead, ModelError } from "../../../domain/review/index.ts";
 import { err, ok, type Result } from "../../../domain/shared/index.ts";
-import { type Effort, type ModelTask, retryEffort } from "../shared/effort.ts";
+import { callEffort, type Effort, type ModelTask } from "../shared/effort.ts";
 import {
   invalidOutput,
   maxTokens,
@@ -201,7 +201,7 @@ export const createClaudeAnalysisModel = (options: ClaudeAnalysisModelOptions): 
         pass,
         input,
         passMessage(pass, passOptions?.feedback, input, passOptions?.previous),
-        retryEffort(passOptions),
+        callEffort(passOptions),
         passOptions,
       );
       if (!asked.ok) return asked;

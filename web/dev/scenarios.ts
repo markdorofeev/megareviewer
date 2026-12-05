@@ -17,6 +17,7 @@ export const withoutModel = (analysis: Analysis): Analysis => ({
   findings: [],
   modelError: null,
   modelOption: null,
+  findingsEffort: null,
 });
 
 const rateLimited = {

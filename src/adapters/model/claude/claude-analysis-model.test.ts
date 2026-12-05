@@ -267,6 +267,26 @@ describe("ClaudeAnalysisModel", () => {
       });
       expect(messages?.[2]?.content[0]?.text).toContain("<previous_answer>");
     });
+
+    it("runs a pass at the effort the run asks of it, and still at low a retry given its answer", async () => {
+      const { model, requests } = modelWith({ passes: { findings: smallFeature.passes.findings } });
+      await model.findings(smallFeatureInput, { effort: "medium" });
+      await model.findings(smallFeatureInput, {
+        effort: "medium",
+        feedback: ["h_1 is not a hunk"],
+        previous: { pass: "findings", findings: [] },
+      });
+      await model.findings(smallFeatureInput, { effort: "low" });
+      expect(requests.map((request) => request.body.messages[1]?.output_config)).toEqual([
+        { effort: "medium" },
+        { effort: "low" },
+        { effort: "low" },
+      ]);
+      // The shared prefix's effort is every pass's, so the cache holds whatever a pass asks.
+      expect(requests.map((request) => request.body.output_config)).toEqual(
+        Array(3).fill({ effort: "medium" }),
+      );
+    });
   });
 
   describe("usage", () => {

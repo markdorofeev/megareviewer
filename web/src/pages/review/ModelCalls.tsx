@@ -2,6 +2,7 @@ import { FileTextIcon } from "lucide-react";
 import { useState } from "react";
 import {
   type Clarification,
+  type Effort,
   type Guidance,
   type HarnessRead,
   type ModelCall,
@@ -279,6 +280,14 @@ const CallRow = ({
   );
 };
 
+/** "On Sonnet 5.5 through Claude Code, the findings pass at medium effort. " */
+const ranOn = (option: ModelRunOption | null, findingsEffort: Effort | null): string => {
+  const name = runName(option);
+  const effort = findingsEffort === null ? null : `findings pass at ${findingsEffort} effort`;
+  if (name === null) return effort === null ? "" : `The ${effort}. `;
+  return effort === null ? `On ${name}. ` : `On ${name}, the ${effort}. `;
+};
+
 /**
  * Every call of the model's runs on this analysis: when it ran, how long, and what came of it;
  * then each question asked about its points, with what it used; then what the latest run read
@@ -288,6 +297,7 @@ export const ModelCalls = ({
   calls,
   clarifications = [],
   option,
+  findingsEffort = null,
   guidance = null,
   leftOut = 0,
   preferences = PREFERENCES_PATH,
@@ -298,6 +308,8 @@ export const ModelCalls = ({
   readonly clarifications?: readonly Clarification[];
   /** The option of the latest run. */
   readonly option: ModelRunOption | null;
+  /** What the latest run asked of its findings pass; null for a run that didn't keep it. */
+  readonly findingsEffort?: Effort | null;
   /** The preferences and guideline files the latest run read. */
   readonly guidance?: Guidance | null;
   /** How many of its points a preference or a guideline file left out. */
@@ -329,7 +341,7 @@ export const ModelCalls = ({
           className="sm:max-w-3xl"
         >
           <p className="text-ui text-muted-foreground">
-            {runName(option) === null ? "" : `On ${runName(option)}. `}
+            {ranOn(option, findingsEffort)}
             {formatDuration(end - start)} from the first call to the end of the last. A call whose
             answer has problems only it can fix runs once more, told what they are, and one whose
             reading failed runs once more without it.

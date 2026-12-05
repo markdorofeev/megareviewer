@@ -5,6 +5,8 @@ import {
   Analysis,
   type AnalysisKey,
   analysisId,
+  DEFAULT_FINDINGS_EFFORT,
+  Effort,
   type Flow,
   following,
   inProgress,
@@ -170,6 +172,23 @@ describe("the steps pass", () => {
     expect(removed.stages.steps).toBe("skipped");
     expect(removed.steps).toBeNull();
     expect(removed.stepsError).toBeNull();
+  });
+});
+
+describe("the findings pass's effort", () => {
+  it("is high unless a run asks for another, and one of three", () => {
+    expect(DEFAULT_FINDINGS_EFFORT).toBe("high");
+    expect(Effort.options).toEqual(["low", "medium", "high"]);
+    expect(Effort.safeParse("max").success).toBe(false);
+  });
+
+  it("is unknown on an analysis stored before it was kept, and goes with the run", () => {
+    const { findingsEffort: _, ...before } = smallFeatureAnalysis;
+    expect(Analysis.parse(before).findingsEffort).toBeNull();
+    const ran: Analysis = { ...smallFeatureAnalysis, findingsEffort: "medium" };
+    expect(Analysis.parse(ran).findingsEffort).toBe("medium");
+    const removed = withoutModelRun(ran, { warnings: [] }, ran.updatedAt);
+    expect(removed.findingsEffort).toBeNull();
   });
 });
 

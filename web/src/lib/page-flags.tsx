@@ -24,13 +24,14 @@ export interface PageChoice {
 }
 
 /**
- * What a page puts in the header's Feature flags menu: its switches, such as the review page's decisions,
- * then a choice. The page owns the values; the menu shows them and reports the reviewer's pick.
+ * What a page puts in the header's Feature flags menu: its switches, such as the review page's
+ * tour, then its choices. The page owns the values; the menu shows them and reports the reviewer's
+ * pick.
  */
 export interface PageFlags {
   readonly toggles?: readonly PageToggle[];
-  /** A choice after the switches, such as the form a preview takes. It keeps the menu open. */
-  readonly more?: PageChoice;
+  /** The choices after the switches, such as the form a preview takes. They keep the menu open. */
+  readonly choices?: readonly PageChoice[];
 }
 
 // Two contexts, so a page setting its choice doesn't re-render from its own update.
@@ -54,34 +55,30 @@ export const usePageFlags = (flags: PageFlags): void => {
   const set = useContext(SetterContext);
   const onToggles = useRef((flags.toggles ?? []).map((toggle) => toggle.onChange));
   onToggles.current = (flags.toggles ?? []).map((toggle) => toggle.onChange);
-  const onMore = useRef(flags.more?.onChange);
-  onMore.current = flags.more?.onChange;
-  const moreLabel = flags.more?.label;
-  const moreOptions = flags.more?.options;
-  const moreValue = flags.more?.value;
-  // Strings, so the menu's switches change only when a label or a state does.
+  const onChoices = useRef((flags.choices ?? []).map((choice) => choice.onChange));
+  onChoices.current = (flags.choices ?? []).map((choice) => choice.onChange);
+  // Strings, so the menu changes only when a label, a state, an option or a pick does.
   const labels = (flags.toggles ?? []).map((toggle) => toggle.label).join("\n");
   const checks = (flags.toggles ?? []).map((toggle) => (toggle.checked ? "1" : "0")).join("");
+  const picks = JSON.stringify(
+    (flags.choices ?? []).map(({ label, options, value }) => ({ label, options, value })),
+  );
   const shown = useMemo((): PageFlags => {
     const toggles = (labels === "" ? [] : labels.split("\n")).map((label, at) => ({
       label,
       checked: checks[at] === "1",
       onChange: (next: boolean) => onToggles.current[at]?.(next),
     }));
+    const picked: readonly Omit<PageChoice, "onChange">[] = JSON.parse(picks);
+    const choices = picked.map((choice, at) => ({
+      ...choice,
+      onChange: (next: string) => onChoices.current[at]?.(next),
+    }));
     return {
       ...(toggles.length === 0 ? {} : { toggles }),
-      ...(moreLabel === undefined || moreOptions === undefined || moreValue === undefined
-        ? {}
-        : {
-            more: {
-              label: moreLabel,
-              options: moreOptions,
-              value: moreValue,
-              onChange: (next: string) => onMore.current?.(next),
-            },
-          }),
+      ...(choices.length === 0 ? {} : { choices }),
     };
-  }, [labels, checks, moreLabel, moreOptions, moreValue]);
+  }, [labels, checks, picks]);
   useEffect(() => set(shown), [set, shown]);
   useEffect(() => () => set(null), [set]);
 };

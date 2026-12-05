@@ -11,6 +11,7 @@ import {
 } from "../diff/index.ts";
 import { fnv1a64 } from "../shared/index.ts";
 import { DataFlow } from "./data-flow.ts";
+import { Effort } from "./effort.ts";
 import { ModelError } from "./errors.ts";
 import { Flow, storedFlows } from "./flows.ts";
 import { HarnessRead } from "./harness.ts";
@@ -322,6 +323,11 @@ export const Analysis = z.preprocess(
       modelError: AnalysisError.nullable().default(null),
       /** The option the model run used. Absent on analyses stored before the choice, all Haiku 5.5. */
       modelOption: ModelRunOption.nullable().default(null),
+      /**
+       * The effort the model run asked of its findings pass. Null without a run, and on a run stored
+       * before it was kept.
+       */
+      findingsEffort: Effort.nullable().default(null),
       /** The preferences and guideline files the model run was given; null without a run. */
       guidance: Guidance.nullable().default(null),
       /**
@@ -423,6 +429,7 @@ export const withoutModelRun = (
   modelCalls: [],
   modelError: null,
   modelOption: null,
+  findingsEffort: null,
   guidance: null,
   beforeModel: null,
   guardrails: null,

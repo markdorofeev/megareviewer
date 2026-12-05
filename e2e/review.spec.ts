@@ -96,6 +96,35 @@ test("analyzes a PR from its URL, and asks Claude on it", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Details", exact: true })).toBeVisible();
 });
 
+test("a run asks its findings pass for the effort the Feature flags menu has, and Run details says it", async ({
+  page,
+}) => {
+  await openReview(page, PR.smallFeature, SMALL_FEATURE_TITLE, false);
+  await page.getByRole("button", { name: "Feature flags" }).click();
+  const efforts = page.getByRole("group", { name: "Findings effort (preview)" });
+  await expect(efforts.getByRole("menuitemradio", { name: "High" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await efforts.getByRole("menuitemradio", { name: "Medium" }).click();
+  await page.keyboard.press("Escape");
+
+  const run = page.waitForRequest((request) => /\/model$/.test(request.url()));
+  await analyzeWithClaude(page);
+  expect((await run).postDataJSON()).toMatchObject({ findingsEffort: "medium" });
+  await page.getByRole("button", { name: "Run details…" }).click();
+  const details = page.getByRole("dialog");
+  await expect(details.getByText(/, the findings pass at medium effort\. /)).toBeVisible();
+
+  // Kept per browser: the menu still has it after a reload, and the run still says its own.
+  await page.reload();
+  await page.getByRole("button", { name: "Feature flags" }).click();
+  await expect(efforts.getByRole("menuitemradio", { name: "Medium" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+});
+
 test("removes Claude's review in place, forgetting its points' states, and asks again", async ({
   page,
 }) => {

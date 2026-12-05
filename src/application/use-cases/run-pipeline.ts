@@ -5,7 +5,9 @@ import {
   type BeforeModel,
   classifyByRules,
   codeFlows,
+  DEFAULT_FINDINGS_EFFORT,
   dataFlowContext,
+  type Effort,
   type FilesFetched,
   following,
   joinParts,
@@ -28,7 +30,13 @@ import { type GuardrailCall, runGuardrailCall } from "./guardrails.ts";
 import { runGuidance } from "./guidance.ts";
 import { hasLinks, runLinkCall } from "./links.ts";
 import { buildAnalysisInput, fitToModel } from "./model-input.ts";
-import { askingForTour, runFindings, runIntent, runSteps } from "./model-passes.ts";
+import {
+  askingFindingsFor,
+  askingForTour,
+  runFindings,
+  runIntent,
+  runSteps,
+} from "./model-passes.ts";
 import { prep } from "./prep.ts";
 import { transcriptKeeper } from "./transcripts.ts";
 import type { CheckoutAt } from "./unchanged-callers.ts";
@@ -357,14 +365,19 @@ export const runModel = async (
     /** The option's link call, as `advisor`. */
     readonly linker: MismatchLinker | null;
     readonly tour?: boolean;
+    /** Default: high. */
+    readonly findingsEffort?: Effort;
   },
 ): Promise<void> => {
   const tracker = createTracker(deps, analysis);
+  const findingsEffort = run.findingsEffort ?? DEFAULT_FINDINGS_EFFORT;
+  const model = askingFindingsFor(run.model, findingsEffort);
   try {
     await tracker.save((current) => ({
       beforeModel: keepBeforeModel(current),
       modelError: null,
       modelOption: run.option,
+      findingsEffort,
       guidance: null,
       guardrails: null,
       steps: null,
@@ -378,7 +391,7 @@ export const runModel = async (
     await modelStages(
       deps,
       {
-        model: run.tour === true ? askingForTour(run.model) : run.model,
+        model: run.tour === true ? askingForTour(model) : model,
         option: run.option,
         advisor: run.advisor,
         linker: run.linker,

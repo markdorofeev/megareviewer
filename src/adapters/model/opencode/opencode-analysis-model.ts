@@ -14,7 +14,7 @@ import type {
   Transcript,
 } from "../../../domain/review/index.ts";
 import { err, ok, type Result } from "../../../domain/shared/index.ts";
-import { type Effort, retryEffort } from "../shared/effort.ts";
+import { callEffort, type Effort } from "../shared/effort.ts";
 import { invalidOutput, readerFailed, roundsUsedUp, tooLarge } from "../shared/errors.ts";
 import { createPassModel } from "../shared/pass-model.ts";
 import { answerJson, passText } from "../shared/prompted-answer.ts";
@@ -308,7 +308,7 @@ export const createOpencodeAnalysisModel = (
 
     async runPass(pass, given, passOptions) {
       const input = passOptions?.withoutReader === true ? { ...given, harness: null } : given;
-      const passEffort = effort ?? retryEffort(passOptions);
+      const passEffort = effort ?? callEffort(passOptions);
       const callWith = (harness: PassHarness | null) =>
         runOpencodeCall(
           client,

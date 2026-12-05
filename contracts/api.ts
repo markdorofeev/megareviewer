@@ -4,6 +4,7 @@ import {
   AnalysisId,
   Clarification,
   ClarificationId,
+  Effort,
   GuidelineFile,
   GuidelinePath,
   Harness,
@@ -88,9 +89,14 @@ export type StartAnalysisRequest = z.infer<typeof StartAnalysisRequest>;
 /**
  * The option to run the passes on; the server's default without one, or without a body. `tour`
  * asks for the steps pass too, which the review page does only with its Tour switch on.
+ * `findingsEffort` is the findings pass's effort, high without one.
  */
 export const RunModelRequest = z
-  .object({ optionId: ModelOptionId.optional(), tour: z.boolean().optional() })
+  .object({
+    optionId: ModelOptionId.optional(),
+    tour: z.boolean().optional(),
+    findingsEffort: Effort.optional(),
+  })
   .readonly()
   .optional();
 export type RunModelRequest = z.infer<typeof RunModelRequest>;

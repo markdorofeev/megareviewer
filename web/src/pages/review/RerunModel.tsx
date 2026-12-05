@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { AnalysisView, RemovedModelRun } from "../../../../contracts/index.ts";
-import type { AnalysisId, ModelOption } from "../../../../src/domain/review/index.ts";
+import type { AnalysisId, Effort, ModelOption } from "../../../../src/domain/review/index.ts";
 import { type ApiError, errorMessage, useApi } from "../../api/index.ts";
 import { DANGER } from "../../review/shell/banners.ts";
 import { Button } from "../../ui/button.tsx";
@@ -18,6 +18,7 @@ export const RerunModel = ({
   family,
   chosen,
   tour,
+  findingsEffort,
   onClose,
   onRestart,
 }: {
@@ -29,6 +30,8 @@ export const RerunModel = ({
   readonly chosen: ModelOption;
   /** The new run writes the tour and the data flow too: one of them would show. */
   readonly tour: boolean;
+  /** What the new run asks of its findings pass. */
+  readonly findingsEffort: Effort;
   readonly onClose: () => void;
   /** The page starts afresh from this view. */
   readonly onRestart: (view: AnalysisView) => void;
@@ -57,6 +60,7 @@ export const RerunModel = ({
     const started = await client.runModel(analysisId, {
       optionId: chosen.id,
       ...(tour ? { tour: true } : {}),
+      findingsEffort,
     });
     if (!started.ok) {
       setPending(false);

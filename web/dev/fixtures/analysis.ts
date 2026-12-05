@@ -699,6 +699,7 @@ const analysis: Analysis = {
     modelName: "Sonnet 5.5",
     family: "Claude",
   },
+  findingsEffort: "high",
   guidance: null,
   beforeModel: null,
   guardrails: null,

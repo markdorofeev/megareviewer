@@ -343,6 +343,7 @@ export const smallFeatureAnalysis: Analysis = {
     modelName: "Haiku 5.5",
     family: "Claude",
   },
+  findingsEffort: "high",
   beforeModel: null,
   guardrails: null,
   createdAt: "2026-10-21T09:00:00Z",

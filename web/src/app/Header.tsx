@@ -1,4 +1,5 @@
 import { FlagIcon, SlidersHorizontalIcon } from "lucide-react";
+import { Fragment } from "react";
 import { useShownPageFlags } from "../lib/page-flags.tsx";
 import { type ThemePreference, useTheme } from "../lib/theme.ts";
 import { cn } from "../lib/utils.ts";
@@ -25,7 +26,7 @@ const THEMES: readonly { readonly value: ThemePreference; readonly label: string
 ];
 
 /**
- * The page's own switches and choice, if it has them, then the theme and the diff palette. On a
+ * The page's own switches and choices, if it has them, then the theme and the diff palette. On a
  * phone, its icon alone, as Preferences: the header has no room for both names.
  */
 export const FeatureFlagsMenu = () => {
@@ -56,15 +57,12 @@ export const FeatureFlagsMenu = () => {
                 <DropdownMenuSeparator />
               </>
             )}
-            {page.more !== undefined && (
-              <>
+            {page.choices?.map((choice) => (
+              <Fragment key={choice.label}>
                 <DropdownMenuGroup>
-                  <DropdownMenuLabel>{page.more.label}</DropdownMenuLabel>
-                  <DropdownMenuRadioGroup
-                    value={page.more.value}
-                    onValueChange={page.more.onChange}
-                  >
-                    {page.more.options.map((option) => (
+                  <DropdownMenuLabel>{choice.label}</DropdownMenuLabel>
+                  <DropdownMenuRadioGroup value={choice.value} onValueChange={choice.onChange}>
+                    {choice.options.map((option) => (
                       <DropdownMenuRadioItem key={option.value} value={option.value}>
                         {option.label}
                       </DropdownMenuRadioItem>
@@ -72,8 +70,8 @@ export const FeatureFlagsMenu = () => {
                   </DropdownMenuRadioGroup>
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
-              </>
-            )}
+              </Fragment>
+            ))}
           </>
         )}
         <DropdownMenuGroup>

@@ -54,6 +54,23 @@ describe("ModelCalls", () => {
     expect(within(dialog).getByText("Anthropic is overloaded or failing: 529")).toBeTruthy();
   });
 
+  it("says the effort the run asked of its findings pass, and nothing for a run that kept none", () => {
+    const option = fixtureAnalysisView.analysis.modelOption;
+    const { unmount } = render(
+      <ModelCalls calls={calls} option={option} findingsEffort="medium" />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Run details…" }));
+    expect(
+      screen.getByText(
+        /^On Sonnet 5\.5 through Claude Code, the findings pass at medium effort\. \d/,
+      ),
+    ).toBeTruthy();
+    unmount();
+    render(<ModelCalls calls={calls} option={null} findingsEffort="high" />);
+    fireEvent.click(screen.getByRole("button", { name: "Run details…" }));
+    expect(screen.getByText(/^The findings pass at high effort\. \d/)).toBeTruthy();
+  });
+
   it("links each call's transcript to open in a tab of its own, and no call that kept none", () => {
     const kept = { ...failed, transcript: TranscriptId.parse("decisions-1-1792573231200") };
     render(

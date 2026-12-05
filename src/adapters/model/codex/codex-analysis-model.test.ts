@@ -133,6 +133,24 @@ describe("CodexAnalysisModel", () => {
     ]);
   });
 
+  it("runs a pass at the effort the run asks of it, and still at low a retry given its answer", async () => {
+    const { model, calls } = modelWith();
+    await model.findings(smallFeatureInput, { effort: "medium" });
+    await model.findings(smallFeatureInput, {
+      effort: "medium",
+      feedback: ["x"],
+      previous: { pass: "findings", findings: [] },
+    });
+    await model.findings(smallFeatureInput, { effort: "low" });
+    expect(
+      calls.map((call) => call.args.find((arg) => arg.startsWith("model_reasoning_effort="))),
+    ).toEqual([
+      "model_reasoning_effort=medium",
+      "model_reasoning_effort=low",
+      "model_reasoning_effort=low",
+    ]);
+  });
+
   it("puts the reviewer's guidance in the instructions, before the PR, and asks for its mark", async () => {
     const { model, calls } = modelWith();
     await model.intent(guidedInput);

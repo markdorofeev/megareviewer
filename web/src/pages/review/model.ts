@@ -10,6 +10,7 @@ import {
 } from "../../../../src/domain/diff/index.ts";
 import type {
   Analysis,
+  Effort,
   HunkComment,
   Point,
   PointId,
@@ -49,6 +50,16 @@ export const OVERVIEW_FORMS: readonly { readonly value: OverviewForm; readonly l
 
 export const parseOverviewForm = (stored: unknown): OverviewForm | undefined =>
   OVERVIEW_FORMS.find((form) => form.value === stored)?.value;
+
+/** The findings pass's efforts as the Feature flags menu lists them, the default first. */
+export const FINDINGS_EFFORTS: readonly { readonly value: Effort; readonly label: string }[] = [
+  { value: "high", label: "High" },
+  { value: "medium", label: "Medium" },
+  { value: "low", label: "Low" },
+];
+
+export const parseFindingsEffort = (stored: unknown): Effort | undefined =>
+  FINDINGS_EFFORTS.find((effort) => effort.value === stored)?.value;
 
 const byPath = (a: FileChange, b: FileChange): number => byTreePath(a.path, b.path);
 

@@ -270,6 +270,14 @@ describe("routes", () => {
     }
   });
 
+  it("takes a run's effort for the findings pass, one of three, or none", () => {
+    const { request } = routes.runModel;
+    expect(request.parse({ findingsEffort: "medium" })).toEqual({ findingsEffort: "medium" });
+    expect(request.parse({ tour: true })).toEqual({ tour: true });
+    expect(request.safeParse(undefined).success).toBe(true);
+    expect(request.safeParse({ findingsEffort: "max" }).success).toBe(false);
+  });
+
   it("takes a suggestion's repository, with or without a model option", () => {
     const { request } = routes.suggestPreferences;
     expect(request.safeParse({ repo }).success).toBe(true);

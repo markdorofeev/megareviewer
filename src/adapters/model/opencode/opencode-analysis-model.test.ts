@@ -140,6 +140,21 @@ describe("OpencodeAnalysisModel", () => {
     expect(JSON.stringify(prompts[2]?.body)).not.toContain("<earlier_results>");
   });
 
+  it("runs a pass at the effort the run asks of it, and still at low a retry given its answer", async () => {
+    const { model, calls } = modelWith();
+    await model.findings(smallFeatureInput, { effort: "medium" });
+    await model.findings(smallFeatureInput, {
+      effort: "medium",
+      feedback: ["x"],
+      previous: { pass: "findings", findings: [] },
+    });
+    await model.findings(smallFeatureInput, { effort: "low" });
+    const created = calls.filter((call) => call.method === "POST" && call.path === "/api/session");
+    expect(created.map((call) => JSON.stringify(call.body))).toEqual(
+      ["medium", "low", "low"].map((variant) => expect.stringContaining(`"variant":"${variant}"`)),
+    );
+  });
+
   it("puts the reviewer's guidance in the PR's entry, before the PR, and asks for its mark", async () => {
     const { model, calls } = modelWith();
     await model.findings(guidedInput);
