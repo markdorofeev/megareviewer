@@ -251,6 +251,14 @@ export const MIGRATIONS: readonly string[] = [
     UNIQUE (analysis_id, point_id, position)
   );
   `,
+  // Only the flags the reviewer switched; the others have their defaults.
+  `
+  CREATE TABLE feature_flags (
+    name TEXT PRIMARY KEY,
+    enabled INTEGER NOT NULL CHECK (enabled IN (0, 1)),
+    updated_at TEXT NOT NULL
+  );
+  `,
 ];
 
 const UserVersion = z.object({ user_version: z.number().int().nonnegative() });

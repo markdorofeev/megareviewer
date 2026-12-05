@@ -38,6 +38,8 @@ export interface ScopeEntries {
   readonly suggestions: ScopeEntry;
   readonly everywhere: ScopeEntry;
   readonly repositories: readonly ScopeEntry[];
+  /** The last row, under the repositories. */
+  readonly featureFlags: ScopeEntry;
 }
 
 export const countedPreferences = (count: number) => plural(count, "preference");
@@ -135,7 +137,10 @@ const GroupLabel = ({ id, children }: { readonly id: string; readonly children: 
   </p>
 );
 
-/** The scopes beside the panel at 1024px and wider: Suggestions, Everywhere, then each repository. */
+/**
+ * The scopes beside the panel at 1024px and wider: Suggestions, Everywhere, each repository, then
+ * the feature flags.
+ */
 export const ScopeList = ({
   entries,
   current,
@@ -164,6 +169,9 @@ export const ScopeList = ({
           </ul>
         </>
       )}
+      <ul className="mt-4 border-t pt-4">
+        <Row entry={entries.featureFlags} current={current} onSelect={onSelect} />
+      </ul>
     </nav>
   );
 };
@@ -194,7 +202,12 @@ export const ScopeSelect = ({
   readonly className?: string;
 }) => {
   const id = useId();
-  const all = [entries.suggestions, entries.everywhere, ...entries.repositories];
+  const all = [
+    entries.suggestions,
+    entries.everywhere,
+    ...entries.repositories,
+    entries.featureFlags,
+  ];
   const chosen = all.find((entry) => entry.key === current) ?? entries.everywhere;
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
@@ -237,6 +250,9 @@ export const ScopeSelect = ({
               ))}
             </SelectGroup>
           )}
+          <SelectGroup>
+            <Option entry={entries.featureFlags} />
+          </SelectGroup>
         </SelectContent>
       </Select>
     </div>

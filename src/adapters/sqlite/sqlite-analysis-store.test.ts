@@ -5,6 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 import {
   describeAnalysisStoreContract,
+  describeFeatureFlagStoreContract,
   describeFileCacheContract,
   describeKnownCheckoutsContract,
   FixedClock,
@@ -82,6 +83,7 @@ describeKnownCheckoutsContract("sqlite-memory", (clock) =>
 describeKnownCheckoutsContract("sqlite-file", (clock) =>
   openStore(tempPath(), new RecordingLogger(), clock),
 );
+describeFeatureFlagStoreContract("sqlite-memory", () => openStore(":memory:"));
 describeFileCacheContract("sqlite-memory", () => openStore(":memory:"));
 describeFileCacheContract("sqlite-file", () => openStore(tempPath()));
 

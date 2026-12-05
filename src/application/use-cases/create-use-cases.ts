@@ -1,6 +1,7 @@
 import { createAnalysisRunner } from "./analyses.ts";
 import { createClarificationUseCases } from "./clarifications.ts";
 import type { AppDeps } from "./deps.ts";
+import { createFeatureFlagUseCases } from "./feature-flags.ts";
 import { createPreferenceUseCases } from "./preferences.ts";
 import { createPullRequestStatusUseCases } from "./pull-request-status.ts";
 import { createReviewUseCases } from "./review.ts";
@@ -18,6 +19,7 @@ export const createUseCases = (deps: AppDeps, options: { readonly version: strin
   const pullRequestStatus = createPullRequestStatusUseCases(deps);
   const preferences = createPreferenceUseCases(deps);
   const clarifications = createClarificationUseCases(deps);
+  const flags = createFeatureFlagUseCases(deps);
   return {
     startAnalysis: runner.startAnalysis,
     retryAnalysis: runner.retryAnalysis,
@@ -53,6 +55,8 @@ export const createUseCases = (deps: AppDeps, options: { readonly version: strin
     decideProposal: preferences.decideProposal,
     setGuidelineSwitch: preferences.setGuidelineSwitch,
     getHarnessUse: preferences.getHarnessUse,
+    getFeatureFlags: flags.getFeatureFlags,
+    setFeatureFlag: flags.setFeatureFlag,
   };
 };
 

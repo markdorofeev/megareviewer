@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type {
   AnalysisView,
+  FeatureFlagsView,
   PreferencesView,
   PullRequestListResponse,
   StatusResponse,
@@ -91,6 +92,15 @@ export const useReviewActivity = () => {
     useCallback(() => client.getReviewActivity(), [client]),
   );
   return { activity: data, ...rest };
+};
+
+/** Every feature flag, with its state on this machine. */
+export const useFeatureFlags = () => {
+  const { client } = useApi();
+  const { data, ...rest } = useQuery<FeatureFlagsView>(
+    useCallback(() => client.getFeatureFlags(), [client]),
+  );
+  return { flags: data, ...rest };
 };
 
 /** The reviewer's preferences, the proposals waiting for them and each repository's files. */

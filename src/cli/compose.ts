@@ -342,6 +342,7 @@ export const compose = async (
           preferences: store,
           history: createReviewHistories(config, { version: options.version, clock, logger }),
           fileCache: store,
+          featureFlags: store,
           transcripts: createFileTranscriptStore({
             dir: join(config.home, "transcripts"),
             clock,

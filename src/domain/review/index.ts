@@ -80,6 +80,14 @@ export {
   TicketError,
   TicketErrorKind,
 } from "./errors.ts";
+export {
+  FEATURE_FLAGS,
+  FeatureFlag,
+  type FeatureFlagDefinition,
+  FeatureFlagName,
+  featureFlags,
+  isFlagOn,
+} from "./feature-flags.ts";
 export { Flow } from "./flows.ts";
 export {
   BUILD_FILE_PATHS,

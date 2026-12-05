@@ -24,6 +24,8 @@ import {
   composeBody,
   DEFAULT_FINDINGS_EFFORT,
   type Effort,
+  FeatureFlagName,
+  featureFlags,
   hasModelRun,
   isEmptyPublication,
   MAX_ENABLED_PREFERENCES,
@@ -266,6 +268,7 @@ export const createMockApi = (
   let threads: ReviewThread[] = structuredClone([...fixtureThreads.threads]);
   let replies = 0;
   let preferences = options.preferences ?? fixturePreferencesView;
+  const switchedFlags = new Map<FeatureFlagName, boolean>();
   const rejected: PreferenceProposal[] = [];
   /** The points dismissed or raised here, which a suggestion reads as signals. */
   let signals = 0;
@@ -797,6 +800,18 @@ export const createMockApi = (
       if (saved.status !== 200) return saved;
       decided();
       return success({ preference: saved.body });
+    },
+    getFeatureFlags: () => success({ flags: featureFlags(switchedFlags) }),
+    setFeatureFlag: (params, body) => {
+      const request = routes.setFeatureFlag.request.safeParse(body);
+      if (!request.success) return invalid(request.error.issues);
+      const name = FeatureFlagName.safeParse(params.name);
+      if (!name.success) return failure("not-found", `No feature flag ${params.name}`);
+      switchedFlags.set(name.data, request.data.enabled);
+      const flag = featureFlags(switchedFlags).find((one) => one.name === name.data);
+      return flag === undefined
+        ? failure("not-found", `No feature flag ${params.name}`)
+        : success(flag);
     },
   };
 

@@ -5,6 +5,7 @@ import {
   Clarification,
   ClarificationId,
   Effort,
+  FeatureFlag,
   GuidelineFile,
   GuidelinePath,
   Harness,
@@ -401,6 +402,15 @@ const FileParams = z
 const ThreadParams = z.object({ id: AnalysisId, threadId: ThreadId }).readonly();
 const PreferenceParams = z.object({ preferenceId: PreferenceId }).readonly();
 const ProposalParams = z.object({ proposalId: ProposalId }).readonly();
+/** Any name, so one the code doesn't have answers not-found rather than bad-request. */
+const FeatureFlagParams = z.object({ name: z.string().min(1) }).readonly();
+
+/** Every feature flag the code has, with its state on this machine. */
+export const FeatureFlagsView = z.object({ flags: z.array(FeatureFlag).readonly() }).readonly();
+export type FeatureFlagsView = z.infer<typeof FeatureFlagsView>;
+
+export const SetFeatureFlagRequest = z.object({ enabled: z.boolean() }).readonly();
+export type SetFeatureFlagRequest = z.infer<typeof SetFeatureFlagRequest>;
 const NoParams = z.object({}).readonly();
 
 export interface JsonRoute {
@@ -659,6 +669,21 @@ export const routes = {
     params: PreferenceParams,
     request: null,
     response: PreferenceDeleted,
+  },
+  getFeatureFlags: {
+    method: "GET",
+    path: "/api/feature-flags",
+    params: NoParams,
+    request: null,
+    response: FeatureFlagsView,
+  },
+  /** Switches a flag, saved at once; not-found for a name the code doesn't have. */
+  setFeatureFlag: {
+    method: "PUT",
+    path: "/api/feature-flags/:name",
+    params: FeatureFlagParams,
+    request: SetFeatureFlagRequest,
+    response: FeatureFlag,
   },
 } as const satisfies Record<string, JsonRoute>;
 

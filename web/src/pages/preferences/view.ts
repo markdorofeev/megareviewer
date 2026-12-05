@@ -126,15 +126,18 @@ export const isFirstRun = (view: PreferencesView, scope: PreferenceScope): boole
 
 /** The key of the panel that lists every proposal, beside one panel per scope. */
 export const SUGGESTIONS = "suggestions";
+export const FEATURE_FLAGS = "feature-flags";
 
-/** What the page shows: every proposal, or one scope's settings. */
+/** What the page shows: every proposal, the feature flags, or one scope's settings. */
 export type Panel =
   | { readonly kind: "suggestions" }
+  | { readonly kind: "feature-flags" }
   | { readonly kind: "scope"; readonly option: ScopeOption };
 
 /** The panel a key names, or Everywhere's when it names none, as a repository no longer listed. */
 export const panelFor = (key: string | null, options: readonly ScopeOption[]): Panel => {
   if (key === SUGGESTIONS) return { kind: "suggestions" };
+  if (key === FEATURE_FLAGS) return { kind: "feature-flags" };
   const option =
     options.find((one) => one.key === key) ??
     options.find((one) => one.key === scopeKey(GLOBAL)) ??

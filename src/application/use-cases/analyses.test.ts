@@ -49,6 +49,7 @@ import {
   FixedClock,
   fakeModelOption,
   InMemoryAnalysisStore,
+  InMemoryFeatureFlagStore,
   InMemoryFileCache,
   InMemoryHarnessStore,
   InMemoryKnownCheckouts,
@@ -102,6 +103,7 @@ const setup = (
     linker?: FakeMismatchLinker;
     advisor?: FakeGuardrailAdvisor;
     transcripts?: InMemoryTranscriptStore;
+    featureFlags?: InMemoryFeatureFlagStore;
   } = {},
 ) => {
   const clock = options.clock ?? new FixedClock("2026-10-21T09:00:00Z");
@@ -126,6 +128,7 @@ const setup = (
   const knownCheckouts = new InMemoryKnownCheckouts();
   const fileCache = options.fileCache ?? new InMemoryFileCache();
   const harnessStore = new InMemoryHarnessStore(clock);
+  const featureFlags = options.featureFlags ?? new InMemoryFeatureFlagStore();
   const parser = options.parser ?? new FakeCodeParser();
   const logger = new RecordingLogger();
 
@@ -153,6 +156,7 @@ const setup = (
       models,
       store,
       fileCache,
+      featureFlags,
       transcripts: options.transcripts ?? new InMemoryTranscriptStore(),
       harnessSource: () => options.harnessSource ?? null,
       harnessStore,
@@ -220,6 +224,7 @@ const setup = (
     store,
     preferences,
     fileCache,
+    featureFlags,
     knownCheckouts,
     harnessStore,
     logger,
@@ -3384,6 +3389,7 @@ describe("removeModelRun", () => {
     const ready = setup({
       modelEnabled: false,
       fileCache,
+      featureFlags: new InMemoryFeatureFlagStore(),
       parser,
       ...(model === undefined ? {} : { model }),
       ...(fixture === undefined ? {} : { fixtures: [fixture] }),

@@ -16,6 +16,7 @@ import {
   CHECKOUT_CONTRACT_FILES,
   describeAnalysisModelContract,
   describeAnalysisStoreContract,
+  describeFeatureFlagStoreContract,
   describeFileCacheContract,
   describeGitHostContract,
   describeHarnessSourceContract,
@@ -43,6 +44,7 @@ import {
   fakeModelOption,
   gitBlobHash,
   InMemoryAnalysisStore,
+  InMemoryFeatureFlagStore,
   InMemoryFileCache,
   InMemoryHarnessStore,
   InMemoryKnownCheckouts,
@@ -275,6 +277,7 @@ describeRepositoryCopiesContract("fake", async () => {
 });
 
 describeKnownCheckoutsContract("in-memory", (clock) => new InMemoryKnownCheckouts(clock));
+describeFeatureFlagStoreContract("in-memory", () => new InMemoryFeatureFlagStore());
 
 describeAnalysisModelContract("fake", () => new FakeAnalysisModel());
 

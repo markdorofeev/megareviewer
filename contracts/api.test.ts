@@ -216,6 +216,22 @@ const responses: Record<RouteName, unknown> = {
   addPreference: preference,
   updatePreference: { ...preference, enabled: false },
   deletePreference: {},
+  getFeatureFlags: {
+    flags: [
+      {
+        name: "line-history",
+        title: "Line history",
+        description: "Gives an AI review why the lines a pull request removes were written.",
+        enabled: false,
+      },
+    ],
+  },
+  setFeatureFlag: {
+    name: "line-history",
+    title: "Line history",
+    description: "Gives an AI review why the lines a pull request removes were written.",
+    enabled: true,
+  },
   suggestPreferences: { proposals: [proposal], signals: 14, comments: 92, pullRequests: 30 },
   decideProposal: { preference: { ...preference, source: "learned" } },
   setGuidelineSwitch: {
@@ -233,6 +249,7 @@ const requests: Partial<Record<RouteName, unknown>> = {
   askAboutPoint: { question: "Isn't the caller already checking this?" },
   startAnalysis: { url: "https://github.com/acme/shop/pull/101" },
   putPointState: { state: "dismissed" },
+  setFeatureFlag: { enabled: true },
   previewPublication: { summary: "Looks good." },
   publish: {
     publicationId: "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b",

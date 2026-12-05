@@ -139,6 +139,8 @@ export const registerApiRoutes = (app: Hono, useCases: UseCases): void => {
       const deleted = await useCases.deletePreference(params.preferenceId);
       return deleted.ok ? ok({}) : deleted;
     },
+    getFeatureFlags: async () => ok(await useCases.getFeatureFlags()),
+    setFeatureFlag: ({ params, body }) => useCases.setFeatureFlag(params.name, body.enabled),
   };
   register(app, routes.getStatus, handlers.getStatus);
   register(app, routes.listPullRequests, handlers.listPullRequests);
@@ -168,4 +170,6 @@ export const registerApiRoutes = (app: Hono, useCases: UseCases): void => {
   register(app, routes.decideProposal, handlers.decideProposal);
   register(app, routes.updatePreference, handlers.updatePreference);
   register(app, routes.deletePreference, handlers.deletePreference);
+  register(app, routes.getFeatureFlags, handlers.getFeatureFlags);
+  register(app, routes.setFeatureFlag, handlers.setFeatureFlag);
 };

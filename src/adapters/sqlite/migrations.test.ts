@@ -28,6 +28,7 @@ describe("migrate", () => {
     expect(tableNames(db)).toEqual([
       "analyses",
       "clarifications",
+      "feature_flags",
       "file_contents",
       "guideline_switches",
       "harness_blobs",

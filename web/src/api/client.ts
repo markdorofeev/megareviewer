@@ -16,6 +16,7 @@ import {
   type RunModelRequest,
   routePath,
   routes,
+  type SetFeatureFlagRequest,
   type StartAnalysisRequest,
   type SuggestPreferencesRequest,
   TOKEN_HEADER,
@@ -120,6 +121,9 @@ export const createApiClient = (options: ApiClientOptions) => {
       send(routes.updatePreference, { preferenceId }, body),
     deletePreference: (preferenceId: PreferenceId) =>
       send(routes.deletePreference, { preferenceId }),
+    getFeatureFlags: () => send(routes.getFeatureFlags, {}),
+    setFeatureFlag: (name: string, body: SetFeatureFlagRequest) =>
+      send(routes.setFeatureFlag, { name }, body),
   } satisfies Record<RouteName, unknown>;
 
   return {

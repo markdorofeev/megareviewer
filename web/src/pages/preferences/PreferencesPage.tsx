@@ -1,4 +1,4 @@
-import { GlobeIcon, SparklesIcon } from "lucide-react";
+import { FlaskConicalIcon, GlobeIcon, SparklesIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { PreferencesView } from "../../../../contracts/index.ts";
 import type {
@@ -17,6 +17,7 @@ import { Button } from "../../ui/button.tsx";
 import { Skeleton } from "../../ui/skeleton.tsx";
 import { HOST_NAMES } from "../picker/PullRequestList.tsx";
 import { useModelChoice } from "../review/model-choice.ts";
+import { FeatureFlagsPanel } from "./FeatureFlags.tsx";
 import { HostIcon } from "./HostIcon.tsx";
 import {
   IDLE,
@@ -42,6 +43,7 @@ import {
 } from "./ScopeNav.tsx";
 import type { ProposalActions } from "./Suggested.tsx";
 import {
+  FEATURE_FLAGS,
   listName,
   panelFor,
   preferencesIn,
@@ -255,7 +257,12 @@ export const PreferencesPage = ({
       headingId,
     };
     const panel = panelFor(chosenKey, scopes);
-    const current = panel.kind === "suggestions" ? SUGGESTIONS : panel.option.key;
+    const current =
+      panel.kind === "suggestions"
+        ? SUGGESTIONS
+        : panel.kind === "feature-flags"
+          ? FEATURE_FLAGS
+          : panel.option.key;
     const entries: ScopeEntries = {
       suggestions: {
         key: SUGGESTIONS,
@@ -291,9 +298,21 @@ export const PreferencesPage = ({
           },
         ];
       }),
+      featureFlags: {
+        key: FEATURE_FLAGS,
+        icon: <FlaskConicalIcon aria-hidden="true" className="size-[15px] shrink-0" />,
+        full: "Feature flags",
+        name: "Feature flags",
+        owner: null,
+        count: 0,
+        counted: "",
+      },
     };
     const shown = (() => {
       if (panel.kind === "suggestions") return <SuggestionsPanel context={context} />;
+      if (panel.kind === "feature-flags") {
+        return <FeatureFlagsPanel heading={heading} headingId={headingId} />;
+      }
       const { option } = panel;
       if (option.scope.kind === "global") {
         return <EverywherePanel context={context} option={option} />;

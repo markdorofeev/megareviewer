@@ -11,6 +11,7 @@ export {
   REFETCH_DEBOUNCE_MS,
   useAnalysisView,
   useApi,
+  useFeatureFlags,
   useMutation,
   usePreferences,
   usePullRequests,

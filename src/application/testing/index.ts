@@ -1,5 +1,6 @@
 export { describeAnalysisModelContract } from "./contracts/analysis-model-contract.ts";
 export { describeAnalysisStoreContract } from "./contracts/analysis-store-contract.ts";
+export { describeFeatureFlagStoreContract } from "./contracts/feature-flag-store-contract.ts";
 export { describeFileCacheContract } from "./contracts/file-cache-contract.ts";
 export {
   describeGitHostContract,
@@ -72,6 +73,7 @@ export { FixedClock } from "./fixed-clock.ts";
 export { createFixtureFetch, type RecordedExchange } from "./fixture-fetch.ts";
 export * from "./fixtures/index.ts";
 export { InMemoryAnalysisStore } from "./in-memory-analysis-store.ts";
+export { InMemoryFeatureFlagStore } from "./in-memory-feature-flag-store.ts";
 export { InMemoryFileCache } from "./in-memory-file-cache.ts";
 export { InMemoryHarnessStore } from "./in-memory-harness-store.ts";
 export { InMemoryKnownCheckouts } from "./in-memory-known-checkouts.ts";

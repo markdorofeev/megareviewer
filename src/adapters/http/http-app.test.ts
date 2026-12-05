@@ -36,6 +36,7 @@ import {
   FixedClock,
   fakeModelOption,
   InMemoryAnalysisStore,
+  InMemoryFeatureFlagStore,
   InMemoryFileCache,
   InMemoryHarnessStore,
   InMemoryKnownCheckouts,
@@ -125,6 +126,7 @@ const setupApp = (
       }),
       store,
       fileCache: new InMemoryFileCache(),
+      featureFlags: new InMemoryFeatureFlagStore(),
       transcripts: options.transcripts ?? new InMemoryTranscriptStore(),
       preferences,
       history: { github: history },
@@ -877,6 +879,24 @@ describe("the preference routes", () => {
     text: "",
     path: "src/config.ts",
   } as const;
+
+  it("lists the feature flags, switches one and answers not-found for an unknown one", async () => {
+    const { call } = await seeded();
+    expect((await call("getFeatureFlags")).body?.flags).toEqual([
+      expect.objectContaining({ name: "line-history", enabled: false }),
+    ]);
+    const switched = await call("setFeatureFlag", {
+      params: { name: "line-history" },
+      body: { enabled: true },
+    });
+    expect(switched.body).toMatchObject({ name: "line-history", enabled: true });
+    expect((await call("getFeatureFlags")).body?.flags[0]?.enabled).toBe(true);
+    const unknown = await call("setFeatureFlag", {
+      params: { name: "time-travel" },
+      body: { enabled: true },
+    });
+    expect(unknown.status).toBe(404);
+  });
 
   it("add, list, change and delete a preference", async () => {
     const { call } = await seeded();

@@ -152,12 +152,14 @@ describe("PreferencesPage", () => {
       "Everywhere",
       "acme/shop",
       "acme/api",
+      "Feature flags",
     ]);
     expect(buttons.map((one) => one.textContent)).toEqual([
       "Suggestions2",
       "Everywhere",
       "shop",
       "api",
+      "Feature flags",
     ]);
     expect(buttons[1]?.getAttribute("aria-current")).toBe("page");
     // Everywhere needs no label above it; the repositories have theirs.
@@ -197,6 +199,33 @@ describe("PreferencesPage", () => {
     ).toBe("page");
   });
 
+  it("lists the feature flags under the repositories, each off with its switch, saved as it's switched", async () => {
+    const { sent } = renderPage({ path: "/preferences?scope=feature-flags" });
+    const section = await panel("Feature flags");
+    const flag = await within(section).findByRole("switch", { name: "Line history" });
+    expect(flag.getAttribute("aria-checked")).toBe("false");
+    expect(section.textContent).toContain("why the lines a pull request removes were written");
+    expect(section.textContent).toContain("Off");
+    await userEvent.click(flag);
+    await waitFor(() => expect(flag.getAttribute("aria-checked")).toBe("true"));
+    expect(section.textContent).toContain("On");
+    expect(sent("PUT", "/api/feature-flags/line-history").map((one) => one.body)).toEqual([
+      { enabled: true },
+    ]);
+  });
+
+  it("says why a feature flag couldn't be switched", async () => {
+    renderPage({
+      path: "/preferences?scope=feature-flags",
+      overrides: {
+        "PUT /api/feature-flags/line-history": () => failure(500, "internal", "The disk is full"),
+      },
+    });
+    const section = await panel("Feature flags");
+    await userEvent.click(await within(section).findByRole("switch", { name: "Line history" }));
+    expect((await within(section).findByRole("alert")).textContent).toContain("The disk is full");
+  });
+
   it("falls back to Everywhere for a scope it doesn't list", async () => {
     renderPage({ path: "/preferences?scope=github/acme/gone" });
     expect(await everywhere()).toBeTruthy();
@@ -214,6 +243,7 @@ describe("PreferencesPage", () => {
       "Everywhere, 2 preferences",
       "acme/shop, 2 preferences",
       "acme/api, 1 preference",
+      "Feature flags",
     ]);
     await userEvent.click(screen.getByRole("option", { name: /^acme\/api/ }));
     const section = await panel("acme/api");
@@ -236,7 +266,7 @@ describe("PreferencesPage", () => {
     await everywhere();
     const names = within(scopes())
       .getAllByRole("button")
-      .slice(2)
+      .slice(2, -1)
       .map((one) => [one.getAttribute("aria-label"), one.textContent]);
     expect(names).toEqual([
       ["acme/shop, 2 preferences", "acme/shop2"],

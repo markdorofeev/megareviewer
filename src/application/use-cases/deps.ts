@@ -4,6 +4,7 @@ import type {
   AnalysisStore,
   Clock,
   CodeParser,
+  FeatureFlagStore,
   FileCache,
   GitHost,
   HarnessSource,
@@ -37,6 +38,8 @@ export interface AppDeps {
   /** The reviewer's past comments, for the hosts that can read them. */
   readonly history: Partial<Record<HostKind, ReviewHistory>>;
   readonly fileCache: FileCache;
+  /** The feature flags the reviewer switched on this machine. */
+  readonly featureFlags: FeatureFlagStore;
   /** Where a repository's harness is read from; null for one whose host can't give it. */
   readonly harnessSource: (repo: RepoRef) => HarnessSource | null;
   readonly harnessStore: HarnessStore;
