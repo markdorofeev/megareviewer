@@ -37,7 +37,7 @@ import { Link } from "../../app/Link.tsx";
 import { navigate, reviewPath } from "../../app/router.ts";
 import { holdInView } from "../../lib/held-scroll.ts";
 import { useShortcuts } from "../../lib/keymap.ts";
-import { usePageDisplay } from "../../lib/page-display.tsx";
+import { usePageFlags } from "../../lib/page-flags.tsx";
 import { type PointTone, pointTone } from "../../lib/status.ts";
 import { cn } from "../../lib/utils.ts";
 import {
@@ -906,7 +906,7 @@ const Review = ({
     setReturnTo(null);
     setLayout("overview");
   };
-  usePageDisplay({
+  usePageFlags({
     toggles: [
       { label: "Overview", checked: overviewOn, onChange: (on) => setOverviewOn(() => on) },
       { label: "Tour (preview)", checked: tourOn, onChange: (on) => setTourOn(() => on) },

@@ -7,7 +7,7 @@ import {
   followClarification,
   subscribeToAnalysis,
 } from "../api/index.ts";
-import { PageDisplayProvider } from "../lib/page-display.tsx";
+import { PageFlagsProvider } from "../lib/page-flags.tsx";
 import { cn } from "../lib/utils.ts";
 import { OpenPullRequestPage, PickerPage } from "../pages/picker/index.ts";
 import { PreferencesPage } from "../pages/preferences/index.ts";
@@ -63,7 +63,7 @@ const Shell = () => {
   const route = matchRoute(usePathname());
   return (
     <TooltipProvider>
-      <PageDisplayProvider>
+      <PageFlagsProvider>
         <ConnectionsProvider>
           <Header />
           <main
@@ -86,7 +86,7 @@ const Shell = () => {
           </main>
           <Toaster />
         </ConnectionsProvider>
-      </PageDisplayProvider>
+      </PageFlagsProvider>
     </TooltipProvider>
   );
 };

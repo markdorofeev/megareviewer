@@ -27,42 +27,42 @@ export interface PageChoice {
  * What a page puts in the header's Feature flags menu: its switches, such as the review page's decisions,
  * then a choice. The page owns the values; the menu shows them and reports the reviewer's pick.
  */
-export interface PageDisplay {
+export interface PageFlags {
   readonly toggles?: readonly PageToggle[];
   /** A choice after the switches, such as the form a preview takes. It keeps the menu open. */
   readonly more?: PageChoice;
 }
 
 // Two contexts, so a page setting its choice doesn't re-render from its own update.
-const ChoiceContext = createContext<PageDisplay | null>(null);
-const SetterContext = createContext<(display: PageDisplay | null) => void>(() => {});
+const ChoiceContext = createContext<PageFlags | null>(null);
+const SetterContext = createContext<(flags: PageFlags | null) => void>(() => {});
 
-export const PageDisplayProvider = ({ children }: { readonly children: ReactNode }) => {
-  const [display, setDisplay] = useState<PageDisplay | null>(null);
+export const PageFlagsProvider = ({ children }: { readonly children: ReactNode }) => {
+  const [flags, setFlags] = useState<PageFlags | null>(null);
   return (
-    <SetterContext.Provider value={setDisplay}>
-      <ChoiceContext.Provider value={display}>{children}</ChoiceContext.Provider>
+    <SetterContext.Provider value={setFlags}>
+      <ChoiceContext.Provider value={flags}>{children}</ChoiceContext.Provider>
     </SetterContext.Provider>
   );
 };
 
 /** The current page's choice, for the Feature flags menu. */
-export const usePageDisplayChoice = (): PageDisplay | null => useContext(ChoiceContext);
+export const useShownPageFlags = (): PageFlags | null => useContext(ChoiceContext);
 
 /** Puts the page's choice in the Feature flags menu while the page is mounted. */
-export const usePageDisplay = (display: PageDisplay): void => {
+export const usePageFlags = (flags: PageFlags): void => {
   const set = useContext(SetterContext);
-  const onToggles = useRef((display.toggles ?? []).map((toggle) => toggle.onChange));
-  onToggles.current = (display.toggles ?? []).map((toggle) => toggle.onChange);
-  const onMore = useRef(display.more?.onChange);
-  onMore.current = display.more?.onChange;
-  const moreLabel = display.more?.label;
-  const moreOptions = display.more?.options;
-  const moreValue = display.more?.value;
+  const onToggles = useRef((flags.toggles ?? []).map((toggle) => toggle.onChange));
+  onToggles.current = (flags.toggles ?? []).map((toggle) => toggle.onChange);
+  const onMore = useRef(flags.more?.onChange);
+  onMore.current = flags.more?.onChange;
+  const moreLabel = flags.more?.label;
+  const moreOptions = flags.more?.options;
+  const moreValue = flags.more?.value;
   // Strings, so the menu's switches change only when a label or a state does.
-  const labels = (display.toggles ?? []).map((toggle) => toggle.label).join("\n");
-  const checks = (display.toggles ?? []).map((toggle) => (toggle.checked ? "1" : "0")).join("");
-  const shown = useMemo((): PageDisplay => {
+  const labels = (flags.toggles ?? []).map((toggle) => toggle.label).join("\n");
+  const checks = (flags.toggles ?? []).map((toggle) => (toggle.checked ? "1" : "0")).join("");
+  const shown = useMemo((): PageFlags => {
     const toggles = (labels === "" ? [] : labels.split("\n")).map((label, at) => ({
       label,
       checked: checks[at] === "1",

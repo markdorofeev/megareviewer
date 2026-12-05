@@ -32,8 +32,8 @@ import {
 import { mockFetch } from "../../../dev/mock-fetch.ts";
 import { createMockApi } from "../../../dev/mock-routes.ts";
 import { analysisFailed, analysisInProgress } from "../../../dev/progress.ts";
-import { DisplayMenu } from "../../app/Header.tsx";
-import { PageDisplayProvider } from "../../lib/page-display.tsx";
+import { FeatureFlagsMenu } from "../../app/Header.tsx";
+import { PageFlagsProvider } from "../../lib/page-flags.tsx";
 import { type Highlighter, HighlighterContext } from "../../review/index.ts";
 import { testApi } from "../../testing/api.tsx";
 import { pressInField, selectInField, typeInField } from "../../testing/editor.ts";
@@ -87,11 +87,11 @@ const renderReview = (
   const wrapper = ({ children }: { readonly children: ReactNode }) => (
     <api.wrapper>
       <HighlighterContext.Provider value={pendingHighlighter}>
-        <PageDisplayProvider>
-          <DisplayMenu />
+        <PageFlagsProvider>
+          <FeatureFlagsMenu />
           {children}
           <Toaster />
-        </PageDisplayProvider>
+        </PageFlagsProvider>
       </HighlighterContext.Provider>
     </api.wrapper>
   );

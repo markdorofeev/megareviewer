@@ -12,7 +12,7 @@ import {
 } from "../../../dev/fixtures/index.ts";
 import { mockFetch } from "../../../dev/mock-fetch.ts";
 import { createMockApi } from "../../../dev/mock-routes.ts";
-import { PageDisplayProvider } from "../../lib/page-display.tsx";
+import { PageFlagsProvider } from "../../lib/page-flags.tsx";
 import { type Highlighter, HighlighterContext } from "../../review/index.ts";
 import { testApi } from "../../testing/api.tsx";
 import { fakeFetch, jsonResponse, type RecordedRequest } from "../../testing/fetch.ts";
@@ -57,7 +57,7 @@ const renderReview = (
   const wrapper = ({ children }: { readonly children: ReactNode }) => (
     <api.wrapper>
       <HighlighterContext.Provider value={pendingHighlighter}>
-        <PageDisplayProvider>{children}</PageDisplayProvider>
+        <PageFlagsProvider>{children}</PageFlagsProvider>
       </HighlighterContext.Provider>
     </api.wrapper>
   );

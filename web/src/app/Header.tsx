@@ -1,5 +1,5 @@
 import { FlagIcon, SlidersHorizontalIcon } from "lucide-react";
-import { usePageDisplayChoice } from "../lib/page-display.tsx";
+import { useShownPageFlags } from "../lib/page-flags.tsx";
 import { type ThemePreference, useTheme } from "../lib/theme.ts";
 import { cn } from "../lib/utils.ts";
 import { Button, buttonVariants } from "../ui/button.tsx";
@@ -28,9 +28,9 @@ const THEMES: readonly { readonly value: ThemePreference; readonly label: string
  * The page's own switches and choice, if it has them, then the theme and the diff palette. On a
  * phone, its icon alone, as Preferences: the header has no room for both names.
  */
-export const DisplayMenu = () => {
+export const FeatureFlagsMenu = () => {
   const { theme, diffPalette, setTheme, setDiffPalette } = useTheme();
-  const page = usePageDisplayChoice();
+  const page = useShownPageFlags();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -129,7 +129,7 @@ export const Header = () => {
       <div className="flex items-center gap-2 max-sm:gap-1">
         <ConnectionsButton />
         <PreferencesLink current={route.page === "preferences"} />
-        <DisplayMenu />
+        <FeatureFlagsMenu />
       </div>
     </header>
   );
