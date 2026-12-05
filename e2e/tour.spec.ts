@@ -30,7 +30,7 @@ test("with the Tour switch off, a run asks for no tour and there's no Tour layou
   const run = page.waitForRequest((request) => /\/model$/.test(request.url()));
   await openReview(page, PR.receiptsTour, TITLE);
   expect((await run).postDataJSON()).not.toHaveProperty("tour");
-  await page.getByRole("button", { name: "Display" }).click();
+  await page.getByRole("button", { name: "Feature flags" }).click();
   await expect(page.getByRole("menuitemcheckbox", { name: "Tour (preview)" })).toHaveAttribute(
     "aria-checked",
     "false",

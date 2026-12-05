@@ -1065,7 +1065,7 @@ describe("map", () => {
     });
     renderReview();
     await loaded();
-    await userEvent.click(screen.getByRole("button", { name: "Display" }));
+    await userEvent.click(screen.getByRole("button", { name: "Feature flags" }));
     await userEvent.click(await screen.findByRole("menuitemcheckbox", { name: "Overview" }));
     await userEvent.keyboard("{Escape}");
     await userEvent.click(layoutSwitch().getByRole("button", { name: "Overview" }));
@@ -1646,11 +1646,11 @@ describe("overview", () => {
     expect(nodeOf("group:src/module1")).toBeTruthy();
   }, 30_000);
 
-  it("takes the form chosen in the Display menu, and keeps it", async () => {
+  it("takes the form chosen in the Feature flags menu, and keeps it", async () => {
     renderReview();
     await loaded();
     await openOverview();
-    await userEvent.click(screen.getByRole("button", { name: "Display" }));
+    await userEvent.click(screen.getByRole("button", { name: "Feature flags" }));
     const forms = within(await screen.findByRole("group", { name: "Overview (preview)" }));
     expect(
       forms.getAllByRole("menuitemradio").map((item) => [item.textContent, item.ariaChecked]),
@@ -2006,7 +2006,7 @@ describe("the tour", () => {
 });
 
 describe("layouts", () => {
-  it("have no overview until the Display menu's Overview switch turns it on", async () => {
+  it("have no overview until the Feature flags menu's Overview switch turns it on", async () => {
     window.localStorage.removeItem("megareviewer:overview");
     window.history.replaceState(null, "", "/?view=overview");
     renderReview();
@@ -2015,7 +2015,7 @@ describe("layouts", () => {
     expect(screen.queryByRole("region", { name: "Overview of the changed files" })).toBeNull();
     expect(window.location.search).toBe("?view=code");
 
-    await userEvent.click(screen.getByRole("button", { name: "Display" }));
+    await userEvent.click(screen.getByRole("button", { name: "Feature flags" }));
     const overview = await screen.findByRole("menuitemcheckbox", { name: "Overview" });
     expect(overview.getAttribute("aria-checked")).toBe("false");
     expect(screen.queryByRole("group", { name: "Overview (preview)" })).toBeNull();
@@ -2027,7 +2027,7 @@ describe("layouts", () => {
     expect(window.location.search).toBe("?view=overview");
   });
 
-  it("are switched in the bar, which shows the one in use, and not in the Display menu", async () => {
+  it("are switched in the bar, which shows the one in use, and not in the Feature flags menu", async () => {
     renderReview();
     await loaded();
     const code = layoutSwitch().getByRole("button", { name: "Code" });
@@ -2037,7 +2037,7 @@ describe("layouts", () => {
     expect(overviewBox()).toBeTruthy();
     expect(overview.getAttribute("aria-pressed")).toBe("true");
     expect(window.location.search).toBe("?view=overview");
-    await userEvent.click(screen.getByRole("button", { name: "Display" }));
+    await userEvent.click(screen.getByRole("button", { name: "Feature flags" }));
     await screen.findByRole("menuitemcheckbox", { name: "Tour (preview)" });
     expect(screen.queryByRole("menuitemradio", { name: "Overview" })).toBeNull();
   });
@@ -2827,7 +2827,7 @@ describe("the bar's verdicts", () => {
           request.url === `${viewPath}/model` ? jsonResponse(200, { analysisId: id }) : undefined,
       });
       await loaded();
-      await userEvent.click(screen.getByRole("button", { name: "Display" }));
+      await userEvent.click(screen.getByRole("button", { name: "Feature flags" }));
       const tour = await screen.findByRole("menuitemcheckbox", { name: "Tour (preview)" });
       expect(tour.getAttribute("aria-checked")).toBe("true");
       await userEvent.click(tour);

@@ -33,7 +33,7 @@ export const LayoutSwitch = ({
   onChange,
 }: {
   readonly layout: Layout;
-  /** The Display menu's Overview switch is on. */
+  /** The Feature flags menu's Overview switch is on. */
   readonly overview: boolean;
   readonly tour: TourSwitch;
   /** How many steps the tour has, once it's ready. */

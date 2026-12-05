@@ -959,7 +959,7 @@ test("ranks findings by severity, says each one's type and narrows the pager to 
   await expect(position).toHaveAccessibleName("Finding 2 of 4, show all");
 });
 
-/** Turns on the Display menu's Overview switch, off by default, before the page loads. */
+/** Turns on the Feature flags menu's Overview switch, off by default, before the page loads. */
 const withOverview = (page: Page) =>
   page.addInitScript(() => window.localStorage.setItem("megareviewer:overview", "true"));
 
@@ -1017,9 +1017,9 @@ const FLOW_FORMS = [
   { name: "Flow rows", region: "Flow paths of the pull request" },
 ] as const;
 
-/** Shows the overview in one of its preview forms, from the Display menu. */
+/** Shows the overview in one of its preview forms, from the Feature flags menu. */
 const showForm = async (page: Page, form: (typeof FLOW_FORMS)[number]) => {
-  await page.getByRole("button", { name: "Display" }).click();
+  await page.getByRole("button", { name: "Feature flags" }).click();
   await page.getByRole("menuitemradio", { name: form.name, exact: true }).click();
   // The menu stays open, to compare the forms.
   await page.keyboard.press("Escape");

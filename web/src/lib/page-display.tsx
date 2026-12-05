@@ -8,7 +8,7 @@ import {
   useState,
 } from "react";
 
-/** A switch a page puts in the Display menu under its choice, such as the review page's tour. */
+/** A switch a page puts in the Feature flags menu under its choice, such as the review page's tour. */
 export interface PageToggle {
   readonly label: string;
   readonly checked: boolean;
@@ -24,7 +24,7 @@ export interface PageChoice {
 }
 
 /**
- * What a page puts in the header's Display menu: its switches, such as the review page's decisions,
+ * What a page puts in the header's Feature flags menu: its switches, such as the review page's decisions,
  * then a choice. The page owns the values; the menu shows them and reports the reviewer's pick.
  */
 export interface PageDisplay {
@@ -46,10 +46,10 @@ export const PageDisplayProvider = ({ children }: { readonly children: ReactNode
   );
 };
 
-/** The current page's choice, for the Display menu. */
+/** The current page's choice, for the Feature flags menu. */
 export const usePageDisplayChoice = (): PageDisplay | null => useContext(ChoiceContext);
 
-/** Puts the page's choice in the Display menu while the page is mounted. */
+/** Puts the page's choice in the Feature flags menu while the page is mounted. */
 export const usePageDisplay = (display: PageDisplay): void => {
   const set = useContext(SetterContext);
   const onToggles = useRef((display.toggles ?? []).map((toggle) => toggle.onChange));

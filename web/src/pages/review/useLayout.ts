@@ -43,7 +43,7 @@ export const cameFrom = (state: unknown = window.history.state): CameFrom | null
 /**
  * The review's layout, in its address so Back and Forward go between the layouts. The last one
  * chosen is kept per browser, for a review opened without one. The overview is a layout only while
- * the Display menu's switch has it (`overview`), and the tour only while there's one (`tour`);
+ * the Feature flags menu's switch has it (`overview`), and the tour only while there's one (`tour`);
  * without them, it's the overview or the code.
  */
 export const useLayout = (tour: boolean, overview: boolean) => {
