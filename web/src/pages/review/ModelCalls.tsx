@@ -1,5 +1,6 @@
 import { FileTextIcon } from "lucide-react";
 import { useState } from "react";
+import type { LineHistoryView } from "../../../../src/domain/history/index.ts";
 import {
   type Clarification,
   type Effort,
@@ -19,6 +20,7 @@ import { Button } from "../../ui/button.tsx";
 import { KindChip, repoName } from "../preferences/rule.tsx";
 import { formatBytes } from "../preferences/view.ts";
 import { Dialog } from "./Dialog.tsx";
+import { LineHistorySection } from "./LineHistory.tsx";
 import { formatCost, formatDuration, formatTokens, guidanceRead, runName } from "./UsageFooter.tsx";
 
 const PASS_NAMES: Readonly<Record<ModelCallName, string>> = {
@@ -302,6 +304,7 @@ export const ModelCalls = ({
   leftOut = 0,
   preferences = PREFERENCES_PATH,
   transcriptUrl,
+  lineHistory = null,
 }: {
   readonly calls: readonly ModelCall[];
   /** The questions about the latest run's points; those still answering have no call yet. */
@@ -318,6 +321,8 @@ export const ModelCalls = ({
   readonly preferences?: string;
   /** Where a call's transcript opens; without it, no call links its transcript. */
   readonly transcriptUrl?: (transcript: TranscriptId) => string;
+  /** The analysis's line history; null with the flag off. */
+  readonly lineHistory?: LineHistoryView | null;
 }) => {
   const [open, setOpen] = useState(false);
   const ordered = chronological(calls);
@@ -379,6 +384,7 @@ export const ModelCalls = ({
           {guidance !== null && (
             <GuidanceRead guidance={guidance} leftOut={leftOut} preferences={preferences} />
           )}
+          {lineHistory !== null && <LineHistorySection view={lineHistory} />}
         </Dialog>
       )}
     </>

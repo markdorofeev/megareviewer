@@ -118,9 +118,14 @@ export const describeLineHistoryStoreContract = (
         [{ hunkId: hunk, range: { first: 1, last: 2 }, commit: sha("a") }],
         [],
       );
-      await store.save(analysisId, { state: "none", gap: "shallow-clone" }, [], []);
+      await store.save(
+        analysisId,
+        { state: "none", gap: "shallow-clone", folder: "/code/shop" },
+        [],
+        [],
+      );
       expect(await store.load(analysisId, SITE)).toEqual({
-        read: { state: "none", gap: "shallow-clone" },
+        read: { state: "none", gap: "shallow-clone", folder: "/code/shop" },
         origins: [],
         changes: [],
         pastChanges: new Map(),

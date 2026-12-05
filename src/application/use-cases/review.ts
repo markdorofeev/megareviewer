@@ -1,3 +1,4 @@
+import { type LineHistoryView, lineHistoryView } from "../../domain/history/index.ts";
 import {
   type Analysis,
   type AnalysisId,
@@ -5,6 +6,7 @@ import {
   type Clarification,
   commentFits,
   type HunkComment,
+  hasModelRun,
   isEmptyPublication,
   type PointId,
   type PointReview,
@@ -22,6 +24,7 @@ import { err, ok, type Result } from "../../domain/shared/index.ts";
 import type { GitHost } from "../ports/index.ts";
 import type { AppDeps } from "./deps.ts";
 import { appError, fromHostError, type UseCaseError } from "./errors.ts";
+import { flagOn } from "./feature-flags.ts";
 import { hostFor } from "./hosts.ts";
 import { recordSignal, removeSignal } from "./signals.ts";
 
@@ -43,6 +46,8 @@ export interface AnalysisView {
   readonly currentUserId: string | null;
   /** The PR has new commits since this complete analysis. */
   readonly stale: boolean;
+  /** Its line history, for Run details and the findings that cite it; null with the flag off. */
+  readonly lineHistory: LineHistoryView | null;
 }
 
 const currentUserIdOf = async (
@@ -103,6 +108,27 @@ export const createReviewUseCases = (deps: AppDeps) => {
       return err(appError("analysis-not-complete", "The analysis isn't complete"));
     }
     return analysis;
+  };
+
+  /**
+   * The analysis's line history with what its latest run was given, from the run's kept input:
+   * the run's own record, whatever was read since. Null with the flag off.
+   */
+  const historyView = async (analysis: Analysis): Promise<LineHistoryView | null> => {
+    if (!(await flagOn(deps, "line-history"))) return null;
+    const { site } = deps.tickets;
+    const [history, kept] = await Promise.all([
+      deps.lineHistoryStore.load(analysis.id, site),
+      hasModelRun(analysis) ? deps.transcripts.readInput(analysis.id) : null,
+    ]);
+    const cited = analysis.findings.flatMap((finding) => finding.history ?? []);
+    return lineHistoryView(
+      history,
+      kept?.input.lineHistory ?? null,
+      cited,
+      analysis.key.ref.repo,
+      site,
+    );
   };
 
   const isStale = async (analysis: Analysis): Promise<boolean> => {
@@ -258,13 +284,15 @@ export const createReviewUseCases = (deps: AppDeps) => {
       const analysis = await getAnalysis(id);
       if (!analysis.ok) return analysis;
       const host = deps.hosts[analysis.value.key.ref.repo.host];
-      const [pointReviews, clarifications, publications, currentUserId, stale] = await Promise.all([
-        deps.store.getPointReviews(id),
-        deps.store.getClarifications(id),
-        deps.store.getPublications(id),
-        currentUserIdOf(host, analysis.value.key.ref.repo),
-        isStale(analysis.value),
-      ]);
+      const [pointReviews, clarifications, publications, currentUserId, stale, lineHistory] =
+        await Promise.all([
+          deps.store.getPointReviews(id),
+          deps.store.getClarifications(id),
+          deps.store.getPublications(id),
+          currentUserIdOf(host, analysis.value.key.ref.repo),
+          isStale(analysis.value),
+          historyView(analysis.value),
+        ]);
       const publication = publications.at(-1)?.receipt ?? null;
       return ok({
         analysis: analysis.value,
@@ -274,6 +302,7 @@ export const createReviewUseCases = (deps: AppDeps) => {
         isAuthor: isAuthorOf(currentUserId, analysis.value),
         currentUserId,
         stale,
+        lineHistory,
       });
     },
 

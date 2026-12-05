@@ -3610,7 +3610,8 @@ describe("line history", () => {
     );
     const analysis = await analyze();
     expect(analysis.readingHistory).toBe(false);
-    await useCases.getAnalysisView(analysis.id);
+    const view = await useCases.getAnalysisView(analysis.id);
+    expect(view.ok && view.value.lineHistory).toBeNull();
     expect(lineHistory.calls).toEqual([]);
     expect(lineHistoryStore.saves).toEqual([]);
     expect(tickets.summaryCalls).toEqual([]);
@@ -3704,6 +3705,10 @@ describe("line history", () => {
     expect(model.callsTo("intent")[0]?.input.lineHistory).toEqual(given);
     const [finding] = analysis.value.analysis.findings;
     expect(finding?.history).toEqual(["a".repeat(40)]);
+    const view = analysis.value.lineHistory;
+    expect(view?.read?.state).toBe("read");
+    expect(view?.given).toMatchObject({ given: true, pastChanges: [{ ref: "h1" }] });
+    expect(Object.keys(view?.cited ?? {})).toEqual(["a".repeat(40)]);
     const findings = analysis.value.analysis.modelCalls.find((call) => call.pass === "findings");
     expect(findings?.problems).toEqual([
       `Finding 1, “Drops the timeout SHOP-1 set”, cites ${"b".repeat(40)}, which the line history didn't have`,

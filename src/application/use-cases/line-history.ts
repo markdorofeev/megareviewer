@@ -174,7 +174,7 @@ const readGit = async (
   let cut = false;
   let read = 0;
   let failures = 0;
-  const failedWith = (error: GitError) => {
+  const failedWith = (error: GitError, path: string) => {
     if (error.kind === "stopped") {
       cut = true;
       return;
@@ -184,7 +184,8 @@ const readGit = async (
       analysisId,
       step: "git",
       kind: error.kind,
-      message: error.message,
+      // git's words can name the file, and the log never names a path inside the repository.
+      message: error.message.replaceAll(path, "a changed file"),
     });
   };
   const started = await pooled(
@@ -194,7 +195,7 @@ const readGit = async (
     async ({ oldPath, hunks }) => {
       const all = hunks.flatMap((hunk) => hunk.ranges);
       const blamed = await source.origins(base, oldPath, all);
-      if (!blamed.ok) return failedWith(blamed.error);
+      if (!blamed.ok) return failedWith(blamed.error, oldPath);
       for (const { range, commit } of blamed.value) {
         for (const hunk of hunks) {
           for (const lines of within(range, hunk.ranges)) {
@@ -204,7 +205,7 @@ const readGit = async (
       }
       for (const hunk of hunks) {
         const logged = await source.changes(base, oldPath, hunk.ranges, MAX_HUNK_CHANGES);
-        if (!logged.ok) return failedWith(logged.error);
+        if (!logged.ok) return failedWith(logged.error, oldPath);
         logged.value.forEach((commit, position) => {
           changes.push({ hunkId: hunk.hunkId, position, commit });
         });
@@ -275,7 +276,12 @@ export const readLineHistory = async (deps: HistoryDeps, analysis: Analysis): Pr
     const clone = await findClone(deps, repo, base, stop.signal);
     if (!clone.found) {
       step = "store";
-      await deps.lineHistoryStore.save(analysisId, { state: "none", gap: clone.gap }, [], []);
+      await deps.lineHistoryStore.save(
+        analysisId,
+        { state: "none", gap: clone.gap, folder: clone.dir },
+        [],
+        [],
+      );
       deps.logger.info("Found no line history for an analysis", { analysisId, gap: clone.gap });
       return;
     }
@@ -285,7 +291,12 @@ export const readLineHistory = async (deps: HistoryDeps, analysis: Analysis): Pr
     const git = await readGit(deps, analysisId, source, base, files, () => stop.signal.aborted);
     if (files.length > 0 && git.failures === files.length) {
       step = "store";
-      await deps.lineHistoryStore.save(analysisId, { state: "none", gap: "git-failed" }, [], []);
+      await deps.lineHistoryStore.save(
+        analysisId,
+        { state: "none", gap: "git-failed", folder: clone.dir },
+        [],
+        [],
+      );
       deps.logger.info("Found no line history for an analysis", { analysisId, gap: "git-failed" });
       return;
     }

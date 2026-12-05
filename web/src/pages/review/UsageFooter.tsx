@@ -53,17 +53,17 @@ export const importedRead = (roots: number, imported: number): string | null => 
  * "6 preferences, CLAUDE.md and 3 files it imports": what a run read beside the code, as the
  * analysis recorded it. Null for a run that read nothing, or stored before runs read any.
  */
-export const guidanceRead = (guidance: Guidance | null): string | null => {
-  if (guidance === null) return null;
-  const count = guidance.preferences.length;
+export const guidanceRead = (guidance: Guidance | null, history = false): string | null => {
+  const count = guidance?.preferences.length ?? 0;
   // The files left for a pass to read count only once one did, which its calls say.
-  const given = guidance.guidelines.filter((file) => file.given === "prompt");
+  const given = guidance?.guidelines.filter((file) => file.given === "prompt") ?? [];
   const roots = given.filter((file) => file.linkedFrom === null);
   const imported = importedRead(roots.length, given.length - roots.length);
   const read = [
     ...(count === 0 ? [] : [`${count} ${count === 1 ? "preference" : "preferences"}`]),
     ...roots.map((file) => file.path),
     ...(imported === null ? [] : [imported]),
+    ...(history ? ["line history"] : []),
   ];
   return read.length === 0 ? null : AND.format(read);
 };
@@ -83,9 +83,11 @@ export const runLine = (
   option: ModelRunOption | null,
   guidance: Guidance | null,
   calls: readonly ModelCall[] = [],
+  /** The run was given line history. */
+  history = false,
 ): string | null => {
   const name = runName(option);
-  const read = guidanceRead(guidance);
+  const read = guidanceRead(guidance, history);
   const line = read === null ? name : name === null ? `With ${read}` : `${name} with ${read}`;
   const opened = harnessRead(calls);
   if (opened === null) return line;
@@ -125,6 +127,7 @@ export const UsageFooter = ({
   option = null,
   guidance = null,
   calls = [],
+  history = false,
 }: {
   readonly usage: readonly ModelUsage[];
   /** The option of the latest run. */
@@ -133,13 +136,15 @@ export const UsageFooter = ({
   readonly guidance?: Guidance | null;
   /** The calls of its passes, for the harness files they opened. */
   readonly calls?: readonly ModelCall[];
+  /** The latest run was given line history. */
+  readonly history?: boolean;
 }) => {
   const id = useId();
   if (usage.length === 0) return null;
   const sum = (pick: (entry: ModelUsage) => number) =>
     usage.reduce((total, entry) => total + pick(entry), 0);
   const onPlan = usage.some((entry) => entry.billing === "plan");
-  const line = runLine(option, guidance, calls);
+  const line = runLine(option, guidance, calls, history);
   const timed = usage.some((entry) => entry.durationMs !== undefined);
 
   return (

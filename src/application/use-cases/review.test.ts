@@ -133,6 +133,7 @@ describe("getAnalysisView", () => {
         isAuthor: false,
         currentUserId: "lee-park",
         stale: false,
+        lineHistory: null,
       }),
     );
   });

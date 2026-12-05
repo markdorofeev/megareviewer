@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LineHistoryView } from "../src/domain/history/index.ts";
 import {
   Analysis,
   AnalysisId,
@@ -118,6 +119,8 @@ export const AnalysisView = z
     currentUserId: z.string().nullable(),
     /** The PR has new commits since this analysis. */
     stale: z.boolean(),
+    /** Its line history, for Run details and the findings that cite it; null with the flag off. */
+    lineHistory: LineHistoryView.nullable(),
   })
   .readonly();
 export type AnalysisView = z.infer<typeof AnalysisView>;

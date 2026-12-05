@@ -82,6 +82,7 @@ import { barButtons, submittedLabel, verdictAfter } from "./header-buttons.ts";
 import { IntentLine } from "./IntentLine.tsx";
 import { IntentPanel } from "./IntentPanel.tsx";
 import { LayoutSwitch, type TourSwitch } from "./LayoutSwitch.tsx";
+import { withCitations } from "./LineHistory.tsx";
 import { fileAnchor, MapLayout, MECHANICAL_ANCHOR, type ScrollRequest } from "./MapLayout.tsx";
 import { ModelCalls } from "./ModelCalls.tsx";
 import {
@@ -1422,7 +1423,8 @@ const Review = ({
     </>
   );
 
-  return (
+  return withCitations(
+    view.lineHistory,
     <div
       data-slot="review-page"
       data-layout={layout}
@@ -1777,6 +1779,7 @@ const Review = ({
           leftOut={points.filter((point) => point.guidance?.effect === "left-out").length}
           preferences={scopePath({ kind: "repo", repo: analysis.key.ref.repo })}
           transcriptUrl={(transcript) => client.transcriptUrl(analysisId, transcript)}
+          lineHistory={view.lineHistory}
         />
         {complete && !modelRunning && hasModelRun(live) && (
           // A new run of the code's stages under the same ID: the page starts afresh to follow it.
@@ -1793,6 +1796,7 @@ const Review = ({
           option={live.modelOption}
           guidance={live.guidance}
           calls={live.modelCalls}
+          history={view.lineHistory?.given?.given === true}
         />
       </footer>
 
@@ -1860,6 +1864,6 @@ const Review = ({
           )}
         </Dialog>
       )}
-    </div>
+    </div>,
   );
 };

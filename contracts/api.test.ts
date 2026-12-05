@@ -152,6 +152,7 @@ const responses: Record<RouteName, unknown> = {
     isAuthor: false,
     currentUserId: "lee",
     stale: false,
+    lineHistory: null,
   },
   getFileContent: { content: "export const total = 1;\n" },
   retryAnalysis: { analysisId: smallFeatureAnalysis.id },

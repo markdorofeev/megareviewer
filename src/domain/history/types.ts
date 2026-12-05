@@ -75,7 +75,14 @@ export type LineHistoryGap = z.infer<typeof LineHistoryGap>;
 
 /** How reading an analysis's history went. cut: git's time ran out, and what it read is kept. */
 export const LineHistoryRead = z.discriminatedUnion("state", [
-  z.object({ state: z.literal("none"), gap: LineHistoryGap }).readonly(),
+  z
+    .object({
+      state: z.literal("none"),
+      gap: LineHistoryGap,
+      /** The clone that couldn't be read, when one was found. */
+      folder: z.string().nullable().default(null),
+    })
+    .readonly(),
   z
     .object({
       state: z.enum(["read", "cut"]),

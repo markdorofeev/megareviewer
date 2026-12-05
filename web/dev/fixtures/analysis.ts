@@ -717,6 +717,7 @@ export const fixtureAnalysisView: AnalysisView = {
   isAuthor: false,
   currentUserId: "lee-park",
   stale: false,
+  lineHistory: null,
 };
 
 /** Claude's tour of the fixture PR, in call order: the route, the cache, the retry, the formatting. */

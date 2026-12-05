@@ -53,6 +53,7 @@ import { Textarea } from "../../ui/textarea.tsx";
 import { PreferenceForm, type RuleFields } from "../preferences/PreferenceForm.tsx";
 import { GLOBAL, repoScopeOf, type ScopeOption, scopePath } from "../preferences/rule.tsx";
 import { GuardrailLine } from "./Guardrail.tsx";
+import { CitedLines } from "./LineHistory.tsx";
 import type { ShownClarification } from "./useClarifications.ts";
 
 export const pointAnchor = (id: PointId): string => `point-${id}`;
@@ -765,6 +766,7 @@ export const FindingCard = memo(function FindingCard({
       {point.guidance !== undefined && (
         <GuidanceLine guidance={point.guidance} scopes={ruleScopes} />
       )}
+      {point.history !== undefined && <CitedLines commits={point.history} />}
       {point.guardrail !== undefined && (
         <GuardrailLine guardrail={point.guardrail} family={family} />
       )}

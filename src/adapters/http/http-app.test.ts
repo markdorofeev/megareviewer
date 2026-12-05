@@ -443,6 +443,7 @@ describe("GET /api/analyses/:id", () => {
       isAuthor: false,
       currentUserId: "lee-park",
       stale: false,
+      lineHistory: null,
     });
   });
 

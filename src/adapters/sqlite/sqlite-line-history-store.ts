@@ -250,7 +250,7 @@ export const createSqliteLineHistoryStore = (
       const stored = ReadRow.parse(row);
       const read = LineHistoryRead.safeParse(
         stored.state === "none"
-          ? { state: "none", gap: stored.gap }
+          ? { state: "none", gap: stored.gap, folder: stored.folder }
           : {
               state: stored.state,
               checkout: { folder: stored.folder, baseCommit: stored.base_sha },
@@ -303,7 +303,7 @@ export const createSqliteLineHistoryStore = (
             analysisId,
             "none",
             read.gap,
-            null,
+            read.folder,
             null,
             null,
             null,

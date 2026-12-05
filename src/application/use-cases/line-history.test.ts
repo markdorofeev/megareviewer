@@ -241,7 +241,7 @@ describe("readLineHistory", () => {
       await run.read();
       expect(run.lineHistory.reads).toEqual([]);
       const gap = run.logged("Found no line history for an analysis")[0]?.gap;
-      expect((await run.load())?.read).toEqual({ state: "none", gap });
+      expect((await run.load())?.read).toMatchObject({ state: "none", gap });
       return gap;
     };
     expect(await gapOf({ pointed: null })).toBe("no-clone");
@@ -263,7 +263,7 @@ describe("readLineHistory", () => {
     });
     await run.read();
     expect(run.lineHistory.calls).toEqual([]);
-    expect((await run.load())?.read).toEqual({ state: "none", gap: "no-clone" });
+    expect((await run.load())?.read).toEqual({ state: "none", gap: "no-clone", folder: null });
   });
 
   it("runs 8 files at a time, stops git at 30 s, and keeps what it read by then", async () => {
@@ -306,7 +306,7 @@ describe("readLineHistory", () => {
         analysisId: smallFeatureAnalysis.id,
         step: "git",
         kind: "failed",
-        message: "git failed on config/gone.yaml",
+        message: "git failed on a changed file",
       },
       {
         analysisId: smallFeatureAnalysis.id,

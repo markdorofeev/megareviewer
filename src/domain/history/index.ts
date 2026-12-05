@@ -41,3 +41,10 @@ export {
   TicketKey,
   TicketSummary,
 } from "./types.ts";
+export {
+  CitedChange,
+  commitUrl,
+  GivenHistory,
+  LineHistoryView,
+  lineHistoryView,
+} from "./view.ts";
