@@ -101,7 +101,7 @@ export const pullRequestFromSubject = (subject: string): number | null => {
 };
 
 /** The commits a hunk's history has: in an origin of its lines, or among its changes. */
-const commitsOf = (hunkId: HunkId, history: LineHistory): ReadonlySet<string> =>
+const commitsOf = (hunkId: string, history: LineHistory): ReadonlySet<string> =>
   new Set([
     ...history.origins.flatMap((origin) => (origin.hunkId === hunkId ? [origin.commit] : [])),
     ...history.changes.flatMap((change) => (change.hunkId === hunkId ? [change.commit] : [])),
@@ -109,7 +109,8 @@ const commitsOf = (hunkId: HunkId, history: LineHistory): ReadonlySet<string> =>
 
 /** A finding as far as its citations go: its hunk, and the commits or refs it cites. */
 export interface Citing {
-  readonly lines: { readonly hunkId: HunkId };
+  /** As the model named it: a hunk the analysis doesn't have has no history. */
+  readonly lines: { readonly hunkId: string };
   readonly history: readonly string[];
 }
 

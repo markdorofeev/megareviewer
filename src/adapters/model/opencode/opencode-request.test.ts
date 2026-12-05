@@ -122,6 +122,11 @@ describe("opencodeConfig", () => {
         system: expect.stringContaining("You help a human reviewer"),
         permissions: [{ action: "*", resource: "*", effect: "deny" }],
       }),
+      "megareviewer-history": expect.objectContaining({
+        mode: "primary",
+        system: expect.stringContaining("<line_history>, when it's there"),
+        permissions: [{ action: "*", resource: "*", effect: "deny" }],
+      }),
       "megareviewer-suggest": expect.objectContaining({
         mode: "primary",
         system: expect.stringContaining("You help a code reviewer write down"),

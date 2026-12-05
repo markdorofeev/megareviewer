@@ -1,15 +1,33 @@
 import { z } from "zod";
-import { DataFlow, FindingDraft, IntentDraft, StepDraft } from "../../../domain/review/index.ts";
+import {
+  DataFlow,
+  FindingDraft,
+  IntentDraft,
+  SentFindingDraft,
+  SentFindingDraftWithHistory,
+  StepDraft,
+} from "../../../domain/review/index.ts";
 
 // The drafts check only what the sent schema says: the rest is checked item by item after the
 // parse, so one wrong value costs its item and not the answer.
 // A question about a point answers through the same union as the run's passes, so that it reads
 // their prefix from the cache: the schema is a tool before the system prompt.
-const REVIEW_VARIANTS = [
-  z.object({ pass: z.literal("intent"), intent: IntentDraft }),
-  z.object({ pass: z.literal("findings"), findings: z.array(FindingDraft) }),
-  z.object({ pass: z.literal("clarification"), answer: z.string() }),
-] as const;
+const reviewVariants = <F extends z.ZodType>(finding: F) =>
+  [
+    z.object({ pass: z.literal("intent"), intent: IntentDraft }),
+    z.object({ pass: z.literal("findings"), findings: z.array(finding) }),
+    z.object({ pass: z.literal("clarification"), answer: z.string() }),
+  ] as const;
+
+const STEPS_VARIANT = z.object({
+  pass: z.literal("steps"),
+  steps: z.array(StepDraft),
+  // An answer recorded before the flow has none.
+  flow: DataFlow.nullable().default(null),
+});
+
+const REVIEW_VARIANTS = reviewVariants(SentFindingDraft);
+const HISTORY_VARIANTS = reviewVariants(SentFindingDraftWithHistory);
 
 /**
  * One schema for the review's two passes and a question about a point, tagged by pass. Changing
@@ -18,22 +36,27 @@ const REVIEW_VARIANTS = [
  */
 export const ReviewPassAnswer = z.object({ answer: z.discriminatedUnion("pass", REVIEW_VARIANTS) });
 
-/**
- * The two and the steps pass, for a run that asks for the tour: every pass of it sends this one.
- * Answers are parsed with it whichever was sent, since it takes every answer the two's does.
- */
+/** The two and the steps pass, for a run that asks for the tour: every pass of it sends this one. */
 export const PassAnswer = z.object({
-  answer: z.discriminatedUnion("pass", [
-    ...REVIEW_VARIANTS,
-    z.object({
-      pass: z.literal("steps"),
-      steps: z.array(StepDraft),
-      // An answer recorded before the flow has none.
-      flow: DataFlow.nullable().default(null),
-    }),
-  ]),
+  answer: z.discriminatedUnion("pass", [...REVIEW_VARIANTS, STEPS_VARIANT]),
 });
-export type PassAnswer = z.infer<typeof PassAnswer>;
+
+/**
+ * As `ReviewPassAnswer` and `PassAnswer`, for a run given line history: a finding says which past
+ * changes it cites. A run without it sends the two, so its request is what it was before.
+ */
+export const HistoryReviewPassAnswer = z.object({
+  answer: z.discriminatedUnion("pass", HISTORY_VARIANTS),
+});
+export const HistoryPassAnswer = z.object({
+  answer: z.discriminatedUnion("pass", [...HISTORY_VARIANTS, STEPS_VARIANT]),
+});
+
+/** What every answer is parsed with, whichever was sent: it takes every answer the others do. */
+export const AnyPassAnswer = z.object({
+  answer: z.discriminatedUnion("pass", [...reviewVariants(FindingDraft), STEPS_VARIANT]),
+});
+export type AnyPassAnswer = z.infer<typeof AnyPassAnswer>;
 
 type JsonSchema = { readonly [key: string]: unknown };
 
@@ -101,6 +124,35 @@ export const TOUR_PASS_ANSWER_FORMAT = {
   schema: toStrictJsonSchema(PassAnswer),
 } as const;
 
-/** The format every pass of a run sends: with the steps pass's variant when the run asked for the tour. */
-export const passAnswerFormat = (tour: boolean | undefined) =>
-  tour === true ? TOUR_PASS_ANSWER_FORMAT : PASS_ANSWER_FORMAT;
+const HISTORY_PASS_ANSWER_FORMAT = {
+  type: "json_schema",
+  schema: toStrictJsonSchema(HistoryReviewPassAnswer),
+} as const;
+
+const HISTORY_TOUR_PASS_ANSWER_FORMAT = {
+  type: "json_schema",
+  schema: toStrictJsonSchema(HistoryPassAnswer),
+} as const;
+
+/**
+ * The format every pass of a run sends: with the steps pass's variant when the run asked for the
+ * tour, and a finding's citations when it was given line history.
+ */
+export const passAnswerFormat = (tour: boolean | undefined, history = false) =>
+  history
+    ? tour === true
+      ? HISTORY_TOUR_PASS_ANSWER_FORMAT
+      : HISTORY_PASS_ANSWER_FORMAT
+    : tour === true
+      ? TOUR_PASS_ANSWER_FORMAT
+      : PASS_ANSWER_FORMAT;
+
+/** The union a pass of a run sends, as a schema, for a transport that adds a variant of its own. */
+export const passAnswerSchema = (tour: boolean | undefined, history = false) =>
+  history
+    ? tour === true
+      ? HistoryPassAnswer
+      : HistoryReviewPassAnswer
+    : tour === true
+      ? PassAnswer
+      : ReviewPassAnswer;

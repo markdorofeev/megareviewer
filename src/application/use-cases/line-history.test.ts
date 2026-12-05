@@ -4,6 +4,7 @@ import { type PastChange, TicketKey } from "../../domain/history/index.ts";
 import type { Analysis, Ticket } from "../../domain/review/index.ts";
 import type { LineHistoryStore } from "../ports/index.ts";
 import {
+  FakeAnalysisModel,
   type FakeClone,
   FakeLineHistory,
   FakeLocalCheckout,
@@ -16,8 +17,10 @@ import {
   JIRA_REFUSAL,
   RecordingLogger,
   smallFeatureAnalysis,
+  smallFeatureInput,
 } from "../testing/index.ts";
 import { HISTORY_GIT_MS, oldRanges, readLineHistory } from "./line-history.ts";
+import { fitToModel } from "./model-input.ts";
 
 const sha = (digit: string) => digit.repeat(40);
 const BASE = smallFeatureAnalysis.pullRequest?.baseSha ?? "";
@@ -339,5 +342,40 @@ describe("readLineHistory", () => {
         message: "the disk is full",
       },
     ]);
+  });
+});
+
+describe("fitting a run's input", () => {
+  const given = {
+    given: true,
+    bytes: 4000,
+    block: {
+      pastChanges: [
+        {
+          commit: sha("a"),
+          merged: "2025-03",
+          pullRequest: 812,
+          tickets: [],
+          summary: "x".repeat(200_000),
+        },
+      ],
+      hunks: [],
+      rangesCut: 0,
+      pastChangesCut: 0,
+    },
+  } as const;
+  const input = { ...smallFeatureInput, lineHistory: given };
+
+  it("leaves history out before the callers, and says it didn't fit", async () => {
+    const withoutHistory = { ...input, lineHistory: { given: false, why: "did-not-fit" } as const };
+    // The fake counts a token per 4 characters of the input as JSON.
+    const tokens = Math.ceil(JSON.stringify(withoutHistory).length / 4);
+    const model = new FakeAnalysisModel({ maxInputTokens: tokens });
+    const fitted = await fitToModel(model, input);
+    expect(fitted.ok && fitted.value.input.lineHistory).toEqual({
+      given: false,
+      why: "did-not-fit",
+    });
+    expect(fitted.ok && fitted.value.warnings).toEqual([]);
   });
 });

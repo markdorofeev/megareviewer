@@ -171,3 +171,21 @@ export const describeRefTakenOut = (ref: string, path: string | null): string =>
   path === null
     ? `The answer's text named a preference by its ref, ${ref}: taken out`
     : `The answer's text named ${path} by its ref, ${ref}: replaced with the path`;
+
+/** Why a finding's citation was dropped: a ref the block didn't have, or a commit its hunk doesn't. */
+export type CitationDrop = "unknown-ref" | "not-on-hunk";
+
+/** "Finding 2, “Undoes the double-charge fix”, cites h7, which isn't in the history of src/billing/charge.ts, lines 40–52" */
+export const describeDroppedCitation = (
+  index: number,
+  draft: FindingDraft,
+  ref: string,
+  why: CitationDrop,
+  hunks: ReadonlyMap<HunkId, Hunk>,
+): string => {
+  const finding = named(`Finding ${index + 1}`, draft.title);
+  if (why === "unknown-ref") return `${finding} cites ${ref}, which the line history didn't have`;
+  const hunk = hunkNamed(draft.lines.hunkId, hunks);
+  const place = hunk === undefined ? draft.lines.hunkId : hunkPlace(hunk);
+  return `${finding} cites ${ref}, which isn't in the line history of ${place}`;
+};

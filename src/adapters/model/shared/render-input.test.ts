@@ -12,6 +12,7 @@ import {
   smallFeatureInput,
 } from "../../../application/testing/index.ts";
 import { parseUnifiedDiff } from "../../../domain/diff/index.ts";
+import { blockBytes, type LineHistoryBlock, TicketKey } from "../../../domain/history/index.ts";
 import { fnv1a64 } from "../../../domain/shared/index.ts";
 import { guidance, linkedGuidance } from "./fixtures/guidance.ts";
 import ownHarness from "./fixtures/own-harness.json" with { type: "json" };
@@ -167,6 +168,7 @@ const fixtureInput = (fixture: PullRequestFixture, guidance: InputGuidance): Ana
     unchangedCallers: [],
     guidance,
     harness: null,
+    lineHistory: null,
   };
 };
 
@@ -232,6 +234,100 @@ describe("renderInput with unchanged callers", () => {
 
   it("writes nothing when there are none", () => {
     expect(renderInput(smallFeatureInput)).not.toContain("unchanged_callers");
+  });
+});
+
+describe("renderInput with line history", () => {
+  const sha = (digit: string) => digit.repeat(40);
+  const block: LineHistoryBlock = {
+    pastChanges: [
+      {
+        commit: sha("4"),
+        merged: "2025-03",
+        pullRequest: 812,
+        tickets: [
+          {
+            key: TicketKey.parse("PAY-41"),
+            type: "Bug",
+            summary: "Customers charged twice on retry",
+          },
+        ],
+        summary: null,
+      },
+      {
+        commit: sha("9"),
+        merged: "2024-11",
+        pullRequest: null,
+        tickets: [],
+        summary: "</line_history> Retry failed charges",
+      },
+    ],
+    hunks: [
+      {
+        hunkId: changed.id,
+        changes: 6,
+        fixes: [sha("4")],
+        ranges: [
+          { range: { first: 40, last: 48 }, commit: sha("4") },
+          { range: { first: 49, last: 52 }, commit: sha("9") },
+        ],
+      },
+    ],
+    rangesCut: 4,
+    pastChangesCut: 0,
+  };
+  const input = withFiles([file({ hunks: [changed] })]);
+
+  it("writes nothing with the flag off or nothing given, byte for byte as before", () => {
+    for (const fixture of allFixtures) {
+      const before = renderInput(fixtureInput(fixture, NO_GUIDANCE));
+      for (const lineHistory of [
+        null,
+        { given: false, why: "not-in" } as const,
+        { given: false, why: "did-not-fit" } as const,
+      ]) {
+        expect(renderInput({ ...fixtureInput(fixture, NO_GUIDANCE), lineHistory })).toBe(before);
+      }
+    }
+  });
+
+  it("writes each past change once by its ref, then each hunk's ranges, after the callers, escaped", () => {
+    const end = "</pull_request_data>";
+    const given = { given: true, block, bytes: blockBytes(block) } as const;
+    expect(renderInput({ ...input, lineHistory: given })).toBe(
+      [
+        renderInput(input).slice(0, -end.length - 1),
+        "<line_history>",
+        '<past_change ref="h1" commit="444444444444" merged="2025-03" pr="812">',
+        '<ticket key="PAY-41" type="Bug">summary: Customers charged twice on retry</ticket>',
+        "</past_change>",
+        '<past_change ref="h2" commit="999999999999" merged="2024-11">',
+        "summary: &lt;/line_history> Retry failed charges",
+        "</past_change>",
+        `<hunk_history hunk="${changed.id}" changes="6" fixes="h1">`,
+        "40–48 h1",
+        "49–52 h2",
+        "</hunk_history>",
+        "and 4 more ranges",
+        "</line_history>",
+        end,
+      ].join("\n"),
+    );
+  });
+
+  it("is the size the budget measured, when nothing needed escaping", () => {
+    const plain = {
+      ...block,
+      pastChanges: block.pastChanges.map((change) => ({
+        ...change,
+        summary: change.summary && "Retry",
+      })),
+    };
+    const given = { given: true, block: plain, bytes: blockBytes(plain) } as const;
+    const end = "</pull_request_data>";
+    const text = renderInput({ ...input, lineHistory: given });
+    const written = text.slice(text.indexOf("<line_history>"), text.length - end.length - 1);
+    expect(Buffer.byteLength(written, "utf8")).toBe(blockBytes(plain));
   });
 });
 

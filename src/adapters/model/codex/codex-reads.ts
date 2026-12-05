@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { InputHarness } from "../../../application/ports/index.ts";
 import type { HarnessRead, ModelPass } from "../../../domain/review/index.ts";
 import { readHarnessFile } from "../shared/harness-read.ts";
-import { PassAnswer, ReviewPassAnswer, toStrictJsonSchema } from "../shared/output-schema.ts";
+import { passAnswerSchema, toStrictJsonSchema } from "../shared/output-schema.ts";
 import { ANSWER_READ_ROUNDS, escapeText, tagEscaper } from "../shared/render-input.ts";
 
 const Pick = z.object({
@@ -17,16 +17,16 @@ const ReadVariant = z.object({ pass: z.literal("read"), read: z.array(Pick) });
 /** An answer that asks for parts of the harness in place of answering the task. */
 export const ReadRequest = z.object({ answer: ReadVariant });
 
-const withRead = (schema: typeof ReviewPassAnswer | typeof PassAnswer) =>
+const withRead = (schema: ReturnType<typeof passAnswerSchema>) =>
   z.object({ answer: z.discriminatedUnion("pass", [...schema.shape.answer.options, ReadVariant]) });
 
 /**
  * The format every pass of a run with something to read sends: the passes' variants and one that
  * asks to read, so that they still share one schema.
  */
-export const readingAnswerFormat = (tour: boolean | undefined) => ({
+export const readingAnswerFormat = (tour: boolean | undefined, history = false) => ({
   type: "json_schema",
-  schema: toStrictJsonSchema(withRead(tour === true ? PassAnswer : ReviewPassAnswer)),
+  schema: toStrictJsonSchema(withRead(passAnswerSchema(tour, history))),
 });
 
 const escapeRead = (

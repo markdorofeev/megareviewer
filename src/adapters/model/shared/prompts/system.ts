@@ -36,3 +36,15 @@ Guidance changes what you look for and what you leave out, in the way each task 
 - Refer to hunks only by the IDs in the data. Never invent or alter an ID.
 - Be concrete and brief. A reviewer reads every word, so name the specific endpoint, function, setting or value rather than describing it in general terms.
 - Answer with JSON matching the given schema, with "pass" set to the task you were asked to do.`;
+
+/** Beside the line on <unchanged_callers>, for a run given line history and only for one. */
+const LINE_HISTORY = `- <line_history>, when it's there, says why the lines a hunk removes or rewrites were written: the past change that wrote each range, by its tickets, and which of the hunk's recent changes were fixes. A finding whose change undoes what a past change was for cites its ref. History alone is never a finding: a hunk that changed often, or a rewrite of a fix's lines that keeps what they do, is nothing to report. Each <past_change> has its ref ("h1"), its commit, the month the base branch took it and its pull request; each <hunk_history> lists the old lines of its hunk by the ref of the change that last wrote them, how many recent changes the lines had, and the refs of those that were fixes.`;
+
+const CALLERS_LINE_END =
+  "It's shown because it runs or names what the pull request changes; no hunk holds it.";
+
+/** The system prompt of a run's passes: a run without line history reads it as it always was. */
+export const systemPrompt = (history: boolean): string =>
+  history
+    ? SYSTEM_PROMPT.replace(CALLERS_LINE_END, `${CALLERS_LINE_END}\n${LINE_HISTORY}`)
+    : SYSTEM_PROMPT;

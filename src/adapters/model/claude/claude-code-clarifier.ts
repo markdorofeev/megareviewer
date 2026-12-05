@@ -2,6 +2,7 @@ import type { Clarifier } from "../../../application/ports/index.ts";
 import { answerSoFar } from "../../../domain/review/index.ts";
 import { err, ok } from "../../../domain/shared/index.ts";
 import { invalidOutput } from "../shared/errors.ts";
+import { givesHistory } from "../shared/history-refs.ts";
 import { clarificationText } from "../shared/pass-model.ts";
 import { clarificationMessage } from "../shared/prompts/clarification.ts";
 import { renderInput } from "../shared/render-input.ts";
@@ -35,6 +36,7 @@ export const createClaudeCodeClarifier = (
         undefined,
         shape.tour,
         input.harness?.contents ?? null,
+        givesHistory(input),
       );
       const managedMcpServers =
         options.managedMcpServers === undefined

@@ -3664,6 +3664,121 @@ describe("line history", () => {
     expect(lineHistoryStore.saves).toEqual([analysis.id]);
   });
 
+  const configHunk = smallFeatureFiles[0]?.hunks[0]?.id ?? "";
+  const citing = (history: readonly string[]) => ({
+    title: "Drops the timeout SHOP-1 set",
+    explanation: "",
+    lines: { hunkId: configHunk, side: "old" as const, startLine: 13, line: 13 },
+    type: "logic" as const,
+    severity: "major" as const,
+    suggestion: null,
+    guidance: null,
+    history,
+  });
+
+  it("gives a run the history the analysis has, says so in the log, and keeps the citations its hunk has", async () => {
+    const model = new FakeAnalysisModel();
+    model.script("findings", ok([citing(["a".repeat(40), "b".repeat(40), "h7"])]));
+    const { analyze, logger, useCases, done } = setup({
+      model,
+      featureFlags: new InMemoryFeatureFlagStore([["line-history", true]]),
+      lineHistory: clone(),
+      checkouts: new FakeLocalCheckouts({
+        checkout: new FakeLocalCheckout({}),
+        dir: "/src/shop",
+        namesRepo: true,
+      }),
+      modelEnabled: false,
+    });
+    const complete = await analyze();
+    await new Promise((resolve) => setImmediate(resolve));
+    const ran = await useCases.runModel(complete.id);
+    if (!ran.ok) throw new Error(ran.error.message);
+    await done(complete.id, 2);
+    const analysis = await useCases.getAnalysisView(complete.id);
+    if (!analysis.ok) throw new Error(analysis.error.message);
+    const given = model.callsTo("findings")[0]?.input.lineHistory;
+    expect(given?.given && given.block.pastChanges.map((change) => change.commit)).toEqual([
+      "a".repeat(40),
+    ]);
+    expect(model.callsTo("intent")[0]?.input.lineHistory).toEqual(given);
+    const [finding] = analysis.value.analysis.findings;
+    expect(finding?.history).toEqual(["a".repeat(40)]);
+    const findings = analysis.value.analysis.modelCalls.find((call) => call.pass === "findings");
+    expect(findings?.problems).toEqual([
+      `Finding 1, “Drops the timeout SHOP-1 set”, cites ${"b".repeat(40)}, which the line history didn't have`,
+      "Finding 1, “Drops the timeout SHOP-1 set”, cites h7, which the line history didn't have",
+    ]);
+    const logged = (message: string) =>
+      logger.entries.filter((entry) => entry.message === message).map((entry) => entry.fields);
+    expect(logged("Gave a run its line history")).toEqual([
+      {
+        analysisId: complete.id,
+        run: "claude-code/claude-sonnet-5-5",
+        bytes: given?.given ? given.bytes : 0,
+        pastChanges: 1,
+        rangesCut: 0,
+        pastChangesCut: 0,
+      },
+    ]);
+    expect(logged("Dropped a finding's citation")).toEqual([
+      expect.objectContaining({ finding: 1, ref: "b".repeat(40), why: "unknown-ref" }),
+      expect.objectContaining({ finding: 1, ref: "h7", why: "unknown-ref" }),
+    ]);
+  });
+
+  it("never waits for history: a run started before it's in is given none, and says why", async () => {
+    const slow = new FakeLineHistory({
+      "/src/shop": { commits: [baseSha], lines: {}, changes: [], slow: ["config/app.yaml"] },
+    });
+    const { useCases, model, logger, emitted } = setup({
+      featureFlags: new InMemoryFeatureFlagStore([["line-history", true]]),
+      lineHistory: slow,
+      checkouts: new FakeLocalCheckouts({
+        checkout: new FakeLocalCheckout({}),
+        dir: "/src/shop",
+        namesRepo: true,
+      }),
+    });
+    const until = async (seen: () => boolean) => {
+      for (let tries = 0; !seen() && tries < 1000; tries += 1) {
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+    };
+    const ended = (stage: string) => () =>
+      emitted.some(
+        ({ event }) => event.type === "updated" && event.stage === stage && event.status === "done",
+      );
+    const started = await useCases.startAnalysis(smallFeature.pullRequest.url);
+    if (!started.ok) throw new Error(started.error.message);
+    await until(ended("prep"));
+    await until(() => slow.reads.length > 0);
+    const ran = await useCases.runModel(started.value.analysisId);
+    expect(ran.ok).toBe(true);
+    await until(ended("findings"));
+    expect(model.callsTo("findings")[0]?.input.lineHistory).toEqual({
+      given: false,
+      why: "not-in",
+    });
+    expect(
+      logger.entries.find((entry) => entry.message === "Gave a run its line history")?.fields,
+    ).toMatchObject({ notGiven: "not-in" });
+  });
+
+  it("gives a run nothing of history with the flag off", async () => {
+    const { analyze, model, logger } = withClone(new InMemoryFeatureFlagStore(), true);
+    const analysis = await analyze();
+    for (const pass of ["intent", "findings"] as const) {
+      expect(model.callsTo(pass)[0]?.input.lineHistory).toBeNull();
+    }
+    expect(analysis.findings.every((finding) => finding.history === undefined)).toBe(true);
+    expect(
+      logger.entries.some(
+        (entry) => entry.level !== "debug" && entry.message.includes("line history"),
+      ),
+    ).toBe(false);
+  });
+
   it("sets back a read an exit stopped, so opening the review starts it again", async () => {
     const { analyze, useCases, store } = withClone(new InMemoryFeatureFlagStore());
     const analysis = await analyze();

@@ -3,6 +3,7 @@ import type { ModelBilling, ModelUsage } from "../../../domain/review/index.ts";
 import { err, ok } from "../../../domain/shared/index.ts";
 import { callEffort, type Effort } from "../shared/effort.ts";
 import { tooLarge } from "../shared/errors.ts";
+import { givesHistory } from "../shared/history-refs.ts";
 import { createPassModel, parseAnswer } from "../shared/pass-model.ts";
 import { passMessage } from "../shared/prompts/passes.ts";
 import { renderInput } from "../shared/render-input.ts";
@@ -68,7 +69,8 @@ export const createClaudeCodeAnalysisModel = (
 
     async checkSize(input) {
       const inputTokens = estimateTokens(
-        claudeCodeSystemPrompt(renderInput(input)) + passMessage("intent", undefined, input),
+        claudeCodeSystemPrompt(renderInput(input), givesHistory(input)) +
+          passMessage("intent", undefined, input),
       );
       logger.debug("Estimated the input", { inputTokens, maxInputTokens });
       return inputTokens > maxInputTokens
@@ -86,6 +88,7 @@ export const createClaudeCodeAnalysisModel = (
         effort ?? callEffort(passOptions),
         passOptions?.tour,
         input.harness?.contents ?? null,
+        givesHistory(input),
       );
       logger.debug("Model pass started", {
         pass,

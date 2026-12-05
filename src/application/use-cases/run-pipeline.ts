@@ -2,6 +2,7 @@ import type { HunkId } from "../../domain/diff/index.ts";
 import {
   type Analysis,
   type AnalysisError,
+  type AnalysisId,
   type BeforeModel,
   classifyByRules,
   codeFlows,
@@ -28,6 +29,7 @@ import type { AppDeps } from "./deps.ts";
 import type { UseCaseError } from "./errors.ts";
 import { type GuardrailCall, runGuardrailCall } from "./guardrails.ts";
 import { runGuidance } from "./guidance.ts";
+import { historyForRun, logRunHistory, NO_RUN_HISTORY } from "./line-history.ts";
 import { hasLinks, runLinkCall } from "./links.ts";
 import { buildAnalysisInput, fitToModel } from "./model-input.ts";
 import {
@@ -431,12 +433,18 @@ export const readRunInput = async (
   host: GitHost,
   pullRequest: PullRequest,
   unchangedCallers: Analysis["unchangedCallers"],
+  /** The analysis whose line history the run is given; none when left out. */
+  analysisId: AnalysisId | null = null,
 ) => {
   const collected = await collect(deps, host, pullRequest, noProgress);
   if (!collected.ok) return collected;
   // The analysis holds what the checkout gave it, so it isn't read again.
   const { prepared } = await prepare(deps, collected.value, null);
   const read = await runGuidance(deps, pullRequest, { readsHarness: model.readsHarness, name });
+  const history =
+    analysisId === null
+      ? NO_RUN_HISTORY
+      : await historyForRun(deps, analysisId, collected.value.files);
   const fitted = await fitToModel(
     model,
     buildAnalysisInput({
@@ -448,13 +456,15 @@ export const readRunInput = async (
       unchangedCallers,
       guidance: read.input,
       harness: read.harness,
+      lineHistory: history.input,
     }),
   );
   return ok({
     collected: collected.value,
     prepared,
     guidance: read.guidance,
-    warnings: read.warnings,
+    warnings: [...read.warnings, ...history.warnings],
+    history: history.history,
     fitted,
   });
 };
@@ -484,6 +494,7 @@ const modelStages = async (
     host,
     pullRequest,
     tracker.current.unchangedCallers,
+    tracker.current.id,
   );
   if (!read.ok) return tracker.failModel("intent", read.error);
   const { collected, prepared, guidance, fitted } = read.value;
@@ -497,6 +508,18 @@ const modelStages = async (
   }));
   if (!fitted.ok) return tracker.failModel("intent", fitted.error);
   const { input } = fitted.value;
+  const run = `${option.provider}/${option.model}`;
+  logRunHistory(deps.logger, tracker.current.id, run, input.lineHistory);
+  // A history the run was given, for its citations; a block left out to fit leaves none to cite.
+  const cited =
+    input.lineHistory?.given === true && read.value.history !== null
+      ? {
+          history: read.value.history,
+          block: input.lineHistory.block,
+          analysisId: tracker.current.id,
+          run,
+        }
+      : null;
   await tracker.save(adding({ warnings: fitted.value.warnings }));
   // Kept for a question about a point, which sends the passes' prefix again.
   await deps.transcripts.saveInput(tracker.current.id, {
@@ -553,8 +576,14 @@ const modelStages = async (
   const findingsRun = inCache.then(async () => {
     // The findings written so far, said and not stored: they're the model's words before the checks.
     const analysisId = tracker.current.id;
-    const result = await runFindings(model, input, hunks, passDeps, guidance, (findings) =>
-      deps.events.emit(analysisId, { type: "progress", findings }),
+    const result = await runFindings(
+      model,
+      input,
+      hunks,
+      passDeps,
+      guidance,
+      (findings) => deps.events.emit(analysisId, { type: "progress", findings }),
+      cited,
     );
     const intent = await intentRun;
     const linked =

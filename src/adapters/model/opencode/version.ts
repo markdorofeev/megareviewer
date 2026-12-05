@@ -5,8 +5,8 @@
  * OPENCODE_FINGERPRINT to the value the request test prints. The version is part of the analysis
  * cache key.
  */
-export const OPENCODE_PROMPT_VERSION = 20;
-export const OPENCODE_FINGERPRINT = "0c8374afc2377fa8";
+export const OPENCODE_PROMPT_VERSION = 21;
+export const OPENCODE_FINGERPRINT = "cdff02bce7b0c9a3";
 /** The same, of the steps pass, which only a run that asks for the tour sends. */
 export const OPENCODE_TOUR_FINGERPRINT = "379a067d6e641de4";
 

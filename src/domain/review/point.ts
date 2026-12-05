@@ -11,7 +11,7 @@ import {
   PreferenceId,
   resolveGuidanceMark,
 } from "./preference.ts";
-import { Timestamp } from "./primitives.ts";
+import { Sha, Timestamp } from "./primitives.ts";
 import { hunkNamed, nearHunkId } from "./validation.ts";
 
 export { PointLines };
@@ -65,6 +65,11 @@ export const Finding = z
     guidance: GuidanceMark.nullable().default(null),
     /** A check that could catch its kind, as the guardrail call marked it. */
     guardrail: StoredGuardrail,
+    /**
+     * The past changes whose purpose it says the PR undoes, by commit, each in its hunk's line
+     * history. Absent when it cites none.
+     */
+    history: z.array(Sha).readonly().optional(),
   })
   .readonly();
 export type Finding = z.infer<typeof Finding>;
@@ -75,18 +80,35 @@ export type Finding = z.infer<typeof Finding>;
  * The server numbers them, the link call says which mismatch each shows, and the guardrail call
  * marks them.
  */
+const findingDraftFields = {
+  title: z.string(),
+  explanation: z.string(),
+  lines: DraftLines,
+  type: FindingType.default("logic"),
+  severity: Severity.default("major"),
+  suggestion: z.array(z.string()).readonly().nullable().default(null),
+  guidance: GuidanceMarkDraft.nullable().default(null),
+};
+
 export const FindingDraft = z
   .object({
-    title: z.string(),
-    explanation: z.string(),
-    lines: DraftLines,
-    type: FindingType.default("logic"),
-    severity: Severity.default("major"),
-    suggestion: z.array(z.string()).readonly().nullable().default(null),
-    guidance: GuidanceMarkDraft.nullable().default(null),
+    ...findingDraftFields,
+    /**
+     * The past changes it cites: the refs of the run's line history as the model wrote them, which
+     * the model adapter turns into commits where it can. Absent from a run given none.
+     */
+    history: z.array(z.string()).readonly().optional(),
   })
   .readonly();
 export type FindingDraft = z.infer<typeof FindingDraft>;
+
+/** A finding as a run without line history is asked for it. */
+export const SentFindingDraft = z.object(findingDraftFields).readonly();
+
+/** A finding as a run with line history is asked for it: with the refs it cites, or none. */
+export const SentFindingDraftWithHistory = z
+  .object({ ...findingDraftFields, history: z.array(z.string()).readonly() })
+  .readonly();
 
 /**
  * A finding's ID, or "m1" for the first intent mismatch. Reviews stored while risks and decisions
@@ -133,6 +155,8 @@ export const Point = z
       .optional(),
     /** On a finding: a check that could catch its kind. */
     guardrail: Guardrail.optional(),
+    /** On a finding: the past changes it cites, by commit. */
+    history: z.array(Sha).readonly().optional(),
   })
   .readonly();
 export type Point = z.infer<typeof Point>;
@@ -223,6 +247,9 @@ export const pointsOf = (analysis: PointsInput): Point[] => {
         mismatch,
         ...marked(finding.guidance),
         ...(finding.guardrail === undefined ? {} : { guardrail: finding.guardrail }),
+        ...(finding.history === undefined || finding.history.length === 0
+          ? {}
+          : { history: finding.history }),
       },
     ];
   });
@@ -295,7 +322,9 @@ export const findingOf = (
   const hunk = hunkNamed(draft.lines.hunkId, hunks);
   const lines = hunk === undefined ? null : linesOn(draft.lines, hunk);
   if (lines === null || draft.title.trim() === "") return null;
-  return { ...draft, lines, mismatch: null };
+  // Its citations are checked against the hunk's history by the caller, which has it.
+  const { history: _, ...rest } = draft;
+  return { ...rest, lines, mismatch: null };
 };
 
 /** A finding whose hunk reference the server read as the hunk it nearly names. */

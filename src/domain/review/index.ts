@@ -192,6 +192,8 @@ export {
   PointState,
   type PointsInput,
   pointsOf,
+  SentFindingDraft,
+  SentFindingDraftWithHistory,
   Severity,
   strippable,
   validateFindings,

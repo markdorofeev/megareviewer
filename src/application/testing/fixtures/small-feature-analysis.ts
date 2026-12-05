@@ -159,6 +159,7 @@ export const smallFeatureInput: AnalysisInput = {
   unchangedCallers: [],
   guidance: NO_GUIDANCE,
   harness: null,
+  lineHistory: null,
 };
 
 const key: AnalysisKey = {

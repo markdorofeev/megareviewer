@@ -15,9 +15,10 @@ import type {
 } from "../../../domain/review/index.ts";
 import { err, ok, type Result } from "../../../domain/shared/index.ts";
 import { invalidOutput } from "./errors.ts";
-import { PassAnswer } from "./output-schema.ts";
+import { citedCommits } from "./history-refs.ts";
+import { AnyPassAnswer } from "./output-schema.ts";
 
-export type Answer = PassAnswer["answer"];
+export type Answer = AnyPassAnswer["answer"];
 
 export interface AnsweredPass {
   readonly answer: unknown;
@@ -36,7 +37,7 @@ export type RunPass = (
 ) => Promise<Result<AnsweredPass, PassError>>;
 
 export const parseAnswer = (json: unknown): Result<Answer, ModelError> => {
-  const answer = PassAnswer.safeParse(json);
+  const answer = AnyPassAnswer.safeParse(json);
   return answer.success
     ? ok(answer.data.answer)
     : err(invalidOutput(z.prettifyError(answer.error)));
@@ -90,7 +91,7 @@ export const createPassModel = (transport: {
 
     findings: (input, options) =>
       run("findings", input, options, (answer) =>
-        answer.pass === "findings" ? answer.findings : null,
+        answer.pass === "findings" ? citedCommits(answer.findings, input.lineHistory) : null,
       ),
 
     steps: (input, options) =>

@@ -13,6 +13,7 @@ import type {
 import { err, ok, type Result } from "../../../domain/shared/index.ts";
 import { callEffort, type Effort } from "../shared/effort.ts";
 import { invalidOutput, readerFailed, roundsUsedUp, tooLarge } from "../shared/errors.ts";
+import { givesHistory } from "../shared/history-refs.ts";
 import { clarificationText, createPassModel } from "../shared/pass-model.ts";
 import { clarificationMessage } from "../shared/prompts/clarification.ts";
 import { passMessage } from "../shared/prompts/passes.ts";
@@ -214,6 +215,7 @@ export const createCodexAnalysisModel = (options: CodexAnalysisModelOptions): An
           ...(passEffort === undefined ? {} : { effort: passEffort }),
           ...(passOptions?.tour === true ? { tour: true } : {}),
           ...(harness === null ? {} : { reads: true }),
+          ...(givesHistory(input) ? { history: true } : {}),
         },
       );
       logger.debug("Model pass started", {
@@ -324,6 +326,7 @@ export const createCodexClarifier = (
           {
             ...(options.efforts === undefined ? {} : { efforts: options.efforts }),
             ...(shape.tour ? { tour: true } : {}),
+            ...(givesHistory(input) ? { history: true } : {}),
           },
         ),
         toolCallLogger(logger, { transport: "codex", pass: "clarification" }),

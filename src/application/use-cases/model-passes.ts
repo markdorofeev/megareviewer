@@ -1,5 +1,12 @@
 import type { Hunk, HunkId } from "../../domain/diff/index.ts";
 import {
+  citationsOn,
+  historyRef,
+  type LineHistory,
+  type LineHistoryBlock,
+} from "../../domain/history/index.ts";
+import {
+  type AnalysisId,
   checkGuidanceMark,
   type DataFlow,
   type DataFlowContext,
@@ -53,6 +60,8 @@ import type {
   TourDraft,
 } from "../ports/index.ts";
 import {
+  type CitationDrop,
+  describeDroppedCitation,
   describeFindingProblem,
   describeFlowProblem,
   describeReadAs,
@@ -425,6 +434,50 @@ const reportingProgress = (
   };
 };
 
+/** The line history a run was given, which its findings' citations are checked against. */
+export interface CitedHistory {
+  readonly history: LineHistory;
+  readonly block: LineHistoryBlock;
+  readonly analysisId: AnalysisId;
+  /** The run's model option, for the log. */
+  readonly run: string;
+}
+
+/** A citation the checks drop: the finding's, its ref as the block wrote it, and why. */
+interface DroppedCitation {
+  readonly index: number;
+  readonly ref: string;
+  readonly why: CitationDrop;
+}
+
+/** Each finding's citations its hunk's history doesn't have, by the ref the model wrote. */
+const droppedCitations = (
+  drafts: readonly FindingDraft[],
+  cited: CitedHistory | null,
+): DroppedCitation[] => {
+  if (cited === null) return [];
+  const refs = new Map(
+    cited.block.pastChanges.map((change, at) => [change.commit, historyRef(at)]),
+  );
+  return drafts.flatMap((draft, index) => {
+    const kept = new Set(
+      citationsOn({ lines: draft.lines, history: draft.history ?? [] }, cited.history),
+    );
+    return [...new Set(draft.history ?? [])].flatMap((commit): DroppedCitation[] => {
+      if (kept.has(commit)) return [];
+      const ref = refs.get(commit);
+      return [
+        ref === undefined
+          ? { index, ref: commit, why: "unknown-ref" }
+          : { index, ref, why: "not-on-hunk" },
+      ];
+    });
+  });
+};
+
+const citationFeedback = ({ index, ref }: DroppedCitation, draft: FindingDraft | undefined) =>
+  `Finding ${index + 1} cites ${ref}, which isn't in the line history of ${draft?.lines.hunkId ?? "its hunk"}. Cite only the refs <line_history> gives that hunk, or none.`;
+
 export const runFindings = async (
   model: AnalysisModel,
   input: AnalysisInput,
@@ -432,6 +485,8 @@ export const runFindings = async (
   deps: PassDeps,
   guidance: Guidance | null = null,
   onProgress: ((findings: readonly WrittenFinding[]) => void) | null = null,
+  /** The run's line history; null when it was given none. */
+  cited: CitedHistory | null = null,
 ): Promise<PassResult<Finding[]>> => {
   const streamed =
     onProgress === null ? null : reportingProgress(onProgress, proseRefs(guidance, input));
@@ -446,13 +501,25 @@ export const runFindings = async (
     (options) => model.findings(input, streamed === null ? options : streamed(options)),
     (findings) => ({ pass: "findings", findings }),
     mendBoth(mendHunks, refsOutOf(guidance, input, findingTexts)),
-    (drafts) =>
-      retryingAny(
-        validateFindings(drafts, hunks).map((problem) => ({
-          told: findingFeedback(problem),
-          said: describeFindingProblem(problem, drafts, hunks),
-        })),
-      ),
+    (drafts) => {
+      const invalid = validateFindings(drafts, hunks).map((problem) => ({
+        told: findingFeedback(problem),
+        said: describeFindingProblem(problem, drafts, hunks),
+      }));
+      // A citation the checks drop is told to a retry another problem asks for, and never asks for one.
+      const citations = droppedCitations(drafts, cited).flatMap((drop) => {
+        const draft = drafts[drop.index];
+        return draft === undefined
+          ? []
+          : [
+              {
+                told: citationFeedback(drop, draft),
+                said: describeDroppedCitation(drop.index, draft, drop.ref, drop.why, hunks),
+              },
+            ];
+      });
+      return { problems: [...invalid, ...citations], retry: invalid.length > 0 };
+    },
     deps,
     readableIn(input),
   );
@@ -463,12 +530,28 @@ export const runFindings = async (
   if (invalid.size > 0) deps.logger.warn("Dropped invalid findings", { count: invalid.size });
   const stripped = (index: number, kind: FindingProblem["kind"]) =>
     problems.some((one) => one.index === index && one.kind === kind);
+  if (cited !== null) {
+    for (const { index, ref, why } of droppedCitations(drafts, cited)) {
+      deps.logger.info("Dropped a finding's citation", {
+        analysisId: cited.analysisId,
+        run: cited.run,
+        finding: index + 1,
+        ref,
+        why,
+      });
+    }
+  }
   const kept = drafts.flatMap((draft, index) => {
     const finding = invalid.has(index) ? null : findingOf(draft, hunks);
     if (finding === null) return [];
+    const history =
+      cited === null
+        ? []
+        : citationsOn({ ...finding, history: draft.history ?? [] }, cited.history);
     return [
       {
         ...finding,
+        ...(history.length === 0 ? {} : { history }),
         ...(stripped(index, "suggestion-old-side") ? { suggestion: null } : {}),
         guidance: checkedMark(finding.guidance, guidance, modelCalls, deps.logger, {
           finding: index + 1,

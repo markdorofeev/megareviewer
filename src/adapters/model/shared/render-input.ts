@@ -7,6 +7,7 @@ import {
   MAX_READ_ROUNDS,
 } from "../../../application/ports/index.ts";
 import type { DiffLine, Hunk } from "../../../domain/diff/index.ts";
+import { lineHistoryLines } from "../../../domain/history/index.ts";
 
 /** Every tag the rendering uses. Neither PR content nor guidance can open or close any of them. */
 const TAGS = [
@@ -33,6 +34,9 @@ const TAGS = [
   "unchanged_callers",
   "changed_definition",
   "unchanged_use",
+  "line_history",
+  "past_change",
+  "hunk_history",
   "earlier_results",
   "intent",
   "tour_skeleton",
@@ -261,6 +265,9 @@ export const renderInput = (input: AnalysisInput, reader: Reader = "tool"): stri
     ...(unchangedCallers.length === 0
       ? []
       : block("unchanged_callers", unchangedCallers.map(renderCallers))),
+    ...(input.lineHistory?.given === true
+      ? lineHistoryLines(input.lineHistory.block, { text: escapeText, attributes })
+      : []),
     "</pull_request_data>",
   ];
   return lines.join("\n");

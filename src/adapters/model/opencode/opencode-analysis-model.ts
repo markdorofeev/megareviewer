@@ -16,6 +16,7 @@ import type {
 import { err, ok, type Result } from "../../../domain/shared/index.ts";
 import { callEffort, type Effort } from "../shared/effort.ts";
 import { invalidOutput, readerFailed, roundsUsedUp, tooLarge } from "../shared/errors.ts";
+import { givesHistory } from "../shared/history-refs.ts";
 import { createPassModel } from "../shared/pass-model.ts";
 import { answerJson, passText } from "../shared/prompted-answer.ts";
 import { clarificationMessage } from "../shared/prompts/clarification.ts";
@@ -321,6 +322,7 @@ export const createOpencodeAnalysisModel = (
               ...(options.variants === undefined ? {} : { variants: options.variants }),
               ...(passEffort === undefined ? {} : { effort: passEffort }),
               harness,
+              history: givesHistory(input),
             },
           ),
           {
@@ -391,6 +393,7 @@ export const createOpencodeClarifier = (
             {
               ...(options.variants === undefined ? {} : { variants: options.variants }),
               harness,
+              history: givesHistory(input),
             },
           ),
           {

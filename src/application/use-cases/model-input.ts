@@ -6,6 +6,7 @@ import {
   renameHints,
   type UnchangedCallers,
 } from "../../domain/diff/index.ts";
+import type { InputLineHistory } from "../../domain/history/index.ts";
 import type { ModelError, PullRequest, Ticket } from "../../domain/review/index.ts";
 import { err, ok, type Result } from "../../domain/shared/index.ts";
 import {
@@ -34,6 +35,8 @@ export const buildAnalysisInput = (input: {
   readonly guidance?: InputGuidance;
   /** The harness files the passes can read; null when left out. */
   readonly harness?: InputHarness | null;
+  /** The run's line history; null when the flag was off. */
+  readonly lineHistory?: InputLineHistory | null;
 }): AnalysisInput => {
   const { pullRequest, prepared } = input;
   const proofOf = new Map(
@@ -82,6 +85,7 @@ export const buildAnalysisInput = (input: {
     })),
     guidance: input.guidance ?? NO_GUIDANCE,
     harness: input.harness ?? null,
+    lineHistory: input.lineHistory ?? null,
   };
 };
 
@@ -97,8 +101,8 @@ const CALLERS_LEFT_OUT =
 
 /**
  * Checks the input fits the model. If it doesn't, drops full file contents, largest first, as
- * few as it can, then the code outside the PR, which only adds to it. Hunks are never dropped:
- * when they alone don't fit, the analysis fails.
+ * few as it can, then line history, then the code outside the PR, which only add to it. Hunks are
+ * never dropped: when they alone don't fit, the analysis fails.
  */
 export const fitToModel = async (
   model: AnalysisModel,
@@ -136,11 +140,16 @@ export const fitToModel = async (
       ? ok({ ...left.value, warnings: [CALLERS_LEFT_OUT, ...left.value.warnings] })
       : left;
   };
-  if (largestFirst.length === 0) return (await withoutCallers()) ?? err(failure(first.error));
+  // Line history goes before the callers: they show what breaks, it only why the code was there.
+  const withoutHistory = async () =>
+    input.lineHistory?.given === true
+      ? fitToModel(model, { ...input, lineHistory: { given: false, why: "did-not-fit" } })
+      : withoutCallers();
+  if (largestFirst.length === 0) return (await withoutHistory()) ?? err(failure(first.error));
   const all = await model.checkSize(without(largestFirst.length));
   if (!all.ok) {
     return (
-      (all.error.kind === "too-large" ? await withoutCallers() : null) ?? err(failure(all.error))
+      (all.error.kind === "too-large" ? await withoutHistory() : null) ?? err(failure(all.error))
     );
   }
 

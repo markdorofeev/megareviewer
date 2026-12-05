@@ -4,12 +4,14 @@ import { GUARDRAIL_CALL } from "../shared/guardrail-call.ts";
 import { LINK_CALL } from "../shared/link-call.ts";
 import type { OneCall } from "../shared/one-call.ts";
 import { passText } from "../shared/prompted-answer.ts";
-import { SYSTEM_PROMPT } from "../shared/prompts/system.ts";
+import { systemPrompt } from "../shared/prompts/system.ts";
 import { SUGGESTION_CALL } from "../shared/suggestion.ts";
 import type { PassHarness } from "./opencode-output.ts";
 
 /** The agent megareviewer defines in the server's config and runs every pass as. */
 export const AGENT = "megareviewer";
+/** The agent every pass of a run given line history runs as, whose system prompt says what it is. */
+export const HISTORY_AGENT = "megareviewer-history";
 /** The agent the suggestion call runs as: an agent's system prompt is fixed in the config. */
 export const SUGGEST_AGENT = "megareviewer-suggest";
 /** The agent the guardrail call runs as, for the same reason. */
@@ -48,7 +50,11 @@ const AGENTS: Readonly<Record<string, { readonly description: string; readonly s
   {
     [AGENT]: {
       description: "One pass of megareviewer's analysis of a pull request",
-      system: SYSTEM_PROMPT,
+      system: systemPrompt(false),
+    },
+    [HISTORY_AGENT]: {
+      description: "One pass of megareviewer's analysis of a pull request, with its line history",
+      system: systemPrompt(true),
     },
     [SUGGEST_AGENT]: {
       description: "megareviewer's proposals of review preferences from a reviewer's history",
@@ -220,12 +226,15 @@ export const opencodeRequest = (
     readonly effort?: Effort;
     /** The files the pass can read; none without. */
     readonly harness?: PassHarness | null;
+    /** The run was given line history: the prompt says what it is and a finding can cite it. */
+    readonly history?: boolean;
   } = {},
 ): OpencodeRequest => {
   const variant = variantFor(options.variants ?? [], options.effort ?? PASS_EFFORT[pass]);
+  const history = options.history === true;
   return {
     session: {
-      agent: AGENT,
+      agent: history ? HISTORY_AGENT : AGENT,
       title: SESSION_TITLE,
       model: {
         providerID: model.providerID,
@@ -235,7 +244,7 @@ export const opencodeRequest = (
       ...(options.harness == null ? {} : harnessSession(options.harness)),
     },
     entries: prEntries(renderedInput),
-    prompt: pass === "clarification" ? message : passText(pass, message),
+    prompt: pass === "clarification" ? message : passText(pass, message, history),
   };
 };
 

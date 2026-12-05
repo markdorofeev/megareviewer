@@ -2,19 +2,25 @@ import type { FileChange, HunkId, MechanicalProof } from "../../domain/diff/inde
 import {
   type HunkChange,
   historyCounts,
+  type InputLineHistory,
+  LINE_HISTORY_BUDGET,
+  type LineHistory,
   type LineHistoryGap,
   type LineHistoryRead,
   type LineOrigin,
   MAX_HUNK_CHANGES,
   mergeRanges,
+  type NotGiven,
   type OldLineRange,
   type PastChange,
+  selectForBudget,
   type TicketKey,
   type TicketSummary,
 } from "../../domain/history/index.ts";
-import type { Analysis, RepoRef, Sha } from "../../domain/review/index.ts";
+import type { Analysis, AnalysisId, RepoRef, Sha } from "../../domain/review/index.ts";
 import { type GitError, type LineHistorySource, TICKETS_PER_REQUEST } from "../ports/index.ts";
 import type { AppDeps } from "./deps.ts";
+import { flagOn } from "./feature-flags.ts";
 import { candidates } from "./unchanged-callers.ts";
 
 /** Changed files whose git runs at once. */
@@ -362,4 +368,72 @@ export const readLineHistory = async (deps: HistoryDeps, analysis: Analysis): Pr
       message: error instanceof Error ? error.message : String(error),
     });
   }
+};
+
+/** What a run is given of its analysis's line history, and the history its citations are checked on. */
+export interface RunHistory {
+  /** Null with the flag off when the run started. */
+  readonly input: InputLineHistory | null;
+  /** The history the block was cut from; null when none was given. */
+  readonly history: LineHistory | null;
+  /** For the run's warnings: why a history it read wasn't given. */
+  readonly warnings: readonly string[];
+}
+
+export const NO_RUN_HISTORY: RunHistory = { input: null, history: null, warnings: [] };
+
+const OVER_BUDGET = `Line history was left out: even cut, it was over the ${LINE_HISTORY_BUDGET / 1024} KB it may take`;
+
+/**
+ * The analysis's line history as a run is given it, when the flag is on: whatever is in when the
+ * run starts, which never waits for it, cut to its budget, hunks with fixes kept longest.
+ */
+export const historyForRun = async (
+  deps: Pick<AppDeps, "featureFlags" | "lineHistoryStore" | "tickets">,
+  analysisId: AnalysisId,
+  files: readonly FileChange[],
+): Promise<RunHistory> => {
+  if (!(await flagOn(deps, "line-history"))) return NO_RUN_HISTORY;
+  const notGiven = (why: NotGiven, warnings: readonly string[] = []): RunHistory => ({
+    input: { given: false, why },
+    history: null,
+    warnings,
+  });
+  const history = await deps.lineHistoryStore.load(analysisId, deps.tickets.site);
+  if (history === null) return notGiven("not-in");
+  if (history.read.state === "none") return notGiven("no-history");
+  const hunks = [...files]
+    .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
+    .flatMap((file) => file.hunks.map((hunk) => ({ id: hunk.id, path: file.path })));
+  const selected = selectForBudget(history, hunks, LINE_HISTORY_BUDGET);
+  if (selected === null) return notGiven("empty");
+  if ("over" in selected) return notGiven("over-budget", [OVER_BUDGET]);
+  return {
+    input: { given: true, block: selected.block, bytes: selected.bytes },
+    history,
+    warnings: [],
+  };
+};
+
+/** Says what a run was given of line history, when the flag was on. */
+export const logRunHistory = (
+  logger: AppDeps["logger"],
+  analysisId: AnalysisId,
+  run: string,
+  given: InputLineHistory | null,
+): void => {
+  if (given === null) return;
+  logger.info(
+    "Gave a run its line history",
+    given.given
+      ? {
+          analysisId,
+          run,
+          bytes: given.bytes,
+          pastChanges: given.block.pastChanges.length,
+          rangesCut: given.block.rangesCut,
+          pastChangesCut: given.block.pastChangesCut,
+        }
+      : { analysisId, run, notGiven: given.why },
+  );
 };

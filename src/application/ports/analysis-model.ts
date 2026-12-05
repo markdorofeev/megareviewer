@@ -6,6 +6,7 @@ import type {
   MechanicalProof,
   UnchangedUse,
 } from "../../domain/diff/index.ts";
+import type { InputLineHistory } from "../../domain/history/index.ts";
 import type {
   Commit,
   DataFlow,
@@ -62,6 +63,11 @@ export interface AnalysisInput {
   readonly guidance: InputGuidance;
   /** Null when the model doesn't read the harness, or there's nothing in it to read. */
   readonly harness: InputHarness | null;
+  /**
+   * Why the lines the PR removes or rewrites were written, or why the run wasn't given it; null
+   * when the run started with the line-history flag off.
+   */
+  readonly lineHistory: InputLineHistory | null;
 }
 
 /** The uses outside the PR of one definition the PR changes. */

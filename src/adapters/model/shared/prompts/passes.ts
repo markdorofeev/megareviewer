@@ -95,8 +95,13 @@ const READ_FIRST: Readonly<Record<Reader, string>> = {
     'First go through <readable_files> in the reviewer\'s guidance. If parts of them speak of the code this change touches, answer with pass "read" and those parts; otherwise answer the task.',
 };
 
-type GivenGuidance = Pick<AnalysisInput, "guidance" | "harness">;
+type GivenGuidance = Pick<AnalysisInput, "guidance" | "harness"> &
+  Partial<Pick<AnalysisInput, "lineHistory">>;
 const NOTHING_GIVEN: GivenGuidance = { guidance: NO_GUIDANCE, harness: null };
+
+/** The findings task's field for a run given line history, the only one that has it. */
+const HISTORY_FIELD =
+  '- history: the refs ("h1") of the past changes in <line_history> whose purpose this finding says the change undoes, each from the history of the hunk the finding rests on. [] when it cites none, which is most findings. In text the reviewer reads, name a past change by its ticket or pull request, never by its ref.';
 
 const isGuided = ({ guidance, harness }: GivenGuidance): boolean =>
   guidance.preferences.length > 0 || guidance.guidelines.length > 0 || harness !== null;
@@ -106,6 +111,7 @@ const isGuided = ({ guidance, harness }: GivenGuidance): boolean =>
  * wait for the intent's cache write, so it isn't asked to read.
  */
 const guided = (pass: ModelPass, given: GivenGuidance, reader: Reader): string[] => [
+  ...(pass === "findings" && given.lineHistory?.given === true ? ["", HISTORY_FIELD] : []),
   ...(isGuided(given) ? ["", ...(pass === "intent" ? [RULES_ARENT_INTENT, ""] : []), NO_REFS] : []),
   ...(given.harness !== null && pass !== "intent" ? ["", READ_FIRST[reader]] : []),
 ];

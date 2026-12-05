@@ -102,6 +102,7 @@ const inputFrom = (fixture: PullRequestFixture): AnalysisInput => {
     unchangedCallers: [],
     guidance: NO_GUIDANCE,
     harness: null,
+    lineHistory: null,
   };
   return input;
 };

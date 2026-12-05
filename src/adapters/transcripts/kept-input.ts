@@ -8,6 +8,7 @@ import {
   MechanicalProof,
   UnchangedUse,
 } from "../../domain/diff/index.ts";
+import { InputLineHistory } from "../../domain/history/index.ts";
 import {
   Commit,
   GuidanceRef,
@@ -94,6 +95,8 @@ const StoredKeptInput = z.object({
         contents: z.array(z.tuple([z.string(), z.string()])),
       })
       .nullable(),
+    // An input kept before line history has none.
+    lineHistory: InputLineHistory.nullable().default(null),
   }),
 });
 

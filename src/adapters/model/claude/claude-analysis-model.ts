@@ -20,6 +20,7 @@ import {
   roundsUsedUp,
   tooLarge,
 } from "../shared/errors.ts";
+import { givesHistory } from "../shared/history-refs.ts";
 import { createPassModel } from "../shared/pass-model.ts";
 import { answerJson } from "../shared/prompted-answer.ts";
 import { clarificationMessage } from "../shared/prompts/clarification.ts";
@@ -75,7 +76,15 @@ const apiCaller = (options: ClaudeAnalysisModelOptions) => {
     options: Pick<PassOptions, "onAnswering" | "onPartial" | "onTranscript"> | undefined,
   ): Promise<Result<{ text: string; usage: ApiUsage; reads: HarnessRead[] }, PassError>> => {
     const { harness } = input;
-    const request = passRequest(task, renderInput(input), message, model, harness !== null, effort);
+    const request = passRequest(
+      task,
+      renderInput(input),
+      message,
+      model,
+      harness !== null,
+      effort,
+      givesHistory(input),
+    );
     const rounds: ReadRound[] = [];
     const logToolCall = toolCallLogger(logger, { transport: "api", pass: task });
     const reads: HarnessRead[] = [];
@@ -176,6 +185,8 @@ export const createClaudeAnalysisModel = (options: ClaudeAnalysisModelOptions): 
         passMessage("intent", undefined, input),
         model,
         input.harness !== null,
+        undefined,
+        givesHistory(input),
       );
       let inputTokens: number;
       try {

@@ -3,7 +3,7 @@ import type { ModelPass } from "../../../domain/review/index.ts";
 import { type Effort, type ModelTask, PASS_EFFORT } from "../shared/effort.ts";
 import type { OneCall } from "../shared/one-call.ts";
 import { passText } from "../shared/prompted-answer.ts";
-import { SYSTEM_PROMPT } from "../shared/prompts/system.ts";
+import { systemPrompt } from "../shared/prompts/system.ts";
 import { claudeModel, DEFAULT_MODEL, effortFor } from "./models.ts";
 import { READ_FILE } from "./read-file.ts";
 
@@ -58,6 +58,8 @@ export const passRequest = (
   reads = false,
   /** Default: the pass's own. */
   effort?: Effort,
+  /** The run was given line history: the prompt says what it is and a finding can cite it. */
+  history = false,
 ): Omit<PassRequest, "stream"> => ({
   model,
   max_tokens: apiLimits(model).maxTokens,
@@ -65,7 +67,7 @@ export const passRequest = (
   thinking: { type: "adaptive" },
   output_config: { effort: effortFor(claudeModel(model), BASE_EFFORT) },
   ...(reads ? { tools: [READ_FILE] } : {}),
-  system: SYSTEM_PROMPT,
+  system: systemPrompt(history),
   messages: [
     {
       role: "user",
@@ -79,7 +81,10 @@ export const passRequest = (
     {
       role: "user",
       content: [
-        { type: "text", text: pass === "clarification" ? message : passText(pass, message) },
+        {
+          type: "text",
+          text: pass === "clarification" ? message : passText(pass, message, history),
+        },
       ],
     },
   ],
