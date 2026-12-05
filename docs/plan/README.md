@@ -367,6 +367,14 @@ A comment here is typed into a bare textarea, while both hosts' own boxes have t
 
 Stage 88's first task is a live check on a scratch PR on each host, which decides which formats each host's toolbar offers and whether Bitbucket anchors a range. Mentions, saved replies, editing posted comments and attachments need the hosts' APIs and are a later slice; attachments have no public API on either host. Stage 89 replaces stage 88's textarea, which made the reviewer write Markdown, with a field that shows the comment as it will read and writes the Markdown itself.
 
+## Twenty-fourth slice: why the old lines were written
+
+A diff shows what a PR takes away and never why it was there. This slice reads, for each hunk, the past change that wrote the lines it removes or rewrites, by its PR and tickets, and gives it to the model passes as evidence a finding may cite. It's behind a feature flag, off until the evals show it finds undone fixes without flagging every touched one.
+
+| # | Stage | Depends on | Owns |
+|---|---|---|---|
+| 90 | [Line history, behind a feature flag](90-line-history.md) | 30, 65, 66, 68, 75, 83, 87 | `src/domain/history/`, the feature flags and their panel, the history ports, tables and git and Jira reads, `<line_history>` and a finding's citations, Run details' Line history section |
+
 ## How to pick up a stage
 
 1. Check the stage doc's **Status** line. Only start a stage that says *Not started* and whose dependencies say *Done*.
