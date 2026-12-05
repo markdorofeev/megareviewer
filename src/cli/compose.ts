@@ -231,10 +231,14 @@ export const harnessSourceIn =
   (repo) =>
     sources[repo.host] ?? null;
 
-export const createTicketSource = (config: Pick<Config, "jira">, logger: Logger): TicketSource =>
+export const createTicketSource = (
+  config: Pick<Config, "jira">,
+  logger: Logger,
+  clock: Clock = systemClock,
+): TicketSource =>
   config.jira === null
     ? createUnconfiguredTicketSource()
-    : createJiraTicketSource({ ...config.jira, logger });
+    : createJiraTicketSource({ ...config.jira, clock, logger });
 
 /** Everything after the adapters, shared by the real composition and fake mode. */
 export const assemble = async (
@@ -336,7 +340,7 @@ export const compose = async (
           hosts: createHosts(config, { version: options.version, clock, logger }),
           threads: createReviewThreads(config, { version: options.version, clock, logger }),
           statuses: createStatusSources(config, { version: options.version, clock, logger }),
-          tickets: createTicketSource(config, logger),
+          tickets: createTicketSource(config, logger, clock),
           models,
           store,
           preferences: store,

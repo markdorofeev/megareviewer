@@ -259,6 +259,47 @@ export const MIGRATIONS: readonly string[] = [
     updated_at TEXT NOT NULL
   );
   `,
+  // Line history. Past changes and tickets are the repository's and Jira's, for every PR on that
+  // code; the other three are an analysis's and go with it. An origin's and a change's commit is
+  // joined to its past change through the analysis's repository.
+  `
+  CREATE TABLE past_changes (
+    host TEXT NOT NULL, owner TEXT NOT NULL, repo TEXT NOT NULL, sha TEXT NOT NULL,
+    merged_at TEXT NOT NULL, pull_request INTEGER, subject TEXT NOT NULL,
+    PRIMARY KEY (host, owner, repo, sha)
+  );
+  CREATE TABLE past_change_tickets (
+    host TEXT NOT NULL, owner TEXT NOT NULL, repo TEXT NOT NULL, sha TEXT NOT NULL,
+    position INTEGER NOT NULL, ticket_key TEXT NOT NULL,
+    PRIMARY KEY (host, owner, repo, sha, position),
+    FOREIGN KEY (host, owner, repo, sha) REFERENCES past_changes ON DELETE CASCADE
+  );
+  CREATE TABLE ticket_summaries (
+    site TEXT NOT NULL, key TEXT NOT NULL,
+    summary TEXT, type TEXT, refusal TEXT, fetched_at TEXT NOT NULL,
+    PRIMARY KEY (site, key),
+    CHECK ((summary IS NOT NULL AND type IS NOT NULL AND refusal IS NULL)
+        OR (summary IS NULL AND type IS NULL AND refusal IS NOT NULL))
+  );
+  CREATE TABLE line_history_reads (
+    analysis_id TEXT PRIMARY KEY REFERENCES analyses(id) ON DELETE CASCADE,
+    state TEXT NOT NULL CHECK (state IN ('none', 'read', 'cut')), gap TEXT,
+    folder TEXT, base_sha TEXT,
+    git_ms INTEGER, git_processes INTEGER, jira_ms INTEGER, jira_requests INTEGER,
+    read_at TEXT NOT NULL
+  );
+  CREATE TABLE line_origins (
+    analysis_id TEXT NOT NULL REFERENCES analyses(id) ON DELETE CASCADE,
+    hunk_id TEXT NOT NULL, first_line INTEGER NOT NULL, last_line INTEGER NOT NULL,
+    sha TEXT NOT NULL,
+    PRIMARY KEY (analysis_id, hunk_id, first_line)
+  );
+  CREATE TABLE hunk_changes (
+    analysis_id TEXT NOT NULL REFERENCES analyses(id) ON DELETE CASCADE,
+    hunk_id TEXT NOT NULL, position INTEGER NOT NULL, sha TEXT NOT NULL,
+    PRIMARY KEY (analysis_id, hunk_id, position)
+  );
+  `,
 ];
 
 const UserVersion = z.object({ user_version: z.number().int().nonnegative() });

@@ -3,10 +3,13 @@ import {
   bitbucketBugfix,
   createFixtureFetch,
   describeTicketSourceContract,
+  FixedClock,
   type RecordedExchange,
   RecordingLogger,
   smallFeature,
 } from "../../application/testing/index.ts";
+import { TicketKey } from "../../domain/history/index.ts";
+import bulkExchanges from "./fixtures/bulkfetch.synthetic.json" with { type: "json" };
 import readExchanges from "./fixtures/read.synthetic.json" with { type: "json" };
 import unauthorizedExchanges from "./fixtures/unauthorized.synthetic.json" with { type: "json" };
 import {
@@ -26,6 +29,7 @@ const sourceWith = (fetch: typeof globalThis.fetch, logger = new RecordingLogger
     email: "reviewer@example.com",
     apiToken: "test-token",
     fetch,
+    clock: new FixedClock("2026-12-05T10:00:00.000Z"),
     logger,
   });
 
@@ -278,6 +282,7 @@ describe("createJiraTicketSource", () => {
         baseUrl: "http://example.atlassian.net",
         email: "reviewer@example.com",
         apiToken: "test-token",
+        clock: new FixedClock(),
         logger: new RecordingLogger(),
       }),
     ).toThrow("JIRA_BASE_URL must start with https://");
@@ -310,5 +315,89 @@ describe("createUnconfiguredTicketSource", () => {
     expect(!result.ok && result.error.message).toBe(
       "Jira isn't configured. Set JIRA_BASE_URL, JIRA_EMAIL and JIRA_API_TOKEN.",
     );
+  });
+});
+
+describe("getTicketSummaries", () => {
+  const keys = (...texts: string[]) => texts.map((text) => TicketKey.parse(text));
+  const at = "2026-12-05T10:00:00.000Z";
+
+  it("fetches summaries and types in bulk, and Jira's words for each key it refuses", async () => {
+    const result = await fixtureSource(bulkExchanges).getTicketSummaries(
+      keys("PAY-41", "PAY-77", "PAY-9", "UTF-8", "PAY-41"),
+    );
+    expect(result).toEqual({
+      ok: true,
+      value: [
+        {
+          found: true,
+          key: "PAY-41",
+          summary: "Customers charged twice on retry",
+          type: "Bug",
+          fetchedAt: at,
+        },
+        {
+          found: true,
+          key: "PAY-77",
+          summary: "Retry failed charges on gateway timeout",
+          type: "Story",
+          fetchedAt: at,
+        },
+        {
+          found: false,
+          key: "PAY-9",
+          refusal: "Issue does not exist or you do not have permission to see it.",
+          fetchedAt: at,
+        },
+        {
+          found: false,
+          key: "UTF-8",
+          refusal: "Issue does not exist or you do not have permission to see it.",
+          fetchedAt: at,
+        },
+      ],
+    });
+  });
+
+  it("asks for 100 keys a request", async () => {
+    const bodies: unknown[] = [];
+    const fetch: typeof globalThis.fetch = async (_, init) => {
+      const body = JSON.parse(String(init?.body)) as { issueIdsOrKeys: string[] };
+      bodies.push(body.issueIdsOrKeys.length);
+      return new Response(JSON.stringify({ issues: [], issueErrors: [] }), { status: 200 });
+    };
+    const many = Array.from({ length: 205 }, (_, index) => TicketKey.parse(`PAY-${index + 1}`));
+    const result = await sourceWith(fetch).getTicketSummaries(many);
+    expect(bodies).toEqual([100, 100, 5]);
+    expect(result.ok && result.value.every((one) => !one.found)).toBe(true);
+    expect(result.ok && result.value[0]).toMatchObject({
+      refusal: "Jira didn't answer for this key.",
+    });
+  });
+
+  it("fails as getTickets does when Jira refuses the credentials", async () => {
+    const result = await fixtureSource(bulkExchanges).getTicketSummaries(keys("SHOP-1"));
+    expect(!result.ok && result.error.kind).toBe("unauthorized");
+  });
+
+  it("says when the answer isn't Jira's", async () => {
+    const fetch: typeof globalThis.fetch = async () => new Response("<html>", { status: 200 });
+    const result = await sourceWith(fetch).getTicketSummaries(keys("PAY-1"));
+    expect(!result.ok && result.error.kind).toBe("invalid-response");
+    const shape: typeof globalThis.fetch = async () =>
+      new Response(JSON.stringify({ issues: [{ key: "PAY-1" }] }), { status: 200 });
+    expect((await sourceWith(shape).getTicketSummaries(keys("PAY-1"))).ok).toBe(false);
+    const down: typeof globalThis.fetch = async () => {
+      throw new TypeError("fetch failed");
+    };
+    const failed = await sourceWith(down).getTicketSummaries(keys("PAY-1"));
+    expect(!failed.ok && failed.error.kind).toBe("network");
+  });
+
+  it("isn't configured without Jira", async () => {
+    const source = createUnconfiguredTicketSource();
+    expect(source.site).toBeNull();
+    const result = await source.getTicketSummaries(keys("PAY-1"));
+    expect(!result.ok && result.error.kind).toBe("not-configured");
   });
 });

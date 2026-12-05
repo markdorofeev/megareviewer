@@ -7,13 +7,22 @@ export interface GitOutput {
   readonly stderr: string;
 }
 
-/** Runs git in a directory, without a shell, writing `input` to its stdin. */
-export type RunGit = (dir: string, args: readonly string[], input?: string) => Promise<GitOutput>;
+/**
+ * Runs git in a directory, without a shell, writing `input` to its stdin. Aborting `signal` kills
+ * it, which answers as git that couldn't be started.
+ */
+export type RunGit = (
+  dir: string,
+  args: readonly string[],
+  input?: string,
+  signal?: AbortSignal,
+) => Promise<GitOutput>;
 
-export const runGit: RunGit = (dir, args, input) =>
+export const runGit: RunGit = (dir, args, input, signal) =>
   new Promise((resolve) => {
     const child = spawn("git", ["-C", dir, ...args], {
       stdio: ["pipe", "pipe", "pipe"],
+      ...(signal === undefined ? {} : { signal }),
       env: {
         ...process.env,
         // A checkout's own config can't page or prompt for credentials: nothing here reads a remote.

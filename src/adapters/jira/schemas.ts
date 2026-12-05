@@ -40,3 +40,26 @@ export const JiraErrorBody = z.object({
   errorMessages: z.array(z.string()).optional(),
   errors: z.record(z.string(), z.string()).optional(),
 });
+
+/** POST /rest/api/3/issue/bulkfetch: the issues found, and why each other key wasn't. */
+export const JiraBulkFetch = z.object({
+  issues: z
+    .array(
+      z.object({
+        key: z.string().min(1),
+        fields: z.object({ summary: z.string(), issuetype: z.object({ name: z.string() }) }),
+      }),
+    )
+    .default([]),
+  issueErrors: z
+    .array(
+      z.object({
+        /** The key or ID asked for. */
+        id: z.string().optional(),
+        issueIdOrKey: z.string().optional(),
+        errorMessage: z.string(),
+      }),
+    )
+    .default([]),
+});
+export type JiraBulkFetch = z.infer<typeof JiraBulkFetch>;

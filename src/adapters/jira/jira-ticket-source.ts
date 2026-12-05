@@ -1,9 +1,16 @@
-import type { Logger, TicketLookup, TicketSource } from "../../application/ports/index.ts";
+import {
+  type Clock,
+  type Logger,
+  TICKETS_PER_REQUEST,
+  type TicketLookup,
+  type TicketSource,
+} from "../../application/ports/index.ts";
+import type { TicketKey, TicketSummary } from "../../domain/history/index.ts";
 import type { Ticket, TicketError } from "../../domain/review/index.ts";
 import { err, ok, type Result } from "../../domain/shared/index.ts";
 import { adfToText } from "./adf.ts";
 import { fromErrorResponse, invalidResponse, networkError } from "./errors.ts";
-import { JiraIssue } from "./schemas.ts";
+import { JiraBulkFetch, JiraIssue } from "./schemas.ts";
 
 export interface JiraTicketSourceOptions {
   /** The site, like https://your-site.atlassian.net. Check it with parseJiraBaseUrl first. */
@@ -11,6 +18,7 @@ export interface JiraTicketSourceOptions {
   readonly email: string;
   readonly apiToken: string;
   readonly fetch?: typeof fetch;
+  readonly clock: Clock;
   readonly logger: Logger;
 }
 
@@ -87,8 +95,76 @@ export const createJiraTicketSource = (options: JiraTicketSourceOptions): Ticket
     });
   };
 
+  /** One bulk fetch: what Jira says of each key, or why the request failed. */
+  const fetchSummaries = async (
+    keys: readonly TicketKey[],
+  ): Promise<Result<TicketSummary[], TicketError>> => {
+    let response: Response;
+    try {
+      response = await fetchJira(`${site}/rest/api/3/issue/bulkfetch`, {
+        method: "POST",
+        headers: { accept: "application/json", "content-type": "application/json", authorization },
+        body: JSON.stringify({ issueIdsOrKeys: keys, fields: ["summary", "issuetype"] }),
+      });
+    } catch (error) {
+      if (error instanceof TypeError) return err(networkError(error));
+      throw error;
+    }
+    const text = await response.text();
+    if (!response.ok) {
+      return err(
+        fromErrorResponse({ status: response.status, headers: response.headers, body: text }),
+      );
+    }
+    let data: unknown;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      return err(invalidResponse("the bulk fetch", "the body isn't JSON"));
+    }
+    const parsed = JiraBulkFetch.safeParse(data);
+    if (!parsed.success) return err(invalidResponse("the bulk fetch", parsed.error));
+    const fetchedAt = options.clock.now();
+    const issues = new Map(parsed.data.issues.map((issue) => [issue.key, issue.fields]));
+    const refusals = new Map(
+      parsed.data.issueErrors.map((error) => [
+        error.id ?? error.issueIdOrKey ?? "",
+        error.errorMessage,
+      ]),
+    );
+    return ok(
+      keys.map((key): TicketSummary => {
+        const fields = issues.get(key);
+        if (fields !== undefined) {
+          return {
+            found: true,
+            key,
+            summary: fields.summary,
+            type: fields.issuetype.name,
+            fetchedAt,
+          };
+        }
+        // A moved issue answers under its new key, which this can't tie to the one asked for.
+        const refusal = refusals.get(key) ?? "Jira didn't answer for this key.";
+        return { found: false, key, refusal, fetchedAt };
+      }),
+    );
+  };
+
   return {
     configured: true,
+    site,
+
+    async getTicketSummaries(keys) {
+      const unique = [...new Set(keys)];
+      const summaries: TicketSummary[] = [];
+      for (let at = 0; at < unique.length; at += TICKETS_PER_REQUEST) {
+        const fetched = await fetchSummaries(unique.slice(at, at + TICKETS_PER_REQUEST));
+        if (!fetched.ok) return fetched;
+        summaries.push(...fetched.value);
+      }
+      return ok(summaries);
+    },
 
     async getTickets(keys) {
       const unique = [...new Set(keys)];
@@ -127,12 +203,18 @@ export const createJiraTicketSource = (options: JiraTicketSourceOptions): Ticket
   };
 };
 
+const NOT_CONFIGURED = {
+  kind: "not-configured",
+  message: "Jira isn't configured. Set JIRA_BASE_URL, JIRA_EMAIL and JIRA_API_TOKEN.",
+} as const;
+
 export const createUnconfiguredTicketSource = (): TicketSource => ({
   configured: false,
+  site: null,
   async getTickets() {
-    return err({
-      kind: "not-configured",
-      message: "Jira isn't configured. Set JIRA_BASE_URL, JIRA_EMAIL and JIRA_API_TOKEN.",
-    });
+    return err(NOT_CONFIGURED);
+  },
+  async getTicketSummaries() {
+    return err(NOT_CONFIGURED);
   },
 });

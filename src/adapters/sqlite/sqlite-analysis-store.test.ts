@@ -8,6 +8,7 @@ import {
   describeFeatureFlagStoreContract,
   describeFileCacheContract,
   describeKnownCheckoutsContract,
+  describeLineHistoryStoreContract,
   FixedClock,
   RecordingLogger,
   smallFeatureAnalysis,
@@ -84,6 +85,11 @@ describeKnownCheckoutsContract("sqlite-file", (clock) =>
   openStore(tempPath(), new RecordingLogger(), clock),
 );
 describeFeatureFlagStoreContract("sqlite-memory", () => openStore(":memory:"));
+describeLineHistoryStoreContract("sqlite-memory", async () => {
+  const store = openStore(":memory:");
+  await store.saveAnalysis(smallFeatureAnalysis);
+  return { store, analysisId: smallFeatureAnalysis.id, repo: smallFeatureAnalysis.key.ref.repo };
+});
 describeFileCacheContract("sqlite-memory", () => openStore(":memory:"));
 describeFileCacheContract("sqlite-file", () => openStore(tempPath()));
 

@@ -34,8 +34,13 @@ describe("migrate", () => {
       "harness_blobs",
       "harness_files",
       "harnesses",
+      "hunk_changes",
       "known_checkouts",
       "last_model_option",
+      "line_history_reads",
+      "line_origins",
+      "past_change_tickets",
+      "past_changes",
       "point_reviews",
       "preference_proposals",
       "preferences",
@@ -43,6 +48,7 @@ describe("migrate", () => {
       "published_comments",
       "review_signals",
       "thread_posts",
+      "ticket_summaries",
     ]);
   });
 

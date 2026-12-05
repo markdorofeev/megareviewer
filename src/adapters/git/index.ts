@@ -13,6 +13,7 @@ export {
   inspectCheckout,
 } from "./git-checkout.ts";
 export { GIT_NEEDED, installedGit, isNewEnough } from "./git-version.ts";
+export { createGitLineHistory } from "./line-history.ts";
 export { type HostCredentials, type RemoteFor, remotesFor } from "./remote.ts";
 export { repoOfRemote } from "./remotes.ts";
 export {

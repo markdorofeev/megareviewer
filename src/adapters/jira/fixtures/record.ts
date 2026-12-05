@@ -116,6 +116,7 @@ const main = async (): Promise<void> => {
     email: JIRA_EMAIL,
     apiToken: JIRA_API_TOKEN,
     fetch: recordingFetch,
+    clock: { now: () => new Date().toISOString(), wait: async () => {} },
     logger: { debug: log, info: log, warn: log, error: log },
   });
   const result = await source.getTickets(keys);

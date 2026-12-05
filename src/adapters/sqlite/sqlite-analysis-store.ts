@@ -9,6 +9,7 @@ import type {
   FileCache,
   HarnessStore,
   KnownCheckouts,
+  LineHistoryStore,
   Logger,
   PreferenceStore,
   StoredPublication,
@@ -33,6 +34,7 @@ import { createSqliteClarifications } from "./sqlite-clarifications.ts";
 import { createSqliteFeatureFlags } from "./sqlite-feature-flags.ts";
 import { createSqliteHarnessStore } from "./sqlite-harness-store.ts";
 import { createSqliteKnownCheckouts } from "./sqlite-known-checkouts.ts";
+import { createSqliteLineHistoryStore } from "./sqlite-line-history-store.ts";
 import { createSqlitePreferenceStore } from "./sqlite-preference-store.ts";
 
 export interface SqliteAnalysisStoreOptions {
@@ -46,15 +48,16 @@ export interface SqliteAnalysisStoreOptions {
 export const FILE_CACHE_DAYS = 30;
 
 /**
- * Analyses, review state, fetched files, harnesses, preferences, folders read and feature flags, in
- * one database.
+ * Analyses, review state, fetched files, harnesses, preferences, folders read, feature flags and
+ * line history, in one database.
  */
 export type SqliteAnalysisStore = AnalysisStore &
   FeatureFlagStore &
   FileCache &
   HarnessStore &
   PreferenceStore &
-  KnownCheckouts & { close(): void };
+  KnownCheckouts &
+  LineHistoryStore & { close(): void };
 
 const PayloadRow = z.object({ id: z.string(), payload: z.string() });
 const PointReviewRow = z.object({
@@ -239,6 +242,7 @@ export const openSqliteAnalysisStore = (
     ...createSqliteKnownCheckouts(db, clock),
     ...createSqliteClarifications(db, logger),
     ...createSqliteFeatureFlags(db, clock),
+    ...createSqliteLineHistoryStore(db, { clock, logger }),
 
     async getAnalysis(id: AnalysisId) {
       return toAnalysis(selectById.get(id));

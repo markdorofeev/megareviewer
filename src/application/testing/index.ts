@@ -14,6 +14,10 @@ export {
 export { describeHarnessStoreContract } from "./contracts/harness-store-contract.ts";
 export { describeKnownCheckoutsContract } from "./contracts/known-checkouts-contract.ts";
 export {
+  describeLineHistoryStoreContract,
+  type LineHistoryStoreContractSetup,
+} from "./contracts/line-history-store-contract.ts";
+export {
   CHECKOUT_CONTRACT_FILES,
   describeLocalCheckoutContract,
   describeLocalCheckoutsContract,
@@ -68,7 +72,7 @@ export {
   FakeReviewThreads,
   type ReviewThreadsMethod,
 } from "./fake-review-threads.ts";
-export { FakeTicketSource } from "./fake-ticket-source.ts";
+export { FakeTicketSource, JIRA_REFUSAL } from "./fake-ticket-source.ts";
 export { FixedClock } from "./fixed-clock.ts";
 export { createFixtureFetch, type RecordedExchange } from "./fixture-fetch.ts";
 export * from "./fixtures/index.ts";
@@ -77,6 +81,7 @@ export { InMemoryFeatureFlagStore } from "./in-memory-feature-flag-store.ts";
 export { InMemoryFileCache } from "./in-memory-file-cache.ts";
 export { InMemoryHarnessStore } from "./in-memory-harness-store.ts";
 export { InMemoryKnownCheckouts } from "./in-memory-known-checkouts.ts";
+export { InMemoryLineHistoryStore } from "./in-memory-line-history-store.ts";
 export { InMemoryPreferenceStore } from "./in-memory-preference-store.ts";
 export { InMemoryTranscriptStore } from "./in-memory-transcript-store.ts";
 export { type LogEntry, RecordingLogger } from "./recording-logger.ts";

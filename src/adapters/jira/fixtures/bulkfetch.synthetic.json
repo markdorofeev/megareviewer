@@ -1,0 +1,75 @@
+[
+  {
+    "request": {
+      "method": "POST",
+      "url": "https://example.atlassian.net/rest/api/3/issue/bulkfetch",
+      "accept": "application/json",
+      "body": {
+        "issueIdsOrKeys": ["PAY-41", "PAY-77", "PAY-9", "UTF-8"],
+        "fields": ["summary", "issuetype"]
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": { "content-type": "application/json;charset=UTF-8" },
+      "body": {
+        "expand": "schema,names",
+        "issues": [
+          {
+            "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations",
+            "id": "10041",
+            "self": "https://example.atlassian.net/rest/api/3/issue/10041",
+            "key": "PAY-41",
+            "fields": {
+              "summary": "Customers charged twice on retry",
+              "issuetype": {
+                "self": "https://example.atlassian.net/rest/api/3/issuetype/10004",
+                "id": "10004",
+                "name": "Bug",
+                "subtask": false
+              }
+            }
+          },
+          {
+            "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations",
+            "id": "10077",
+            "self": "https://example.atlassian.net/rest/api/3/issue/10077",
+            "key": "PAY-77",
+            "fields": {
+              "summary": "Retry failed charges on gateway timeout",
+              "issuetype": {
+                "self": "https://example.atlassian.net/rest/api/3/issuetype/10001",
+                "id": "10001",
+                "name": "Story",
+                "subtask": false
+              }
+            }
+          }
+        ],
+        "issueErrors": [
+          {
+            "errorMessage": "Issue does not exist or you do not have permission to see it.",
+            "id": "PAY-9"
+          },
+          {
+            "errorMessage": "Issue does not exist or you do not have permission to see it.",
+            "id": "UTF-8"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "request": {
+      "method": "POST",
+      "url": "https://example.atlassian.net/rest/api/3/issue/bulkfetch",
+      "accept": "application/json",
+      "body": { "issueIdsOrKeys": ["SHOP-1"], "fields": ["summary", "issuetype"] }
+    },
+    "response": {
+      "status": 401,
+      "headers": { "content-type": "text/plain;charset=UTF-8" },
+      "body": "Client must be authenticated to access this resource."
+    }
+  }
+]

@@ -22,6 +22,7 @@ import {
   describeHarnessSourceContract,
   describeHarnessStoreContract,
   describeKnownCheckoutsContract,
+  describeLineHistoryStoreContract,
   describeLocalCheckoutContract,
   describeLocalCheckoutsContract,
   describePreferenceStoreContract,
@@ -48,10 +49,12 @@ import {
   InMemoryFileCache,
   InMemoryHarnessStore,
   InMemoryKnownCheckouts,
+  InMemoryLineHistoryStore,
   InMemoryPreferenceStore,
   InMemoryTranscriptStore,
   RecordingLogger,
   smallFeature,
+  smallFeatureAnalysis,
   smallFeatureInput,
   smallFeaturePublication,
 } from "./index.ts";
@@ -278,6 +281,11 @@ describeRepositoryCopiesContract("fake", async () => {
 
 describeKnownCheckoutsContract("in-memory", (clock) => new InMemoryKnownCheckouts(clock));
 describeFeatureFlagStoreContract("in-memory", () => new InMemoryFeatureFlagStore());
+describeLineHistoryStoreContract("in-memory", async () => ({
+  store: new InMemoryLineHistoryStore(),
+  analysisId: smallFeatureAnalysis.id,
+  repo: smallFeatureAnalysis.key.ref.repo,
+}));
 
 describeAnalysisModelContract("fake", () => new FakeAnalysisModel());
 

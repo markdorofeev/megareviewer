@@ -51,6 +51,13 @@ export type {
 } from "./harness-source.ts";
 export type { HarnessBlob, HarnessStore } from "./harness-store.ts";
 export type { KnownCheckout, KnownCheckouts } from "./known-checkouts.ts";
+export type {
+  DescribedChange,
+  GitError,
+  LineHistorySource,
+  LineHistorySources,
+  LineHistoryStore,
+} from "./line-history.ts";
 export {
   type CheckoutError,
   type CheckoutFile,
@@ -85,5 +92,9 @@ export {
   type NewThread,
   type ReviewThreads,
 } from "./review-threads.ts";
-export type { TicketLookup, TicketSource } from "./ticket-source.ts";
+export {
+  TICKETS_PER_REQUEST,
+  type TicketLookup,
+  type TicketSource,
+} from "./ticket-source.ts";
 export type { TranscriptStore } from "./transcript-store.ts";
