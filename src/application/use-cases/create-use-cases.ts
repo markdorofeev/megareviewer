@@ -1,3 +1,4 @@
+import type { AnalysisId } from "../../domain/review/index.ts";
 import { createAnalysisRunner } from "./analyses.ts";
 import { createClarificationUseCases } from "./clarifications.ts";
 import type { AppDeps } from "./deps.ts";
@@ -29,7 +30,11 @@ export const createUseCases = (deps: AppDeps, options: { readonly version: strin
     forgetOldCopies: () => forgetOldCopies(deps),
     forgetOldTranscripts: () => forgetOldTranscripts(deps),
     getTranscript: getTranscript(deps),
-    getAnalysisView: review.getAnalysisView,
+    // A review opened with the flag on starts its history, however the page got to it.
+    getAnalysisView: async (id: AnalysisId) => {
+      await runner.startHistory(id);
+      return review.getAnalysisView(id);
+    },
     getFileContent: review.getFileContent,
     recordPointState: review.recordPointState,
     askAboutPoint: clarifications.askAboutPoint,

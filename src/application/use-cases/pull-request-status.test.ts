@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createAnalysisEvents, createClarificationEvents } from "../events/index.ts";
 import {
   FakeCodeParser,
+  FakeLineHistory,
   FakeLocalCheckouts,
   FakeModelCatalog,
   FakePullRequestStatusSource,
@@ -13,6 +14,7 @@ import {
   InMemoryFileCache,
   InMemoryHarnessStore,
   InMemoryKnownCheckouts,
+  InMemoryLineHistoryStore,
   InMemoryPreferenceStore,
   InMemoryTranscriptStore,
   RecordingLogger,
@@ -35,6 +37,8 @@ const setup = async (options: { configured?: boolean } = {}) => {
       models: new FakeModelCatalog(),
       store,
       fileCache: new InMemoryFileCache(),
+      lineHistory: new FakeLineHistory(),
+      lineHistoryStore: new InMemoryLineHistoryStore(),
       featureFlags: new InMemoryFeatureFlagStore(),
       transcripts: new InMemoryTranscriptStore(),
       preferences: new InMemoryPreferenceStore(),

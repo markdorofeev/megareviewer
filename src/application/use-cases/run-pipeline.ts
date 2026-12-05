@@ -100,13 +100,17 @@ const createTracker = (deps: AppDeps, initial: Analysis) => {
       await write({ filesFetched });
       deps.events.emit(analysis.id, { type: "updated", stage: "collect", status: "running" });
     });
-  /** A complete analysis whose callers come later says so in the same write, so the events go on. */
-  const finish = (error: AnalysisError | null, downloading = false) =>
+  /**
+   * A complete analysis whose callers or line history come later says so in the same write, so the
+   * events go on.
+   */
+  const finish = (error: AnalysisError | null, downloading = false, history = false) =>
     inTurn(async () => {
       await write({
         status: error === null ? "complete" : "failed",
         error,
         ...(error === null && downloading ? { checkout: "downloading" } : {}),
+        ...(error === null && history ? { readingHistory: true } : {}),
       });
       announceEnd("prep");
     });
@@ -290,8 +294,8 @@ export const checkoutFields = async (
 
 /**
  * Runs the code's stages on a saved, running analysis until it's complete or failed, leaving the
- * model's stages not run. With `downloading`, a complete one's callers are still to come. Never
- * throws: a bug fails the analysis with code "internal".
+ * model's stages not run. With `downloading`, a complete one's callers are still to come, and with
+ * `history` its line history. Never throws: a bug fails the analysis with code "internal".
  */
 export const runPipeline = async (
   deps: AppDeps,
@@ -300,10 +304,11 @@ export const runPipeline = async (
   pullRequest: PullRequest,
   checkout: CheckoutAt | null = null,
   downloading = false,
+  history = false,
 ): Promise<void> => {
   const tracker = createTracker(deps, analysis);
   try {
-    await codeStages(deps, host, pullRequest, checkout, downloading, tracker);
+    await codeStages(deps, host, pullRequest, checkout, { downloading, history }, tracker);
   } catch (error) {
     deps.logger.error("The analysis pipeline crashed", { analysisId: analysis.id, error });
     await tracker.fail(tracker.lastStage, {
@@ -318,7 +323,7 @@ const codeStages = async (
   host: GitHost,
   pullRequest: PullRequest,
   checkout: CheckoutAt | null,
-  downloading: boolean,
+  later: { readonly downloading: boolean; readonly history: boolean },
   tracker: Tracker,
 ): Promise<void> => {
   await tracker.setStage("collect", "running");
@@ -341,7 +346,7 @@ const codeStages = async (
     })(analysis),
   }));
   for (const stage of MODEL_STAGES) await tracker.setStage(stage, "skipped");
-  await tracker.finish(null, downloading);
+  await tracker.finish(null, later.downloading, later.history);
 };
 
 /**

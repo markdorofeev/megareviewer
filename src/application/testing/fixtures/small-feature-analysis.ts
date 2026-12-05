@@ -237,6 +237,7 @@ export const smallFeatureAnalysis: Analysis = {
   checkout: "none",
   checkoutDir: null,
   checkoutError: null,
+  readingHistory: false,
   unchangedCallers: [],
   intent: smallFeatureIntent,
   findings: [

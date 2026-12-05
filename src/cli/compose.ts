@@ -13,6 +13,7 @@ import {
 import {
   type CloneSearch,
   createGitCheckouts,
+  createGitLineHistory,
   createRepositoryCopies,
   remotesFor,
 } from "../adapters/git/index.ts";
@@ -347,6 +348,8 @@ export const compose = async (
           history: createReviewHistories(config, { version: options.version, clock, logger }),
           fileCache: store,
           featureFlags: store,
+          lineHistory: createGitLineHistory(),
+          lineHistoryStore: store,
           transcripts: createFileTranscriptStore({
             dir: join(config.home, "transcripts"),
             clock,

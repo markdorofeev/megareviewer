@@ -10,6 +10,8 @@ import type {
   HarnessSource,
   HarnessStore,
   KnownCheckouts,
+  LineHistorySources,
+  LineHistoryStore,
   LocalCheckouts,
   Logger,
   ModelCatalog,
@@ -48,6 +50,10 @@ export interface AppDeps {
   readonly checkouts: LocalCheckouts;
   /** The folders repositories were read from before. */
   readonly knownCheckouts: KnownCheckouts;
+  /** Line history, read from a clone with the base commit's history. */
+  readonly lineHistory: LineHistorySources;
+  /** History's facts, and each analysis's history. */
+  readonly lineHistoryStore: LineHistoryStore;
   /** megareviewer's own copies, for a repository no checkout on the machine has the commit of. */
   readonly copies: RepositoryCopies;
   /** Every model call's whole conversation, kept for Run details. */

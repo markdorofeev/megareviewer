@@ -30,8 +30,10 @@ import { err, ok, type Result } from "../../domain/shared/index.ts";
 import type { GitHost } from "../ports/index.ts";
 import type { AppDeps } from "./deps.ts";
 import { appError, fromHostError, type UseCaseError } from "./errors.ts";
+import { flagOn } from "./feature-flags.ts";
 import { loadHarness } from "./harness.ts";
 import { hostFor } from "./hosts.ts";
+import { readLineHistory } from "./line-history.ts";
 import { keyOf } from "./pipeline-version.ts";
 import { checkoutFields, codeFields, runModel, runPipeline } from "./run-pipeline.ts";
 import { type CheckoutAt, type CheckoutLookup, lookUpCheckout } from "./unchanged-callers.ts";
@@ -132,6 +134,7 @@ const newAnalysis = (
   checkout: checkout.status,
   checkoutDir: checkout.dir,
   checkoutError: null,
+  readingHistory: false,
   unchangedCallers: [],
   intent: null,
   findings: [],
@@ -286,6 +289,76 @@ export const createAnalysisRunner = (deps: AppDeps) => {
     await announce(id);
   };
 
+  /** Line history being read, so an analysis's is read once at a time. */
+  const historyReads = new Map<AnalysisId, Promise<void>>();
+  /** Analyses whose history is kept, so it isn't looked for again. */
+  const historyKept = new Set<AnalysisId>();
+  /** Analyses whose skipped history was logged, so a page reading the view isn't logged each time. */
+  const historySkipped = new Set<AnalysisId>();
+
+  /** Whether an analysis's history is to be read: the flag is on and none is kept or being read. */
+  const wantsHistory = async (id: AnalysisId): Promise<boolean> => {
+    if (historyReads.has(id) || historyKept.has(id)) return false;
+    if (!(await flagOn(deps, "line-history"))) {
+      if (!historySkipped.has(id)) {
+        historySkipped.add(id);
+        deps.logger.debug("Skipped line history: the flag is off", { analysisId: id });
+      }
+      return false;
+    }
+    historySkipped.delete(id);
+    if ((await deps.lineHistoryStore.load(id, null)) !== null) {
+      historyKept.add(id);
+      return false;
+    }
+    return true;
+  };
+
+  /**
+   * Reads the history of a complete analysis that says it's reading it, in the background, then
+   * says it no longer is and tells the page, which reads the view again.
+   */
+  const readHistory = (id: AnalysisId, started: Promise<unknown> = Promise.resolve()): void => {
+    const job = started
+      .then(async () => {
+        const analysis = await deps.store.getAnalysis(id);
+        if (analysis !== null) await readLineHistory(deps, analysis);
+      })
+      .catch((error: unknown) => {
+        deps.logger.error("Couldn't read an analysis's line history", { analysisId: id, error });
+      })
+      .then(async () => {
+        historyKept.add(id);
+        await writeWhenFree(id, (current) =>
+          current.readingHistory ? { ...current, readingHistory: false } : current,
+        );
+        await announce(id);
+      })
+      .catch((error: unknown) => {
+        deps.logger.error("Couldn't record an analysis's line history", { analysisId: id, error });
+      })
+      .finally(() => historyReads.delete(id));
+    historyReads.set(id, job);
+  };
+
+  /**
+   * Starts reading a complete analysis's history, when the flag is on and none is kept, and says
+   * so on the analysis before it returns, so the page that reads it next follows it. Not while a
+   * run is on it: the page reads the view again when the run ends.
+   */
+  const startHistory = async (id: AnalysisId): Promise<void> => {
+    if (inFlight.has(id) || historyReads.has(id) || !(await wantsHistory(id))) return;
+    const current = await deps.store.getAnalysis(id);
+    if (current === null || current.status !== "complete") return;
+    // No await from here on until the read is in the map, so two requests can't both start it.
+    if (inFlight.has(id) || historyReads.has(id)) return;
+    const marked = writeWhenFree(id, (analysis) =>
+      analysis.status === "complete" ? { ...analysis, readingHistory: true } : analysis,
+    );
+    readHistory(id, marked);
+    await marked;
+  };
+
   /** Runs what brings an analysis its callers, in the background, once at a time. */
   const bring = (id: AnalysisId, work: () => Promise<void>): Promise<void> => {
     const job = work()
@@ -362,7 +435,10 @@ export const createAnalysisRunner = (deps: AppDeps) => {
     void loadHarness(deps, pullRequest.ref.repo, pullRequest.baseSha);
     const key = keyOf(pullRequest);
     const opened = await deps.store.findByKey(key);
-    if (opened?.status === "complete" && opened.checkout === "read") return opened.id;
+    if (opened?.status === "complete" && opened.checkout === "read") {
+      await startHistory(opened.id);
+      return opened.id;
+    }
     const lookup = await lookUpCheckout(deps, pullRequest.ref.repo, pullRequest.headSha);
     const existing = await deps.store.findByKey(key);
     const id = analysisId(key);
@@ -370,6 +446,7 @@ export const createAnalysisRunner = (deps: AppDeps) => {
     if (inFlight.has(id) || bringing.has(id)) return id;
     if (existing?.status === "complete") {
       if (existing.checkout !== "read") await bringCallers(host, id, pullRequest, lookup);
+      await startHistory(id);
       return id;
     }
     // A failed analysis, or one interrupted by a restart, runs again under the same ID.
@@ -398,9 +475,13 @@ export const createAnalysisRunner = (deps: AppDeps) => {
     const downloading = checkout === null && deps.copies.downloadFolder !== null;
     const run = (async () => {
       await deps.store.saveAnalysis(analysis);
-      await runPipeline(deps, host, analysis, pullRequest, checkout, downloading);
-      const ended = downloading ? await deps.store.getAnalysis(id) : null;
-      if (ended?.status === "complete") void bring(id, () => download(host, id, pullRequest));
+      // Asked before the run, so its end says history is coming in the same write.
+      const history = await wantsHistory(id);
+      await runPipeline(deps, host, analysis, pullRequest, checkout, downloading, history);
+      const ended = downloading || history ? await deps.store.getAnalysis(id) : null;
+      if (ended?.status !== "complete") return;
+      if (history) readHistory(id);
+      if (downloading) void bring(id, () => download(host, id, pullRequest));
     })()
       .catch((error: unknown) => {
         deps.logger.error("Couldn't record the analysis", { analysisId: id, error });
@@ -410,6 +491,8 @@ export const createAnalysisRunner = (deps: AppDeps) => {
   };
 
   return {
+    startHistory,
+
     async startAnalysis(url: string): Promise<Result<{ analysisId: AnalysisId }, UseCaseError>> {
       const ref = parsePullRequestUrl(url);
       if (!ref.ok) {
@@ -580,6 +663,11 @@ export const createAnalysisRunner = (deps: AppDeps) => {
           return setBack;
         }),
       );
+      // A read stopped by the exit starts again when the analysis is opened.
+      for (const analysis of recent) {
+        if (!analysis.readingHistory || historyReads.has(analysis.id)) continue;
+        await deps.store.saveAnalysis({ ...analysis, readingHistory: false });
+      }
       const stopped = recent.filter(
         (analysis) =>
           analysis.status === "complete" && inProgress(analysis) && !inFlight.has(analysis.id),

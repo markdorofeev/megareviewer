@@ -40,6 +40,7 @@ import {
   FakeGitHost,
   FakeGuardrailAdvisor,
   FakeHarnessSource,
+  FakeLineHistory,
   FakeLocalCheckout,
   FakeLocalCheckouts,
   FakeMismatchLinker,
@@ -53,6 +54,7 @@ import {
   InMemoryFileCache,
   InMemoryHarnessStore,
   InMemoryKnownCheckouts,
+  InMemoryLineHistoryStore,
   InMemoryPreferenceStore,
   InMemoryTranscriptStore,
   type PullRequestFixture,
@@ -104,6 +106,7 @@ const setup = (
     advisor?: FakeGuardrailAdvisor;
     transcripts?: InMemoryTranscriptStore;
     featureFlags?: InMemoryFeatureFlagStore;
+    lineHistory?: FakeLineHistory;
   } = {},
 ) => {
   const clock = options.clock ?? new FixedClock("2026-10-21T09:00:00Z");
@@ -129,6 +132,8 @@ const setup = (
   const fileCache = options.fileCache ?? new InMemoryFileCache();
   const harnessStore = new InMemoryHarnessStore(clock);
   const featureFlags = options.featureFlags ?? new InMemoryFeatureFlagStore();
+  const lineHistory = options.lineHistory ?? new FakeLineHistory();
+  const lineHistoryStore = new InMemoryLineHistoryStore();
   const parser = options.parser ?? new FakeCodeParser();
   const logger = new RecordingLogger();
 
@@ -157,6 +162,8 @@ const setup = (
       store,
       fileCache,
       featureFlags,
+      lineHistory,
+      lineHistoryStore,
       transcripts: options.transcripts ?? new InMemoryTranscriptStore(),
       harnessSource: () => options.harnessSource ?? null,
       harnessStore,
@@ -225,6 +232,8 @@ const setup = (
     preferences,
     fileCache,
     featureFlags,
+    lineHistory,
+    lineHistoryStore,
     knownCheckouts,
     harnessStore,
     logger,
@@ -3559,5 +3568,107 @@ describe("removeModelRun", () => {
       err({ code: "analysis-not-complete", message: "The analysis isn't complete yet" }),
     );
     await done(codeOnly.id, before + 1);
+  });
+});
+
+describe("line history", () => {
+  const { baseSha } = smallFeature.pullRequest;
+  const clone = () =>
+    new FakeLineHistory({
+      "/src/shop": {
+        commits: [baseSha],
+        lines: { "config/app.yaml": { 13: ["a".repeat(40)] } },
+        changes: [
+          {
+            commit: "a".repeat(40),
+            mergedAt: "2025-03-14T09:00:00.000Z",
+            pullRequest: 812,
+            subject: "SHOP-1: Set the timeout",
+            ticketKeys: [],
+          },
+        ],
+      },
+    });
+  const withClone = (
+    featureFlags = new InMemoryFeatureFlagStore([["line-history", true]]),
+    modelEnabled = false,
+  ) =>
+    setup({
+      modelEnabled,
+      featureFlags,
+      lineHistory: clone(),
+      checkouts: new FakeLocalCheckouts({
+        checkout: new FakeLocalCheckout({}),
+        dir: "/src/shop",
+        namesRepo: true,
+      }),
+    });
+
+  it("runs no git and asks nothing of Jira with the flag off, and says so in the debug log", async () => {
+    const { analyze, lineHistory, lineHistoryStore, tickets, logger, useCases } = withClone(
+      new InMemoryFeatureFlagStore(),
+    );
+    const analysis = await analyze();
+    expect(analysis.readingHistory).toBe(false);
+    await useCases.getAnalysisView(analysis.id);
+    expect(lineHistory.calls).toEqual([]);
+    expect(lineHistoryStore.saves).toEqual([]);
+    expect(tickets.summaryCalls).toEqual([]);
+    expect(
+      logger.entries.filter((entry) => entry.message === "Skipped line history: the flag is off"),
+    ).toEqual([
+      {
+        level: "debug",
+        message: "Skipped line history: the flag is off",
+        fields: { analysisId: analysis.id },
+      },
+    ]);
+  });
+
+  it("reads history once the analysis is complete, the page following it until it's in", async () => {
+    const { useCases, lineHistory, lineHistoryStore, emitted, done, stored } = withClone();
+    const started = await useCases.startAnalysis(smallFeature.pullRequest.url);
+    if (!started.ok) throw new Error(started.error.message);
+    const id = started.value.analysisId;
+    await done(id);
+    // The analysis was complete, and still followed, before history was read.
+    const ends = emitted.filter(({ id: of }) => of === id).map(({ event }) => event);
+    expect(ends.at(-2)).toEqual({ type: "updated", stage: "prep", status: "done" });
+    expect(ends.at(-1)).toEqual({ type: "done" });
+    expect(lineHistory.reads.map((call) => call.method)).toEqual([
+      "origins",
+      "changes",
+      "describe",
+    ]);
+    expect(lineHistoryStore.saves).toEqual([id]);
+    const analysis = await stored(id);
+    expect(analysis.readingHistory).toBe(false);
+    expect(analysis.status).toBe("complete");
+    // Opened again, it isn't read again.
+    await useCases.startAnalysis(smallFeature.pullRequest.url);
+    await useCases.getAnalysisView(id);
+    expect(lineHistoryStore.saves).toEqual([id]);
+  });
+
+  it("starts history for a review opened after the flag was turned on", async () => {
+    const featureFlags = new InMemoryFeatureFlagStore();
+    const { analyze, useCases, lineHistoryStore, done } = withClone(featureFlags);
+    const analysis = await analyze();
+    expect(lineHistoryStore.saves).toEqual([]);
+    await featureFlags.set("line-history", true);
+    // The run is out of the way once its promise settles, after it says it's done.
+    await new Promise((resolve) => setImmediate(resolve));
+    const view = await useCases.getAnalysisView(analysis.id);
+    expect(view.ok && view.value.analysis.readingHistory).toBe(true);
+    await done(analysis.id, 2);
+    expect(lineHistoryStore.saves).toEqual([analysis.id]);
+  });
+
+  it("sets back a read an exit stopped, so opening the review starts it again", async () => {
+    const { analyze, useCases, store } = withClone(new InMemoryFeatureFlagStore());
+    const analysis = await analyze();
+    await store.saveAnalysis({ ...analysis, readingHistory: true });
+    await useCases.recoverInterruptedAnalyses();
+    expect((await store.getAnalysis(analysis.id))?.readingHistory).toBe(false);
   });
 });

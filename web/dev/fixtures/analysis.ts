@@ -552,6 +552,7 @@ const analysis: Analysis = {
   checkout: "read",
   checkoutDir: "/home/lee/code/shop",
   checkoutError: null,
+  readingHistory: false,
   unchangedCallers: [
     {
       partId: h.receiptFormatting,

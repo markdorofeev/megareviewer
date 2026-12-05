@@ -290,6 +290,11 @@ export const Analysis = z.preprocess(
       checkoutDir: z.string().nullable().default(null),
       /** Why the commit couldn't be downloaded, and what would fix it; null unless it failed. */
       checkoutError: z.string().nullable().default(null),
+      /**
+       * Line history is being read for it, which the page waits for. The history is kept apart
+       * from the analysis.
+       */
+      readingHistory: z.boolean().default(false),
       /** Read from the checkout: uses outside the PR of the definitions it changes. */
       unchangedCallers: z.array(UnchangedCallers).readonly(),
       intent: Intent.nullable(),
@@ -385,15 +390,17 @@ export const reviewInProgress = (analysis: Pick<Analysis, "status" | "stages">):
   MODEL_STAGES.some((stage) => unfinished(analysis.stages[stage]));
 
 /**
- * Whether its events still stream: it's in progress, its run's guardrail call is running, or the
- * commit its callers are read from is being downloaded.
+ * Whether its events still stream: it's in progress, its run's guardrail call is running, the
+ * commit its callers are read from is being downloaded, or its line history is being read.
  */
 export const following = (
-  analysis: Pick<Analysis, "status" | "stages" | "guardrails" | "checkout">,
+  analysis: Pick<Analysis, "status" | "stages" | "guardrails" | "checkout"> &
+    Partial<Pick<Analysis, "readingHistory">>,
 ): boolean =>
   inProgress(analysis) ||
   analysis.guardrails === "running" ||
-  (analysis.status === "complete" && analysis.checkout === "downloading");
+  (analysis.status === "complete" &&
+    (analysis.checkout === "downloading" || analysis.readingHistory === true));
 
 /** Whether the model can be asked to run: the code's analysis is complete and the model isn't running or done. */
 export const modelRunnable = (analysis: Pick<Analysis, "status" | "stages">): boolean =>

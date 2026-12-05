@@ -57,6 +57,7 @@ export { type CodeParserMethod, FakeCodeParser } from "./fake-code-parser.ts";
 export { FakeGitHost, type GitHostMethod, type PublishAttempt } from "./fake-git-host.ts";
 export { FakeGuardrailAdvisor } from "./fake-guardrail-advisor.ts";
 export { FakeHarnessSource, gitBlobHash, type HarnessSourceMethod } from "./fake-harness-source.ts";
+export { type FakeClone, type FakeHistoryCall, FakeLineHistory } from "./fake-line-history.ts";
 export {
   type CheckoutCommits,
   FakeLocalCheckout,

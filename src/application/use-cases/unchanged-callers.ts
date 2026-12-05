@@ -32,7 +32,7 @@ export interface CheckoutLookup {
  * folders it was read from before, then the clones a search finds. Each is looked for only when the
  * ones before it aren't the one to read. A folder that's gone is forgotten.
  */
-async function* candidates(
+export async function* candidates(
   { checkouts, knownCheckouts }: Pick<AppDeps, "checkouts" | "knownCheckouts">,
   repo: RepoRef,
 ): AsyncGenerator<FoundCheckout> {
