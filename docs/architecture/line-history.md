@@ -6,37 +6,41 @@ How line history is read, kept, given to the passes and shown. [Design: line his
 
 With the `line-history` feature flag on, history starts once the analysis is stored and the page has its diff, never inside prep: it's the last thing a review does, so nothing the page shows waits for it, a slow disk or Jira included. It's added to the analysis in place when it's in, as the unchanged callers are, and is in neither the analysis's ID nor the pipeline version.
 
+The analysis says it's reading history (`readingHistory`), in the same write that says it's complete, so the page's events go on until history is in, as they do while callers are downloaded; a read an exit stopped is set back at startup and starts again when the review is opened. History is started after a new analysis completes, when a complete one is opened, and when its view is read, each with the flag on and none kept: reading the view is how a review already open gets it once the flag is turned on.
+
 Request AI review never waits for it. A run reads the history the analysis has when it starts, and with none yet it reads the PR without the block, which is then the text it would be with the flag off, and Run details says history wasn't in yet. Waiting up to 10 s was the first version; even a short wait is a run held for something it can do without, and at 0.1 to 0.5 s for a medium PR, history is nearly always in before the reviewer clicks. A run started while the flag was off has none. Turning the flag on while a review is open starts history for that review, and turning it off leaves a run already started as it was.
 
 ## Reading git
 
 History is read from a checkout that has the PR's base commit and isn't shallow (`git rev-parse --is-shallow-repository`): the reviewer's clone, found as [Local checkout](local-checkout.md) finds one. megareviewer's own copy has only the head commit, so it's never read for history. Every command goes through `runGit`, the runner that reads the reviewer's clones: no shell, every protocol refused, nothing written.
 
-Per changed file, two processes, up to 8 at a time:
+Per changed file, a blame and a log per hunk, up to 8 files at a time:
 
 | Command | Gives |
 |---|---|
-| `git blame --first-parent -w --porcelain [--ignore-revs-file .git-blame-ignore-revs] -L a,b -L c,d … <base> -- <path>` | The commit on the base branch that last wrote each removed or rewritten line |
-| `git log --first-parent -s --format=%H%x00%ct%x00%P%x00%s -n 20 -L a,b:<path> -L c,d:<path> … <base>` | The last 20 changes to those ranges |
+| `git blame --first-parent -w --porcelain [--ignore-rev <sha> …] -L a,b -L c,d … <base> -- <old path>` | The commit on the base branch that last wrote each removed or rewritten line |
+| `git log --first-parent -s --format=%H -n 20 -L a,b:<old path> -L c,d:<old path> … <base> --`, one per hunk | The last 20 changes to that hunk's ranges |
 
-The ranges are a hunk's old lines that are removed or rewritten, from the parsed diff; hunks that only add, and mechanical hunks, have none. `--first-parent` makes each line's commit the one the base branch took it in: the merge commit of a merged PR, the commit itself of a squashed or fast-forwarded one. One `-L` per range and a process per range was the first prototype: on a 685-range PR it started 1,370 processes and took 10.4 s, against one blame and one log per file. `--ignore-revs-file` is passed only when the file is there at the base commit.
+A log per file was the plan: with `-s` its commits can't be told apart by hunk, and a hunk's changes and fixes are its own. On delphi-code #2, 21 hunks in 13 files took 33 processes and 0.2 s.
 
-Then, for each past change, what it was for:
+The ranges are a hunk's old lines that are removed or rewritten, from the parsed diff; hunks that only add, and mechanical hunks, have none. `--first-parent` makes each line's commit the one the base branch took it in: the merge commit of a merged PR, the commit itself of a squashed or fast-forwarded one. One `-L` per range and a process per range was the first prototype: on a 685-range PR it started 1,370 processes and took 10.4 s, against one blame and one log per file. The revisions `.git-blame-ignore-revs` names are passed as `--ignore-rev`, read once with `git cat-file -p <base>:.git-blame-ignore-revs`: `--ignore-revs-file` reads the working tree's file, which may not be the base commit's. Before any of it, `git rev-parse --is-shallow-repository` and `git cat-file -e <base>^{commit}` say whether the clone can be read.
 
-- **A merge commit** (two parents): `git log --format=%s <merge>^1..<merge>^2`, the merged branch's own subjects, first one kept.
+Then, for the past changes the store doesn't have, `git log --no-walk=unsorted --stdin --format=%H%x00%ct%x00%P%x00%s` with the commits on stdin, and what each was for:
+
+- **A merge commit** (two parents): `git log --no-merges --reverse --format=%s <merge>^1..<merge>^2`, the merged branch's own subjects, oldest first, the first one kept.
 - **Any other commit:** its own subject.
 
 The PR number comes from the subject when the host writes one: GitHub's `Merge pull request #812`, a squash's trailing `(#812)`, Bitbucket's `(pull request #812)`. Otherwise there's none: no host request is made for it.
 
 Ticket keys are `extractTicketKeys` over the merge's subject and the branch's subjects, at most 3 per past change, the rest counted.
 
-Git stops at 30 s for a PR. What it read by then is kept, and Run details says history was cut.
+Git stops at 30 s for a PR: the `Clock`'s wait aborts a signal that `runGit` kills its processes with, and no file starts after it. What it read by then is kept, and Run details says history was cut. A file git fails on is left out with a warn line; when every file fails, there's no history (`git-failed`).
 
 ## Tickets
 
 `TicketSource` gets `getTicketSummaries(keys)`, which the Jira adapter answers with one `POST /rest/api/3/issue/bulkfetch` per 100 keys, `fields: ["summary", "issuetype"]`. A key Jira doesn't know, or the user can't see, comes back in `issueErrors` with its `errorMessage` and fails nothing else. That's why it isn't a JQL search: `key in (…)` fails whole when one key doesn't exist, which is why `getTickets` asks per key. Bulk fetch needs the `read:jira-work` scope and *Browse projects*, the same as `getTickets`. Its response is parsed with Zod in the adapter, and its contract test reads a recorded fixture.
 
-`ticket_summaries` keeps each answer by site and key, with the time it was fetched; a row younger than 7 days is used instead of a request, since summaries change rarely and not never. A key Jira refused is kept too, for a day, so a PR full of `UTF-8`-like tokens the filter missed doesn't ask again on every open.
+`TicketSource` says its `site`, null without Jira, and `ticket_summaries` keeps each answer by site and key, with the time it was fetched; a row younger than 7 days is used instead of a request, since summaries change rarely and not never. A key Jira refused is kept too, for a day, so a PR full of `UTF-8`-like tokens the filter missed doesn't ask again on every open.
 
 A ticket is a fix when its type's name is Bug, Defect, Incident or Hotfix, ignoring case. Jira has no flag for it and teams name types their own way, so Run details lists the type names it saw. A type the list misses is a change to this list, not a setting.
 
@@ -87,7 +91,7 @@ const HunkChange = z.object({ hunkId: HunkId, position: z.number().int().nonnega
 const LineHistoryGap = z.enum(["no-clone", "no-base-commit", "shallow-clone", "git-missing", "git-failed"]);
 
 const LineHistoryRead = z.discriminatedUnion("state", [
-  z.object({ state: z.literal("none"), gap: LineHistoryGap }),
+  z.object({ state: z.literal("none"), gap: LineHistoryGap, folder: z.string().nullable() }), // the clone that couldn't be read
   z.object({
     state: z.enum(["read", "cut"]), // cut: git's 30 s stopped it
     checkout: z.object({ folder: z.string(), baseCommit: Sha }),
@@ -113,9 +117,11 @@ What's worked out, as pure functions beside the types:
 | `summaryOf(change, tickets)` | The first found ticket's summary, else the subject, at most 255 characters |
 | `fixesOf(hunkId, history)` | The hunk's changes with a fix among their tickets |
 | `mergeRanges(origins)` | Adjacent lines of one commit as one range |
-| `selectForBudget(history, bytes)` | What fits in the block, hunks without fixes cut first |
+| `selectForBudget(history, hunks, bytes)` | What fits in the block, hunks without fixes cut first from the last file in path order (`hunks`), measured by `blockBytes` before the adapter's escapes |
 | `pullRequestFromSubject(subject)` | `#812`, `(#812)` or `(pull request #812)`, else null |
 | `citationsOn(finding, history)` | The finding's commits that its hunk has, in an origin or among its changes |
+| `lineHistoryLines(block, write)` | The block's lines, written with the model adapter's escapes, or none for measuring |
+| `lineHistoryView(history, given, cited, repo, site)` | What Run details and the cards show |
 
 A finding's citations are `history: Sha[]` in the domain, empty when it cites none.
 
@@ -124,13 +130,21 @@ A finding's citations are `history: Sha[]` in the domain, empty when it cites no
 ```ts
 /** git at the base commit, read-only. */
 interface LineHistorySource {
+  check(base: Sha): Promise<Result<void, GitError>>; // the base commit is there and the clone isn't shallow
   origins(base: Sha, path: string, ranges: OldLineRange[]): Promise<Result<{ range: OldLineRange; commit: Sha }[], GitError>>;
   changes(base: Sha, path: string, ranges: OldLineRange[], limit: number): Promise<Result<Sha[], GitError>>;
   describe(commits: Sha[]): Promise<Result<Omit<PastChange, "repository">[], GitError>>;
+  processes(): number;
+}
+
+/** A clone opened for history; its git stops when `signal` aborts. */
+interface LineHistorySources {
+  at(dir: string, signal: AbortSignal): LineHistorySource;
 }
 
 interface TicketSource {
   // added beside getTickets
+  readonly site: string | null;
   getTicketSummaries(keys: TicketKey[]): Promise<Result<TicketSummary[], TicketError>>;
 }
 
@@ -139,7 +153,7 @@ interface LineHistoryStore {
   savePastChanges(changes: PastChange[]): Promise<void>;
   ticketSummaries(site: JiraSite, keys: TicketKey[]): Promise<TicketSummary[]>;
   saveTicketSummaries(site: JiraSite, tickets: TicketSummary[]): Promise<void>;
-  load(analysisId: AnalysisId): Promise<LineHistory | null>;
+  load(analysisId: AnalysisId, site: string | null): Promise<LineHistory | null>; // the site's tickets
   save(analysisId: AnalysisId, read: LineHistoryRead, origins: LineOrigin[], changes: HunkChange[]): Promise<void>;
 }
 
@@ -149,14 +163,14 @@ interface FeatureFlagStore {
 }
 ```
 
-`readLineHistory(analysisId)` is the use case. It returns at once with the flag off; otherwise it takes each changed file's old ranges from the hunks, runs `origins` and `changes` per file, 8 files at a time, `describe`s only commits the store doesn't have, asks `getTicketSummaries` only for keys missing or stale by the `Clock`, saves the rows, and emits the event that adds history to the open review. It depends on the ports alone; `cli` wires the adapters.
+`readLineHistory(analysis)` is the use case; the runner calls it only with the flag on. It finds the clone among the folder megareviewer was pointed at, the folders read before and the home folder's clones, never a folder of megareviewer's own copies, takes each changed file's old ranges from the hunks, runs `origins` per file and `changes` per hunk, 8 files at a time, `describe`s only commits the store doesn't have, asks `getTicketSummaries` only for keys missing or stale by the `Clock`, saves the rows, and emits the event that adds history to the open review. It depends on the ports alone; `cli` wires the adapters.
 
 ### Tables
 
 ```sql
 CREATE TABLE past_changes (
   host TEXT NOT NULL, owner TEXT NOT NULL, repo TEXT NOT NULL, sha TEXT NOT NULL,
-  merged_at INTEGER NOT NULL, pull_request INTEGER, subject TEXT NOT NULL,
+  merged_at TEXT NOT NULL, pull_request INTEGER, subject TEXT NOT NULL,
   PRIMARY KEY (host, owner, repo, sha)
 );
 CREATE TABLE past_change_tickets (
@@ -167,7 +181,7 @@ CREATE TABLE past_change_tickets (
 );
 CREATE TABLE ticket_summaries (
   site TEXT NOT NULL, key TEXT NOT NULL,
-  summary TEXT, type TEXT, refusal TEXT, fetched_at INTEGER NOT NULL,
+  summary TEXT, type TEXT, refusal TEXT, fetched_at TEXT NOT NULL,
   PRIMARY KEY (site, key),
   CHECK ((summary IS NOT NULL AND type IS NOT NULL AND refusal IS NULL)
       OR (summary IS NULL AND type IS NULL AND refusal IS NOT NULL))
@@ -177,7 +191,7 @@ CREATE TABLE line_history_reads (
   state TEXT NOT NULL CHECK (state IN ('none', 'read', 'cut')), gap TEXT,
   folder TEXT, base_sha TEXT,
   git_ms INTEGER, git_processes INTEGER, jira_ms INTEGER, jira_requests INTEGER,
-  read_at INTEGER NOT NULL
+  read_at TEXT NOT NULL
 );
 CREATE TABLE line_origins (
   analysis_id TEXT NOT NULL REFERENCES analyses(id) ON DELETE CASCADE,
@@ -190,9 +204,11 @@ CREATE TABLE hunk_changes (
   PRIMARY KEY (analysis_id, hunk_id, position)
 );
 CREATE TABLE feature_flags (
-  name TEXT PRIMARY KEY, enabled INTEGER NOT NULL, updated_at INTEGER NOT NULL
+  name TEXT PRIMARY KEY, enabled INTEGER NOT NULL CHECK (enabled IN (0, 1)), updated_at TEXT NOT NULL
 );
 ```
+
+Times are ISO-8601 text, as every other table's are. `line_history_reads.folder` is kept for `none` too, when a clone was found and couldn't be read.
 
 `line_origins.sha` and `hunk_changes.sha` have no foreign key to `past_changes`: the key needs the repository, which is the analysis's, so the store joins through `analyses`. Three columns on every row to enforce it was the alternative, the analysis's repository repeated. Deleting an analysis deletes its history; past changes and tickets stay for the next PR on the same code. Removing an AI run leaves history alone, since the model didn't make it.
 
@@ -213,26 +229,26 @@ summary: Retry failed charges on gateway timeout
 <past_change ref="h3" commit="c81d4e6f0923" merged="2025-06" pr="901">
 <ticket key="PAY-77" type="Bug">summary: Refunds issued twice</ticket>
 </past_change>
-<hunk_history hunk="src/billing/charge.ts#3" changes="6" fixes="h1 h3">
+<hunk_history hunk="h_3f9a0c1d2e4b5a67" changes="6" fixes="h1 h3">
 40–48 h1
 49–52 h2
 </hunk_history>
 </line_history>
 ```
 
-A past change without tickets has its kept subject as `summary:`. A range's numbers are the old line numbers the hunk prints on its `-` lines. Every summary is at most 255 characters, Jira's own limit for the field, with a cut subject ending in "…".
+A hunk is named by its ID, the one every other block and the answer use. A past change without found tickets has its kept subject as `summary:`. A range's numbers are the old line numbers the hunk prints on its `-` lines. Every summary is at most 255 characters, Jira's own limit for the field, with a cut subject ending in "…".
 
-The block is at most 16 KB. Over that, hunks with no fixes lose their ranges first, from the last file in path order, then past changes no range cites go. If it's still over, the block isn't written and the run's warnings say so. A cut says what it left out in its place: `and 4 more ranges`, as the callers block says `and N more`. When the PR fits only without it, it goes before the callers do, since callers show what breaks and history only why the code was there.
+The block is at most 16 KB. Over that, hunks with no fixes lose their ranges first, from the last file in path order, then past changes no range cites go. If it's still over, the block isn't written and the run's warnings say so. A cut says what it left out at the block's end: `and 4 more ranges`, `and 2 more past changes`, as the callers block says `and N more`. When the PR fits only without it, it goes before the callers do, since callers show what breaks and history only why the code was there.
 
-The system prompt says, beside its line on `<unchanged_callers>`:
+Only a run given the block has the system prompt's line, the `history` field in the answer's schema and the findings task's line on it, so a run without it sends byte for byte what it did, which the transports' fingerprint tests hold. opencode fixes an agent's system prompt in the server's config, so a run with history runs as a second agent, `megareviewer-history`. The system prompt says, beside its line on `<unchanged_callers>`:
 
 > `<line_history>`, when it's there, says why the lines a hunk removes or rewrites were written: the past change that wrote each range, by its tickets, and which of the hunk's recent changes were fixes. A finding whose change undoes what a past change was for cites its ref. History alone is never a finding: a hunk that changed often, or a rewrite of a fix's lines that keeps what they do, is nothing to report.
 
 ## The answer
 
-A finding has `history: string[]`, refs, empty when it cites none, in the union every transport parses. The model adapter turns each ref into its commit with the map it kept when it wrote the block, so the domain's finding holds `history: Sha[]` and refs go no further. `citationsOn` then keeps a commit only when the finding's hunk has it, in an origin or among its changes. A ref the block didn't have, or a commit the hunk doesn't, is a problem on the call, which the retry is told and Run details lists, as other mended problems are: "Finding “Undoes the double-charge fix” cites h7, which isn't on src/billing/charge.ts lines 40–52". A finding whose citations all drop stays a finding, without them.
+A finding has `history: string[]`, refs, empty when it cites none, in the union every transport parses. The model adapter turns each ref into its commit with the map it kept when it wrote the block, so the domain's finding holds `history: Sha[]` and refs go no further. `citationsOn` then keeps a commit only when the finding's hunk has it, in an origin or among its changes. A ref the block didn't have, or a commit the hunk doesn't, is a problem on the call, which a retry another problem asks for is told and Run details lists, as other mended problems are: "Finding 1, “Undoes the double-charge fix”, cites h3, which isn't in the line history of src/billing/charge.ts, lines 40–52", or "…cites h7, which the line history didn't have". A dropped citation never asks for a retry of its own: it would cost a whole findings pass. A finding whose citations all drop stays a finding, without them. `Finding.history` is absent when it cites none, so an analysis without citations is stored as it was.
 
-The card shows a cited change as a guidance mark is shown, a line of its own under the finding's text: "From PAY-41: Customers charged twice on retry", the key linking to `<jira site>/browse/PAY-41` and the commit to the host's page for it. A change without a ticket shows its summary and its commit.
+The card shows a cited change as a guidance mark is shown, a line of its own under the finding's text: "From PAY-41: Customers charged twice on retry · 4f2a91c", the key linking to `<jira site>/browse/PAY-41` and the commit to the host's page for it. A change without a ticket shows its commit in the key's place: "From 9be03d1: Retry failed charges on gateway timeout". The analysis view carries what the cards and Run details need, `lineHistory`, null with the flag off.
 
 ## Feature flags
 
@@ -289,6 +305,8 @@ The server logs through the `Logger` port, a message and its fields, as the othe
 | info | Gave a run its line history | `analysisId`, `run`, `bytes`, `pastChanges`, `rangesCut`, `pastChangesCut`, or `notGiven` with why |
 | info | Dropped a finding's citation | `analysisId`, `run`, `finding`, `ref`, `why` |
 | debug | Skipped line history: the flag is off | `analysisId` |
+
+`run` is the run's model option, `claude-code/claude-sonnet-5-5`. git's own words in a warn line have the file's path taken out. The clone's folder is shown whole in Run details: the page doesn't know the home folder to write it as `~`.
 
 A failure is never thrown past the use case: history is best-effort. git failing is a `line_history_reads` row with its gap and a warn line; Jira failing leaves each summary to its subject and the types unknown, and is a warn line; either way the review is whole without it.
 
