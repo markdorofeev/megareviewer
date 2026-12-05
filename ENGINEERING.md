@@ -44,6 +44,9 @@ Code, UI and docs use these names, and only these names, for these concepts. A n
 | Copy | megareviewer's own bare repository of a PR's repository, holding only the commits it downloaded. Read as a checkout |
 | Receiver | What a member is written after, `NodeClass` in `NodeClass.create()`: it decides which class's member a call can reach |
 | Unchanged caller | Code outside the PR that calls a definition the PR changes, or names it as a type. Read from a checkout |
+| Past change | A change the base branch took before the PR, by the commit it took it in, with its PR number and tickets when they're known |
+| Line history | Why the lines a hunk removes or rewrites were written: the past change that last wrote each range, and the hunk's recent past changes, with which were fixes. Read from a checkout with the base commit's history |
+| Feature flag | A switch for a feature still being measured, on this machine, off unless the reviewer turns it on |
 | Call site | A use, at a line and column of a part, of a definition the PR changes: where the page shows the code a call runs |
 | Model provider | What runs the model passes and decides who pays: Claude Code, the Anthropic API, Codex, opencode |
 | Model option | A model on a provider, which the reviewer can choose when its provider can run it, with the reason when it can't |

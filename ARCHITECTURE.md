@@ -80,6 +80,7 @@ Each part of the system is described in a file of its own under `docs/architectu
 | [model-passes.md](docs/architecture/model-passes.md) | Model options and providers, the four transports, the passes, their checks, questions about a point, the lockdown, size and cost |
 | [preferences.md](docs/architecture/preferences.md) | Preferences in a run's guidance, marks, review signals, proposals and their routes |
 | [harness.md](docs/architecture/harness.md) | Guideline files and what they link, how the harness is walked, stored and read by the passes |
+| [line-history.md](docs/architecture/line-history.md) | Reading a hunk's history from git, tickets in bulk from Jira, the block the passes read, feature flags, and Run details' section |
 | [guardrails.md](docs/architecture/guardrails.md) | The guardrail call, check configs, the server's checks and how marks land |
 | [storage.md](docs/architecture/storage.md) | The SQLite tables, and the transcripts and run inputs beside them |
 | [releases.md](docs/architecture/releases.md) | Publishing to npm and GitHub releases, and `install.sh` |
