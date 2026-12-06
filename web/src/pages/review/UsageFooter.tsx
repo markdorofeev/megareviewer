@@ -175,8 +175,9 @@ export const UsageFooter = ({
           </tr>
         </thead>
         <tbody>
-          {usage.map((entry) => (
-            <tr key={entry.pass}>
+          {usage.map((entry, index) => (
+            // A retried pass has an entry per call; one stored before calls were timed has no start.
+            <tr key={`${entry.pass}/${entry.startedAt ?? index}`}>
               <th scope="row">{PASS_NAMES[entry.pass]}</th>
               <td>{formatTokens(inputOf(entry))}</td>
               <td>{formatTokens(entry.cacheReadTokens)}</td>
