@@ -45,6 +45,8 @@ export const Baseline = z.object({
     guidanceFollowed: RatioSchema.optional(),
     leftOutRight: RatioSchema.optional(),
     guidanceWrong: RatioSchema.optional(),
+    // Absent from baselines measured before line history.
+    historyCited: RatioSchema.optional(),
     modelCostUsd: z.number(),
     judgeCostUsd: z.number(),
     modelCostPerCaseUsd: z.number(),
@@ -68,6 +70,7 @@ export const Baseline = z.object({
       guidanceFollowed: RatioSchema.optional(),
       leftOutRight: RatioSchema.optional(),
       guidanceWrong: RatioSchema.optional(),
+      historyCited: RatioSchema.optional(),
       /** Model and judge, for the next run's estimate. */
       costUsd: z.number(),
     }),
@@ -90,6 +93,7 @@ export const COMPARED = [
   "guidanceFollowed",
   "leftOutRight",
   "guidanceWrong",
+  "historyCited",
 ] as const;
 export type ComparedMetric = (typeof COMPARED)[number];
 

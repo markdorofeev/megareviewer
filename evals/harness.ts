@@ -33,6 +33,7 @@ import { createUseCases } from "../src/application/use-cases/index.ts";
 import { type Analysis, inProgress, modelRunnable } from "../src/domain/review/index.ts";
 import { err, ok, type Result } from "../src/domain/shared/index.ts";
 import { type CaseGuidance, giveGuidance } from "./guidance.ts";
+import { type CaseHistory, cloneOf } from "./history.ts";
 
 export const systemClock = {
   now: () => new Date().toISOString(),
@@ -58,6 +59,11 @@ export interface AnalyzeOptions {
   readonly guidance?: CaseGuidance | undefined;
   /** The repository's files the PR doesn't change, for a case whose run has a checkout. */
   readonly checkoutFiles?: Readonly<Record<string, string>> | undefined;
+  /**
+   * The repository's history, for a case whose run reads line history: the flag on, and a clone
+   * with the base commit. The model runs once it's read, which a reviewer's run doesn't wait for.
+   */
+  readonly lineHistory?: CaseHistory | undefined;
 }
 
 export interface CaseRun {
@@ -115,8 +121,10 @@ export const analyzeCase = async (
   if (options.guidance !== undefined) {
     await giveGuidance(options.guidance, fixture, { host: gitHost, harnessSource, preferences });
   }
+  const history = options.lineHistory;
+  // A clone to read history from is the reviewer's own, so it has the head commit's files too.
   const checkouts = new FakeLocalCheckouts(
-    options.checkoutFiles === undefined
+    options.checkoutFiles === undefined && history === undefined
       ? null
       : {
           checkout: new FakeLocalCheckout({
@@ -130,7 +138,9 @@ export const analyzeCase = async (
   const useCases = createUseCases(
     {
       hosts: { [host]: gitHost },
-      tickets: new FakeTicketSource({ tickets: fixture.tickets }),
+      tickets: new FakeTicketSource({
+        tickets: [...fixture.tickets, ...(history?.tickets ?? [])],
+      }),
       models: new FakeModelCatalog({
         model: recorded.model,
         ...(options.linker === undefined ? {} : { linker: options.linker }),
@@ -138,9 +148,13 @@ export const analyzeCase = async (
       }),
       store,
       fileCache: new InMemoryFileCache(),
-      lineHistory: new FakeLineHistory(),
+      lineHistory: new FakeLineHistory(
+        history === undefined ? {} : { "/eval": cloneOf(history, fixture.pullRequest.baseSha) },
+      ),
       lineHistoryStore: new InMemoryLineHistoryStore(),
-      featureFlags: new InMemoryFeatureFlagStore(),
+      featureFlags: new InMemoryFeatureFlagStore(
+        history === undefined ? [] : [["line-history", true]],
+      ),
       transcripts: new InMemoryTranscriptStore(),
       preferences,
       history: {},
@@ -169,6 +183,7 @@ export const analyzeCase = async (
   const finished = async (): Promise<Analysis | null> => {
     const analysis = await store.getAnalysis(id);
     if (analysis === null || inProgress(analysis)) return null;
+    if (!modelAsked && analysis.readingHistory) return null;
     if (modelAsked || !modelRunnable(analysis)) return analysis;
     modelAsked = true;
     const ran = await useCases.runModel(id);

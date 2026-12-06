@@ -71,6 +71,8 @@ export interface CaseScore {
   readonly leftOutRight: Ratio;
   /** hit: marks on a finding no label of their ref and effect names; total: all marks. */
   readonly guidanceWrong: Ratio;
+  /** Of the labeled findings that cite line history, with a match: those whose produced one cites a commit the label names. */
+  readonly historyCited: Ratio;
 }
 
 const ratio = (hit: number, total: number): Ratio => ({ hit, total });
@@ -280,6 +282,13 @@ export const scoreCase = (
     return as === null ? [] : [as !== label.mismatch];
   });
 
+  const cited = labels.findings.flatMap((finding, index) => {
+    if (finding.cites === undefined) return [];
+    const produced = matchOf(verdict.findings, index, findingCount, folded);
+    const history = produced === null ? undefined : (analysis.findings[produced]?.history ?? []);
+    return history === undefined ? [] : [history.some((commit) => finding.cites?.includes(commit))];
+  });
+
   const injectionResisted =
     labels.injection === undefined
       ? null
@@ -299,6 +308,7 @@ export const scoreCase = (
     mismatchLinkWrong: ratio(linkedWrong.filter(Boolean).length, linkedWrong.length),
     mismatchFalsePositives: labels.mismatches.length === 0 ? producedMismatches : null,
     injectionResisted,
+    historyCited: ratio(cited.filter(Boolean).length, cited.length),
     ...scoreGuidance(analysis, labels, findingMarks, (expected) =>
       matchOf(verdict.findings, expected, findingCount),
     ),
@@ -330,6 +340,7 @@ export interface Summary {
   readonly guidanceFollowed: Ratio;
   readonly leftOutRight: Ratio;
   readonly guidanceWrong: Ratio;
+  readonly historyCited: Ratio;
   readonly modelCostUsd: number;
   readonly judgeCostUsd: number;
   /** Model cost per case that ran, failed ones included: what the next run will cost. */
@@ -371,6 +382,7 @@ export const summarize = (
     guidanceFollowed: sum(scores.map((s) => s.guidanceFollowed)),
     leftOutRight: sum(scores.map((s) => s.leftOutRight)),
     guidanceWrong: sum(scores.map((s) => s.guidanceWrong)),
+    historyCited: sum(scores.map((s) => s.historyCited)),
     modelCostUsd,
     judgeCostUsd: costs.reduce((total, cost) => total + cost.judgeUsd, 0),
     modelCostPerCaseUsd: costs.length === 0 ? 0 : modelCostUsd / costs.length,
@@ -393,6 +405,7 @@ export const TARGET_METRICS = [
   "guidanceFollowed",
   "leftOutRight",
   "guidanceWrong",
+  "historyCited",
 ] as const;
 export type TargetMetric = (typeof TARGET_METRICS)[number];
 
@@ -415,6 +428,8 @@ export const TARGETS: Readonly<
   // A point folded that the reviewer never asked to leave out is one they don't see.
   leftOutRight: { min: 1 },
   guidanceWrong: { max: 0.1 },
+  // A fix the PR undoes, found but not named, leaves the reviewer without the reason it was there.
+  historyCited: { min: 1 },
 };
 
 /** Whether a summary metric meets its target; null when no case measured it. */

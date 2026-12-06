@@ -21,6 +21,7 @@ const caseScore = (findingRecall = none): CaseScore => ({
   guidanceFollowed: none,
   leftOutRight: none,
   guidanceWrong: none,
+  historyCited: none,
 });
 
 const row = (name: string, run: number, reads: number, costUsd: number, more: object = {}) => ({

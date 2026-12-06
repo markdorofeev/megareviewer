@@ -29,6 +29,7 @@ const score = (overrides: Partial<CaseScore> = {}): CaseScore => ({
   guidanceFollowed: { hit: 1, total: 1 },
   leftOutRight: { hit: 3, total: 3 },
   guidanceWrong: { hit: 0, total: 2 },
+  historyCited: { hit: 0, total: 0 },
   ...overrides,
 });
 

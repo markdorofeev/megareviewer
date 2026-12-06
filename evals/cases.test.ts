@@ -104,6 +104,29 @@ describe.each(evalCases.map((evalCase) => [evalCase.name, evalCase] as const))(
       }
     });
 
+    it.runIf(evalCase.lineHistory !== undefined)(
+      "has history on lines of its base files, and labels citing only its past changes",
+      () => {
+        const history = evalCase.lineHistory;
+        if (history === undefined) return;
+        const commits = new Set(history.changes.map((change) => change.commit));
+        for (const [path, lines] of Object.entries(history.lines)) {
+          const count = (fixture.baseFiles[path] ?? "").split("\n").length;
+          for (const [line, wrote] of Object.entries(lines)) {
+            expect(Number(line)).toBeLessThanOrEqual(count);
+            for (const commit of wrote) expect(commits).toContain(commit);
+          }
+        }
+        const keys = history.changes.flatMap((change) => change.ticketKeys);
+        expect(history.tickets.map((ticket) => ticket.key).sort()).toEqual(
+          [...new Set(keys)].sort(),
+        );
+        for (const finding of labels.findings) {
+          for (const commit of finding.cites ?? []) expect(commits).toContain(commit);
+        }
+      },
+    );
+
     it.runIf(evalCase.source === "synthetic")(
       "has the diff git makes from its files (node evals/make-diff.ts)",
       () => {
@@ -121,6 +144,7 @@ describe.each(evalCases.map((evalCase) => [evalCase.name, evalCase] as const))(
           timeoutMs: 30_000,
           guidance: evalCase.guidance,
           checkoutFiles: evalCase.checkoutFiles,
+          lineHistory: evalCase.lineHistory,
         });
         if (!result.ok) throw new Error(result.error);
         analysis = result.value.analysis;
@@ -145,8 +169,14 @@ describe.each(evalCases.map((evalCase) => [evalCase.name, evalCase] as const))(
       });
 
       it("have the code outside the PR that uses what it changes, when the case has files of it", () => {
-        if (evalCase.checkoutFiles === undefined) expect(analysis.checkout).toBe("none");
-        else expect(analysis.unchangedCallers).not.toEqual([]);
+        if (evalCase.checkoutFiles !== undefined) {
+          expect(analysis.unchangedCallers).not.toEqual([]);
+        } else if (evalCase.lineHistory === undefined) {
+          expect(analysis.checkout).toBe("none");
+        } else {
+          // History's clone is read for callers too, and the PR's own files call nothing outside it.
+          expect(analysis.unchangedCallers).toEqual([]);
+        }
       });
 
       it("give a run the case's guidance, numbered in the order the case lists it", () => {

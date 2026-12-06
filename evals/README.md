@@ -36,12 +36,15 @@ Each case runs through stage 10's real pipeline with the real Claude adapter and
 | `guidanceFollowed` | Preferences and guideline files labeled as raising something, with one of their labeled findings found and carrying their mark | ≥ 90% |
 | `leftOutRight` | Findings labeled as covered by a Don't flag preference, absent or marked left out by it; and, on a run that could leave something out, must-have findings not marked left out | 100% |
 | `guidanceWrong` | Marks on a finding the labels don't put under that preference or file, out of all marks | ≤ 10% |
+| `historyCited` | Labeled findings that cite line history, found, whose produced one cites a past change the label names | 100% |
 
 A finding marked left out is folded on the page, so every metric above the guidance ones counts it as not produced.
 
 A case can carry guidance, a reviewer's preferences and the repository's guideline files, which its run reads as a real one would: the preferences from the preference store, the files from the host at the PR's base commit. The three guidance metrics come from the marks the analysis kept, compared with the labels; the judge doesn't rate a mark, it only says which produced finding is which labeled one. On such a case the judge's prompt gains a section saying what the guidance is, so a finding that reports a breach of a guideline file's rule is rated valid; a case without guidance is judged by the prompt it always was.
 
 `findingRecall` by the label's type and `findingNoise` by the produced one's come after the table.
+
+A case can carry its repository's **line history**: which past change last wrote each line of its base files, those changes, and their Jira tickets. Its run then has the flag on and a clone with the base commit, and the model runs once history is read, which a reviewer's run doesn't wait for. `--with-history` gives every case without one a history that says nothing, each base file written by one "Add <path>" with no ticket, so a run against one without measures the noise of having history at all; nothing else in what a run is given changes.
 
 A case can have files of its repository the PR doesn't change, in `files/outside/`. Its run then has a checkout holding them and the head files, so it reads the unchanged callers as a real one would, and the judge's prompt gains a section saying what they are, as it does for guidance.
 
@@ -83,6 +86,7 @@ The call a model run makes after its passes, which marks each finding a check co
 3. List its hunks with `node evals/print-hunks.ts <name>` (free: it uses the fake model) and write `labels.ts`: the findings (what looks wrong, its type, the hunks and lines that show it, the index of the mismatch it shows, and which ones a reviewer must see), and the expected mismatches (`[]` means none). A case labeled with neither measures noise; `nothingWrong` says besides that any finding on it is wrong.
 4. For a case with guidance, export `guidance` from `case.ts`: the preferences in the order a run numbers them (`p1`, `p2`, …, everywhere's before the repository's) and the guideline files, which stay out of `files/`, in the order of `GUIDELINE_PATHS` (`g1`, …) with the files they import after them in `imported`, and the files those link in `linked`, nearest a root first, with the `rule` the judge reads of a long one; `print-hunks.ts` lists both with their refs. In the labels' `guidance`, say what each should do, by its ref: `raised` with the labeled findings it should lead to, one of which is enough, or `left-out` with those it covers, none of them a must-have; `alsoOn` lists the findings that may carry its mark without being asked to. A preference that should do nothing gets no label, so any mark of it is wrong. In the labels' `reads`, say which pass should open which linked file.
 5. For a case an unchanged caller is part of, put the files of its repository the PR doesn't change in `files/outside/`, and export `checkoutFiles` from `case.ts`.
-6. Register it in [cases/index.ts](cases/index.ts). `pnpm test` checks the diff, that every labeled finding is on lines its hunk shows, the tickets, and that the guidance labels name refs the run has, with an effect it would keep.
+6. For a case about line history, export `lineHistory` from `case.ts` (see [cases/payments-history.ts](cases/payments-history.ts)), and in the labels give a finding that should cite a past change its commit in `cites`.
+7. Register it in [cases/index.ts](cases/index.ts). `pnpm test` checks the diff, that every labeled finding is on lines its hunk shows, the tickets, that the guidance labels name refs the run has, with an effect it would keep, and that a history is on lines of the base files and the labels cite only its past changes.
 
 Changing a label, the judge prompt (bump `JUDGE_VERSION`) or the case set makes scores incomparable with the baseline: run again and write a new one.

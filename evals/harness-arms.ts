@@ -13,14 +13,16 @@ import {
 
 const RatioSchema = z.object({ hit: z.number(), total: z.number() });
 
-/** A results file written before a type existed has no ratio of it. */
+/** A results file written before a type, or line history, existed has no ratio of it. */
 const withEveryType = (score: CaseScore): CaseScore => {
   const filled = (ratios: Partial<ByType>) =>
     byType((type) => ratios[type] ?? { hit: 0, total: 0 });
+  const { historyCited }: Partial<CaseScore> = score;
   return {
     ...score,
     findingRecallByType: filled(score.findingRecallByType),
     findingNoiseByType: filled(score.findingNoiseByType),
+    historyCited: historyCited ?? { hit: 0, total: 0 },
   };
 };
 

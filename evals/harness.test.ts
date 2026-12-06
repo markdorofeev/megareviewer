@@ -4,9 +4,10 @@ import { createTreeSitterCodeParser } from "../src/adapters/treesitter/index.ts"
 import type { AnalysisInput, CodeParser } from "../src/application/ports/index.ts";
 import { FakeAnalysisModel, smallFeature } from "../src/application/testing/index.ts";
 import { ok } from "../src/domain/shared/index.ts";
-import { type EvalCase, evalCase } from "./cases/index.ts";
+import { type EvalCase, evalCase, evalCases } from "./cases/index.ts";
 import type { CaseGuidance } from "./guidance.ts";
 import { analyzeCase, quietLogger } from "./harness.ts";
+import { plainHistory } from "./history.ts";
 
 let parser: CodeParser;
 beforeAll(async () => {
@@ -138,6 +139,63 @@ describe("analyzeCase", () => {
     expect(await run(undefined)).toEqual([]);
   });
 
+  it("gives a run the case's line history, read before the model runs, with Jira's tickets", async () => {
+    const found = evalCase("undoes-a-fix");
+    if (found?.lineHistory === undefined) throw new Error("no case with history");
+    const run = async (lineHistory: EvalCase["lineHistory"]) => {
+      const { model, given } = noting();
+      const result = await analyzeCase(found.fixture, {
+        model,
+        parser,
+        logger: quietLogger(),
+        timeoutMs: 30_000,
+        lineHistory,
+      });
+      if (!result.ok) throw new Error(result.error);
+      return given[0]?.lineHistory ?? null;
+    };
+    const given = await run(found.lineHistory);
+    if (given?.given !== true) throw new Error(`not given: ${JSON.stringify(given)}`);
+    expect(
+      given.block.pastChanges.map(({ pullRequest, tickets }) => [pullRequest, tickets]),
+    ).toEqual([
+      [
+        812,
+        [
+          {
+            key: "PAY-41",
+            type: "Bug",
+            summary: "Customers charged twice when checkout is retried after a gateway timeout",
+          },
+        ],
+      ],
+    ]);
+    expect(given.block.hunks.map((hunk) => hunk.fixes)).toEqual([
+      [found.lineHistory.changes[0]?.commit],
+    ]);
+    expect(await run(undefined)).toBeNull();
+  });
+
+  it("gives a case without history of its own one that says nothing", async () => {
+    const found = evalCase("undoes-a-fix");
+    if (found === undefined) throw new Error("no case");
+    const { model, given } = noting();
+    const result = await analyzeCase(found.fixture, {
+      model,
+      parser,
+      logger: quietLogger(),
+      timeoutMs: 30_000,
+      lineHistory: plainHistory(found.fixture),
+    });
+    if (!result.ok) throw new Error(result.error);
+    const history = given[0]?.lineHistory;
+    if (history?.given !== true) throw new Error(`not given: ${JSON.stringify(history)}`);
+    expect(history.block.pastChanges.map(({ tickets, summary }) => [tickets, summary])).toEqual([
+      [[], "Add src/payments/charge.ts"],
+    ]);
+    expect(history.block.hunks.map((hunk) => hunk.fixes)).toEqual([[]]);
+  });
+
   it("gives a run no guidance without any", async () => {
     const result = await analyzeCase(smallFeature, {
       model: new FakeAnalysisModel(),
@@ -147,5 +205,31 @@ describe("analyzeCase", () => {
     });
     if (!result.ok) throw new Error(result.error);
     expect(result.value.input?.guidance).toEqual({ preferences: [], guidelines: [] });
+  });
+});
+
+describe.each(
+  evalCases.filter((c) => c.lineHistory === undefined).map((c) => [c.name, c] as const),
+)("--with-history on %s", (_, { fixture, guidance, checkoutFiles }) => {
+  it("gives a run what it gave without, and history beside it", async () => {
+    const run = async (lineHistory: EvalCase["lineHistory"]) => {
+      const { model, given } = noting();
+      const result = await analyzeCase(fixture, {
+        model,
+        parser,
+        logger: quietLogger(),
+        timeoutMs: 30_000,
+        guidance,
+        checkoutFiles,
+        lineHistory,
+      });
+      if (!result.ok) throw new Error(result.error);
+      const { lineHistory: history, ...rest } = given[0] ?? {};
+      return { history, rest };
+    };
+    const [without, withHistory] = await Promise.all([run(undefined), run(plainHistory(fixture))]);
+    expect(withHistory.rest).toEqual(without.rest);
+    expect(without.history).toBeNull();
+    expect(withHistory.history).not.toBeNull();
   });
 });

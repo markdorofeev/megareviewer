@@ -1,12 +1,13 @@
 // Runs the golden set through the real pipeline and model, scores it and prints a summary:
 // node evals/run.ts [--case <name>]... [--via claude-code|api|codex] [--model <id>] [--effort <level>]
-//   [--reader on|off|index-alone] [--with-harness] [--runs <n>]
+//   [--reader on|off|index-alone] [--with-harness] [--with-history] [--runs <n>]
 //   [--baseline evals/baseline.json] [--write-baseline] --yes
 // Without --yes it prints the estimate and stops. The judge runs on a signed-in Claude Code, and so
 // do the passes, unless --via api runs them on the API (ANTHROPIC_API_KEY or `ant auth login`) or
 // --via codex on a signed-in Codex, GPT-6 Sol unless --model says otherwise. --reader says how the
 // passes read a case's harness, --with-harness attaches the large one to every case that has none,
-// and --runs repeats them all; node evals/harness-report.ts <results>... compares what they gave.
+// --with-history gives every case without line history one that says nothing, and --runs repeats
+// them all; node evals/harness-report.ts <results>... compares what they gave.
 // See evals/README.md.
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -38,6 +39,7 @@ import { type EvalCase, evalCases } from "./cases/index.ts";
 import { estimateCost } from "./cost.ts";
 import { analyzeCase, quietLogger } from "./harness.ts";
 import { type HarnessScore, type RunSpend, scoreHarness, spentOn } from "./harness-score.ts";
+import { plainHistory } from "./history.ts";
 import { JUDGE_MODEL, JUDGE_VERSION, judgeCase } from "./judge.ts";
 import { countRatings, type JudgeVerdict } from "./judge-verdict.ts";
 import { largeHarness } from "./large-harness.ts";
@@ -82,6 +84,8 @@ const { values } = parseArgs({
     reader: { type: "string", default: "on" },
     // The large harness on every selected case, none of which may have guidance of its own.
     "with-harness": { type: "boolean", default: false },
+    // A history that says nothing on every selected case without one of its own.
+    "with-history": { type: "boolean", default: false },
     // The whole selection this many times over.
     runs: { type: "string", default: "1" },
     yes: { type: "boolean", default: false },
@@ -99,6 +103,7 @@ for (const name of values.case ?? evalCases.map((c) => c.name)) {
 }
 
 const attached = values["with-harness"];
+const withHistory = values["with-history"];
 const reader = parseReader(values.reader);
 if (reader === null) {
   console.error(`--reader must be one of ${READERS.join(", ")}.`);
@@ -119,7 +124,7 @@ if (attached && guided.length > 0) {
   );
   process.exit(1);
 }
-if (values["write-baseline"] && (attached || reader !== "on" || runs > 1)) {
+if (values["write-baseline"] && (attached || withHistory || reader !== "on" || runs > 1)) {
   console.error("--write-baseline is one run of the cases as they are.");
   process.exit(1);
 }
@@ -316,6 +321,7 @@ const runCase = async (evalCase: EvalCase, attempt: number, modelVersion: (v: st
     timeoutMs: CASE_TIMEOUT_MS,
     guidance,
     checkoutFiles: evalCase.checkoutFiles,
+    lineHistory: evalCase.lineHistory ?? (withHistory ? plainHistory(evalCase.fixture) : undefined),
   });
   if (!result.ok) return failed(result.error, null);
   const { analysis, input } = result.value;
@@ -387,6 +393,7 @@ const save = () =>
         judgeVersion: JUDGE_VERSION,
         reader,
         withHarness: attached,
+        withHistory,
         runs,
         cases: results,
       },

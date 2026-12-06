@@ -21,6 +21,8 @@ export interface ExpectedFinding {
   readonly at: readonly LinePlace[];
   /** The index of the expected mismatch it shows, which the produced finding should name. */
   readonly mismatch?: number;
+  /** Past changes of the case's line history, by commit, the produced finding should cite one of. */
+  readonly cites?: readonly string[];
 }
 
 /**

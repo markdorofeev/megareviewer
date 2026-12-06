@@ -1,0 +1,22 @@
+diff --git a/src/payments/charge.ts b/src/payments/charge.ts
+index e16406d..e57fdf2 100644
+--- a/src/payments/charge.ts
++++ b/src/payments/charge.ts
+@@ -1,4 +1,5 @@
+ import { log } from "../log.ts";
++import { metrics } from "../metrics.ts";
+ import type { Charge, ChargeStore, Gateway, Order } from "./types.ts";
+ 
+ /** Charges an order's total on the gateway and records the charge. */
+@@ -8,7 +9,10 @@ export async function chargeOrder(
+   order: Order,
+ ): Promise<Charge> {
+   const previous = await charges.forOrder(order.id);
+-  if (previous !== null) return previous;
++  if (previous !== null) {
++    metrics.increment("checkout.charge_reused");
++    return previous;
++  }
+ 
+   const charge = await gateway.charge({
+     amountCents: order.totalCents,

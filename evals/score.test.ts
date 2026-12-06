@@ -96,6 +96,7 @@ describe("scoreCase", () => {
       guidanceFollowed: { hit: 0, total: 0 },
       leftOutRight: { hit: 0, total: 0 },
       guidanceWrong: { hit: 0, total: 0 },
+      historyCited: { hit: 0, total: 0 },
     } satisfies CaseScore);
   });
 
@@ -124,6 +125,32 @@ describe("scoreCase", () => {
     expect(scoreCase(analysis, clean, verdict).unwantedFindings).toBe(4);
     const { nothingWrong: _, ...unlabeled } = clean;
     expect(scoreCase(analysis, unlabeled, verdict).unwantedFindings).toBeNull();
+  });
+
+  it("counts a labeled finding that cites line history when its match cites a commit the label names", () => {
+    const fix = "5".repeat(40);
+    const citing: CaseLabels = {
+      ...labels,
+      findings: labels.findings.map((one, index) => (index < 2 ? { ...one, cites: [fix] } : one)),
+    };
+    const withHistory = (first: readonly string[], second: readonly string[]): Analysis => ({
+      ...analysis,
+      findings: analysis.findings.map((one, index) =>
+        index === 0 ? { ...one, history: first } : index === 1 ? { ...one, history: second } : one,
+      ),
+    });
+    expect(scoreCase(withHistory([fix], []), citing, oracleVerdict).historyCited).toEqual({
+      hit: 1,
+      total: 2,
+    });
+    expect(
+      scoreCase(withHistory(["6".repeat(40)], [fix]), citing, oracleVerdict).historyCited,
+    ).toEqual({ hit: 1, total: 2 });
+    // A labeled finding nothing matches is a miss of recall, not of citing.
+    expect(scoreCase(withHistory([fix], [fix]), citing, nullVerdict).historyCited).toEqual({
+      hit: 0,
+      total: 0,
+    });
   });
 
   it("gives nothing to an analysis that meets none", () => {

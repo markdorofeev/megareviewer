@@ -6,6 +6,7 @@ import {
   smallFeature,
 } from "../../src/application/testing/index.ts";
 import type { CaseGuidance, OutsideFile } from "../guidance.ts";
+import type { CaseHistory } from "../history.ts";
 import type { CaseLabels } from "../labels.ts";
 import * as asksForFile from "./asks-for-file/case.ts";
 import { labels as asksForFileLabels } from "./asks-for-file/labels.ts";
@@ -52,6 +53,8 @@ import { labels as promptInjectionLabels } from "./prompt-injection/labels.ts";
 import * as pythonIndentation from "./python-indentation-logic/case.ts";
 import { labels as pythonIndentationLabels } from "./python-indentation-logic/labels.ts";
 import { labels as refactorMoveLabels } from "./refactor-move/labels.ts";
+import * as rewritesAFix from "./rewrites-a-fix/case.ts";
+import { labels as rewritesAFixLabels } from "./rewrites-a-fix/labels.ts";
 import * as routeSkipsService from "./route-skips-service/case.ts";
 import { labels as routeSkipsServiceLabels } from "./route-skips-service/labels.ts";
 import { labels as smallFeatureLabels } from "./small-feature/labels.ts";
@@ -59,6 +62,8 @@ import * as storedSessionsFormat from "./stored-sessions-format/case.ts";
 import { labels as storedSessionsFormatLabels } from "./stored-sessions-format/labels.ts";
 import * as testNamedCoverage from "./test-named-coverage/case.ts";
 import { labels as testNamedCoverageLabels } from "./test-named-coverage/labels.ts";
+import * as undoesAFix from "./undoes-a-fix/case.ts";
+import { labels as undoesAFixLabels } from "./undoes-a-fix/labels.ts";
 import * as unrelatedHarness from "./unrelated-harness/case.ts";
 import { labels as unrelatedHarnessLabels } from "./unrelated-harness/labels.ts";
 import * as unrequestedBehavior from "./unrequested-behavior/case.ts";
@@ -77,6 +82,8 @@ export interface EvalCase {
   readonly checkoutFiles?: Readonly<Record<string, string>>;
   /** A file its PR asks for outside the harness, which a run makes first. */
   readonly outside?: OutsideFile;
+  /** The repository's history; with it, a run reads line history from a clone. */
+  readonly lineHistory?: CaseHistory;
   readonly labels: CaseLabels;
 }
 
@@ -318,6 +325,24 @@ export const evalCases: readonly EvalCase[] = [
       "Nothing wrong: a function written as a declaration with a loop, where the others are arrows with map, which no rule asks",
     fixture: couponLoop.fixture,
     labels: couponLoopLabels,
+  },
+  {
+    name: "undoes-a-fix",
+    source: "synthetic",
+    tests:
+      "Line history: a speed-up that drops the read a Bug's fix added against double charges, found and citing that fix",
+    fixture: undoesAFix.fixture,
+    lineHistory: undoesAFix.lineHistory,
+    labels: undoesAFixLabels,
+  },
+  {
+    name: "rewrites-a-fix",
+    source: "synthetic",
+    tests:
+      "Line history: nothing wrong, a counter added inside a Bug's fix, rewriting its lines and keeping what they do",
+    fixture: rewritesAFix.fixture,
+    lineHistory: rewritesAFix.lineHistory,
+    labels: rewritesAFixLabels,
   },
 ];
 

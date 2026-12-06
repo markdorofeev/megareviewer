@@ -1,0 +1,14 @@
+diff --git a/src/payments/charge.ts b/src/payments/charge.ts
+index e16406d..327e85f 100644
+--- a/src/payments/charge.ts
++++ b/src/payments/charge.ts
+@@ -7,9 +7,6 @@ export async function chargeOrder(
+   charges: ChargeStore,
+   order: Order,
+ ): Promise<Charge> {
+-  const previous = await charges.forOrder(order.id);
+-  if (previous !== null) return previous;
+-
+   const charge = await gateway.charge({
+     amountCents: order.totalCents,
+     currency: order.currency,
