@@ -63,6 +63,12 @@ import { checkedAdvisor, checkedFindings, receiptsChecked } from "./receipts-che
 import { downloadedCommits, receiptsDownloaded } from "./receipts-downloaded.ts";
 import { guidedFindings, receiptsGuided } from "./receipts-guided.ts";
 import { fakeHarnessSources, receiptsHarness } from "./receipts-harness.ts";
+import {
+  historyClones,
+  historyFindings,
+  receiptsHistory,
+  withHistoryClone,
+} from "./receipts-history.ts";
 import { receiptsTour, TourHold, withTour } from "./receipts-tour.ts";
 import { receiptsTyped, typedFindings } from "./receipts-typed.ts";
 import { withFindings } from "./with-findings.ts";
@@ -93,6 +99,7 @@ export const fakeFixtures: readonly PullRequestFixture[] = [
   receiptsHarness,
   receiptsDownloaded,
   receiptsTyped,
+  receiptsHistory,
 ];
 
 const FAKE_MODELS = [
@@ -402,17 +409,21 @@ export const createFakeApp = async (options: {
           withFindings(
             withFindings(
               withFindings(
-                options.scenario === undefined
-                  ? failingIntentOnce(fakeModel, intentFailsOnce.pullRequest.url)
-                  : createReplayAnalysisModel(recording, { scenario: options.scenario }),
-                receiptsGuided.pullRequest.url,
-                guidedFindings,
+                withFindings(
+                  options.scenario === undefined
+                    ? failingIntentOnce(fakeModel, intentFailsOnce.pullRequest.url)
+                    : createReplayAnalysisModel(recording, { scenario: options.scenario }),
+                  receiptsGuided.pullRequest.url,
+                  guidedFindings,
+                ),
+                receiptsChecked.pullRequest.url,
+                checkedFindings,
               ),
-              receiptsChecked.pullRequest.url,
-              checkedFindings,
+              receiptsTyped.pullRequest.url,
+              typedFindings,
             ),
-            receiptsTyped.pullRequest.url,
-            typedFindings,
+            receiptsHistory.pullRequest.url,
+            historyFindings,
           ),
           receiptsTour.pullRequest.url,
           tour,
@@ -424,13 +435,13 @@ export const createFakeApp = async (options: {
       preferences,
       history: { github: new FakeReviewHistory({ host: "github", comments: fakePastComments }) },
       fileCache: new InMemoryFileCache(),
-      lineHistory: new FakeLineHistory(),
+      lineHistory: new FakeLineHistory(historyClones),
       lineHistoryStore: new InMemoryLineHistoryStore(),
       featureFlags: new InMemoryFeatureFlagStore(),
       transcripts: new InMemoryTranscriptStore(),
       harnessSource: harnessSourceIn(harnessSources),
       harnessStore,
-      checkouts: new FakeLocalCheckouts(),
+      checkouts: withHistoryClone(new FakeLocalCheckouts()),
       knownCheckouts: new InMemoryKnownCheckouts(),
       copies,
       parser: options.parser,

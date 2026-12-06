@@ -106,6 +106,8 @@ export const PR = {
   receiptsDownloaded: "https://github.com/acme/shop/pull/107",
   /** small-feature whose review has a finding of each type, one of each severity. */
   receiptsTyped: "https://github.com/acme/shop/pull/108",
+  /** small-feature in a repository whose clone says a Bug's fix wrote the rate limit it raises. */
+  receiptsHistory: "https://github.com/acme/billing/pull/12",
 } as const;
 
 /** What the fake hosts received, as GET /__fake/publications reports it. */
