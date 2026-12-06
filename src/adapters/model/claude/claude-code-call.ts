@@ -9,6 +9,7 @@ import { err, ok, type Result } from "../../../domain/shared/index.ts";
 import { readerFailed, readTooMuch, roundsUsedUp } from "../shared/errors.ts";
 import type { ToolCall } from "../shared/tool-calls.ts";
 import { fromClaudeCodeRun, lockdownProblem, notLockedDown } from "./claude-code-errors.ts";
+import { parseLog } from "./claude-code-log.ts";
 import {
   type ClaudeCodeResult,
   parseClaudeCodeStream,
@@ -164,7 +165,7 @@ export const runStructuredCall = async (
   };
 
   const reads = readable === null ? [] : parseReads(ran.lines, cwd, new Set(readable.keys()));
-  const session = parseSession(ran.lines);
+  const session = { ...parseSession(ran.lines), log: parseLog(ran.lines, ran.times, cwd) };
   if (lockdown !== null) {
     ended(`its session wasn't locked down: ${lockdown}`);
     const problem = notLockedDown(lockdown);

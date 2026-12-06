@@ -109,11 +109,67 @@ export type ModelCallOutcome = z.infer<typeof ModelCallOutcome>;
 export const EmptySearch = z.object({ pattern: z.string(), path: z.string() }).readonly();
 export type EmptySearch = z.infer<typeof EmptySearch>;
 
+/** Ms from a call's process's start. */
+const LogMs = z.number().int().nonnegative();
+
+const LogTokens = z
+  .object({
+    inputTokens: TokenCount,
+    cacheReadTokens: TokenCount,
+    cacheWriteTokens: TokenCount,
+    outputTokens: TokenCount,
+  })
+  .readonly();
+
+/**
+ * One line of a call's log, at when it began: a request to the model, from its reply's start to
+ * its end, with what it used; or what the model did in the reply, thinking, writing text or
+ * calling a tool, for how long it wrote it, and for a tool what came back and when.
+ */
+export const ModelLogEntry = z.discriminatedUnion("kind", [
+  z
+    .object({
+      kind: z.literal("request"),
+      at: LogMs,
+      endedAt: LogMs,
+      /** From its reply's last event; null on a stream without partial events. */
+      tokens: LogTokens.nullable(),
+    })
+    .readonly(),
+  z.object({ kind: z.literal("thought"), at: LogMs, ms: LogMs }).readonly(),
+  /** Its first 300 characters. */
+  z.object({ kind: z.literal("wrote"), at: LogMs, ms: LogMs, text: z.string() }).readonly(),
+  z
+    .object({
+      kind: z.literal("tool"),
+      at: LogMs,
+      ms: LogMs,
+      /** "answer" is the tool the model answers with. */
+      tool: z.enum(["read", "search", "answer", "other"]),
+      /** The file read or searched, in the pass's directory; the tool's name for another. */
+      target: z.string().nullable(),
+      /** What a search looked for. */
+      pattern: z.string().nullable(),
+      /** The lines a read gave; null for the whole file, or one that gave none. */
+      fromLine: z.number().int().positive().nullable(),
+      toLine: z.number().int().positive().nullable(),
+      /** When its result came; null for a call stopped before one did. */
+      answeredAt: LogMs.nullable(),
+      outcome: z.enum(["done", "refused", "nothing"]).nullable(),
+      /** Why it was refused, in words. */
+      reason: z.string().nullable(),
+    })
+    .readonly(),
+]);
+export type ModelLogEntry = z.infer<typeof ModelLogEntry>;
+
 /** What a call's session did besides answering: so far only Claude Code's says it. */
 export const ModelSession = z
   .object({
     /** The model's turns, a request each: a round of reading, an answer, an answer again. */
     turns: z.number().int().nonnegative(),
+    /** What happened in it, in order; empty on a call stored before calls kept a log. */
+    log: z.array(ModelLogEntry).readonly().default([]),
     /** Why Claude Code refused each answer it refused, in words: its schema errors said plainly. */
     refusals: z.array(z.string()).readonly(),
     emptySearches: z.array(EmptySearch).readonly(),

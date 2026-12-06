@@ -1770,6 +1770,7 @@ const Review = ({
       <footer className="flex items-center justify-end gap-3">
         <ModelCalls
           calls={live.modelCalls}
+          usage={live.usage}
           clarifications={view.clarifications}
           option={live.modelOption}
           findingsEffort={live.findingsEffort}

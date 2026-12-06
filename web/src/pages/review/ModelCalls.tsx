@@ -7,6 +7,7 @@ import {
   type HarnessRead,
   type ModelCall,
   type ModelCallName,
+  type ModelLogEntry,
   type ModelRunOption,
   type ModelSession,
   type ModelUsage,
@@ -15,6 +16,7 @@ import {
 } from "../../../../src/domain/review/index.ts";
 import { Link } from "../../app/Link.tsx";
 import { PREFERENCES_PATH } from "../../app/router.ts";
+import { cn } from "../../lib/utils.ts";
 import { Button } from "../../ui/button.tsx";
 import { KindChip, repoName } from "../preferences/rule.tsx";
 import { formatBytes } from "../preferences/view.ts";
@@ -67,21 +69,25 @@ const askedOf = (read: HarnessRead): string => {
   return read.path === read.search.path ? where : `${where}: ${read.path}`;
 };
 
-/** The reader's log of one call: whether it had the tool, then each read in order, by round. */
+/**
+ * The reader's log of one call: whether it had the tool, then each read in order, by round, for a
+ * call stored before calls kept a log, which has the reads in it.
+ */
 const ReadLog = ({ call }: { readonly call: ModelCall }) => {
+  const reads = (call.session?.log.length ?? 0) > 0 ? [] : call.reads;
   const header =
     call.reader === "on"
       ? `Read tool on ${call.readable ?? 0} ${call.readable === 1 ? "file" : "files"}${call.reads.length === 0 ? ", nothing read" : ""}`
       : call.reader === "off"
         ? "Without the read tool"
         : null;
-  if (header === null && call.reads.length === 0) return null;
+  if (header === null && reads.length === 0) return null;
   return (
     <div className="mt-1 text-muted-foreground">
       {header}
-      {call.reads.length > 0 && (
+      {reads.length > 0 && (
         <ol aria-label="What it read" className="flex flex-col gap-0.5">
-          {call.reads.map((read, index) => (
+          {reads.map((read, index) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: the log is fixed and can repeat a read.
             <li key={index} className="flex gap-2">
               <span className="tabular w-6 shrink-0 text-caption">
@@ -104,46 +110,212 @@ const ReadLog = ({ call }: { readonly call: ModelCall }) => {
   );
 };
 
+/** "12.3 s": when an entry of a call's log began, from its process's start. */
+const atLabel = (ms: number): string => `${(ms / 1_000).toFixed(1)} s`;
+
+/** Where a call's time went: thinking, writing, waiting on its tools, and the rest. */
+export const timeSpent = (log: readonly ModelLogEntry[], durationMs: number): string | null => {
+  const sum = (pick: (entry: ModelLogEntry) => number) =>
+    log.reduce((total, entry) => total + pick(entry), 0);
+  const thinking = sum((entry) => (entry.kind === "thought" ? entry.ms : 0));
+  const writing = sum((entry) => (entry.kind === "wrote" || entry.kind === "tool" ? entry.ms : 0));
+  const tools = sum((entry) =>
+    entry.kind === "tool" && entry.answeredAt !== null
+      ? Math.max(0, entry.answeredAt - entry.at - entry.ms)
+      : 0,
+  );
+  if (thinking + writing + tools === 0) return null;
+  // The rest is Claude Code starting and the model reading its prompt before each reply.
+  const waiting = Math.max(0, durationMs - thinking - writing - tools);
+  const parts = [
+    ["thinking", thinking],
+    ["writing", writing],
+    ["tools", tools],
+    ["waiting for the model", waiting],
+  ] as const;
+  return parts
+    .filter(([, ms]) => ms >= 50)
+    .map(([name, ms]) => `${name} ${formatDuration(ms)}`)
+    .join(" · ")
+    .replace(/^./, (first) => first.toUpperCase());
+};
+
+/** "lines 3–40" of a read that gave some, nothing for one that gave the whole file. */
+const linesOf = (from: number | null, to: number | null): string =>
+  from === null || to === null ? "" : `, lines ${from}–${to}`;
+
+type ToolEntry = Extract<ModelLogEntry, { kind: "tool" }>;
+
+/** What a tool call was and what came of it. */
+const ToolLine = ({ entry }: { readonly entry: ToolEntry }) => {
+  const refused = entry.outcome === "refused";
+  const target = (
+    <span className="font-mono text-code-compact break-all text-foreground">
+      {entry.tool === "search"
+        ? `“${entry.pattern ?? ""}” in ${entry.target ?? "."}`
+        : entry.target}
+      {entry.tool === "read" && linesOf(entry.fromLine, entry.toLine)}
+    </span>
+  );
+  const reason =
+    entry.reason === null ? null : <span className="break-words">: {entry.reason}</span>;
+  if (entry.tool === "answer") {
+    return (
+      <span>
+        <span className="text-foreground">{refused ? "Wrote an answer" : "Wrote the answer"}</span>{" "}
+        {formatDuration(entry.ms)}
+        {refused && (
+          <>
+            , <span className="text-destructive">Claude Code refused it</span>
+            {reason}
+          </>
+        )}
+      </span>
+    );
+  }
+  const verb =
+    entry.tool === "read"
+      ? refused
+        ? "Refused to read"
+        : "Read"
+      : entry.tool === "search"
+        ? refused
+          ? "Refused to search"
+          : "Searched"
+        : "Called";
+  return (
+    <span>
+      <span className={refused ? "text-destructive" : "text-foreground"}>{verb}</span> {target}
+      {entry.outcome === "nothing" && ", found nothing"}
+      {entry.answeredAt === null && ", stopped before it answered"}
+      {reason}
+    </span>
+  );
+};
+
+/** One entry of a call's log, under the request it's in. */
+const LogLine = ({
+  entry,
+  request,
+}: {
+  readonly entry: ModelLogEntry;
+  readonly request: number;
+}) => {
+  switch (entry.kind) {
+    case "request":
+      return (
+        <span>
+          <span className="font-medium text-foreground">Request {request}</span>{" "}
+          {formatDuration(entry.endedAt - entry.at)}
+          {entry.tokens !== null && `, ${tokensLine(entry.tokens)}`}
+        </span>
+      );
+    case "thought":
+      return (
+        <span>
+          <span className="text-foreground">Thought</span> {formatDuration(entry.ms)}
+        </span>
+      );
+    case "wrote":
+      return (
+        <span className="break-words">
+          <span className="text-foreground">Wrote</span> {formatDuration(entry.ms)}: “{entry.text}”
+        </span>
+      );
+    case "tool":
+      return <ToolLine entry={entry} />;
+  }
+};
+
 /**
- * What a call's session did besides answering: more than the one turn a call takes, each answer
- * Claude Code refused and why, whether megareviewer took one and stopped the session, and each
- * search that found nothing, which no read records.
+ * A call's log: where its time went, then each request to the model, when it began and how long
+ * its reply took, with what it used, and under it what the model did and when.
  */
-const Session = ({ session }: { readonly session: ModelSession }) => (
-  <>
-    {session.turns > 1 && (
-      <div className="mt-1 text-muted-foreground">{session.turns} turns of the model</div>
-    )}
-    {session.refusals.length > 0 && (
-      <div className="mt-1 text-muted-foreground">
-        Answers Claude Code refused
-        <ul className="list-disc pl-4">
-          {session.refusals.map((reason, at) => (
-            // A reason can repeat, and the order is the session's.
-            // biome-ignore lint/suspicious/noArrayIndexKey: the list never reorders
-            <li key={at} className="break-words">
-              {reason}
+const CallLog = ({
+  log,
+  durationMs,
+}: {
+  readonly log: readonly ModelLogEntry[];
+  readonly durationMs: number;
+}) => {
+  const timed = log.some((entry) => entry.at > 0);
+  const spent = timed ? timeSpent(log, durationMs) : null;
+  let requests = 0;
+  return (
+    <div className="mt-1 text-muted-foreground">
+      {spent !== null && <div>{spent}</div>}
+      <ol aria-label="Log" className="flex flex-col gap-0.5">
+        {log.map((entry, index) => {
+          if (entry.kind === "request") requests += 1;
+          return (
+            // biome-ignore lint/suspicious/noArrayIndexKey: the log is fixed and in order.
+            <li key={index} className="flex gap-2">
+              {timed && (
+                <span className="tabular w-12 shrink-0 text-right">{atLabel(entry.at)}</span>
+              )}
+              <span className={cn("min-w-0", entry.kind !== "request" && "pl-4")}>
+                <LogLine entry={entry} request={requests} />
+              </span>
             </li>
-          ))}
-        </ul>
-      </div>
+          );
+        })}
+      </ol>
+    </div>
+  );
+};
+
+/**
+ * What a call's session did besides answering: its log, or for a call stored before calls kept one,
+ * how many requests it took, each answer Claude Code refused and why, and each search that found
+ * nothing; and whether megareviewer took a refused answer and stopped the session.
+ */
+const Session = ({
+  session,
+  durationMs,
+}: {
+  readonly session: ModelSession;
+  readonly durationMs: number;
+}) => (
+  <>
+    {session.log.length > 0 ? (
+      <CallLog log={session.log} durationMs={durationMs} />
+    ) : (
+      <>
+        {session.turns > 1 && (
+          <div className="mt-1 text-muted-foreground">{session.turns} requests to the model</div>
+        )}
+        {session.refusals.length > 0 && (
+          <div className="mt-1 text-muted-foreground">
+            Answers Claude Code refused
+            <ul className="list-disc pl-4">
+              {session.refusals.map((reason, at) => (
+                // A reason can repeat, and the order is the session's.
+                // biome-ignore lint/suspicious/noArrayIndexKey: the list never reorders
+                <li key={at} className="break-words">
+                  {reason}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {session.emptySearches.length > 0 && (
+          <div className="mt-1 text-muted-foreground">
+            Searched and found nothing
+            <ul className="list-disc pl-4">
+              {session.emptySearches.map((search, at) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: the list never reorders
+                <li key={at} className="font-mono text-code-compact break-all">
+                  {search.pattern} in {search.path}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </>
     )}
     {session.stopped && (
       <div className="mt-1 text-muted-foreground">
         Stopped there: megareviewer's own checks took the refused answer
-      </div>
-    )}
-    {session.emptySearches.length > 0 && (
-      <div className="mt-1 text-muted-foreground">
-        Searched and found nothing
-        <ul className="list-disc pl-4">
-          {session.emptySearches.map((search, at) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: the list never reorders
-            <li key={at} className="font-mono text-code-compact break-all">
-              {search.pattern} in {search.path}
-            </li>
-          ))}
-        </ul>
       </div>
     )}
   </>
@@ -211,14 +383,42 @@ const GuidanceRead = ({
   );
 };
 
-/** "5.8k from the cache, 1k written, 360 out, ≈ $0.01": what a question's call used. */
+/** "6k from the cache, 1k written, 360 out" */
+const tokensLine = (
+  tokens: NonNullable<Extract<ModelLogEntry, { kind: "request" }>["tokens"]>,
+): string =>
+  `${formatTokens(tokens.cacheReadTokens)} from the cache, ${formatTokens(tokens.inputTokens + tokens.cacheWriteTokens)} written, ${formatTokens(tokens.outputTokens)} out`;
+
+/** "6k from the cache, 1k written, 360 out, ≈ $0.01": what a call used. */
 export const usageLine = (usage: ModelUsage): string => {
   const cost =
     usage.costUsd === null
       ? ""
       : `, ${usage.billing === "plan" ? "≈ " : ""}${formatCost(usage.costUsd)}`;
-  return `${formatTokens(usage.cacheReadTokens)} from the cache, ${formatTokens(usage.inputTokens + usage.cacheWriteTokens)} written, ${formatTokens(usage.outputTokens)} out${cost}`;
+  return `${tokensLine(usage)}${cost}`;
 };
+
+/** A call's usage: what the run kept for the same pass started at the same time. */
+const usageOf = (usage: readonly ModelUsage[], call: ModelCall): ModelUsage | null =>
+  usage.find((entry) => entry.pass === call.pass && entry.startedAt === call.startedAt) ?? null;
+
+/** Where in the run a call ran: its share of the run's span, at its place in it. */
+const Span = ({
+  from,
+  took,
+  span,
+}: {
+  readonly from: number;
+  readonly took: number;
+  readonly span: number;
+}) => (
+  <div aria-hidden="true" className="relative mt-1 h-1.5 w-24 rounded-full bg-muted">
+    <div
+      className="absolute inset-y-0 min-w-0.5 rounded-full bg-muted-foreground"
+      style={{ left: `${(from / span) * 100}%`, width: `${(took / span) * 100}%` }}
+    />
+  </div>
+);
 
 /** One call's row: what it was, when it started from `start`, how long it took, what came of it. */
 const CallRow = ({
@@ -227,9 +427,12 @@ const CallRow = ({
   transcriptUrl,
   asked,
   usage,
+  span,
 }: {
   readonly call: ModelCall;
   readonly start: number;
+  /** The run's span, for the bar of where in it the call ran; none for a question. */
+  readonly span?: number;
   readonly transcriptUrl: ((transcript: TranscriptId) => string) | undefined;
   /** A question's words. */
   readonly asked?: string;
@@ -258,7 +461,12 @@ const CallRow = ({
         )}
       </th>
       <td>{formatOffset(Date.parse(call.startedAt) - start)}</td>
-      <td>{formatDuration(call.durationMs)}</td>
+      <td>
+        {formatDuration(call.durationMs)}
+        {span !== undefined && span > 0 && (
+          <Span from={Date.parse(call.startedAt) - start} took={call.durationMs} span={span} />
+        )}
+      </td>
       <td>
         <span className={call.outcome === "failed" ? "text-destructive" : undefined}>
           {outcomeLabel(call)}
@@ -274,7 +482,9 @@ const CallRow = ({
           </ul>
         )}
         <ReadLog call={call} />
-        {call.session !== undefined && <Session session={call.session} />}
+        {call.session !== undefined && (
+          <Session session={call.session} durationMs={call.durationMs} />
+        )}
       </td>
     </tr>
   );
@@ -289,12 +499,14 @@ const ranOn = (option: ModelRunOption | null, findingsEffort: Effort | null): st
 };
 
 /**
- * Every call of the model's runs on this analysis: when it ran, how long, and what came of it;
+ * Every call of the model's runs on this analysis: when it ran, how long, what it used and what
+ * came of it;
  * then each question asked about its points, with what it used; then what the latest run read
  * beside the code.
  */
 export const ModelCalls = ({
   calls,
+  usage = [],
   clarifications = [],
   option,
   findingsEffort = null,
@@ -304,6 +516,8 @@ export const ModelCalls = ({
   transcriptUrl,
 }: {
   readonly calls: readonly ModelCall[];
+  /** What the run's calls used, each by its pass and start. */
+  readonly usage?: readonly ModelUsage[];
   /** The questions about the latest run's points; those still answering have no call yet. */
   readonly clarifications?: readonly Clarification[];
   /** The option of the latest run. */
@@ -362,6 +576,8 @@ export const ModelCalls = ({
                   call={call}
                   start={start}
                   transcriptUrl={transcriptUrl}
+                  usage={usageOf(usage, call)}
+                  span={end - start}
                 />
               ))}
               {asked.map(({ id, question, call, usage }) => (

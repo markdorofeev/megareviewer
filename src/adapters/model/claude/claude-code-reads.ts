@@ -38,7 +38,7 @@ const User = z.object({
 });
 
 /** A Read's result, for the lines it gave. */
-const FileResult = z.object({
+export const FileResult = z.object({
   file: z.object({
     startLine: z.number().int().positive(),
     numLines: z.number().int().nonnegative(),
@@ -60,7 +60,7 @@ const json = (line: string): unknown => {
   }
 };
 
-type Use = z.infer<typeof ToolUse>;
+export type Use = z.infer<typeof ToolUse>;
 
 const usesIn = (event: unknown): Use[] => {
   const assistant = Assistant.safeParse(event);
@@ -78,7 +78,7 @@ export const toolCallsIn = (line: string): ToolCall[] =>
   );
 
 /** The path a use of the read tool names; null for one that names none, which is malformed. */
-const pathOf = (use: Use): string | null => {
+export const pathOf = (use: Use): string | null => {
   if (use.name === "Grep") {
     const search = SearchInput.safeParse(use.input);
     return search.success ? (search.data.path ?? ".") : null;
@@ -102,7 +102,7 @@ interface Place {
 }
 
 /** Where a path the model named is. A home or URL path is outside, whatever a tool makes of it. */
-const place = (cwd: string, path: string): Place => {
+export const place = (cwd: string, path: string): Place => {
   if (/^~|^[a-z][a-z0-9+.-]*:\/\//i.test(path)) return { inside: false, path };
   const named = resolve(cwd, path);
   const real = onDisk(named);
