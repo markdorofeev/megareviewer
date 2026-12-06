@@ -88,6 +88,38 @@ describe("parseSession", () => {
     });
   });
 
+  it("counts one turn for a message whose first read's result came before its second read", () => {
+    const read = (message: string, id: string) =>
+      JSON.stringify({
+        type: "assistant",
+        message: {
+          id: message,
+          content: [{ type: "tool_use", id, name: "Read", input: { file_path: "a.md" } }],
+        },
+      });
+    const result = (id: string) =>
+      JSON.stringify({
+        type: "user",
+        message: { content: [{ type: "tool_result", tool_use_id: id, content: "text" }] },
+      });
+    const usage = { input_tokens: 2, cache_read_input_tokens: 9, output_tokens: 7 };
+    const lines = [
+      read("msg_1", "toolu_1"),
+      result("toolu_1"),
+      read("msg_1", "toolu_2"),
+      result("toolu_2"),
+      JSON.stringify({ type: "stream_event", event: { type: "message_delta", usage } }),
+      JSON.stringify({
+        type: "assistant",
+        message: {
+          id: "msg_2",
+          content: [{ type: "tool_use", id: "toolu_3", name: "StructuredOutput", input: {} }],
+        },
+      }),
+    ];
+    expect(parseSession(lines).turns).toBe(2);
+  });
+
   it("counts no search that showed lines, and cuts a long reason", () => {
     const reads = parseSession(recordedLines("reads"));
     expect(reads.emptySearches).toEqual([]);

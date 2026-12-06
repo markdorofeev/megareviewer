@@ -64,6 +64,16 @@ describe("runClaude", () => {
     expect(existsSync(first.cwd)).toBe(false);
   });
 
+  it("times each line from the process's start, in order", async () => {
+    const run = await node()(
+      script(`console.log("one"); setTimeout(() => console.log("two"), 30);`),
+    );
+    expect(run.lines).toEqual(["one", "two"]);
+    const [one = -1, two = -1] = run.times ?? [];
+    expect(one).toBeGreaterThanOrEqual(0);
+    expect(two).toBeGreaterThan(one);
+  });
+
   it("runs where asked in that directory, beside files at their own paths", async () => {
     let cwd = "";
     const run = await node()(

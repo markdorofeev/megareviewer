@@ -5,11 +5,12 @@ import {
   clarificationId,
   type ModelCall,
   ModelCall as ModelCallSchema,
+  type ModelUsage,
   PointId,
   TranscriptId,
 } from "../../../../src/domain/review/index.ts";
 import { fixtureAnalysisView } from "../../../dev/fixtures/index.ts";
-import { chronological, formatOffset, ModelCalls } from "./ModelCalls.tsx";
+import { chronological, formatOffset, ModelCalls, timeSpent } from "./ModelCalls.tsx";
 
 const calls = fixtureAnalysisView.analysis.modelCalls;
 
@@ -179,7 +180,7 @@ describe("ModelCalls", () => {
     expect(second?.textContent).toContain("Without the read tool");
   });
 
-  it("says how many turns a Claude Code session took, what it refused and what found nothing", () => {
+  it("says how many requests a call stored before logs took, what it refused and what found nothing", () => {
     const session: ModelCall = {
       ...failed,
       pass: "findings",
@@ -187,6 +188,7 @@ describe("ModelCalls", () => {
       error: null,
       session: {
         turns: 2,
+        log: [],
         refusals: ["Output does not match required schema: /severity: must be equal to one of"],
         emptySearches: [{ pattern: "tenant_id", path: "harness/docs" }],
         stopped: false,
@@ -195,15 +197,157 @@ describe("ModelCalls", () => {
     const once: ModelCall = {
       ...session,
       attempt: 2,
-      session: { turns: 1, refusals: [], emptySearches: [], stopped: false },
+      session: { turns: 1, log: [], refusals: [], emptySearches: [], stopped: false },
     };
     render(<ModelCalls calls={[session, once]} option={null} />);
     fireEvent.click(screen.getByRole("button", { name: "Run details…" }));
     const [, first, second] = within(screen.getByRole("dialog")).getAllByRole("row");
     expect(first?.textContent).toContain(
-      "2 turns of the modelAnswers Claude Code refusedOutput does not match required schema: /severity: must be equal to one ofSearched and found nothingtenant_id in harness/docs",
+      "2 requests to the modelAnswers Claude Code refusedOutput does not match required schema: /severity: must be equal to one ofSearched and found nothingtenant_id in harness/docs",
     );
     expect(second?.textContent).toBe("Findings · again+0:004.0 s✓ Answered");
+  });
+
+  it("logs a call: where its time went, each request with what it used, and what the model did in it", () => {
+    const tokens = {
+      inputTokens: 2,
+      cacheReadTokens: 132_207,
+      cacheWriteTokens: 2_692,
+      outputTokens: 269,
+    };
+    const tool = {
+      kind: "tool",
+      pattern: null,
+      fromLine: null,
+      toLine: null,
+      reason: null,
+    } as const;
+    const logged: ModelCall = {
+      ...failed,
+      pass: "findings",
+      outcome: "ok",
+      error: null,
+      durationMs: 40_500,
+      reads: [{ path: "harness/README.md", fromLine: 166, toLine: 195, outcome: "read" }],
+      reader: "on",
+      readable: 1,
+      session: {
+        turns: 2,
+        log: [
+          { kind: "request", at: 1_900, endedAt: 2_800, tokens },
+          { kind: "thought", at: 1_900, ms: 400 },
+          {
+            ...tool,
+            at: 2_300,
+            ms: 100,
+            tool: "read",
+            target: "harness/README.md",
+            fromLine: 166,
+            toLine: 195,
+            answeredAt: 2_500,
+            outcome: "done",
+          },
+          {
+            ...tool,
+            at: 2_400,
+            ms: 100,
+            tool: "search",
+            target: "harness",
+            pattern: "token",
+            answeredAt: 2_600,
+            outcome: "nothing",
+          },
+          { kind: "request", at: 4_100, endedAt: 40_400, tokens: null },
+          { kind: "thought", at: 4_100, ms: 30_200 },
+          {
+            ...tool,
+            at: 34_300,
+            ms: 6_100,
+            tool: "answer",
+            target: null,
+            answeredAt: 40_400,
+            outcome: "refused",
+            reason: "It didn't match the answer's schema",
+          },
+        ],
+        refusals: ["It didn't match the answer's schema"],
+        emptySearches: [{ pattern: "token", path: "harness" }],
+        stopped: false,
+      },
+    };
+    render(<ModelCalls calls={[logged]} option={null} />);
+    fireEvent.click(screen.getByRole("button", { name: "Run details…" }));
+    const dialog = screen.getByRole("dialog");
+    expect(
+      within(dialog).getByText(
+        "Thinking 30.6 s · writing 6.3 s · tools 0.2 s · waiting for the model 3.4 s",
+      ),
+    ).toBeTruthy();
+    expect(
+      within(within(dialog).getByRole("list", { name: "Log" }))
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual([
+      "1.9 sRequest 1 0.9 s, 132k from the cache, 3k written, 269 out",
+      "1.9 sThought 0.4 s",
+      "2.3 sRead harness/README.md, lines 166–195",
+      "2.4 sSearched “token” in harness, found nothing",
+      "4.1 sRequest 2 36.3 s",
+      "4.1 sThought 30.2 s",
+      "34.3 sWrote an answer 6.1 s, Claude Code refused it: It didn't match the answer's schema",
+    ]);
+    expect(within(dialog).queryByRole("list", { name: "What it read" })).toBeNull();
+    expect(within(dialog).queryByText("Answers Claude Code refused")).toBeNull();
+    expect(within(dialog).getByText(/^Read tool on 1 file/)).toBeTruthy();
+  });
+
+  it("says where a call's time went from what it has, and nothing for a log without times", () => {
+    const answer = {
+      kind: "tool",
+      at: 1_500,
+      ms: 2_300,
+      tool: "answer",
+      target: null,
+      pattern: null,
+      fromLine: null,
+      toLine: null,
+      answeredAt: 3_800,
+      outcome: "done",
+      reason: null,
+    } as const;
+    expect(timeSpent([answer], 3_900)).toBe("Writing 2.3 s · waiting for the model 1.6 s");
+    expect(timeSpent([{ ...answer, ms: 0, answeredAt: 1_500 }], 3_900)).toBeNull();
+  });
+
+  it("says what each call of the run used, and draws where in the run it ran", () => {
+    const [intentCall, findingsCall] = chronological(calls);
+    const used = (call: ModelCall | undefined, cacheReadTokens: number): ModelUsage => ({
+      pass: call?.pass ?? "intent",
+      inputTokens: 2,
+      cacheReadTokens,
+      cacheWriteTokens: 1_045,
+      outputTokens: 360,
+      costUsd: 0.0084,
+      billing: "api",
+      ...(call === undefined ? {} : { startedAt: call.startedAt }),
+    });
+    render(
+      <ModelCalls
+        calls={calls}
+        usage={[used(intentCall, 5_816), used(findingsCall, 12_400)]}
+        option={null}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Run details…" }));
+    const [, intent, findings, retry] = within(screen.getByRole("dialog")).getAllByRole("row");
+    expect(intent?.textContent).toContain("6k from the cache, 1k written, 360 out, $0.01");
+    expect(findings?.textContent).toContain("12k from the cache, 1k written, 360 out, $0.01");
+    expect(retry?.textContent).not.toContain("from the cache");
+    const bars = [intent, findings, retry].map(
+      (row) => row?.querySelector<HTMLElement>("[aria-hidden] > div")?.style.left,
+    );
+    expect(bars[0]).toBe("0%");
+    expect(bars.every((left) => left !== undefined)).toBe(true);
   });
 
   it("says when megareviewer took an answer Claude Code refused and stopped the session", () => {
@@ -213,6 +357,7 @@ describe("ModelCalls", () => {
       error: null,
       session: {
         turns: 1,
+        log: [],
         refusals: ["root: must have required property 'note'"],
         emptySearches: [],
         stopped: true,

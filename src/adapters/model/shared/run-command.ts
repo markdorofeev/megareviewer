@@ -9,6 +9,8 @@ export interface CommandRun {
   /** false when the command couldn't be started, such as when it isn't installed. */
   readonly started: boolean;
   readonly lines: readonly string[];
+  /** When each line came, in ms from the process's start; absent on a run that wasn't timed. */
+  readonly times?: readonly number[];
   readonly stderr: string;
   /** Why megareviewer killed it: its line was rejected, it ran too long, or the server closed. */
   readonly killed: "rejected" | "timeout" | "closed" | null;
@@ -133,7 +135,9 @@ const run = (
       env,
       stdio: ["pipe", "pipe", "pipe"],
     });
+    const spawned = performance.now();
     const lines: string[] = [];
+    const times: number[] = [];
     const stderr: Buffer[] = [];
     let partial = "";
     let killed: CommandRun["killed"] = null;
@@ -152,6 +156,7 @@ const run = (
     const take = (line: string) => {
       if (line === "" || killed !== null) return;
       lines.push(line);
+      times.push(Math.round(performance.now() - spawned));
       if (options.onLine?.(line) === "stop") kill("rejected");
     };
     child.stdout.on("data", (chunk: Buffer) => {
@@ -174,6 +179,7 @@ const run = (
         code: killed === null ? code : null,
         started,
         lines,
+        times,
         stderr: Buffer.concat(stderr).toString("utf8").trim(),
         killed,
       });

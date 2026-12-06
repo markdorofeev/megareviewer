@@ -32,6 +32,7 @@ export {
   ModelCall,
   ModelCallName,
   ModelCallOutcome,
+  ModelLogEntry,
   ModelPass,
   ModelSession,
   ModelUsage,

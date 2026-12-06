@@ -51,6 +51,7 @@ Code, UI and docs use these names, and only these names, for these concepts. A n
 | Model provider | What runs the model passes and decides who pays: Claude Code, the Anthropic API, Codex, opencode |
 | Model option | A model on a provider, which the reviewer can choose when its provider can run it, with the reason when it can't |
 | Model call | One request of a model pass or of a run's guardrail call, with when it ran, how long it took, and what came of it: an answer, an answer with problems, which a retry is told or the server mended, or an error |
+| Call log | What happened in one model call, in order and timed from its process's start: each request to the model with what it used, and in it what the model did, thinking, writing, calling a tool and what the tool gave back. Kept on the call, and Run details shows it |
 | Effort | How much thought a model call is asked for: *low*, *medium* or *high*. Each pass has its own, and a run can ask another of its findings pass |
 | Transcript | A model call's whole conversation as its transport saw it: what megareviewer sent, what the model thought, wrote and called, the tools' answers and what the transport said. A file beside the analysis, which Run details links |
 | Analysis | All of the above for one PR at one head SHA and pipeline version |

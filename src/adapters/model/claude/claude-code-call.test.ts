@@ -90,12 +90,21 @@ describe("runStructuredCall", () => {
 
   // The spike's streams (evals/spikes/schema-refusal/), replayed through the same lockdown.
   it("reads an answer Claude Code refused once, and what the session did, as the spike saw it", async () => {
-    const fake = createFakeRunClaude(() => recordedLines("refused"));
+    const lines = recordedLines("refused");
+    const fake = createFakeRunClaude(() => ({ lines, times: lines.map((_, at) => at * 100) }));
     const answered = await runStructuredCall(fake.run, call);
     expect(fake.calls[0]?.result.killed).toBeNull();
     if (!answered.ok) throw new Error(answered.error.message);
     expect(answered.value.answer).toEqual({ verdict: "no", note: "second" });
-    expect(answered.value.session).toEqual({
+    expect(answered.value.session.log.map(({ kind, at }) => `${kind} ${at}`)).toEqual([
+      "request 300",
+      "thought 300",
+      "tool 400",
+      "request 700",
+      "wrote 700",
+      "tool 800",
+    ]);
+    expect(answered.value.session).toMatchObject({
       turns: 2,
       refusals: ['It didn\'t match the answer\'s schema: verdict must be one of "yes", "no"'],
       emptySearches: [],
@@ -287,7 +296,7 @@ describe("runStructuredCall", () => {
       const answered = await runStructuredCall(fake.run, reading);
       expect(fake.calls[0]?.result.killed).toBeNull();
       if (!answered.ok) throw new Error(answered.error.message);
-      expect(answered.value.session).toEqual({
+      expect(answered.value.session).toMatchObject({
         turns: 3,
         refusals: [],
         emptySearches: [
