@@ -117,9 +117,9 @@ test("works from the keyboard", async ({ page }) => {
   await expect(selected).toHaveCount(2);
 });
 
-// The rail is 17rem beside the code above 1024px; under that the tree takes the page's width. A
-// row wider than the rail scrolled the tree sideways, and a row never wraps: a long name is
-// shortened in its middle instead.
+// The rail is 17rem beside the code above 1024px until it's dragged; under that the tree takes
+// the page's width. A row wider than the rail scrolled the tree sideways: a long file name is cut
+// at its end, and a long heading goes on under itself.
 for (const width of [1440, 1920, 2560]) {
   test(`keeps every tree row inside the rail's width, at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1000 });
@@ -136,7 +136,9 @@ for (const width of [1440, 1920, 2560]) {
         return {
           sideways: viewport.scrollWidth - viewport.clientWidth,
           rows: rows.filter((row) => row.getBoundingClientRect().right > right + 0.5).length,
-          wrapped: rows.filter((row) => row.getBoundingClientRect().height !== 30).length,
+          wrapped: rows.filter(
+            (row) => row.dataset.status !== undefined && row.getBoundingClientRect().height !== 30,
+          ).length,
           names: rows.filter((row) => {
             const name = row.querySelector("[data-slot=file-name]");
             return name !== null && name.getBoundingClientRect().width < 24;

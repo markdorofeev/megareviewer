@@ -92,8 +92,6 @@ export {
   fileTree,
   nameOf,
   type TreeEntry,
-  type TreeGroup,
-  type TreeTop,
   treeOrder,
-  treePath,
+  withoutModuleRepeat,
 } from "./tree/paths.ts";

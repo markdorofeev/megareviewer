@@ -8,7 +8,7 @@ import {
   piecesOf,
 } from "../../../../src/domain/diff/index.ts";
 import type { Analysis, Flow } from "../../../../src/domain/review/index.ts";
-import { byTreePath, directoryOf, treePath } from "../../review/tree/paths.ts";
+import { byTreePath, directoryOf, withoutModuleRepeat } from "../../review/tree/paths.ts";
 import { usesByFile } from "./outside-uses.ts";
 import { uniqueLabels } from "./overview.ts";
 
@@ -451,7 +451,7 @@ const layersOf = (paths: readonly FlowPath[], calls: readonly FileCall[]): Layer
   );
   // As the tree shows a directory, without a Java module's repeat of its name.
   const shown = new Map(
-    order.map((key) => [key, key === "" ? "." : directoryOf(treePath(`${key}/x`))]),
+    order.map((key) => [key, key === "" ? "." : directoryOf(withoutModuleRepeat(`${key}/x`))]),
   );
   const labels = uniqueLabels([...shown.values()]);
   return order.map((key) => ({ key, label: labels.get(shown.get(key) ?? key) ?? key }));

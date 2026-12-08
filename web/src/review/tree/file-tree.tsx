@@ -1,22 +1,13 @@
 import { ChevronRightIcon, MessageSquare, SearchIcon } from "lucide-react";
-import {
-  Fragment,
-  type KeyboardEvent,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
-import { observeWidth, widthOf } from "../../lib/measure.ts";
+import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { cn, cssVars } from "../../lib/utils.ts";
 import { Input } from "../../ui/input.tsx";
 import { ScrollArea } from "../../ui/scroll-area.tsx";
 import { FileIcon, FolderIcon } from "./file-icon.tsx";
 import { fileKind } from "./file-kind.ts";
 import { type FileEntry, filterFiles } from "./files.ts";
-import { shortenName, shortenPath, splitName } from "./names.ts";
-import { directoryOf, fileTree, nameOf, type TreeTop, treeOrder, treePath } from "./paths.ts";
+import { splitName } from "./names.ts";
+import { directoryOf, fileTree, nameOf, type TreeEntry, treeOrder } from "./paths.ts";
 
 export interface FileTreeProps {
   readonly files: readonly FileEntry[];
@@ -32,7 +23,7 @@ type Row = (
       readonly kind: "directory";
       readonly key: string;
       readonly label: string;
-      readonly entry: Extract<TreeTop, { kind: "directory" }>;
+      readonly entry: Extract<TreeEntry, { kind: "directory" }>;
       readonly open: boolean;
       readonly count: number;
     }
@@ -41,11 +32,7 @@ type Row = (
       readonly key: string;
       readonly file: FileEntry;
     }
-) & {
-  readonly depth: number;
-  /** The caption of the group it's in, which indents it a level, or null. */
-  readonly group: string | null;
-};
+) & { readonly depth: number };
 
 const STATUS_WORD = {
   added: "new file",
@@ -100,8 +87,7 @@ export const FileTree = ({ files, activePath, onSelect, className }: FileTreePro
   const [openedFor, setOpenedFor] = useState(activePath);
   if (openedFor !== activePath) {
     setOpenedFor(activePath);
-    const at = activePath === null ? null : treePath(activePath);
-    const shut = [...closed].filter((dir) => at?.startsWith(`${dir}/`));
+    const shut = [...closed].filter((dir) => activePath?.startsWith(`${dir}/`));
     if (shut.length > 0) setClosed(new Set([...closed].filter((dir) => !shut.includes(dir))));
   }
 
@@ -121,20 +107,16 @@ export const FileTree = ({ files, activePath, onSelect, className }: FileTreePro
 
   const rows = useMemo(() => {
     const out: Row[] = [];
-    const shownIn = (entry: TreeTop): number =>
+    const shownIn = (entry: TreeEntry): number =>
       entry.kind === "file"
         ? Number(visible.has(entry.path))
         : entry.children.reduce((sum, child) => sum + shownIn(child), 0);
-    const walk = (entries: readonly TreeTop[], depth: number, group: string | null) => {
+    const walk = (entries: readonly TreeEntry[], depth: number) => {
       for (const entry of entries) {
-        if (entry.kind === "group") {
-          walk(entry.children, depth, entry.path);
-          continue;
-        }
         if (entry.kind === "file") {
           const file = byPath.get(entry.path);
           if (file !== undefined && visible.has(file.path))
-            out.push({ kind: "file", key: file.path, file, depth, group });
+            out.push({ kind: "file", key: file.path, file, depth });
           continue;
         }
         const count = shownIn(entry);
@@ -147,27 +129,15 @@ export const FileTree = ({ files, activePath, onSelect, className }: FileTreePro
           label: entry.label,
           entry,
           depth,
-          group,
           open,
           count,
         });
-        if (open) walk(entry.children, depth + 1, group);
+        if (open) walk(entry.children, depth + 1);
       }
     };
-    walk(tree, 0, null);
+    walk(tree, 0);
     return out;
   }, [tree, byPath, visible, closed, filtering]);
-  // Runs of rows in one group, or in none, for the groups' captions.
-  const runs = useMemo(
-    () =>
-      rows.reduce<{ readonly group: string | null; readonly rows: Row[] }[]>((all, row) => {
-        const last = all.at(-1);
-        if (last !== undefined && last.group === row.group) last.rows.push(row);
-        else all.push({ group: row.group, rows: [row] });
-        return all;
-      }, []),
-    [rows],
-  );
 
   const order = useMemo(() => treeOrder(tree).filter((path) => visible.has(path)), [tree, visible]);
   // Landing, the marks drop in row by row from the top: each marked row's place among them.
@@ -341,41 +311,28 @@ export const FileTree = ({ files, activePath, onSelect, className }: FileTreePro
             onKeyDown={onKeyDown}
             className="pt-1 pb-4"
           >
-            {runs.map((run) => {
-              const drawn = run.rows.map((row) =>
-                row.kind === "directory" ? (
-                  <DirectoryRow
-                    key={row.key}
-                    row={row}
-                    tabbable={row.key === tabbable}
-                    onActivate={() => act(row)}
-                  />
-                ) : (
-                  <FileRow
-                    key={row.key}
-                    file={row.file}
-                    depth={row.depth}
-                    inset={row.group !== null}
-                    active={row.file.path === activePath}
-                    tabbable={row.key === tabbable}
-                    onActivate={() => act(row)}
-                    {...(marked.has(row.file.path)
-                      ? { landing: { at: marked.get(row.file.path) ?? 0, of: marked.size } }
-                      : {})}
-                  />
-                ),
-              );
-              const key = run.rows[0]?.key ?? "";
-              return run.group === null ? (
-                <Fragment key={key}>{drawn}</Fragment>
+            {rows.map((row) =>
+              row.kind === "directory" ? (
+                <DirectoryRow
+                  key={row.key}
+                  row={row}
+                  tabbable={row.key === tabbable}
+                  onActivate={() => act(row)}
+                />
               ) : (
-                // biome-ignore lint/a11y/useSemanticElements: a group of a tree's items, as ARIA has it.
-                <div key={key} role="group" aria-label={`${run.group}/`}>
-                  <GroupCaption path={run.group} />
-                  {drawn}
-                </div>
-              );
-            })}
+                <FileRow
+                  key={row.key}
+                  file={row.file}
+                  depth={row.depth}
+                  active={row.file.path === activePath}
+                  tabbable={row.key === tabbable}
+                  onActivate={() => act(row)}
+                  {...(marked.has(row.file.path)
+                    ? { landing: { at: marked.get(row.file.path) ?? 0, of: marked.size } }
+                    : {})}
+                />
+              ),
+            )}
           </div>
         </ScrollArea>
       )}
@@ -384,24 +341,32 @@ export const FileTree = ({ files, activePath, onSelect, className }: FileTreePro
 };
 
 const ROW =
-  "relative flex min-h-7.5 cursor-default items-center whitespace-nowrap pr-[7px] select-none hover:bg-surface-row focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring";
+  "relative flex min-h-7.5 cursor-default pr-[7px] select-none hover:bg-surface-row focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring";
 
-/** Each level's indent, and one more in a group. */
-const indent = (depth: number, inset = false) => ({
-  paddingLeft: `${6 + (depth + Number(inset)) * 14}px`,
-});
+// Past the first levels a level indents less, so a deep file keeps room for its name; the guides
+// still mark each one.
+const INDENT = 14;
+const DEEP_INDENT = 8;
+const FULL_LEVELS = 3;
 
-/** The directories a group's headings are in, said once above them. */
-const GroupCaption = ({ path }: { readonly path: string }) => (
-  <div
-    aria-hidden="true"
-    title={path}
-    className="flex h-6 items-end pr-[7px] pb-0.5 whitespace-nowrap select-none"
-    style={indent(0)}
-  >
-    <PathLabel path={path} caption />
-  </div>
-);
+/** How far in a row at `depth` starts. */
+const inset = (depth: number) =>
+  Math.min(depth, FULL_LEVELS) * INDENT + Math.max(0, depth - FULL_LEVELS) * DEEP_INDENT;
+
+const indent = (depth: number) => ({ paddingLeft: `${6 + inset(depth)}px` });
+
+/** A line down from each heading the row is under, through the chevron's middle. */
+const Guides = ({ depth }: { readonly depth: number }) =>
+  Array.from({ length: depth }, (_, level) => (
+    <span
+      // biome-ignore lint/suspicious/noArrayIndexKey: a level is its place.
+      key={level}
+      aria-hidden="true"
+      data-slot="tree-guide"
+      className="pointer-events-none absolute inset-y-0 w-px bg-border"
+      style={{ left: `${12 + inset(level)}px` }}
+    />
+  ));
 
 const DirectoryRow = ({
   row,
@@ -422,22 +387,25 @@ const DirectoryRow = ({
     data-key={row.key}
     tabIndex={tabbable ? 0 : -1}
     onClick={onActivate}
-    className={cn(ROW, "gap-[5px]")}
-    style={indent(row.depth, row.group !== null)}
+    className={cn(ROW, "items-start gap-[5px] py-[7px]")}
+    style={indent(row.depth)}
   >
-    <ChevronRightIcon
-      aria-hidden="true"
-      className={cn(
-        "size-3 shrink-0 text-muted-foreground transition-transform duration-(--duration-fast) ease-standard",
-        row.open && "rotate-90",
-      )}
-    />
-    <span className="mr-px">
-      <FolderIcon kind={row.entry.folder} />
+    <Guides depth={row.depth} />
+    <span className="flex h-4 shrink-0 items-center gap-[5px]">
+      <ChevronRightIcon
+        aria-hidden="true"
+        className={cn(
+          "size-3 shrink-0 text-muted-foreground transition-transform duration-(--duration-fast) ease-standard",
+          row.open && "rotate-90",
+        )}
+      />
+      <span className="mr-px">
+        <FolderIcon kind={row.entry.folder} />
+      </span>
     </span>
     <PathLabel path={row.label} />
     {!row.open && (
-      <span className="tabular font-code text-code-compact leading-none text-muted-foreground">
+      <span className="tabular flex h-4 items-center font-code text-code-compact leading-none text-muted-foreground">
         {row.count}
       </span>
     )}
@@ -456,83 +424,39 @@ const NAME_TONE = {
 } as const;
 
 /**
- * A directory path, muted but its last directory, shortened in the middle to fit the row. A
- * caption is muted throughout and ends with a slash, since what it names goes on under it.
+ * A heading's directories, muted but the last, whole: one too long for the row goes on under
+ * itself, broken after a slash, and inside a directory only when one alone is wider than the row.
  */
-const PathLabel = ({
-  path,
-  caption = false,
-}: {
-  readonly path: string;
-  readonly caption?: boolean;
-}) => {
-  const box = useRef<HTMLSpanElement>(null);
-  const suffix = caption ? "/" : "";
-  const [shown, setShown] = useState(path);
-  useLayoutEffect(() => {
-    const element = box.current;
-    if (element === null) return;
-    return observeWidth(element, () => {
-      const width = element.clientWidth;
-      const head = element.firstElementChild;
-      const tail = element.lastElementChild;
-      if (width === 0 || head === null || tail === null) return;
-      setShown(
-        shortenPath(path, (text) => {
-          const cut = text.lastIndexOf("/") + 1;
-          const parts = [
-            widthOf(head, text.slice(0, cut)),
-            widthOf(tail, text.slice(cut) + suffix),
-          ];
-          return (parts[0] ?? 0) + (parts[1] ?? 0) <= width + 0.5;
-        }),
-      );
-    });
-  }, [path, suffix]);
-  const cut = shown.lastIndexOf("/") + 1;
+const PathLabel = ({ path }: { readonly path: string }) => {
+  const cut = path.lastIndexOf("/") + 1;
   return (
-    <span
-      ref={box}
-      className="min-w-0 flex-1 basis-0 truncate text-tree-folder text-muted-foreground"
-    >
-      <span>{shown.slice(0, cut)}</span>
-      <span className={caption ? undefined : "font-medium text-foreground"}>
-        {shown.slice(cut)}
-        {suffix}
-      </span>
+    <span className="min-w-0 flex-1 text-tree-folder [overflow-wrap:anywhere] text-muted-foreground">
+      {path
+        .slice(0, cut)
+        .split("/")
+        .slice(0, -1)
+        .map((directory, at) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: a directory's place in the path is its key.
+          <span key={at}>
+            {directory}/<wbr />
+          </span>
+        ))}
+      <span className="font-medium text-foreground">{path.slice(cut)}</span>
     </span>
   );
 };
 
-/** A file's name, its stem shortened in the middle to fit the row, and its extension. */
+/** A file's name in its status's tone, its extension muted, cut at its end to fit the row. */
 const FileName = ({ file }: { readonly file: FileEntry }) => {
-  const box = useRef<HTMLSpanElement>(null);
   const [stem, extension] = splitName(nameOf(file.path));
-  const [shown, setShown] = useState(stem);
-  useLayoutEffect(() => {
-    const element = box.current;
-    if (element === null) return;
-    return observeWidth(element, () => {
-      const width = element.clientWidth;
-      const stemPart = element.firstElementChild;
-      const extensionPart = element.lastElementChild;
-      if (width === 0 || stemPart === null || extensionPart === null) return;
-      const extensionWidth = widthOf(extensionPart, extension);
-      if (extensionWidth === null) return;
-      setShown(
-        shortenName(stem, (text) => (widthOf(stemPart, text) ?? 0) + extensionWidth <= width + 0.5),
-      );
-    });
-  }, [stem, extension]);
   const [stemTone, extensionTone] = NAME_TONE[file.status];
   return (
     <span
-      ref={box}
       data-slot="file-name"
       className="min-w-0 flex-1 basis-0 truncate text-tree font-medium tracking-[-0.012em]"
     >
       <span data-slot="file-stem" className={stemTone}>
-        {shown}
+        {stem}
       </span>
       <span data-slot="file-extension" className={cn("font-normal", extensionTone)}>
         {extension}
@@ -548,7 +472,6 @@ const FileName = ({ file }: { readonly file: FileEntry }) => {
 const FileRow = ({
   file,
   depth,
-  inset,
   active,
   tabbable,
   landing,
@@ -556,7 +479,6 @@ const FileRow = ({
 }: {
   readonly file: FileEntry;
   readonly depth: number;
-  readonly inset: boolean;
   readonly active: boolean;
   readonly tabbable: boolean;
   /** The row's place among the rows with findings, for their landing. */
@@ -579,12 +501,13 @@ const FileRow = ({
       onClick={onActivate}
       className={cn(
         ROW,
-        "gap-1.5",
+        "items-center gap-1.5 whitespace-nowrap",
         active &&
           "bg-diff-hunk-bg before:absolute before:top-1 before:bottom-1 before:left-0 before:w-0.5 before:rounded-full before:bg-primary hover:bg-diff-hunk-bg",
       )}
-      style={indent(depth, inset)}
+      style={indent(depth)}
     >
+      <Guides depth={depth} />
       <FileIcon path={file.path} status={file.status} />
       <FileName file={file} />
       <span

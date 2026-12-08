@@ -9,26 +9,13 @@ describe("shortenName", () => {
     expect(shortenName("VMThreads", upTo(20))).toBe("VMThreads");
   });
 
-  it("cuts the fewest whole words from the middle", () => {
-    expect(shortenName("RecurringCallbackSupport", upTo(18))).toBe("Recurring…Support");
-    expect(shortenName("HostedRuntimeConfigurationBuilder", upTo(22))).toBe(
-      "HostedRuntime…Builder",
-    );
-    expect(shortenName("CEntryPointCallStubSupport", upTo(24))).toBe("CEntryPoint…StubSupport");
+  it("cuts at the end, so names that share a prefix and a suffix stay apart", () => {
+    expect(shortenName("OrderServiceTest", upTo(12))).toBe("OrderServic…");
+    expect(shortenName("OrderRepositoryTest", upTo(12))).toBe("OrderReposi…");
   });
 
-  it("counts dots as words, so a service file loses its middle packages", () => {
-    expect(shortenName("com.oracle.svm.core.feature.InternalFeature", upTo(20))).toBe(
-      "com.…InternalFeature",
-    );
-  });
-
-  it("cuts characters when words can't, keeping the end", () => {
-    expect(shortenName("averyveryverylongname", upTo(12))).toBe("ave…longname");
-  });
-
-  it("returns its last try when nothing fits", () => {
-    expect(shortenName("SubstrateGraphBuilderPhase", () => false).length).toBeLessThan(26);
+  it("keeps its first character when nothing fits", () => {
+    expect(shortenName("SubstrateGraphBuilderPhase", () => false)).toBe("S…");
   });
 });
 
@@ -87,10 +74,17 @@ describe("shortenRepoName", () => {
     );
   });
 
-  it("cuts as a file name is cut when segments can't", () => {
+  it("cuts whole words from the middle when segments can't", () => {
+    expect(shortenRepoName("RecurringCallbackSupport", upTo(18))).toBe("Recurring…Support");
+    expect(shortenRepoName("com.oracle.svm.core.feature.InternalFeature", upTo(20))).toBe(
+      "com.…InternalFeature",
+    );
+  });
+
+  it("cuts characters from the middle when words can't, keeping the end", () => {
     expect(shortenRepoName("averyveryverylongname", upTo(12))).toBe("ave…longname");
-    expect(shortenRepoName("short-averyveryverylongname", upTo(12))).toBe(
-      shortenName("short-averyveryverylongname", upTo(12)),
+    expect(shortenRepoName("short-averyveryverylongname", upTo(12)).endsWith("longname")).toBe(
+      true,
     );
   });
 });

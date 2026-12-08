@@ -1,5 +1,6 @@
-// A file name that doesn't fit its row loses words from its middle, never its extension, so the
-// start and the end, where class names differ most, stay readable.
+// A file name that doesn't fit its row is cut at its end, its extension too, which the file's icon
+// already says: files beside each other often share a prefix and a suffix, `OrderServiceTest` and
+// `OrderRepositoryTest`, so what tells them apart is just after the prefix.
 
 const ELLIPSIS = "…";
 
@@ -26,11 +27,23 @@ const cutMiddle = (
 };
 
 /**
- * The longest form of `stem` that `fits`: the whole stem; else the fewest whole words cut from
+ * The longest form of `name` that `fits`: the whole name, else as many of its first characters as
+ * fit and `…`, as `OrderReposi…`. Its first character and `…` when nothing fits.
+ */
+export const shortenName = (name: string, fits: (text: string) => boolean): string => {
+  let text = name;
+  for (let head = name.length - 1; head >= 1 && !fits(text); head--) {
+    text = `${name.slice(0, head)}${ELLIPSIS}`;
+  }
+  return text;
+};
+
+/**
+ * The longest form of a name that `fits`: the whole name; else the fewest whole words cut from
  * its middle, as `Recurring…Support`; else characters cut from its middle, keeping up to its last
  * 8. The last try is returned when nothing fits, and the row cuts it at its end.
  */
-export const shortenName = (stem: string, fits: (text: string) => boolean): string => {
+const shortenMiddle = (stem: string, fits: (text: string) => boolean): string => {
   if (fits(stem)) return stem;
   const parts = words(stem);
   if (parts.length > 2 && parts.join("") === stem) {
@@ -49,7 +62,7 @@ export const shortenName = (stem: string, fits: (text: string) => boolean): stri
 /**
  * The longest form of a repository's name that `fits`: the whole name; else the fewest whole
  * segments between `-`, `_` or `.` cut from its middle, the separator kept on both sides of the
- * cut, as `delphi-…-service`; else as `shortenName` cuts it.
+ * cut, as `delphi-…-service`; else whole words or characters cut from its middle.
  */
 export const shortenRepoName = (name: string, fits: (text: string) => boolean): string => {
   if (fits(name)) return name;
@@ -63,7 +76,7 @@ export const shortenRepoName = (name: string, fits: (text: string) => boolean): 
       if (fits(text)) return text;
     }
   }
-  return shortenName(name, fits);
+  return shortenMiddle(name, fits);
 };
 
 /**
