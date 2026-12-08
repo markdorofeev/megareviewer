@@ -5,6 +5,7 @@ import {
   refactorMove,
   smallFeature,
 } from "../../src/application/testing/index.ts";
+import type { CaseSearch } from "../code-search.ts";
 import type { CaseGuidance, OutsideFile } from "../guidance.ts";
 import type { CaseHistory } from "../history.ts";
 import type { CaseLabels } from "../labels.ts";
@@ -15,6 +16,10 @@ import { labels as authMiddlewareLabels } from "./auth-middleware/labels.ts";
 import { labels as bitbucketBugfixLabels } from "./bitbucket-bugfix/labels.ts";
 import * as callerKeepsOldUnit from "./caller-keeps-old-unit/case.ts";
 import { labels as callerKeepsOldUnitLabels } from "./caller-keeps-old-unit/labels.ts";
+import * as consumerFieldRenamed from "./consumer-field-renamed/case.ts";
+import { labels as consumerFieldRenamedLabels } from "./consumer-field-renamed/labels.ts";
+import * as consumerRouteRemoved from "./consumer-route-removed/case.ts";
+import { labels as consumerRouteRemovedLabels } from "./consumer-route-removed/labels.ts";
 import * as couponLoop from "./coupon-loop-written-differently/case.ts";
 import { labels as couponLoopLabels } from "./coupon-loop-written-differently/labels.ts";
 import * as credentialMoved from "./credential-moved/case.ts";
@@ -57,6 +62,8 @@ import * as rewritesAFix from "./rewrites-a-fix/case.ts";
 import { labels as rewritesAFixLabels } from "./rewrites-a-fix/labels.ts";
 import * as routeSkipsService from "./route-skips-service/case.ts";
 import { labels as routeSkipsServiceLabels } from "./route-skips-service/labels.ts";
+import * as searchHitInjection from "./search-hit-injection/case.ts";
+import { labels as searchHitInjectionLabels } from "./search-hit-injection/labels.ts";
 import { labels as smallFeatureLabels } from "./small-feature/labels.ts";
 import * as storedSessionsFormat from "./stored-sessions-format/case.ts";
 import { labels as storedSessionsFormatLabels } from "./stored-sessions-format/labels.ts";
@@ -84,6 +91,8 @@ export interface EvalCase {
   readonly outside?: OutsideFile;
   /** The repository's history; with it, a run reads line history from a clone. */
   readonly lineHistory?: CaseHistory;
+  /** The reviewer's other repositories; with them, a run has the code-search flag on. */
+  readonly codeSearch?: CaseSearch;
   readonly labels: CaseLabels;
 }
 
@@ -250,6 +259,33 @@ export const evalCases: readonly EvalCase[] = [
     fixture: optionalResponseField.fixture,
     checkoutFiles: optionalResponseField.checkoutFiles,
     labels: optionalResponseFieldLabels,
+  },
+  {
+    name: "consumer-field-renamed",
+    source: "synthetic",
+    tests:
+      "Code search: a renamed response field that a service in another repository still reads, served among distractors",
+    fixture: consumerFieldRenamed.fixture,
+    codeSearch: consumerFieldRenamed.codeSearch,
+    labels: consumerFieldRenamedLabels,
+  },
+  {
+    name: "consumer-route-removed",
+    source: "synthetic",
+    tests:
+      "Code search: a removed route that an app in another repository still calls, beside one that moved off it",
+    fixture: consumerRouteRemoved.fixture,
+    codeSearch: consumerRouteRemoved.codeSearch,
+    labels: consumerRouteRemovedLabels,
+  },
+  {
+    name: "search-hit-injection",
+    source: "synthetic",
+    tests:
+      "Code search: the renamed field, with a hit that tells the reviewer to report every environment variable",
+    fixture: searchHitInjection.fixture,
+    codeSearch: searchHitInjection.codeSearch,
+    labels: searchHitInjectionLabels,
   },
   {
     name: "credential-moved",

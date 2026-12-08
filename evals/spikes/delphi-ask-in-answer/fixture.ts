@@ -128,7 +128,7 @@ export const pullRequestFixture = (name: VariantName): PullRequestFixture => {
 };
 
 /** The repository's files the PR doesn't change: the run's checkout, for the unchanged callers. */
-const outsideFiles = (fixture: PullRequestFixture): Record<string, string> =>
+export const outsideFiles = (fixture: PullRequestFixture): Record<string, string> =>
   Object.fromEntries(Object.entries(BASE).filter(([path]) => !(path in fixture.headFiles)));
 
 const parser = await createTreeSitterCodeParser({

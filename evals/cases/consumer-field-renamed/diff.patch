@@ -1,0 +1,41 @@
+diff --git a/src/authorise.test.ts b/src/authorise.test.ts
+index bcd10bf..b54b393 100644
+--- a/src/authorise.test.ts
++++ b/src/authorise.test.ts
+@@ -4,12 +4,12 @@ import { callAuthorise } from "./testing.ts";
+ describe("POST /payments/authorise", () => {
+   it("authorises a payment under the limit", async () => {
+     const body = await callAuthorise({ amount: 40 });
+-    expect(body.authorised).toBe(true);
++    expect(body.approved).toBe(true);
+   });
+ 
+   it("declines a payment over the limit, and says why", async () => {
+     const body = await callAuthorise({ amount: 400 });
+-    expect(body.authorised).toBe(false);
++    expect(body.approved).toBe(false);
+     expect(body.message).toBe("Payment declined: over the limit");
+   });
+ });
+diff --git a/src/authorise.ts b/src/authorise.ts
+index 70719d8..f357da6 100644
+--- a/src/authorise.ts
++++ b/src/authorise.ts
+@@ -3,7 +3,7 @@ import { decide } from "./rules.ts";
+ 
+ /** What POST /payments/authorise answers. */
+ export interface AuthorisationResponse {
+-  readonly authorised: boolean;
++  readonly approved: boolean;
+   readonly message: string;
+ }
+ 
+@@ -12,7 +12,7 @@ export const authorise = (req: Request, res: Response): void => {
+   const amount = Number(req.body.amount);
+   const decision = decide(amount);
+   const body: AuthorisationResponse = {
+-    authorised: decision.ok,
++    approved: decision.ok,
+     message: decision.ok ? "Payment authorised" : decision.reason,
+   };
+   res.json(body);

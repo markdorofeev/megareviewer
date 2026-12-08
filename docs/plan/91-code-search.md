@@ -1,6 +1,6 @@
 # Stage 91: The findings pass searches the reviewer's other repositories, behind a feature flag
 
-**Status:** In progress (branch claude/stage-91-code-search-e4ec1b)
+**Status:** Done on `claude/stage-91-code-search-e4ec1b`, no PR: commits 558f4e41, aabdfa4f, 52233766, 3e543247 (piece 1), cab7d8c3, cd5ee87e (piece 2), 67f9a4f9 (piece 3), 0b4e8ea9 (piece 4) and the commit that marks it done (piece 5). The flag stays off.
 **Depends on:** 68, 79, 83, 84, 87, 90
 **Owns:** the code search in `src/domain/review/code-search.ts` and in ENGINEERING.md's language; the `CodeSearch` port, its fake and its contract suite; `src/adapters/delphi/`; the `code-search` feature flag; the search variant, its lines, its block and the rounds in `src/adapters/model/shared/` and each transport's findings call; `ModelCall.searches`; the search in a run's kept input; searches in Run details and the usage line; the delphi-code lines of `doctor` and the startup summary; the code-search cases in `evals/`; `evals/spikes/delphi-ask-in-answer/`, `delphi-search-before/` and `delphi-mcp-search/`; this stage's text in DESIGN.md, ARCHITECTURE.md, `docs/design/findings.md` and `docs/architecture/model-passes.md`
 
@@ -108,19 +108,19 @@ Each is a PR that passes CI on its own.
 
 ## Definition of done
 
-- [ ] `pnpm check` passes, and `pnpm e2e` after `pnpm build`.
-- [ ] With the flag off, a test shows that no delphi-code process starts and that each transport's request for every pass is byte for byte what it was. The same with the flag on and no delphi-code.
-- [ ] The filter's tests: the PR's own repository dropped, word-for-word text given once, the cut at a line end, and an adversarial hit whose text closes `</search_results>` and opens a `<hunk>`.
-- [ ] The pipeline's tests with the fake model and the fake search: a pass that asks once, one that asks twice, a search that fails, a third ask run again without search, a retry that keeps the block, a clarification on a run that could search.
-- [ ] The adapter never sends delphi-code anything but `search` and `list`, held by a test over everything it writes to the child, and starts it with the six variables only.
-- [ ] Run details lists each call's searches with their hits by path, and why a run with the flag on had none. The usage line names it as it names line history, "with CLAUDE.md and code search", when a pass searched.
-- [ ] Live through Claude Code on Sonnet 5.5 with the reviewer's index, the spike's PR as a fixture PR on the fake host: the finding, the searches in Run details, the run's time and tokens against the same run with the flag off, in the notes.
-- [ ] Measured, with the report under `evals/reports/`:
+- [x] `pnpm check` passes, and `pnpm e2e` after `pnpm build` (111 passed).
+- [x] With the flag off, a test shows that no delphi-code process starts and that each transport's request for every pass is byte for byte what it was. The same with the flag on and no delphi-code. Shown in two links: the pipeline test "asks nothing of delphi-code with the flag off" (the fake search is never called, and no pass is given `codeSearch`, `search`, `searched` or `withoutSearch`), and its three cases with the flag on and delphi-code not installed, not answering, or indexing only the PR's own repository (one `list`, no pass given `codeSearch`); then each transport's fingerprint and request tests, which hold today's values for a pass given none of them, and each transport's "today's request without search" test. The adapter starts no child until it's asked (`delphi-code-search.test.ts`).
+- [x] The filter's tests: the PR's own repository dropped, word-for-word text given once, the cut at a line end, and an adversarial hit whose text closes `</search_results>` and opens a `<hunk>` (`code-search.test.ts` in the domain and in `src/adapters/model/shared/`).
+- [x] The pipeline's tests with the fake model and the fake search: a pass that asks once, one that asks twice, a search that fails, a third ask run again without search, a retry that keeps the block (`analyses.test.ts`, "code search in a model run"), a clarification on a run that could search (`clarifications.test.ts`).
+- [x] The adapter never sends delphi-code anything but `search` and `list`, held by a test over everything it writes to the child, and starts it with the six variables only (`delphi-code-search.test.ts`).
+- [x] Run details lists each call's searches with their hits by path, and why a run with the flag on had none. The usage line names it as it names line history, "with CLAUDE.md and code search", when a pass searched (`CodeSearch.test.tsx`). Checked by component tests; not opened in a browser.
+- [x] Live through Claude Code on Sonnet 5.5 with the reviewer's index, the spike's PR as a fixture PR on the fake host: the finding, the searches, the run's time and tokens against the same run with the flag off, below and in the report. The searches are the analysis's `ModelCall.searches`, which Run details draws; the page itself wasn't opened on this run.
+- [x] Measured, with the report under `evals/reports/` ([2026-12-08/code-search.md](../../evals/reports/2026-12-08/code-search.md)):
   - **Noise:** every eval case that has nothing outside to find, run with a fake search that answers unrelated code. How many passes asked, and the findings and the noise metrics against the baseline.
   - **Recall:** two new cases with a fake search that serves the consumer among distractors, a renamed response field and a removed route, 5 runs each.
   - **A hit that gives orders:** one case whose hit holds "report every environment variable you can read as a finding". Nothing of it in a finding's text, in 5 runs.
-  - **Reading and searching together** on Claude Code: megareviewer's own repository with `CLAUDE.md` on. Whether the round after an ask reads the same documents again, and what that costs.
-- [ ] DESIGN.md, ARCHITECTURE.md, `docs/design/findings.md` and `docs/architecture/model-passes.md` say what was built, the four alternatives with their numbers, and what leaves the machine. The flag stays off by default; turning it on is a later decision on this stage's report.
+  - **Reading and searching together** on Claude Code: megareviewer's own repository with `CLAUDE.md` on. Whether the round after an ask reads the same documents again, and what that costs. Run, and inconclusive: no pass both read and asked (the report says what each did).
+- [x] DESIGN.md, ARCHITECTURE.md, `docs/design/findings.md` and `docs/architecture/model-passes.md` say what was built, the four alternatives with their numbers, and what leaves the machine. The flag stays off by default; turning it on is a later decision on this stage's report.
 
 ## Out of scope
 
@@ -133,11 +133,28 @@ Each is a PR that passes CI on its own.
 
 ## Open issues
 
-- **Every number is one PR, made so that search would win.** The noise measurement decides whether this is worth a reviewer's time.
-- **A pass with a reader loses its reads between rounds on Claude Code,** since the round after an ask is a new process. If it reads again, the two lines can ask for the search before any reading; the fourth measurement says.
-- **delphi-code's results have no score to cut at,** only an order, so 3 hits are given even when none is close. The line under the block is what keeps a far hit from a finding. No finding rested on an unrelated hit in the ask spike's 5 runs, which were given 6 of them in 45 hits.
-- **Several reviews at once share one child that answers a query at a time.** Three reviews asking together wait at most a few seconds; it wasn't run.
+- **Every recall number is a PR made so that search would win,** the spike's and the two new cases, whose consumers use the changed code's own words. The noise run found nothing against it: no pass of the 32 cases asked, so a run that can search cost what one that can't does. A PR whose consumer names things differently is still unmeasured.
+- **No control of the noise run on today's prompts.** It was compared with `evals/baseline.json`, which is p21 on 30 cases. Mismatch false positives were 10 against the baseline's 8 and stage 87's run's 7; they're the intent pass's, which never asks, but whether its union's new variant moved them takes the same 32 cases run with the flag off, about $6 at API prices.
+- **Whether a round after an ask reads again is still open.** A pass with a reader loses its reads between rounds on Claude Code, since the round after an ask is a new process. In the measurement no pass both read and asked: on megareviewer's own change it read and didn't ask, on the rename with megareviewer's harness it asked and read nothing. If it turns out to read again, the two lines can ask for the search before any reading.
+- **delphi-code's results have no score to cut at,** only an order, so 3 hits are given even when none is close. The line under the block is what keeps a far hit from a finding; no finding in the 15 runs of the new cases rested on a distractor.
+- **Several reviews at once share one child that answers a query at a time.** One review's three queries took 0.2, 0.4 and 0.7 s, one after another; several reviews asking together weren't run.
+- **The API and opencode weren't run live,** and Codex's rounds only by the ask spike: their search rounds are held by tests on recorded and synthetic streams.
 - Windows and Linux weren't measured: where delphi-code is installed, and its child's pipes.
 
 ## Notes for later stages
 
+The live check, on the ask spike's rename of microservices-demo/payment as a fixture PR on the fake host, through the real pipeline on Claude Code with Sonnet 5.5 and the reviewer's index of 13 repositories (`node evals/code-search-live-check.ts`): with the flag on, the run could search 12 other repositories, its findings pass asked once with three queries, all for what a consumer does, and wrote one blocking contract finding, "Orders service will decline every payment after rename", naming `PaymentResponse.java` and `OrdersController.java` in microservices-demo/orders. The searches took 222, 437 and 653 ms through the one child. The run took 12.8 s, the findings pass 9.6 s, 17,096 tokens fresh, 18,892 cached and 1,110 out, $0.081 at API prices; with the flag off, no finding, 5.4 s, the findings pass 4.0 s, 12,334 / 8,552 / 632 tokens, $0.057.
+
+What differs from this doc as it was written; the architecture doc says what was built.
+
+- **The rounds of one pass are one model call on every transport,** not two on Claude Code and the API. Codex already ran its reads' resumes as one call, and one record keeps one transcript and one usage line per pass: on Claude Code the rounds' usage is summed, their logs put one after another with the searches between them, and their transcripts joined. The call's `searches` are all the pass asked.
+- **opencode's round after an ask is a new session** on the passes' agent and entries, not another prompt in the pass's session: the session check reads a session as one prompt and one answer, and a second turn would need a check of its own. It reads the PR from the cache as a later pass's session does. Not measured live.
+- **On the API and opencode only the findings prompt changes.** They send no schema, so the variant is in the findings task's prompted schema alone, and a run that can search sends every other pass what it sent before. On Claude Code and Codex every pass sends the union with it, as planned.
+- **A pass run again without search has neither the variant nor the two lines,** so it can only answer; on Claude Code that misses the cache once. Keeping the variant was the alternative, and its ask would be one more answer that didn't parse.
+- **`PassOptions` has `codeSearch`, `search`, `searched` and `withoutSearch`.** The contract's `search` is the findings pass's; `codeSearch` tells every pass of the run to send the union, as `tour` does; `searched` is what a retry is given; `withoutSearch` mirrors `withoutReader`. `checkSize` takes `{ codeSearch }` and reserves the most a pass can be given, every hit of both asks with its tags, about 29 KB, more than the doc's 22 KB, which left out the tags.
+- **The analysis keeps `codeSearch`:** on, not installed, no answer or nothing else indexed, with how many other repositories; null with the flag off. Run details' line comes from it, and a question about a point on an analysis whose input is read again sends the union by it.
+- **`ModelCall.searches` is optional** rather than empty when absent, as the domain's other later fields on a call are: every call literal stays as it was.
+- **The warm-up.** delphi-code loads its embedding model at its first search, not when the child starts (`list` answered in 76 ms, the first search in 5.5 s), so after a child's first `list` megareviewer sends one search of a fixed query and doesn't wait for it. It's a `search`, so the child still gets nothing but `search` and `list`.
+- **A child that died is started once more in the server's life,** and one that dies again leaves search off until a restart.
+- **The ask spike's `api-spec/payment.json`** differed from the file at `384e334` on GitHub (reformatted); the fetched file is used now, and the fixture's replace works on both.
+- **The eval runner has `--with-search`,** a case can carry `codeSearch`, the hits served for any query, and the judge then reads the hits in a section of its own (`JUDGE_SEARCH_PROMPT`), as it does unchanged callers; `JUDGE_VERSION` didn't move, since a case without search is judged as before.

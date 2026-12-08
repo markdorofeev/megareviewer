@@ -1,12 +1,13 @@
 // Runs the golden set through the real pipeline and model, scores it and prints a summary:
 // node evals/run.ts [--case <name>]... [--via claude-code|api|codex] [--model <id>] [--effort <level>]
-//   [--reader on|off|index-alone] [--with-harness] [--with-history] [--runs <n>]
+//   [--reader on|off|index-alone] [--with-harness] [--with-history] [--with-search] [--runs <n>]
 //   [--baseline evals/baseline.json] [--write-baseline] --yes
 // Without --yes it prints the estimate and stops. The judge runs on a signed-in Claude Code, and so
 // do the passes, unless --via api runs them on the API (ANTHROPIC_API_KEY or `ant auth login`) or
 // --via codex on a signed-in Codex, GPT-6 Sol unless --model says otherwise. --reader says how the
 // passes read a case's harness, --with-harness attaches the large one to every case that has none,
-// --with-history gives every case without line history one that says nothing, and --runs repeats
+// --with-history gives every case without line history one that says nothing, --with-search gives
+// every case without code search of its own a search that answers unrelated code, and --runs repeats
 // them all; node evals/harness-report.ts <results>... compares what they gave.
 // See evals/README.md.
 
@@ -36,6 +37,7 @@ import { PIPELINE_VERSION } from "../src/application/use-cases/index.ts";
 import { type Analysis, FindingType, MODEL_STAGES } from "../src/domain/review/index.ts";
 import { Baseline, COMPARED, compareWithBaseline, regressedCases, toBaseline } from "./baseline.ts";
 import { type EvalCase, evalCases } from "./cases/index.ts";
+import { searchOf, UNRELATED } from "./code-search.ts";
 import { estimateCost } from "./cost.ts";
 import { analyzeCase, quietLogger } from "./harness.ts";
 import { type HarnessScore, type RunSpend, scoreHarness, spentOn } from "./harness-score.ts";
@@ -86,6 +88,8 @@ const { values } = parseArgs({
     "with-harness": { type: "boolean", default: false },
     // A history that says nothing on every selected case without one of its own.
     "with-history": { type: "boolean", default: false },
+    // Code search on every selected case, unrelated code for those without hits of their own.
+    "with-search": { type: "boolean", default: false },
     // The whole selection this many times over.
     runs: { type: "string", default: "1" },
     yes: { type: "boolean", default: false },
@@ -104,6 +108,7 @@ for (const name of values.case ?? evalCases.map((c) => c.name)) {
 
 const attached = values["with-harness"];
 const withHistory = values["with-history"];
+const withSearch = values["with-search"];
 const reader = parseReader(values.reader);
 if (reader === null) {
   console.error(`--reader must be one of ${READERS.join(", ")}.`);
@@ -124,7 +129,10 @@ if (attached && guided.length > 0) {
   );
   process.exit(1);
 }
-if (values["write-baseline"] && (attached || withHistory || reader !== "on" || runs > 1)) {
+if (
+  values["write-baseline"] &&
+  (attached || withHistory || withSearch || reader !== "on" || runs > 1)
+) {
   console.error("--write-baseline is one run of the cases as they are.");
   process.exit(1);
 }
@@ -231,6 +239,7 @@ interface CaseResult {
 
 const runCase = async (evalCase: EvalCase, attempt: number, modelVersion: (v: string) => void) => {
   const guidance = attached ? largeHarness : evalCase.guidance;
+  const search = evalCase.codeSearch ?? (withSearch ? UNRELATED : null);
   const problems: string[] = [];
   const logger = quietLogger((line) => problems.push(line));
   const codexModel = values.model ?? DEFAULT_CODEX_MODEL;
@@ -322,6 +331,7 @@ const runCase = async (evalCase: EvalCase, attempt: number, modelVersion: (v: st
     guidance,
     checkoutFiles: evalCase.checkoutFiles,
     lineHistory: evalCase.lineHistory ?? (withHistory ? plainHistory(evalCase.fixture) : undefined),
+    ...(search === null ? {} : { codeSearch: searchOf(search) }),
   });
   if (!result.ok) return failed(result.error, null);
   const { analysis, input } = result.value;
@@ -339,6 +349,7 @@ const runCase = async (evalCase: EvalCase, attempt: number, modelVersion: (v: st
   const read = judgedInput(input, guidance, attached);
   const judged = await judgeCase(runClaude, read, analysis, evalCase.labels, {
     onPlan: claudeCodeBilling === "plan",
+    ...(search === null ? {} : { searchHits: search.hits }),
   });
   const judgeS = since(judgeStarted);
   if (!judged.ok) {
@@ -394,6 +405,7 @@ const save = () =>
         reader,
         withHarness: attached,
         withHistory,
+        withSearch,
         runs,
         cases: results,
       },

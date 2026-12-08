@@ -54,7 +54,7 @@ export interface AnalyzeOptions {
   /** The run's link call; none without it, which links nothing. */
   readonly linker?: MismatchLinker;
   readonly parser: CodeParser;
-  /** The reviewer's other repositories; a fake with none unless given. */
+  /** The reviewer's other repositories; given, the run has the code-search flag on. */
   readonly codeSearch?: CodeSearch;
   readonly logger: Logger;
   /** The whole analysis, from start to complete or failed. */
@@ -156,9 +156,10 @@ export const analyzeCase = async (
         history === undefined ? {} : { "/eval": cloneOf(history, fixture.pullRequest.baseSha) },
       ),
       lineHistoryStore: new InMemoryLineHistoryStore(),
-      featureFlags: new InMemoryFeatureFlagStore(
-        history === undefined ? [] : [["line-history", true]],
-      ),
+      featureFlags: new InMemoryFeatureFlagStore([
+        ...(history === undefined ? [] : [["line-history", true] as const]),
+        ...(options.codeSearch === undefined ? [] : [["code-search", true] as const]),
+      ]),
       transcripts: new InMemoryTranscriptStore(),
       preferences,
       history: {},
