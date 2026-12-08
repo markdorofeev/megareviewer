@@ -13,7 +13,6 @@ import {
   allFixtures,
   FakeAnalysisModel,
   FakeClarifier,
-  FakeCodeSearch,
   FakeGitHost,
   type FakeHarnessSource,
   FakeLineHistory,
@@ -73,6 +72,7 @@ import {
 import { receiptsTour, TourHold, withTour } from "./receipts-tour.ts";
 import { receiptsTyped, typedFindings } from "./receipts-typed.ts";
 import { withFindings } from "./with-findings.ts";
+import { fakeCodeSearch, withSearch } from "./with-search.ts";
 
 /** The recorded run the scenarios play, read once at startup. */
 const recording = ModelRecording.parse(recordingJson);
@@ -406,28 +406,30 @@ export const createFakeApp = async (options: {
         tickets: fakeFixtures.flatMap((fixture) => fixture.tickets),
       }),
       models: fakeModels(
-        withTour(
-          withFindings(
+        withSearch(
+          withTour(
             withFindings(
               withFindings(
                 withFindings(
-                  options.scenario === undefined
-                    ? failingIntentOnce(fakeModel, intentFailsOnce.pullRequest.url)
-                    : createReplayAnalysisModel(recording, { scenario: options.scenario }),
-                  receiptsGuided.pullRequest.url,
-                  guidedFindings,
+                  withFindings(
+                    options.scenario === undefined
+                      ? failingIntentOnce(fakeModel, intentFailsOnce.pullRequest.url)
+                      : createReplayAnalysisModel(recording, { scenario: options.scenario }),
+                    receiptsGuided.pullRequest.url,
+                    guidedFindings,
+                  ),
+                  receiptsChecked.pullRequest.url,
+                  checkedFindings,
                 ),
-                receiptsChecked.pullRequest.url,
-                checkedFindings,
+                receiptsTyped.pullRequest.url,
+                typedFindings,
               ),
-              receiptsTyped.pullRequest.url,
-              typedFindings,
+              receiptsHistory.pullRequest.url,
+              historyFindings,
             ),
-            receiptsHistory.pullRequest.url,
-            historyFindings,
+            receiptsTour.pullRequest.url,
+            tour,
           ),
-          receiptsTour.pullRequest.url,
-          tour,
         ),
         options.modelAvailable !== false,
         clarifier,
@@ -446,7 +448,7 @@ export const createFakeApp = async (options: {
       knownCheckouts: new InMemoryKnownCheckouts(),
       copies,
       parser: options.parser,
-      codeSearch: new FakeCodeSearch(),
+      codeSearch: fakeCodeSearch(),
       clock,
       logger: options.logger,
     },
