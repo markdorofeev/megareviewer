@@ -1,6 +1,6 @@
 # Stage 91: The findings pass searches the reviewer's other repositories, behind a feature flag
 
-**Status:** Not started
+**Status:** In progress (branch claude/stage-91-code-search-e4ec1b)
 **Depends on:** 68, 79, 83, 84, 87, 90
 **Owns:** the code search in `src/domain/review/code-search.ts` and in ENGINEERING.md's language; the `CodeSearch` port, its fake and its contract suite; `src/adapters/delphi/`; the `code-search` feature flag; the search variant, its lines, its block and the rounds in `src/adapters/model/shared/` and each transport's findings call; `ModelCall.searches`; the search in a run's kept input; searches in Run details and the usage line; the delphi-code lines of `doctor` and the startup summary; the code-search cases in `evals/`; `evals/spikes/delphi-ask-in-answer/`, `delphi-search-before/` and `delphi-mcp-search/`; this stage's text in DESIGN.md, ARCHITECTURE.md, `docs/design/findings.md` and `docs/architecture/model-passes.md`
 
