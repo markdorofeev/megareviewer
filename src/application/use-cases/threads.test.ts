@@ -4,6 +4,7 @@ import { createAnalysisEvents, createClarificationEvents } from "../events/index
 import {
   allFixtures,
   FakeCodeParser,
+  FakeCodeSearch,
   FakeGitHost,
   FakeLineHistory,
   FakeLocalCheckouts,
@@ -59,6 +60,7 @@ const setup = async (options: { threads?: readonly ReviewThread[]; noThreads?: b
       knownCheckouts: new InMemoryKnownCheckouts(),
       copies: new FakeRepositoryCopies(),
       parser: new FakeCodeParser(),
+      codeSearch: new FakeCodeSearch(),
       events: createAnalysisEvents(),
       clarificationEvents: createClarificationEvents(),
       clock,

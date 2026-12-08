@@ -4,6 +4,7 @@ import type {
   AnalysisStore,
   Clock,
   CodeParser,
+  CodeSearch,
   FeatureFlagStore,
   FileCache,
   GitHost,
@@ -46,6 +47,8 @@ export interface AppDeps {
   readonly harnessSource: (repo: RepoRef) => HarnessSource | null;
   readonly harnessStore: HarnessStore;
   readonly parser: CodeParser;
+  /** The reviewer's other repositories, for a findings pass of a run with code search on. */
+  readonly codeSearch: CodeSearch;
   /** Where unchanged callers are read from, when a checkout of the PR's repository is found. */
   readonly checkouts: LocalCheckouts;
   /** The folders repositories were read from before. */

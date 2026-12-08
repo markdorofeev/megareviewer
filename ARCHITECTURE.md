@@ -41,7 +41,7 @@ flowchart LR
 | CLI | Checks credentials, starts the server, opens the browser | Node 22.13+, TypeScript |
 | Local server | Serves the UI and the API, runs the analysis pipeline, holds all credentials | Hono |
 | Web UI | PR picker, review page, publishing | Vite, React, Tailwind CSS, shadcn/ui on Base UI, Shiki |
-| Connectors | Git hosts, tickets, model calls, the local checkout | Octokit, Bitbucket REST, Jira REST, the `claude` and `codex` commands, `opencode serve` over HTTP, `@anthropic-ai/sdk`, the `git` command |
+| Connectors | Git hosts, tickets, model calls, the local checkout, code search | Octokit, Bitbucket REST, Jira REST, the `claude` and `codex` commands, `opencode serve` over HTTP, `@anthropic-ai/sdk`, the `git` command, a `delphi-code mcp` child |
 | Code analysis | Parse changed files for mechanical proofs and call-graph hints | `web-tree-sitter` |
 | Store | Cached analyses, review state and the reviewer's preferences | SQLite via built-in `node:sqlite`, plain SQL migrations |
 
@@ -77,7 +77,7 @@ Each part of the system is described in a file of its own under `docs/architectu
 | [local-checkout.md](docs/architecture/local-checkout.md) | Finding a clone with the PR's head commit, and megareviewer's own downloaded copy |
 | [credentials.md](docs/architecture/credentials.md) | Where each service's credentials come from, the model providers, and the local server's token |
 | [pipeline.md](docs/architecture/pipeline.md) | The analysis: the cache key, callers added in place, collect, and the deterministic prep |
-| [model-passes.md](docs/architecture/model-passes.md) | Model options and providers, the four transports, the passes, their checks, questions about a point, the lockdown, size and cost |
+| [model-passes.md](docs/architecture/model-passes.md) | Model options and providers, the four transports, the passes, their checks, questions about a point, code search, the lockdown, size and cost |
 | [preferences.md](docs/architecture/preferences.md) | Preferences in a run's guidance, marks, review signals, proposals and their routes |
 | [harness.md](docs/architecture/harness.md) | Guideline files and what they link, how the harness is walked, stored and read by the passes |
 | [line-history.md](docs/architecture/line-history.md) | Reading a hunk's history from git, tickets in bulk from Jira, the block the passes read, feature flags, and Run details' section |

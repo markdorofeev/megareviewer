@@ -18,6 +18,7 @@ import { createAnalysisEvents, createClarificationEvents } from "../events/index
 import type { PreferenceSuggester, ProposalDraft } from "../ports/index.ts";
 import {
   FakeCodeParser,
+  FakeCodeSearch,
   FakeGitHost,
   FakeHarnessSource,
   FakeLineHistory,
@@ -140,6 +141,7 @@ const setup = (
       knownCheckouts: new InMemoryKnownCheckouts(),
       copies: new FakeRepositoryCopies(),
       parser: new FakeCodeParser(),
+      codeSearch: new FakeCodeSearch(),
       events: createAnalysisEvents(),
       clarificationEvents: createClarificationEvents(),
       clock,

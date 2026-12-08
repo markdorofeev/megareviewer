@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createAnalysisEvents, createClarificationEvents } from "../events/index.ts";
 import {
   FakeCodeParser,
+  FakeCodeSearch,
   FakeLineHistory,
   FakeLocalCheckouts,
   FakeModelCatalog,
@@ -49,6 +50,7 @@ const setup = async (options: { configured?: boolean } = {}) => {
       knownCheckouts: new InMemoryKnownCheckouts(),
       copies: new FakeRepositoryCopies(),
       parser: new FakeCodeParser(),
+      codeSearch: new FakeCodeSearch(),
       events: createAnalysisEvents(),
       clarificationEvents: createClarificationEvents(),
       clock: new FixedClock("2026-10-21T10:00:00Z"),

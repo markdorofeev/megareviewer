@@ -21,6 +21,7 @@ const summary = (overrides: Partial<Parameters<typeof startSummary>[0]> = {}) =>
     },
     walk: { clones: [], stopped: null },
     downloadFolder: "/home/lee/.megareviewer/repos",
+    delphiCode: "/home/lee/.local/bin/delphi-code",
     url: "http://127.0.0.1:4823/?token=t",
     ui: true,
     ...overrides,
@@ -40,10 +41,15 @@ describe("startSummary", () => {
       "  Checkout   /home/lee/src/shop (github.com/acme/shop)",
       "  Clones     your home folder is searched for a PR's repository: 0 clones found. --no-search turns this off",
       "  Download   when no clone has a PR's head commit, it's downloaded into /home/lee/.megareviewer/repos. --no-download turns this off",
+      "  Search     /home/lee/.local/bin/delphi-code, when the code-search flag is on",
       "",
       "Open http://127.0.0.1:4823/?token=t",
       "Press Ctrl+C to stop.",
     ]);
+  });
+
+  it("says when delphi-code isn't installed", () => {
+    expect(line("Search", { delphiCode: null })).toBe("  Search     delphi-code isn't installed");
   });
 
   it("says how many clones the search found, and that it stopped early", () => {

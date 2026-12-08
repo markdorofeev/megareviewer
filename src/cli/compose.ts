@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { mkdirSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { Hono } from "hono";
@@ -10,6 +11,7 @@ import {
   createBitbucketReviewThreads,
   createBitbucketStatusSource,
 } from "../adapters/bitbucket/index.ts";
+import { createDelphiCodeSearch, findDelphiCode } from "../adapters/delphi/index.ts";
 import {
   type CloneSearch,
   createGitCheckouts,
@@ -326,6 +328,11 @@ export const compose = async (
     return err(`Can't open the database at ${path}: ${messageOf(error)}`);
   }
 
+  const codeSearch = createDelphiCodeSearch({
+    command: findDelphiCode(homedir(), process.env.PATH) ?? "delphi-code",
+    env: process.env,
+    logger,
+  });
   const copies = createRepositoryCopies({
     folder: copiesFolder(config),
     on: options.download,
@@ -363,6 +370,7 @@ export const compose = async (
           checkouts: createGitCheckouts({ dir: options.checkoutDir, search: options.search }),
           copies,
           parser: await createTreeSitterCodeParser({ grammarsDir: options.grammarsDir }),
+          codeSearch,
           clock,
           logger,
         },
@@ -371,6 +379,7 @@ export const compose = async (
           version: options.version,
           close: async () => {
             running.abort();
+            codeSearch.stop();
             // A download that's stopped takes its half-made pack away with it.
             await copies.settled();
             store.close();

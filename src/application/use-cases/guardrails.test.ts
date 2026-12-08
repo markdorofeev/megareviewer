@@ -19,6 +19,7 @@ import type { AdviceDraft } from "../ports/index.ts";
 import {
   FakeAnalysisModel,
   FakeCodeParser,
+  FakeCodeSearch,
   FakeGitHost,
   FakeGuardrailAdvisor,
   FakeLineHistory,
@@ -158,6 +159,7 @@ const setup = (
       knownCheckouts: new InMemoryKnownCheckouts(),
       copies: new FakeRepositoryCopies(),
       parser: new FakeCodeParser(),
+      codeSearch: new FakeCodeSearch(),
       events,
       clarificationEvents: createClarificationEvents(),
       clock,

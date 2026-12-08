@@ -6,10 +6,12 @@ import type {
   AnalysisInput,
   AnalysisModel,
   CodeParser,
+  CodeSearch,
   Logger,
   MismatchLinker,
 } from "../src/application/ports/index.ts";
 import {
+  FakeCodeSearch,
   FakeGitHost,
   FakeHarnessSource,
   FakeLineHistory,
@@ -52,6 +54,8 @@ export interface AnalyzeOptions {
   /** The run's link call; none without it, which links nothing. */
   readonly linker?: MismatchLinker;
   readonly parser: CodeParser;
+  /** The reviewer's other repositories; a fake with none unless given. */
+  readonly codeSearch?: CodeSearch;
   readonly logger: Logger;
   /** The whole analysis, from start to complete or failed. */
   readonly timeoutMs: number;
@@ -166,6 +170,7 @@ export const analyzeCase = async (
       threads: {},
       statuses: {},
       parser: options.parser,
+      codeSearch: options.codeSearch ?? new FakeCodeSearch(),
       events,
       clarificationEvents: createClarificationEvents(),
       clock: systemClock,

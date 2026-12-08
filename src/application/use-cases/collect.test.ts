@@ -4,6 +4,7 @@ import { createAnalysisEvents, createClarificationEvents } from "../events/index
 import type { FileAt } from "../ports/index.ts";
 import {
   FakeCodeParser,
+  FakeCodeSearch,
   FakeGitHost,
   FakeLineHistory,
   FakeLocalCheckouts,
@@ -90,6 +91,7 @@ const setup = () => {
     threads: {},
     statuses: {},
     parser: new FakeCodeParser(),
+    codeSearch: new FakeCodeSearch(),
     events: createAnalysisEvents(),
     clarificationEvents: createClarificationEvents(),
     clock: new FixedClock(),

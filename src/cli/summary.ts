@@ -13,6 +13,8 @@ export const startSummary = (input: {
   readonly walk: Walk | null;
   /** Where repositories are downloaded; null when that's off. */
   readonly downloadFolder: string | null;
+  /** Where delphi-code is; null when it isn't installed. */
+  readonly delphiCode: string | null;
   readonly url: string;
   readonly ui: boolean;
 }): string => {
@@ -40,6 +42,7 @@ export const startSummary = (input: {
   Checkout   ${local}
   Clones     ${clonesSummary(walk)}
   Download   ${downloadsSummary(downloadFolder)}
+  Search     ${input.delphiCode === null ? "delphi-code isn't installed" : `${input.delphiCode}, when the code-search flag is on`}
 ${input.ui ? "" : "\nNo built UI found, so only the API is served.\n"}
 Open ${input.url}
 Press Ctrl+C to stop.`;

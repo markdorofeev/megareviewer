@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import packageJson from "../../package.json" with { type: "json" };
+import { findDelphiCode } from "../adapters/delphi/index.ts";
 import { type CloneSearch, createCloneSearch, inspectCheckout } from "../adapters/git/index.ts";
 import type { Logger } from "../application/ports/index.ts";
 import { EXIT, parseCliArgs, USAGE } from "./args.ts";
@@ -142,7 +143,10 @@ const start = async (options: {
   ]);
   const ui = assets.staticDir !== null;
   const downloadFolder = options.download ? copiesFolder(config) : null;
-  console.log(startSummary({ version, config, model, checkout, walk, downloadFolder, url, ui }));
+  const delphiCode = findDelphiCode(homedir(), process.env.PATH);
+  console.log(
+    startSummary({ version, config, model, checkout, walk, downloadFolder, delphiCode, url, ui }),
+  );
   if (options.open) openBrowser(url, logger);
   return null;
 };

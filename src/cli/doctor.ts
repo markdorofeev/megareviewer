@@ -1,6 +1,8 @@
 import { mkdirSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
+import { createDelphiCodeSearch, findDelphiCode } from "../adapters/delphi/index.ts";
 import {
   type CheckoutInfo,
   type CloneSearch,
@@ -32,7 +34,13 @@ import {
   planName,
 } from "../adapters/model/index.ts";
 import { openSqliteAnalysisStore } from "../adapters/sqlite/index.ts";
-import type { GitHost, KnownCheckout, Logger, TicketSource } from "../application/ports/index.ts";
+import type {
+  CodeSearchError,
+  GitHost,
+  KnownCheckout,
+  Logger,
+  TicketSource,
+} from "../application/ports/index.ts";
 import type { HostKind } from "../domain/review/index.ts";
 import { err, ok, type Result } from "../domain/shared/index.ts";
 import { clonesSummary, downloadsSummary, repoName } from "./clones.ts";
@@ -82,6 +90,8 @@ export interface DoctorDeps {
   readonly walk: Walk | null;
   /** git's version; null when it isn't installed. */
   readonly git: string | null;
+  /** What delphi-code answered `list` with: the repositories it indexes, or why there are none. */
+  readonly codeSearch: Result<readonly string[], CodeSearchError>;
   /** megareviewer's own copies of repositories, and where they're kept. */
   readonly copies: {
     /** Whether a commit no clone has is downloaded. */
@@ -428,6 +438,20 @@ const checkCopies = ({ copies: { download, folder, list } }: DoctorDeps): Check[
       ]),
 ];
 
+const checkCodeSearch = ({ codeSearch }: DoctorDeps): Check => {
+  if (codeSearch.ok) {
+    const count = codeSearch.value.length;
+    return check(
+      "pass",
+      "Code search",
+      `delphi-code indexes ${count} ${count === 1 ? "repository" : "repositories"}, searched when the code-search flag is on`,
+    );
+  }
+  return codeSearch.error.kind === "not-installed"
+    ? check("skip", "Code search", "delphi-code isn't installed")
+    : check("fail", "Code search", codeSearch.error.message, "Run `delphi-code doctor`.");
+};
+
 /** One check per line of `doctor`, in a fixed order. Network checks run in parallel. */
 export const runDoctor = async (deps: DoctorDeps): Promise<Check[]> => {
   const node = nodeSupported(deps.nodeVersion)
@@ -456,6 +480,7 @@ export const runDoctor = async (deps: DoctorDeps): Promise<Check[]> => {
     ...checkKnown(opened.ok ? opened.value : []),
     checkGit(deps),
     ...checkCopies(deps),
+    checkCodeSearch(deps),
     store,
   ];
 };
@@ -496,6 +521,18 @@ export const createDoctorDeps = async (options: {
     walk: (await options.search?.walked()) ?? null,
     git: await installedGit(),
     copies: { download: options.download, folder, list: await copies.list() },
+    codeSearch: await (async () => {
+      const search = createDelphiCodeSearch({
+        command: findDelphiCode(homedir(), process.env.PATH) ?? "delphi-code",
+        env: process.env,
+        logger,
+      });
+      try {
+        return await search.available(new AbortController().signal);
+      } finally {
+        search.stop();
+      }
+    })(),
     config,
     problems: options.problems,
     hosts: createHosts(config, { version: options.version, clock: systemClock, logger }),

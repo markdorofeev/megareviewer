@@ -28,6 +28,7 @@ import {
 import type {
   AnalysisInput,
   CodeParser,
+  CodeSearch,
   FoundCheckout,
   HarnessSourceFile,
   PassOptions,
@@ -37,6 +38,7 @@ import {
   bitbucketBugfix,
   FakeAnalysisModel,
   FakeCodeParser,
+  FakeCodeSearch,
   FakeGitHost,
   FakeGuardrailAdvisor,
   FakeHarnessSource,
@@ -90,6 +92,7 @@ const setup = (
     model?: FakeAnalysisModel;
     tickets?: FakeTicketSource;
     parser?: CodeParser;
+    codeSearch?: CodeSearch;
     onlyGithub?: boolean;
     fileCache?: InMemoryFileCache;
     /** Whether analyze() runs the model after the code's analysis, as the button does. */
@@ -175,6 +178,7 @@ const setup = (
       threads: {},
       statuses: {},
       parser,
+      codeSearch: options.codeSearch ?? new FakeCodeSearch(),
       events,
       clarificationEvents: createClarificationEvents(),
       clock,

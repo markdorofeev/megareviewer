@@ -76,6 +76,7 @@ const deps = (overrides: Partial<DoctorDeps> = {}): DoctorDeps => ({
   walk: { clones: [{ dir: "/home/lee/src/app", repos: [] }], stopped: null },
   git: "2.50.1",
   copies: { download: true, folder: "/home/lee/.megareviewer/repos", list: [] },
+  codeSearch: ok(["github.com/acme/shop", "github.com/acme/orders"]),
   ...overrides,
 });
 
@@ -105,8 +106,20 @@ describe("runDoctor", () => {
       "✓ Clones: your home folder is searched for a PR's repository: 1 clone found. --no-search turns this off",
       "✓ git: 2.50.1",
       "✓ Download: when no clone has a PR's head commit, it's downloaded into /home/lee/.megareviewer/repos. --no-download turns this off",
+      "✓ Code search: delphi-code indexes 2 repositories, searched when the code-search flag is on",
       "✓ Home: /home/lee/.megareviewer is writable and the database opens",
     ]);
+  });
+
+  it("skips code search without delphi-code, and fails it when delphi-code doesn't answer", async () => {
+    const absent = err({ kind: "not-installed", message: "delphi-code isn't installed" } as const);
+    expect(await lines({ codeSearch: absent })).toContain(
+      "– Code search: delphi-code isn't installed",
+    );
+    const broken = err({ kind: "no-answer", message: "delphi-code exited (code 1)" } as const);
+    expect(await lines({ codeSearch: broken })).toContain(
+      "✗ Code search: delphi-code exited (code 1)\n    Run `delphi-code doctor`.",
+    );
   });
 
   it("skips the checkout outside a git checkout, where a clone is looked for instead", async () => {
