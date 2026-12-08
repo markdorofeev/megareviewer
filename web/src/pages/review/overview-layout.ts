@@ -1,4 +1,4 @@
-import { shortenName, shortenPath, splitName } from "../../review/tree/names.ts";
+import { shortenName, shortenPath } from "../../review/tree/names.ts";
 import { usedOutside } from "./outside-uses.ts";
 import type { FileOverview, OverviewEdge, OverviewNode } from "./overview.ts";
 
@@ -45,7 +45,7 @@ const labelRoom = (node: OverviewNode): number =>
 /**
  * The label as its box shows it, fitted to the widest box: a path loses whole directories from its
  * middle, so where it starts and the directory or file it names stay readable, as in the tree; a
- * file name still too long loses words from its middle, never its extension.
+ * file name still too long is cut at its end, as in the tree.
  */
 export const shownLabel = (node: OverviewNode): string => {
   const fits = (text: string) => text.length * LABEL_CHAR + labelRoom(node) <= MAX_FIT;
@@ -54,9 +54,8 @@ export const shownLabel = (node: OverviewNode): string => {
   const short = shortenPath(path, (text) => fits(text + slash));
   if (slash !== "" || fits(short)) return short + slash;
   const cut = short.lastIndexOf("/") + 1;
-  const [stem, extension] = splitName(short.slice(cut));
   const head = short.slice(0, cut);
-  return head + shortenName(stem, (text) => fits(head + text + extension)) + extension;
+  return head + shortenName(short.slice(cut), (text) => fits(head + text));
 };
 
 /**

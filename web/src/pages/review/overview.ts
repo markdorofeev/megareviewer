@@ -12,7 +12,7 @@ import {
   type Flow,
   type RiskClass,
 } from "../../../../src/domain/review/index.ts";
-import { byTreePath, directoryOf, treePath } from "../../review/tree/paths.ts";
+import { byTreePath, directoryOf, withoutModuleRepeat } from "../../review/tree/paths.ts";
 import { usesByFile } from "./outside-uses.ts";
 
 // The overview: a layered diagram of the changed files. It imports only domain code, so
@@ -92,7 +92,7 @@ const HELPER_NAME =
 
 /** A directory as the tree shows it, without a Java module's repeat of its name. */
 const directoryLabel = (directory: string): string =>
-  directory === "" ? "." : directoryOf(treePath(`${directory}/x`));
+  directory === "" ? "." : directoryOf(withoutModuleRepeat(`${directory}/x`));
 
 /** A directory's box. */
 export const groupKey = (directory: string): string => `group:${directory}`;

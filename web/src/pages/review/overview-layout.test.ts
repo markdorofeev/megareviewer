@@ -35,11 +35,11 @@ describe("shownLabel", () => {
     expect(nodeWidth(node(label))).toBeLessThanOrEqual(380);
   });
 
-  it("cuts a file name's words from its middle, never its extension", () => {
+  it("cuts a file name at its end, its extension too", () => {
     const shown = shownLabel(
       node("InternalRecurringPaymentScheduleReconciliationSupportFactoryBean.java", "file", 1),
     );
-    expect(shown).toMatch(/^Internal.*….*Bean\.java$/);
+    expect(shown).toMatch(/^InternalRecurring[A-Za-z]+…$/);
   });
 
   it("keeps the name and cuts the directories before it first", () => {

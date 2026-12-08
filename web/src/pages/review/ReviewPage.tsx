@@ -114,7 +114,7 @@ import {
 import { PointStepper } from "./PointStepper.tsx";
 import { CODE_STAGES, ProgressStrip, stageName } from "./ProgressStrip.tsx";
 import { PublishDialog } from "./PublishDialog.tsx";
-import { Rail } from "./Rail.tsx";
+import { Rail, useRailWidth } from "./Rail.tsx";
 import { RemoveModelRun } from "./RemoveModelRun.tsx";
 import { RepositoryStatus } from "./RepositoryStatus.tsx";
 import { RerunModel } from "./RerunModel.tsx";
@@ -208,24 +208,27 @@ const ReviewLoader = ({
   );
 };
 
-const ReviewSkeleton = () => (
-  <div
-    className="mx-auto flex max-w-[1600px] flex-col gap-4"
-    role="status"
-    aria-busy="true"
-    aria-label="Loading the analysis"
-  >
-    <Skeleton className="h-7 w-2/3" />
-    <Skeleton className="h-4 w-1/2" />
-    <div className={MAP_GRID}>
-      <TreeSkeleton />
-      <DiffSkeleton />
+const ReviewSkeleton = () => {
+  const rail = useRailWidth();
+  return (
+    <div
+      className="mx-auto flex max-w-[1600px] flex-col gap-4"
+      role="status"
+      aria-busy="true"
+      aria-label="Loading the analysis"
+    >
+      <Skeleton className="h-7 w-2/3" />
+      <Skeleton className="h-4 w-1/2" />
+      <div className={MAP_GRID} style={rail.style}>
+        <TreeSkeleton />
+        <DiffSkeleton />
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 /** The map's two columns: the rail beside the code, or only the code at 1024px or less. */
-const MAP_GRID = "grid items-start gap-5 lg:grid-cols-[17rem_minmax(0,1fr)]";
+const MAP_GRID = "grid items-start gap-5 lg:grid-cols-[var(--rail-w)_minmax(0,1fr)]";
 
 const NO_POINTS: readonly Point[] = [];
 
@@ -495,6 +498,7 @@ const Review = ({
   const fileInView = useFileInView(filePaths, layout === "map" && analysis.stages.prep === "done");
   // At 1024px or less the rail is behind a button.
   const [railOpen, setRailOpen] = useState(false);
+  const rail = useRailWidth();
   const unchanged = useMemo(() => {
     const byPart = new Map<PartId, UnchangedCallers[]>();
     for (const one of analysis.unchangedCallers) {
@@ -1660,8 +1664,9 @@ const Review = ({
             "[&>aside]:hidden lg:[&>aside]:flex",
             railOpen && "[&>aside]:flex",
           )}
+          style={rail.style}
         >
-          <Rail>
+          <Rail width={rail.width} onResize={rail.resize}>
             <FileTree
               files={treeWithThreads}
               activePath={fileInView}

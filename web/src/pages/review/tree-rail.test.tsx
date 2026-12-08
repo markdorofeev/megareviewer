@@ -6,9 +6,9 @@ import { FileTree } from "../../review/index.ts";
 import {
   byTreePath,
   fileTree,
-  type TreeTop,
+  type TreeEntry,
   treeOrder,
-  treePath,
+  withoutModuleRepeat,
 } from "../../review/tree/paths.ts";
 import { fileInView } from "./useFileInView.ts";
 
@@ -24,28 +24,24 @@ const paths = [
 ];
 const tree = fileTree(paths);
 
-/** Captions, headings and file rows, indented by depth: the tree as the rail draws it. */
-const outline = (entries: readonly TreeTop[], depth = 0): string[] =>
+/** Headings and file rows, indented by depth: the tree as the rail draws it. */
+const outline = (entries: readonly TreeEntry[], depth = 0): string[] =>
   entries.flatMap((entry) =>
     entry.kind === "file"
       ? [`${"  ".repeat(depth)}${entry.name}`]
-      : [
-          `${"  ".repeat(depth)}${entry.kind === "group" ? `(${entry.path}/)` : `${entry.label}/`}`,
-          ...outline(entry.children, depth + 1),
-        ],
+      : [`${"  ".repeat(depth)}${entry.label}/`, ...outline(entry.children, depth + 1)],
   );
 
-const count = (entries: readonly TreeTop[], kind: "directory" | "group"): number =>
+const headings = (entries: readonly TreeEntry[]): number =>
   entries.reduce(
-    (sum, entry) =>
-      sum + (entry.kind === "file" ? 0 : Number(entry.kind === kind) + count(entry.children, kind)),
+    (sum, entry) => sum + (entry.kind === "file" ? 0 : 1 + headings(entry.children)),
     0,
   );
 
 describe("fileTree", () => {
-  it("nests files under their directories, and says top directories without files once, as a caption", () => {
+  it("nests files under their directories, every directory a heading", () => {
     expect(outline(tree)).toEqual([
-      "(delphi_code/)",
+      "delphi_code/",
       "  domain/",
       "    hosting_services.py",
       "  http_api/",
@@ -54,7 +50,7 @@ describe("fileTree", () => {
       "    app.py",
       "  infrastructure/",
       "    keychain.py",
-      "(web/src/)",
+      "web/src/",
       "  routes/",
       "    setup.tsx",
       "  setup/",
@@ -63,19 +59,31 @@ describe("fileTree", () => {
     ]);
   });
 
-  it("captions the headings after the first of a run by its directories, and leaves one alone uncaptioned", () => {
-    const top = fileTree(JAVA_SERVICE_PATHS).map((entry) =>
-      entry.kind === "group"
-        ? `(${entry.path}/) ${entry.children.map((child) => child.label).join(", ")}`
-        : entry.kind === "directory"
-          ? entry.label
-          : entry.name,
-    );
-    expect(top).toEqual([
-      "(src/main/) java/com/acmecorp/fulfillment/orders, resources",
-      "(src/test/java/com/acmecorp/fulfillment/orders/) controllers, entities, services/payment, services/shipping",
-      "src/test/resources/fixtures",
-      "pom.xml",
+  it("keeps the shared directories of a Java service as one real heading", () => {
+    expect(outline(fileTree(JAVA_SERVICE_PATHS)).filter((line) => line.endsWith("/"))).toEqual([
+      "src/",
+      "  main/",
+      "    java/com/acmecorp/fulfillment/orders/",
+      "      config/",
+      "      controllers/",
+      "        advice/",
+      "      entities/",
+      "      repositories/",
+      "      resources/",
+      "      services/",
+      "        payment/",
+      "        shipping/",
+      "      values/",
+      "    resources/",
+      "      db/migration/",
+      "  test/",
+      "    java/com/acmecorp/fulfillment/orders/",
+      "      controllers/",
+      "      entities/",
+      "      services/",
+      "        payment/",
+      "        shipping/",
+      "    resources/fixtures/",
     ]);
   });
 
@@ -102,7 +110,7 @@ describe("fileTree", () => {
     ]);
   });
 
-  it("keeps a module's heading, and leaves out its repeated package path", () => {
+  it("shows a Java module's repeated package path as it is", () => {
     const svm = "substratevm/src/com.oracle.svm.core/src/com/oracle/svm/core";
     const java = fileTree([
       `${svm}/pgo/A.java`,
@@ -111,48 +119,45 @@ describe("fileTree", () => {
       "substratevm/mx.substratevm/suite.py",
     ]);
     expect(outline(java)).toEqual([
-      "(substratevm/)",
+      "substratevm/",
       "  mx.substratevm/",
       "    suite.py",
-      "  src/com.oracle.svm.core/",
-      "    pgo/",
-      "      A.java",
-      "    thread/",
-      "      B.java",
-      "  src/com.oracle.svm.hosted/",
-      "    C.java",
-    ]);
-    const [group] = java;
-    expect(group?.kind === "group" && group.children.map((child) => child.folder)).toEqual([
-      "folder",
-      "module",
-      "module",
+      "  src/",
+      "    com.oracle.svm.core/src/com/oracle/svm/core/",
+      "      pgo/",
+      "        A.java",
+      "      thread/",
+      "        B.java",
+      "    com.oracle.svm.hosted/src/com/oracle/svm/hosted/",
+      "      C.java",
     ]);
   });
 
-  it("takes fewer headings and captions than files on the many-folder fixtures", () => {
-    const counts = [JAVA_SERVICE_PATHS, MONOREPO_PATHS, DEEP_APP_PATHS].map((paths) => {
-      const tree = fileTree(paths);
-      return [count(tree, "directory"), count(tree, "group"), paths.length];
-    });
-    // A directory of one file had no heading before v4: 13, 9 and 22.
+  it("has a heading per directory or chain on the many-folder fixtures", () => {
+    const counts = [JAVA_SERVICE_PATHS, MONOREPO_PATHS, DEEP_APP_PATHS].map((paths) => [
+      headings(fileTree(paths)),
+      paths.length,
+    ]);
+    // With the top directories as captions, before: 20, 22 and 29.
     expect(counts).toEqual([
-      [18, 2, 24],
-      [20, 2, 23],
-      [22, 7, 27],
+      [23, 24],
+      [25, 23],
+      [35, 27],
     ]);
   });
 });
 
-describe("treePath", () => {
+describe("withoutModuleRepeat", () => {
   it("leaves out a module's package path after src/, and only that", () => {
-    expect(treePath("m/com.acme.core/src/com/acme/core/pgo/A.java")).toBe(
+    expect(withoutModuleRepeat("m/com.acme.core/src/com/acme/core/pgo/A.java")).toBe(
       "m/com.acme.core/pgo/A.java",
     );
-    expect(treePath("m/com.acme.core/src/com/acme/other/A.java")).toBe(
+    expect(withoutModuleRepeat("m/com.acme.core/src/com/acme/other/A.java")).toBe(
       "m/com.acme.core/src/com/acme/other/A.java",
     );
-    expect(treePath("src/main/java/com/acme/A.java")).toBe("src/main/java/com/acme/A.java");
+    expect(withoutModuleRepeat("src/main/java/com/acme/A.java")).toBe(
+      "src/main/java/com/acme/A.java",
+    );
   });
 });
 
@@ -191,9 +196,10 @@ describe("FileTree as the rail", () => {
   it("shows directory headings and a row per file", () => {
     renderRail(null);
     const rail = screen.getByRole("tree", { name: "Changed files" });
+    expect(heading("web/src")?.textContent).toBe("web/src");
+    expect(heading("web/src")?.getAttribute("aria-level")).toBe("1");
     expect(heading("web/src/routes")?.textContent).toBe("routes");
-    const group = within(rail).getByRole("group", { name: "web/src/" });
-    expect(within(group).getAllByRole("treeitem")).toContain(heading("web/src/routes"));
+    expect(heading("web/src/routes")?.getAttribute("aria-level")).toBe("2");
     expect(
       within(rail)
         .getAllByRole("treeitem")
@@ -266,7 +272,7 @@ describe("FileTree as the rail", () => {
     await userEvent.keyboard("{Home}{ArrowUp}");
     expect(document.activeElement).toBe(screen.getByRole("textbox", { name: /Filter files/ }));
     await userEvent.keyboard("{ArrowDown}");
-    expect(document.activeElement).toBe(heading("delphi_code/domain"));
+    expect(document.activeElement).toBe(heading("delphi_code"));
   });
 });
 
