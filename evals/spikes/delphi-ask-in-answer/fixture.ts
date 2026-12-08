@@ -1,8 +1,7 @@
 // The spike's pull requests, on github.com/microservices-demo/payment at the commit delphi-code
 // indexed, as megareviewer's pipeline turns them into the passes' input.
-// payment/ holds the repository's files at that commit (Apache-2.0), fetched with `gh api`.
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+// The repository's files at that commit (Apache-2.0) are fetched once with `gh`, as the
+// search-before spike's are, and kept where git ignores them.
 import { fileURLToPath } from "node:url";
 import { createTreeSitterCodeParser } from "../../../src/adapters/treesitter/index.ts";
 import type { AnalysisInput, AnalysisModel } from "../../../src/application/ports/index.ts";
@@ -10,19 +9,12 @@ import type { PullRequestFixture } from "../../../src/application/testing/index.
 import { err } from "../../../src/domain/shared/index.ts";
 import { gitDiff } from "../../git-diff.ts";
 import { analyzeCase, quietLogger } from "../../harness.ts";
+import { COMMIT, paymentFiles } from "../delphi-search-before/fixture.ts";
 
-export const BASE_SHA = "384e33447dda5334187517dda09566c9a17fd6af";
+export const BASE_SHA = COMMIT;
 export const REPOSITORY = "github.com/microservices-demo/payment";
 
-const root = fileURLToPath(new URL("./payment/", import.meta.url));
-const walk = (dir: string): string[] =>
-  readdirSync(dir).flatMap((name) => {
-    const path = join(dir, name);
-    return statSync(path).isDirectory() ? walk(path) : [path];
-  });
-const BASE: Readonly<Record<string, string>> = Object.fromEntries(
-  walk(root).map((path) => [relative(root, path), readFileSync(path, "utf8")]),
-);
+const BASE: Readonly<Record<string, string>> = paymentFiles();
 
 type Edit = readonly [path: string, from: string, to: string];
 
