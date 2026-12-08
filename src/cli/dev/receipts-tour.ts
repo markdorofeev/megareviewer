@@ -111,7 +111,7 @@ export const withTour = (
 ): AnalysisModel => ({
   version: model.version,
   readsHarness: model.readsHarness,
-  checkSize: (input) => model.checkSize(input),
+  checkSize: (input, options) => model.checkSize(input, options),
   intent: (input, options) => model.intent(input, options),
   findings: (input, options) => model.findings(input, options),
   async steps(input, options) {

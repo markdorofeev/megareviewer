@@ -171,11 +171,13 @@ export const passCall = (
   readable: ReadonlyMap<string, string> | null = null,
   /** The run was given line history: the prompt says what it is and a finding can cite it. */
   history = false,
+  /** The run can search: every pass sends the union with the variant that asks. */
+  search = false,
 ): StructuredCall => ({
   model,
   effort: effortFor(claudeModel(model), effort ?? PASS_EFFORT[pass]),
   systemPrompt: claudeCodeSystemPrompt(renderedInput, history),
-  schema: passAnswerFormat(tour, history).schema,
+  schema: passAnswerFormat(tour, history, search).schema,
   message,
   readable,
   streamed: true,

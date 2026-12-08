@@ -51,6 +51,8 @@ export const ModelErrorKind = z.enum([
   "network",
   /** The pass's read tool failed, or it used up its rounds of reading. */
   "reader",
+  /** The findings pass asked to search when it couldn't: a third ask, or one on a round told to answer. */
+  "search",
   "unexpected",
 ]);
 export type ModelErrorKind = z.infer<typeof ModelErrorKind>;

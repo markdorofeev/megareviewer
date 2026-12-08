@@ -24,6 +24,7 @@ import {
   type IntentDraft,
   intentOf,
   keptDataFlow,
+  keptSearch,
   keptSteps,
   MIN_STEPS,
   type ModelCall,
@@ -35,6 +36,7 @@ import {
   mendStepHunks,
   type RefNames,
   refNames,
+  type Searched,
   type Step,
   type StepContext,
   type StepProblem,
@@ -210,6 +212,8 @@ const callChecked = async <T>(
       : [];
     if (result.ok) usage.push({ ...result.value.usage, startedAt, durationMs });
     const reads = (result.ok ? result.value.reads : result.error.reads) ?? [];
+    const searches = (result.ok ? result.value.searches : result.error.searches) ?? [];
+    if (searches.length > 0) searched = searches;
     const session = result.ok ? result.value.session : result.error.session;
     const record: ModelCall = {
       pass,
@@ -225,6 +229,7 @@ const callChecked = async <T>(
         : options?.withoutReader === true
           ? { reader: "off" as const }
           : { reader: "on" as const, readable }),
+      ...(searches.length === 0 ? {} : { searches: searches.map(keptSearch) }),
       ...(session === undefined ? {} : { session }),
     };
     modelCalls.push(
@@ -238,6 +243,7 @@ const callChecked = async <T>(
         kind: result.error.kind,
         message: result.error.message,
         reads: reads.length,
+        searches: searches.length,
       });
       return result;
     }
@@ -247,18 +253,36 @@ const callChecked = async <T>(
       durationMs,
       problems: found,
       reads: reads.length,
+      searches: searches.length,
     });
     return ok({ value: result.value.value, problems: problems.map(({ told }) => told), retry });
   };
+  /** The searches the latest call that asked was given, which a retry is given again. */
+  let searched: readonly Searched[] = [];
   let withoutReader = false;
+  let withoutSearch = false;
+  const unasked = (options?: PassOptions): PassOptions => ({
+    ...options,
+    ...(withoutReader ? { withoutReader } : {}),
+    ...(withoutSearch ? { withoutSearch, search: null } : {}),
+  });
   const attempt = async (options?: PassOptions): Promise<Result<Answered<T>, ModelError>> => {
-    if (withoutReader) return attemptOnce({ ...options, withoutReader });
-    const result = await attemptOnce(options);
-    if (result.ok || result.error.kind !== "reader") return result;
-    logger.info("Running a model pass again without the read tool", { pass });
-    withoutReader = true;
-    return attemptOnce({ ...options, withoutReader });
+    for (;;) {
+      const result = await attemptOnce(unasked(options));
+      if (result.ok) return result;
+      if (result.error.kind === "reader" && !withoutReader) {
+        logger.info("Running a model pass again without the read tool", { pass });
+        withoutReader = true;
+      } else if (result.error.kind === "search" && !withoutSearch) {
+        logger.info("Running a model pass again without code search", { pass });
+        withoutSearch = true;
+      } else {
+        return result;
+      }
+    }
   };
+  /** A retry mends the answer it's given, with the searches that answer rested on, and can't ask. */
+  const retrying = (): PassOptions => (searched.length === 0 ? {} : { searched, search: null });
 
   const first = await attempt();
   if (!first.ok && first.error.kind !== "invalid-output")
@@ -268,7 +292,9 @@ const callChecked = async <T>(
 
   logger.info("Retrying a model pass with feedback", { pass, problems: feedback.length });
   const second = await attempt(
-    first.ok ? { feedback, previous: answerOf(first.value.value) } : { feedback },
+    first.ok
+      ? { feedback, previous: answerOf(first.value.value), ...retrying() }
+      : { feedback, ...retrying() },
   );
   if (!first.ok) return { outcome: second, usage, modelCalls };
   if (!second.ok) {
@@ -574,7 +600,7 @@ export const runFindings = async (
 export const askingForTour = (model: AnalysisModel): AnalysisModel => ({
   version: model.version,
   readsHarness: model.readsHarness,
-  checkSize: (input) => model.checkSize(input),
+  checkSize: (input, options) => model.checkSize(input, options),
   intent: (input, options) => model.intent(input, { ...options, tour: true }),
   findings: (input, options) => model.findings(input, { ...options, tour: true }),
   steps: (input, options) => model.steps(input, { ...options, tour: true }),
@@ -584,7 +610,7 @@ export const askingForTour = (model: AnalysisModel): AnalysisModel => ({
 export const askingFindingsFor = (model: AnalysisModel, effort: Effort): AnalysisModel => ({
   version: model.version,
   readsHarness: model.readsHarness,
-  checkSize: (input) => model.checkSize(input),
+  checkSize: (input, options) => model.checkSize(input, options),
   intent: (input, options) => model.intent(input, options),
   findings: (input, options) => model.findings(input, { ...options, effort }),
   steps: (input, options) => model.steps(input, options),

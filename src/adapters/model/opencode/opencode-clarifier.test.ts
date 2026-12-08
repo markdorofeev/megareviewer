@@ -53,7 +53,7 @@ describe("opencode clarifier", () => {
     const { clarifier, calls } = setUp();
     const result = await clarifier.clarify(
       smallFeatureInput,
-      { tour: false, reads: false },
+      { tour: false, reads: false, search: false },
       point,
       [],
       "Was it asked for?",
@@ -71,7 +71,7 @@ describe("opencode clarifier", () => {
     const input = reads ? withHarness(smallFeatureInput) : smallFeatureInput;
     const { clarifier, model, calls } = setUp();
     await model.intent(input);
-    await clarifier.clarify(input, { tour: false, reads }, point, [], "Why?");
+    await clarifier.clarify(input, { tour: false, reads, search: false }, point, [], "Why?");
     const created = calls.filter((call) => call.method === "POST" && call.path === "/api/session");
     const [intentSession, questionSession] = created.map((call) => call.body) as Record<
       string,
@@ -99,7 +99,7 @@ describe("opencode clarifier", () => {
     const { clarifier } = setUp(empty);
     const result = await clarifier.clarify(
       smallFeatureInput,
-      { tour: false, reads: false },
+      { tour: false, reads: false, search: false },
       point,
       [],
       "?",

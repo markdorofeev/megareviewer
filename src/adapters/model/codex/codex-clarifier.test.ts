@@ -44,7 +44,7 @@ describe("Codex clarifier", () => {
     let transcript: Transcript | null = null;
     const result = await clarifier.clarify(
       smallFeatureInput,
-      { tour: true, reads: false },
+      { tour: true, reads: false, search: false },
       point,
       [],
       "Was it asked for?",
@@ -68,7 +68,7 @@ describe("Codex clarifier", () => {
     const { clarifier } = setUp(recordedLines("intent"));
     const result = await clarifier.clarify(
       smallFeatureInput,
-      { tour: false, reads: false },
+      { tour: false, reads: false, search: false },
       point,
       [],
       "?",

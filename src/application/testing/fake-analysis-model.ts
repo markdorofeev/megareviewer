@@ -1,11 +1,13 @@
-import type {
-  DataFlow,
-  HarnessRead,
-  IntentDraft,
-  ModelError,
-  ModelPass,
-  ModelUsage,
-  StepDraft,
+import {
+  type DataFlow,
+  type HarnessRead,
+  type IntentDraft,
+  MAX_SEARCH_ASKS,
+  type ModelError,
+  type ModelPass,
+  type ModelUsage,
+  type Searched,
+  type StepDraft,
 } from "../../domain/review/index.ts";
 import { err, ok, type Result } from "../../domain/shared/index.ts";
 import type {
@@ -67,6 +69,12 @@ export class FakeAnalysisModel implements AnalysisModel {
 
   private readonly scriptedFlows: (DataFlow | null)[] = [];
 
+  private readonly scriptedAsks: { [P in ModelPass]: (readonly (readonly string[])[])[] } = {
+    intent: [],
+    findings: [],
+    steps: [],
+  };
+
   constructor(
     options: {
       version?: string;
@@ -96,12 +104,23 @@ export class FakeAnalysisModel implements AnalysisModel {
     this.scriptedReads[pass].push(...reads);
   }
 
+  /**
+   * The searches the pass's next calls ask for before they answer, each call's asks in order: a
+   * call asks through its `search` option, and one that can't ask fails as a search error.
+   */
+  scriptAsks(pass: ModelPass, ...calls: (readonly (readonly string[])[])[]): void {
+    this.scriptedAsks[pass].push(...calls);
+  }
+
   callsTo(pass: ModelCall["pass"]): ModelCall[] {
     return this.calls.filter((call) => call.pass === pass);
   }
 
-  async checkSize(input: AnalysisInput): Promise<Result<{ inputTokens: number }, ModelError>> {
-    this.calls.push({ pass: "checkSize", input, options: undefined });
+  async checkSize(
+    input: AnalysisInput,
+    options?: { readonly codeSearch?: boolean },
+  ): Promise<Result<{ inputTokens: number }, ModelError>> {
+    this.calls.push({ pass: "checkSize", input, options });
     const inputTokens = estimateTokens(input);
     return inputTokens > this.maxInputTokens
       ? err({
@@ -193,9 +212,23 @@ export class FakeAnalysisModel implements AnalysisModel {
   ): Promise<Result<PassOutput<PassValues[P]>, PassError>> {
     this.calls.push({ pass, input, options });
     options?.onAnswering?.();
+    const searches: Searched[] = [];
+    for (const [asked, queries] of (this.scriptedAsks[pass].shift() ?? []).entries()) {
+      const search = options?.search ?? null;
+      if (search === null || (options?.searched?.length ?? 0) > 0 || asked >= MAX_SEARCH_ASKS) {
+        return err({
+          kind: "search",
+          message: "It asked to search when it couldn't.",
+          ...(searches.length > 0 ? { searches } : {}),
+        });
+      }
+      searches.push(...(await search(queries)));
+    }
     const answer = this.scripts[pass].shift() ?? ok(derive());
     if (this.transcripts) fakeTranscript(options, pass, answer);
-    if (!answer.ok) return answer;
+    if (!answer.ok) {
+      return searches.length === 0 ? answer : err({ ...answer.error, searches });
+    }
     if (options?.onPartial !== undefined) {
       // As a transport that streams delivers it: the answer's text, a few characters more each time.
       const text = JSON.stringify({ pass, [pass]: answer.value });
@@ -216,6 +249,11 @@ export class FakeAnalysisModel implements AnalysisModel {
       billing: "api",
     };
     const reads = this.scriptedReads[pass].shift();
-    return ok({ value: answer.value, usage, ...(reads === undefined ? {} : { reads }) });
+    return ok({
+      value: answer.value,
+      usage,
+      ...(reads === undefined ? {} : { reads }),
+      ...(searches.length === 0 ? {} : { searches }),
+    });
   }
 }

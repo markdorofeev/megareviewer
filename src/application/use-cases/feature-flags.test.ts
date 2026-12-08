@@ -6,7 +6,10 @@ describe("feature flags", () => {
   it("lists every flag, off by default", async () => {
     const useCases = createFeatureFlagUseCases({ featureFlags: new InMemoryFeatureFlagStore() });
     expect(await useCases.getFeatureFlags()).toEqual({
-      flags: [expect.objectContaining({ name: "line-history", enabled: false })],
+      flags: [
+        expect.objectContaining({ name: "line-history", enabled: false }),
+        expect.objectContaining({ name: "code-search", enabled: false }),
+      ],
     });
   });
 

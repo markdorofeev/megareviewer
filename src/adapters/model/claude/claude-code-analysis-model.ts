@@ -1,15 +1,32 @@
-import type { AnalysisModel, Logger } from "../../../application/ports/index.ts";
-import type { ModelBilling, ModelUsage } from "../../../domain/review/index.ts";
-import { err, ok } from "../../../domain/shared/index.ts";
+import type { AnalysisModel, Logger, PassError } from "../../../application/ports/index.ts";
+import {
+  type HarnessRead,
+  MAX_SEARCH_ASKS,
+  type ModelBilling,
+  type ModelSession,
+  type ModelUsage,
+  type Searched,
+  type Transcript,
+} from "../../../domain/review/index.ts";
+import { err, ok, type Result } from "../../../domain/shared/index.ts";
+import {
+  asksSearch,
+  runAsk,
+  SEARCH_ROOM_BYTES,
+  searchAsked,
+  sendsSearch,
+  withSearches,
+} from "../shared/code-search.ts";
 import { callEffort, type Effort } from "../shared/effort.ts";
-import { tooLarge } from "../shared/errors.ts";
+import { invalidOutput, tooLarge } from "../shared/errors.ts";
 import { givesHistory } from "../shared/history-refs.ts";
 import { createPassModel, parseAnswer } from "../shared/pass-model.ts";
 import { passMessage } from "../shared/prompts/passes.ts";
 import { renderInput } from "../shared/render-input.ts";
 import { toolCallLogger } from "../shared/tool-calls.ts";
-import { runStructuredCall } from "./claude-code-call.ts";
+import { runStructuredCall, type StructuredAnswer } from "./claude-code-call.ts";
 import { claudeCodeSystemPrompt, passCall } from "./claude-code-request.ts";
+import { joinSessions, joinTranscripts } from "./claude-code-rounds.ts";
 import { readManagedMcpServers } from "./managed-mcp.ts";
 import { claudeModel } from "./models.ts";
 import { MAX_INPUT_TOKENS, MODEL } from "./request.ts";
@@ -67,11 +84,12 @@ export const createClaudeCodeAnalysisModel = (
     version: claudeCodeVersion(model, effort),
     readsHarness: true,
 
-    async checkSize(input) {
-      const inputTokens = estimateTokens(
-        claudeCodeSystemPrompt(renderInput(input), givesHistory(input)) +
-          passMessage("intent", undefined, input),
-      );
+    async checkSize(input, sizeOptions) {
+      const inputTokens =
+        estimateTokens(
+          claudeCodeSystemPrompt(renderInput(input), givesHistory(input)) +
+            passMessage("intent", undefined, input),
+        ) + (sizeOptions?.codeSearch === true ? Math.ceil(SEARCH_ROOM_BYTES / BYTES_PER_TOKEN) : 0);
       logger.debug("Estimated the input", { inputTokens, maxInputTokens });
       return inputTokens > maxInputTokens
         ? err(tooLarge(inputTokens, maxInputTokens))
@@ -80,76 +98,150 @@ export const createClaudeCodeAnalysisModel = (
 
     async runPass(pass, given, passOptions) {
       const input = passOptions?.withoutReader === true ? { ...given, harness: null } : given;
-      const call = passCall(
+      const asks = asksSearch(pass, passOptions);
+      const task = passMessage(
         pass,
-        renderInput(input),
-        passMessage(pass, passOptions?.feedback, input, passOptions?.previous),
-        model,
-        effort ?? callEffort(passOptions),
-        passOptions?.tour,
-        input.harness?.contents ?? null,
-        givesHistory(input),
+        passOptions?.feedback,
+        input,
+        passOptions?.previous,
+        "tool",
+        asks,
       );
+      // A retry is given what its first answer was, and can't ask.
+      const earlier = passOptions?.searched ?? [];
       logger.debug("Model pass started", {
         pass,
         transport: "claude-code",
         attempt: passOptions?.feedback ? "retry" : "first",
       });
 
-      const called = await runStructuredCall(run, {
-        ...call,
-        managedMcpServers,
-        onPlan: billing === "plan",
-        onToolCall: toolCallLogger(logger, { transport: "claude-code", pass }),
-        // What Claude Code's validator refuses, Zod may take: a missing nullable, an unknown field.
-        takes: (answer) => {
-          const parsed = parseAnswer(answer);
-          return parsed.ok && parsed.value.pass === pass;
-        },
-        ...(passOptions?.onAnswering === undefined ? {} : { onAnswering: passOptions.onAnswering }),
-        ...(passOptions?.onPartial === undefined ? {} : { onPartial: passOptions.onPartial }),
-        ...(passOptions?.onTranscript === undefined
-          ? {}
-          : { onTranscript: passOptions.onTranscript }),
-      });
-      if (!called.ok) {
-        logger.warn("Model pass failed", {
-          pass,
-          kind: called.error.kind,
-          message: called.error.message,
+      const rounds: StructuredAnswer[] = [];
+      const sessions: ModelSession[] = [];
+      const transcripts: Transcript[] = [];
+      const reads: HarnessRead[] = [];
+      const searches: Searched[] = [];
+      const gaps: number[] = [];
+      const ended = (failure: string | null = null) => {
+        const joined = joinTranscripts(transcripts);
+        if (joined === null) return;
+        passOptions?.onTranscript?.(
+          failure === null
+            ? joined
+            : {
+                ...joined,
+                entries: [...joined.entries, { kind: "transport", label: "error", text: failure }],
+              },
+        );
+      };
+      const failed = (error: PassError): Result<never, PassError> => {
+        const session = joinSessions(
+          [...sessions, ...(error.session === undefined ? [] : [error.session])],
+          gaps,
+        );
+        const all = [...reads, ...(error.reads ?? [])];
+        logger.warn("Model pass failed", { pass, kind: error.kind, message: error.message });
+        return err({
+          ...error,
+          ...(all.length > 0 ? { reads: all } : {}),
+          ...(searches.length > 0 ? { searches } : {}),
+          ...(session === undefined ? {} : { session }),
         });
-        return err(called.error);
+      };
+      for (;;) {
+        const asked = rounds.length;
+        const call = passCall(
+          pass,
+          renderInput(input),
+          withSearches(
+            task,
+            [...earlier, ...searches],
+            earlier.length > 0 ? MAX_SEARCH_ASKS : asked,
+          ),
+          model,
+          effort ?? callEffort(passOptions),
+          passOptions?.tour,
+          input.harness?.contents ?? null,
+          givesHistory(input),
+          sendsSearch(passOptions),
+        );
+        const called = await runStructuredCall(run, {
+          ...call,
+          managedMcpServers,
+          onPlan: billing === "plan",
+          onToolCall: toolCallLogger(logger, { transport: "claude-code", pass }),
+          // What Claude Code's validator refuses, Zod may take: a missing nullable, an unknown field.
+          takes: (answer) => {
+            const parsed = parseAnswer(answer);
+            return (
+              (parsed.ok && parsed.value.pass === pass) || (asks && searchAsked(answer) !== null)
+            );
+          },
+          ...(asked > 0 || passOptions?.onAnswering === undefined
+            ? {}
+            : { onAnswering: passOptions.onAnswering }),
+          ...(passOptions?.onPartial === undefined ? {} : { onPartial: passOptions.onPartial }),
+          onTranscript: (transcript) => transcripts.push(transcript),
+        });
+        if (!called.ok) {
+          ended(called.error.message);
+          return failed(called.error);
+        }
+        rounds.push(called.value);
+        sessions.push(called.value.session);
+        reads.push(...called.value.reads);
+        const queries = asks ? searchAsked(called.value.answer) : null;
+        if (queries === null) break;
+        const ran = await runAsk(queries, passOptions, asked);
+        if (!ran.ok) {
+          ended(ran.error.message);
+          return failed(ran.error);
+        }
+        logger.info("Model pass asked to search", {
+          pass,
+          ask: asked + 1,
+          queries: queries.length,
+        });
+        searches.push(...ran.value);
+        gaps.push(ran.value.reduce((longest, one) => Math.max(longest, one.durationMs), 0));
       }
+      ended();
 
-      const { result, version, models } = called.value;
-      const others = models.filter((served) => served !== model);
+      const last = rounds.at(-1);
+      if (last === undefined) return failed(invalidOutput("Claude Code didn't run"));
+      const others = [...new Set(rounds.flatMap((round) => round.models))].filter(
+        (served) => served !== model,
+      );
       if (others.length > 0) {
         logger.warn("Model pass answered by another model", { pass, model, served: others });
       }
+      const sum = (count: (round: StructuredAnswer) => number) =>
+        rounds.reduce((total, round) => total + count(round), 0);
       const usage: ModelUsage = {
         pass,
-        inputTokens: result.inputTokens,
-        cacheReadTokens: result.cacheReadTokens,
-        cacheWriteTokens: result.cacheWriteTokens,
-        outputTokens: result.outputTokens,
-        costUsd: result.costUsd,
+        inputTokens: sum((round) => round.result.inputTokens),
+        cacheReadTokens: sum((round) => round.result.cacheReadTokens),
+        cacheWriteTokens: sum((round) => round.result.cacheWriteTokens),
+        outputTokens: sum((round) => round.result.outputTokens),
+        costUsd: sum((round) => round.result.costUsd),
         billing,
       };
       logger.info("Model pass finished", {
         ...usage,
         transport: "claude-code",
-        claudeCode: version,
-        stopReason: result.stopReason,
+        claudeCode: last.version,
+        stopReason: last.result.stopReason,
+        ...(rounds.length > 1 ? { rounds: rounds.length } : {}),
       });
-      const { reads, session } = called.value;
-      if (session.stopped) {
+      const session = joinSessions(sessions, gaps);
+      if (session?.stopped === true) {
         logger.info("Took an answer Claude Code refused, and stopped its session", { pass });
       }
       return ok({
-        answer: called.value.answer,
+        answer: last.answer,
         usage,
-        session,
+        ...(session === undefined ? {} : { session }),
         ...(reads.length > 0 ? { reads } : {}),
+        ...(searches.length > 0 ? { searches } : {}),
       });
     },
   });

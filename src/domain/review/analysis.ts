@@ -10,6 +10,7 @@ import {
   UnchangedCallers,
 } from "../diff/index.ts";
 import { fnv1a64 } from "../shared/index.ts";
+import { KeptSearch, RunCodeSearch } from "./code-search.ts";
 import { DataFlow } from "./data-flow.ts";
 import { Effort } from "./effort.ts";
 import { ModelError } from "./errors.ts";
@@ -198,6 +199,8 @@ export const ModelCall = z
      */
     reader: z.enum(["on", "off"]).optional(),
     readable: z.number().int().nonnegative().optional(),
+    /** The code searches it asked for, in order; absent for a call that asked none, and on calls stored before. */
+    searches: z.array(KeptSearch).readonly().optional(),
     /** Absent on another transport, and on a call stored before sessions were recorded. */
     session: ModelSession.optional(),
     /** Its whole conversation's file; absent when it wasn't kept, and on calls stored before. */
@@ -389,6 +392,11 @@ export const Analysis = z.preprocess(
        * before it was kept.
        */
       findingsEffort: Effort.nullable().default(null),
+      /**
+       * Whether the model run could search the reviewer's other repositories, and how many; null
+       * without a run, on a run with the code-search flag off, and on a run stored before.
+       */
+      codeSearch: RunCodeSearch.nullable().default(null),
       /** The preferences and guideline files the model run was given; null without a run. */
       guidance: Guidance.nullable().default(null),
       /**
@@ -493,6 +501,7 @@ export const withoutModelRun = (
   modelError: null,
   modelOption: null,
   findingsEffort: null,
+  codeSearch: null,
   guidance: null,
   beforeModel: null,
   guardrails: null,

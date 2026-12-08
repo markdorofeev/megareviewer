@@ -9,7 +9,7 @@ export const withFindings = (
 ): AnalysisModel => ({
   version: model.version,
   readsHarness: model.readsHarness,
-  checkSize: (input) => model.checkSize(input),
+  checkSize: (input, options) => model.checkSize(input, options),
   intent: (input, options) => model.intent(input, options),
   async findings(input, options) {
     const answer = await model.findings(input, options);

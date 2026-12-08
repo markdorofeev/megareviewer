@@ -24,6 +24,8 @@ import {
 const StoredKeptInput = z.object({
   tour: z.boolean(),
   reads: z.boolean(),
+  /** Absent on an input kept before code search. */
+  search: z.boolean().default(false),
   input: z.object({
     pullRequest: z.object({
       title: z.string(),

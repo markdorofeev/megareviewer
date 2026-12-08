@@ -12,6 +12,7 @@ import type {
   ModelPass,
   ModelSession,
   ModelUsage,
+  Searched,
 } from "../../../domain/review/index.ts";
 import { err, ok, type Result } from "../../../domain/shared/index.ts";
 import { invalidOutput } from "./errors.ts";
@@ -25,6 +26,8 @@ export interface AnsweredPass {
   readonly usage: ModelUsage;
   /** What it read of the harness; none when absent. */
   readonly reads?: readonly HarnessRead[];
+  /** The code searches it asked for; none when absent. */
+  readonly searches?: readonly Searched[];
   /** What its session did besides answering, on a transport that says. */
   readonly session?: ModelSession;
 }
@@ -64,9 +67,10 @@ export const createPassModel = (transport: {
   ): Promise<Result<PassOutput<T>, PassError>> => {
     const answered = await transport.runPass(pass, input, options);
     if (!answered.ok) return answered;
-    const { usage, reads, session } = answered.value;
+    const { usage, reads, searches, session } = answered.value;
     const read = {
       ...(reads === undefined ? {} : { reads }),
+      ...(searches === undefined || searches.length === 0 ? {} : { searches }),
       ...(session === undefined ? {} : { session }),
     };
     const answer = parseAnswer(answered.value.answer);

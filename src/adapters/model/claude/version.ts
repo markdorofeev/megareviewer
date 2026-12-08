@@ -26,6 +26,9 @@ export const CLAUDE_CODE_FINGERPRINT = "c59bb92cf36011e4";
 /** The same, of a run with something to read, which the others send nothing of. */
 export const CLAUDE_CODE_READER_FINGERPRINT = "b186e67ad4e07ba6";
 export const CLAUDE_CODE_TOUR_FINGERPRINT = "3a0fdda7dbe249b5";
+/** The same, of a run that can search, without the tour and with it; no other run sends them. */
+export const CLAUDE_CODE_SEARCH_FINGERPRINT = "2ec7f4734b3af81d";
+export const CLAUDE_CODE_SEARCH_TOUR_FINGERPRINT = "b5511c5ea2319172";
 
 /** An effort for every pass, in place of each pass's own, is named after the model. */
 export const claudeCodeVersion = (model: string, effort?: string): string =>

@@ -43,7 +43,7 @@ import { createUseCases } from "./index.ts";
 const { id } = smallFeatureAnalysis;
 const f1 = PointId.parse("f1");
 const m1 = PointId.parse("m1");
-const kept: KeptInput = { input: smallFeatureInput, tour: true, reads: false };
+const kept: KeptInput = { input: smallFeatureInput, tour: true, reads: false, search: false };
 
 /** The run's option, which the analysis records: Haiku 5.5 on the API. */
 const runOption = fakeModelOption({
@@ -61,6 +61,7 @@ const setup = async (
     /** The provider can't make the call. */
     readonly noClarifier?: boolean;
     readonly keep?: boolean;
+    readonly kept?: KeptInput;
   } = {},
 ) => {
   const clock = new FixedClock("2026-12-03T10:00:00Z");
@@ -106,7 +107,7 @@ const setup = async (
     { version: "1.2.3" },
   );
   await store.saveAnalysis(options.analysis ?? smallFeatureAnalysis);
-  if (options.keep !== false) await transcripts.saveInput(id, kept);
+  if (options.keep !== false) await transcripts.saveInput(id, options.kept ?? kept);
 
   /** The clarification's events until it ends, and it as it ended. */
   const ended = (clarificationId: ClarificationId) =>
@@ -175,7 +176,7 @@ describe("askAboutPoint", () => {
     expect(clarifier.calls).toEqual([
       {
         input: smallFeatureInput,
-        run: { tour: true, reads: false },
+        run: { tour: true, reads: false, search: false },
         point: {
           kind: "finding",
           title: "Serves a stale receipt for an hour after its order changes",
@@ -288,8 +289,29 @@ describe("askAboutPoint", () => {
     const { clarification } = await ask(f1, "Why?");
     expect(clarification.state).toBe("answered");
     expect(clarification.call?.problems).toEqual([REBUILT_INPUT]);
-    expect(clarifier.calls[0]?.run).toEqual({ tour: false, reads: false });
+    expect(clarifier.calls[0]?.run).toEqual({ tour: false, reads: false, search: false });
     expect(clarifier.calls[0]?.input.pullRequest.title).toBe(smallFeatureInput.pullRequest.title);
+  });
+
+  it("sends the union with the search variant when the run could search, and never searches", async () => {
+    const { ask, clarifier } = await setup({ kept: { ...kept, search: true } });
+    await ask(f1, "Why?");
+    expect(clarifier.calls[0]?.run).toEqual({ tour: true, reads: false, search: true });
+    const rebuilt = await setup({
+      keep: false,
+      analysis: { ...smallFeatureAnalysis, codeSearch: { status: "on", repositories: 3 } },
+    });
+    await rebuilt.ask(f1, "Why?");
+    expect(rebuilt.clarifier.calls[0]?.run.search).toBe(true);
+    const off = await setup({
+      keep: false,
+      analysis: {
+        ...smallFeatureAnalysis,
+        codeSearch: { status: "not-installed", repositories: 0 },
+      },
+    });
+    await off.ask(f1, "Why?");
+    expect(off.clarifier.calls[0]?.run.search).toBe(false);
   });
 
   it("drops an answer whose run was removed while it was written", async () => {

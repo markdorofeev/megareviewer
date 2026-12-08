@@ -37,6 +37,7 @@ export const createClaudeCodeClarifier = (
         shape.tour,
         input.harness?.contents ?? null,
         givesHistory(input),
+        shape.search,
       );
       const managedMcpServers =
         options.managedMcpServers === undefined

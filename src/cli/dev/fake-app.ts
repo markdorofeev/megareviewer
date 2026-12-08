@@ -200,7 +200,7 @@ export const failingIntentOnce = (model: AnalysisModel, url: string): AnalysisMo
   return {
     version: model.version,
     readsHarness: model.readsHarness,
-    checkSize: (input) => model.checkSize(input),
+    checkSize: (input, options) => model.checkSize(input, options),
     async intent(input, options) {
       if (failed || input.pullRequest.url !== url) return model.intent(input, options);
       failed = true;

@@ -346,6 +346,7 @@ export const smallFeatureAnalysis: Analysis = {
     family: "Claude",
   },
   findingsEffort: "high",
+  codeSearch: null,
   beforeModel: null,
   guardrails: null,
   createdAt: "2026-10-21T09:00:00Z",

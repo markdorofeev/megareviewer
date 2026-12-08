@@ -13,6 +13,7 @@ export {
   type PassOptions,
   type PassOutput,
   type PreviousAnswer,
+  type SearchCode,
   type TourDraft,
 } from "./analysis-model.ts";
 export type { AnalysisStore, StoredPublication, ThreadPostKind } from "./analysis-store.ts";

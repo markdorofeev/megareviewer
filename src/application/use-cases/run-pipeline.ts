@@ -24,6 +24,7 @@ import {
 } from "../../domain/review/index.ts";
 import { ok, type Result } from "../../domain/shared/index.ts";
 import type { AnalysisModel, GitHost, GuardrailAdvisor, MismatchLinker } from "../ports/index.ts";
+import { askingWithSearch, runCodeSearch, searchCode } from "./code-search.ts";
 import { type Collected, collect, type OnFilesFetched } from "./collect.ts";
 import type { AppDeps } from "./deps.ts";
 import type { UseCaseError } from "./errors.ts";
@@ -385,6 +386,7 @@ export const runModel = async (
       modelError: null,
       modelOption: run.option,
       findingsEffort,
+      codeSearch: null,
       guidance: null,
       guardrails: null,
       steps: null,
@@ -472,7 +474,7 @@ export const readRunInput = async (
 const modelStages = async (
   deps: AppDeps,
   {
-    model,
+    model: given,
     option,
     advisor,
     linker,
@@ -487,6 +489,14 @@ const modelStages = async (
   pullRequest: PullRequest,
   tracker: Tracker,
 ): Promise<void> => {
+  const run = `${option.provider}/${option.model}`;
+  // Asked before the input is read, so delphi-code's load overlaps the reading and the intent pass.
+  const codeSearch = await runCodeSearch(deps, pullRequest.ref.repo, tracker.current.id);
+  await tracker.save({ codeSearch });
+  const model =
+    codeSearch?.status === "on"
+      ? askingWithSearch(given, searchCode(deps, pullRequest.ref.repo, tracker.current.id, run))
+      : given;
   const read = await readRunInput(
     deps,
     model,
@@ -508,7 +518,6 @@ const modelStages = async (
   }));
   if (!fitted.ok) return tracker.failModel("intent", fitted.error);
   const { input } = fitted.value;
-  const run = `${option.provider}/${option.model}`;
   logRunHistory(deps.logger, tracker.current.id, run, input.lineHistory);
   // A history the run was given, for its citations; a block left out to fit leaves none to cite.
   const cited =
@@ -526,6 +535,7 @@ const modelStages = async (
     input,
     tour,
     reads: input.harness !== null,
+    search: codeSearch?.status === "on",
   });
 
   const hunks = new Map(

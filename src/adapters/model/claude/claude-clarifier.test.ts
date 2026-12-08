@@ -50,7 +50,7 @@ describe("Claude API clarifier", () => {
     const partials: string[] = [];
     const result = await clarifier.clarify(
       smallFeatureInput,
-      { tour: false, reads: false },
+      { tour: false, reads: false, search: false },
       point,
       [],
       "Was it asked for?",
@@ -70,7 +70,7 @@ describe("Claude API clarifier", () => {
     const input = reads ? withHarness(smallFeatureInput) : smallFeatureInput;
     const { clarifier, model, requests } = setUp();
     await model.intent(input);
-    await clarifier.clarify(input, { tour: false, reads }, point, [], "Why?");
+    await clarifier.clarify(input, { tour: false, reads, search: false }, point, [], "Why?");
     const [intent, question] = requests.map(({ body }) => body);
     const { messages: intentMessages, ...intentRest } = intent ?? { messages: [] };
     const { messages: questionMessages, ...questionRest } = question ?? { messages: [] };
@@ -87,7 +87,7 @@ describe("Claude API clarifier", () => {
     const { clarifier } = setUp({ ...answered, content: [{ type: "text", text: "  " }] });
     const result = await clarifier.clarify(
       smallFeatureInput,
-      { tour: false, reads: false },
+      { tour: false, reads: false, search: false },
       point,
       [],
       "?",

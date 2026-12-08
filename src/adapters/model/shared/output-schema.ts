@@ -134,25 +134,52 @@ const HISTORY_TOUR_PASS_ANSWER_FORMAT = {
   schema: toStrictJsonSchema(HistoryPassAnswer),
 } as const;
 
-/**
- * The format every pass of a run sends: with the steps pass's variant when the run asked for the
- * tour, and a finding's citations when it was given line history.
- */
-export const passAnswerFormat = (tour: boolean | undefined, history = false) =>
-  history
-    ? tour === true
-      ? HISTORY_TOUR_PASS_ANSWER_FORMAT
-      : HISTORY_PASS_ANSWER_FORMAT
-    : tour === true
-      ? TOUR_PASS_ANSWER_FORMAT
-      : PASS_ANSWER_FORMAT;
+/** The variant a findings pass asks to search with, in place of answering. */
+export const SEARCH_VARIANT = z.object({ pass: z.literal("search"), queries: z.array(z.string()) });
 
-/** The union a pass of a run sends, as a schema, for a transport that adds a variant of its own. */
-export const passAnswerSchema = (tour: boolean | undefined, history = false) =>
-  history
+const withSearchVariant = (schema: typeof ReviewPassAnswer | typeof PassAnswer) =>
+  z.object({
+    answer: z.discriminatedUnion("pass", [...schema.shape.answer.options, SEARCH_VARIANT]),
+  });
+
+/**
+ * The union a pass of a run sends, as a schema, for a transport that adds a variant of its own: with
+ * the steps pass's variant when the run asked for the tour, a finding's citations when it was given
+ * line history, and the variant that asks to search when it can search. A run that can't search
+ * sends what it sent before code search.
+ */
+export const passAnswerSchema = (tour: boolean | undefined, history = false, search = false) => {
+  const union = history
     ? tour === true
       ? HistoryPassAnswer
       : HistoryReviewPassAnswer
     : tour === true
       ? PassAnswer
       : ReviewPassAnswer;
+  return search ? withSearchVariant(union) : union;
+};
+
+const SEARCH_FORMATS = new Map<
+  string,
+  { readonly type: "json_schema"; readonly schema: JsonSchema }
+>();
+
+/** The format every pass of a run sends: `passAnswerSchema`'s union as a JSON schema. */
+export const passAnswerFormat = (tour: boolean | undefined, history = false, search = false) => {
+  if (!search) {
+    return history
+      ? tour === true
+        ? HISTORY_TOUR_PASS_ANSWER_FORMAT
+        : HISTORY_PASS_ANSWER_FORMAT
+      : tour === true
+        ? TOUR_PASS_ANSWER_FORMAT
+        : PASS_ANSWER_FORMAT;
+  }
+  const key = `${tour === true}/${history}`;
+  const made = SEARCH_FORMATS.get(key) ?? {
+    type: "json_schema" as const,
+    schema: toStrictJsonSchema(passAnswerSchema(tour, history, true)),
+  };
+  SEARCH_FORMATS.set(key, made);
+  return made;
+};

@@ -20,6 +20,7 @@ import type {
   ModelSession,
   ModelUsage,
   PreferenceKind,
+  Searched,
   StepDraft,
   Ticket,
   Transcript,
@@ -125,6 +126,8 @@ export interface PassOutput<T> {
   readonly usage: ModelUsage;
   /** What the pass read of the harness, in order; none when absent. */
   readonly reads?: readonly HarnessRead[];
+  /** The code searches it asked for, with what each gave, in order; none when absent. */
+  readonly searches?: readonly Searched[];
   /** What its session did besides answering, on a transport that says. */
   readonly session?: ModelSession;
 }
@@ -132,8 +135,15 @@ export interface PassOutput<T> {
 /** Why a pass failed, with what it had read by then and what its session did. */
 export type PassError = ModelError & {
   readonly reads?: readonly HarnessRead[];
+  readonly searches?: readonly Searched[];
   readonly session?: ModelSession;
 };
+
+/**
+ * Runs the queries of one ask of a findings pass, at most `QUERIES_PER_ASK`, and gives each with the
+ * hits the pass is given or why it has none. The transport calls it and never sees the port.
+ */
+export type SearchCode = (queries: readonly string[]) => Promise<readonly Searched[]>;
 
 /** Options every model call takes. */
 export interface CallOptions {
@@ -181,6 +191,23 @@ export interface PassOptions extends CallOptions {
   /** The pass runs on the prompt alone: its read tool failed, or it ran out of rounds. */
   readonly withoutReader?: boolean;
   /**
+   * The run can search the reviewer's other repositories. On a transport whose passes share one
+   * schema, every pass of it sends the union with the variant that asks, so they share one cache.
+   */
+  readonly codeSearch?: boolean;
+  /**
+   * What the findings pass of such a run asks with; null or absent on every other pass, and on a
+   * call that can't ask.
+   */
+  readonly search?: SearchCode | null;
+  /**
+   * The searches an earlier answer of the pass was given, which a retry is given again: it mends an
+   * answer whose findings may rest on them, and can't ask.
+   */
+  readonly searched?: readonly Searched[];
+  /** The pass runs without the variant that asks: it asked when it couldn't. */
+  readonly withoutSearch?: boolean;
+  /**
    * The effort the run asks of this pass, in place of the pass's own. A model that doesn't take it
    * gets the nearest it does. A retry given its `previous` answer runs at low all the same.
    */
@@ -202,8 +229,14 @@ export interface AnalysisModel {
   readonly version: string;
   /** Whether its passes can read the harness's files on request. */
   readonly readsHarness: boolean;
-  /** Fails with "too-large" if the input can't fit the configured budget. */
-  checkSize(input: AnalysisInput): Promise<Result<{ inputTokens: number }, ModelError>>;
+  /**
+   * Fails with "too-large" if the input can't fit the configured budget, with room for the most a
+   * findings pass can be given of code search on a run that can search.
+   */
+  checkSize(
+    input: AnalysisInput,
+    options?: { readonly codeSearch?: boolean },
+  ): Promise<Result<{ inputTokens: number }, ModelError>>;
   intent(
     input: AnalysisInput,
     options?: PassOptions,

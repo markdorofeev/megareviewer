@@ -3,7 +3,7 @@ import {
   NO_GUIDANCE,
   type PreviousAnswer,
 } from "../../../../application/ports/index.ts";
-import type { ModelPass } from "../../../../domain/review/index.ts";
+import { type ModelPass, QUERIES_PER_ASK } from "../../../../domain/review/index.ts";
 import type { Reader } from "../render-input.ts";
 
 /** What each pass asks for. Sent after the cached PR data, so changing one doesn't cost a cache. */
@@ -99,6 +99,13 @@ type GivenGuidance = Pick<AnalysisInput, "guidance" | "harness"> &
   Partial<Pick<AnalysisInput, "lineHistory">>;
 const NOTHING_GIVEN: GivenGuidance = { guidance: NO_GUIDANCE, harness: null };
 
+/** How a pass is told it can ask, after the findings task, as the line that asks it to read. */
+export const SEARCH_LINES = [
+  `The reviewer's other repositories can be searched by what code does, not by exact text. If code outside this repository could show whether this change breaks something, you can answer with pass "search" and at most ${QUERIES_PER_ASK} queries, each a short sentence describing the code you're looking for; you'll be given the best matches and then answer the task. Otherwise answer the task.`,
+  // Without it, 1 query in 6 looked for test mocks.
+  `When this change could break a consumer outside this repository, another service that calls an API it changes or reads data it writes, search for those consumers before answering, describing what the consumer does ("call the user service to look up a customer's address"), not the changed code.`,
+].join("\n");
+
 /** The findings task's field for a run given line history, the only one that has it. */
 const HISTORY_FIELD =
   '- history: the refs ("h1") of the past changes in <line_history> whose purpose this finding says the change undoes, each from the history of the hunk the finding rests on. [] when it cites none, which is most findings. In text the reviewer reads, name a past change by its ticket or pull request, never by its ref.';
@@ -110,10 +117,16 @@ const isGuided = ({ guidance, harness }: GivenGuidance): boolean =>
  * What's added to the task on a run with guidance, and on one with something to read. The others
  * wait for the intent's cache write, so it isn't asked to read.
  */
-const guided = (pass: ModelPass, given: GivenGuidance, reader: Reader): string[] => [
+const guided = (
+  pass: ModelPass,
+  given: GivenGuidance,
+  reader: Reader,
+  search: boolean,
+): string[] => [
   ...(pass === "findings" && given.lineHistory?.given === true ? ["", HISTORY_FIELD] : []),
   ...(isGuided(given) ? ["", ...(pass === "intent" ? [RULES_ARENT_INTENT, ""] : []), NO_REFS] : []),
   ...(given.harness !== null && pass !== "intent" ? ["", READ_FIRST[reader]] : []),
+  ...(search && pass === "findings" ? ["", SEARCH_LINES] : []),
 ];
 
 /**
@@ -149,8 +162,10 @@ export const passMessage = (
   given: GivenGuidance = NOTHING_GIVEN,
   previous?: PreviousAnswer,
   reader: Reader = "tool",
+  /** The findings pass can ask to search: it's told how. No other pass is. */
+  search = false,
 ): string => {
   const problems =
     feedback === undefined || feedback.length === 0 ? [] : retryLines(feedback, previous);
-  return [PASS_INSTRUCTIONS[pass], ...guided(pass, given, reader), ...problems].join("\n");
+  return [PASS_INSTRUCTIONS[pass], ...guided(pass, given, reader, search), ...problems].join("\n");
 };

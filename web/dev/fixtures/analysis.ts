@@ -701,6 +701,7 @@ const analysis: Analysis = {
     family: "Claude",
   },
   findingsEffort: "high",
+  codeSearch: null,
   guidance: null,
   beforeModel: null,
   guardrails: null,

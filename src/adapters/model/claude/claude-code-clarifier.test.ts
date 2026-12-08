@@ -6,7 +6,12 @@ import { withHarness } from "../shared/fixtures/guidance.ts";
 import { passMessage } from "../shared/prompts/passes.ts";
 import { renderInput } from "../shared/render-input.ts";
 import { createClaudeCodeClarifier } from "./claude-code-clarifier.ts";
-import { claudeCodeRequest, STREAMED_ANSWER_ENV } from "./claude-code-request.ts";
+import {
+  claudeCodeRequest,
+  passCall,
+  STREAMED_ANSWER_ENV,
+  structuredCallRequest,
+} from "./claude-code-request.ts";
 import { createFakeRunClaude, recordedLines } from "./fixtures/fake-run-claude.ts";
 
 const point: ClarifiedPoint = {
@@ -50,7 +55,7 @@ describe("Claude Code clarifier", () => {
     let transcript: Transcript | null = null;
     const result = await clarifier.clarify(
       smallFeatureInput,
-      { tour: false, reads: false },
+      { tour: false, reads: false, search: false },
       point,
       [],
       "Isn't this handled by the caller?",
@@ -79,23 +84,29 @@ describe("Claude Code clarifier", () => {
   });
 
   it.each([
-    ["without the tour or the reader", false, false],
-    ["with the tour", true, false],
-    ["with the reader", false, true],
+    ["without the tour or the reader", false, false, false],
+    ["with the tour", true, false, false],
+    ["with the reader", false, true, false],
+    ["on a run that could search", true, false, true],
   ])(
     "sends the passes' prefix byte for byte %s, the message alone its own",
-    async (_, tour, reads) => {
+    async (_, tour, reads, search) => {
       const input = reads ? withHarness(smallFeatureInput) : smallFeatureInput;
       const { clarifier, calls } = clarifierWith();
-      await clarifier.clarify(input, { tour, reads }, point, [], "Why?");
+      await clarifier.clarify(input, { tour, reads, search }, point, [], "Why?");
       const [call] = calls;
-      const intent = claudeCodeRequest(
-        "intent",
-        renderInput(input),
-        passMessage("intent", undefined, input),
-        "claude-sonnet-5-5",
-        tour,
-        input.harness?.contents ?? null,
+      const intent = structuredCallRequest(
+        passCall(
+          "intent",
+          renderInput(input),
+          passMessage("intent", undefined, input),
+          "claude-sonnet-5-5",
+          undefined,
+          tour,
+          input.harness?.contents ?? null,
+          false,
+          search,
+        ),
       );
       // The intent pass runs at medium, as a question does: every argument is the same.
       expect(call?.args).toEqual(intent.args);
@@ -111,7 +122,7 @@ describe("Claude Code clarifier", () => {
     const { clarifier, calls } = clarifierWith();
     await clarifier.clarify(
       withHarness(smallFeatureInput),
-      { tour: false, reads: false },
+      { tour: false, reads: false, search: false },
       point,
       [],
       "?",
@@ -124,7 +135,7 @@ describe("Claude Code clarifier", () => {
     const { clarifier } = clarifierWith(intentLines);
     const result = await clarifier.clarify(
       smallFeatureInput,
-      { tour: false, reads: false },
+      { tour: false, reads: false, search: false },
       point,
       [],
       "?",

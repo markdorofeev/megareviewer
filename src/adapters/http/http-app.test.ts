@@ -891,6 +891,7 @@ describe("the preference routes", () => {
     const { call } = await seeded();
     expect((await call("getFeatureFlags")).body?.flags).toEqual([
       expect.objectContaining({ name: "line-history", enabled: false }),
+      expect.objectContaining({ name: "code-search", enabled: false }),
     ]);
     const switched = await call("setFeatureFlag", {
       params: { name: "line-history" },

@@ -21,6 +21,7 @@ import type {
   PassError,
 } from "../ports/index.ts";
 import { modelOptions } from "./analyses.ts";
+import { ranWithSearch } from "./code-search.ts";
 import type { AppDeps } from "./deps.ts";
 import { appError, type UseCaseError } from "./errors.ts";
 import { hostFor } from "./hosts.ts";
@@ -142,7 +143,10 @@ export const createClarificationUseCases = (deps: AppDeps) => {
     if (!fitted.ok) return fitted;
     const { input } = fitted.value;
     const tour = analysis.stages.steps !== "skipped";
-    return ok({ kept: { input, tour, reads: input.harness !== null }, rebuilt: true });
+    return ok({
+      kept: { input, tour, reads: input.harness !== null, search: ranWithSearch(analysis) },
+      rebuilt: true,
+    });
   };
 
   /** Answers the clarification and writes what came of it, unless the run was removed meanwhile. */
@@ -160,7 +164,11 @@ export const createClarificationUseCases = (deps: AppDeps) => {
     if (input.ok) {
       called = await clarifier.clarify(
         input.value.kept.input,
-        { tour: input.value.kept.tour, reads: input.value.kept.reads },
+        {
+          tour: input.value.kept.tour,
+          reads: input.value.kept.reads,
+          search: input.value.kept.search,
+        },
         point,
         earlier,
         asked.question,

@@ -3,7 +3,11 @@ import { smallFeatureInput } from "../../../application/testing/index.ts";
 import { MODEL_STAGES, ModelPass } from "../../../domain/review/index.ts";
 import { fnv1a64 } from "../../../domain/shared/index.ts";
 import { withHarness } from "../shared/fixtures/guidance.ts";
-import { PASS_ANSWER_FORMAT, TOUR_PASS_ANSWER_FORMAT } from "../shared/output-schema.ts";
+import {
+  PASS_ANSWER_FORMAT,
+  passAnswerFormat,
+  TOUR_PASS_ANSWER_FORMAT,
+} from "../shared/output-schema.ts";
 import { clarificationMessage } from "../shared/prompts/clarification.ts";
 import { passMessage } from "../shared/prompts/passes.ts";
 import { SYSTEM_PROMPT } from "../shared/prompts/system.ts";
@@ -11,6 +15,7 @@ import { renderInput } from "../shared/render-input.ts";
 import {
   claudeCodePassArgs,
   claudeCodeRequest,
+  passCall,
   STREAMED_ANSWER_ENV,
   SYSTEM_PROMPT_FILE,
   structuredCallRequest,
@@ -20,6 +25,8 @@ import {
   CLAUDE_CODE_FINGERPRINT,
   CLAUDE_CODE_PROMPT_VERSION,
   CLAUDE_CODE_READER_FINGERPRINT,
+  CLAUDE_CODE_SEARCH_FINGERPRINT,
+  CLAUDE_CODE_SEARCH_TOUR_FINGERPRINT,
   CLAUDE_CODE_TOUR_FINGERPRINT,
 } from "./version.ts";
 
@@ -207,5 +214,85 @@ describe("Claude Code request", () => {
     expect(JSON.parse([...schemas][0] ?? "")).toEqual(TOUR_PASS_ANSWER_FORMAT.schema);
     expect(all.at(-2)?.stdin).toMatch(/^Task: steps\./m);
     expect(all.at(-1)?.stdin).toMatch(/^Task: clarification\./m);
+  });
+
+  describe("on a run that can search", () => {
+    const searching = (tour: boolean) => [
+      ...(tour ? ModelPass.options : MODEL_STAGES).map((pass) =>
+        structuredCallRequest(
+          passCall(
+            pass,
+            renderInput(smallFeatureInput),
+            passMessage(
+              pass,
+              ["problem"],
+              smallFeatureInput,
+              undefined,
+              "tool",
+              pass === "findings",
+            ),
+            HAIKU,
+            undefined,
+            tour,
+            null,
+            false,
+            true,
+          ),
+        ),
+      ),
+      structuredCallRequest(
+        passCall(
+          "clarification",
+          renderInput(smallFeatureInput),
+          clarificationMessage(
+            { kind: "mismatch", mismatchKind: "unrequested", description: "D.", paths: ["a.ts"] },
+            [],
+            "Why?",
+            "union",
+          ),
+          HAIKU,
+          undefined,
+          tour,
+          null,
+          false,
+          true,
+        ),
+      ),
+    ];
+
+    it("sends every pass and a question the union with the variant that asks, and the same prefix", () => {
+      for (const tour of [false, true]) {
+        const all = searching(tour);
+        const schemas = new Set(all.map((request) => flag(request.args, "--json-schema")));
+        expect(schemas.size).toBe(1);
+        expect(JSON.parse([...schemas][0] ?? "")).toEqual(
+          passAnswerFormat(tour, false, true).schema,
+        );
+        expect(new Set(all.map((request) => request.files[SYSTEM_PROMPT_FILE])).size).toBe(1);
+        expect(all.map((request) => request.files[SYSTEM_PROMPT_FILE])[0]).toBe(
+          requests(HAIKU, tour)[0]?.files[SYSTEM_PROMPT_FILE],
+        );
+      }
+    });
+
+    it("grows the schema by the variant alone", () => {
+      const today = JSON.stringify(PASS_ANSWER_FORMAT.schema).length;
+      const searchable = JSON.stringify(passAnswerFormat(false, false, true).schema).length;
+      expect(searchable - today).toBeLessThan(250);
+    });
+
+    it("is versioned, with the tour and without", () => {
+      for (const [tour, fingerprint, name] of [
+        [false, CLAUDE_CODE_SEARCH_FINGERPRINT, "CLAUDE_CODE_SEARCH_FINGERPRINT"],
+        [true, CLAUDE_CODE_SEARCH_TOUR_FINGERPRINT, "CLAUDE_CODE_SEARCH_TOUR_FINGERPRINT"],
+      ] as const) {
+        const current = fnv1a64(JSON.stringify(searching(tour)));
+        expect(
+          current,
+          `A run that can search changed its requests. Bump CLAUDE_CODE_PROMPT_VERSION in version.ts ` +
+            `(now ${CLAUDE_CODE_PROMPT_VERSION}) and set ${name} to "${current}".`,
+        ).toBe(fingerprint);
+      }
+    });
   });
 });

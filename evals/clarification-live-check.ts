@@ -204,12 +204,12 @@ const timed = async <T extends { readonly usage: Measured["usage"] }>(
 };
 
 const { model, clarifier, close } = await setUp();
-const run = { tour: false, reads: false };
+const run = { tour: false, reads: false, search: false };
 try {
   const intent = await timed(
     "intent pass",
     async () => {
-      const result = await model.intent(input, run);
+      const result = await model.intent(input, { tour: run.tour });
       if (!result.ok) throw new Error(`intent: ${result.error.message}`);
       return { usage: result.value.usage, value: result.value.value };
     },
@@ -218,7 +218,7 @@ try {
   const findings = await timed(
     "findings pass",
     async () => {
-      const result = await model.findings(input, run);
+      const result = await model.findings(input, { tour: run.tour });
       if (!result.ok) throw new Error(`findings: ${result.error.message}`);
       return { usage: result.value.usage, value: result.value.value };
     },

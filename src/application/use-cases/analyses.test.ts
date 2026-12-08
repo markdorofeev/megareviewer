@@ -3796,3 +3796,195 @@ describe("line history", () => {
     expect((await store.getAnalysis(analysis.id))?.readingHistory).toBe(false);
   });
 });
+
+describe("code search in a model run", () => {
+  const OWN = "github.com/acme/shop";
+  const ORDERS = "github.com/acme/orders";
+  const consumer = {
+    repository: ORDERS,
+    path: "src/PaymentResponse.java",
+    fromLine: 3,
+    toLine: 4,
+    text: "private boolean authorised = false;\npublic boolean isAuthorised() { return authorised; }",
+  };
+  const own = { ...consumer, repository: OWN, path: "src/service.go" };
+  const searching = (options: ConstructorParameters<typeof FakeCodeSearch>[0] = {}) =>
+    new FakeCodeSearch({
+      hits: new Map([["the orders service reads the authorised flag", [own, consumer]]]),
+      repositories: [OWN, ORDERS],
+      ...options,
+    });
+  const on = () => new InMemoryFeatureFlagStore([["code-search", true]]);
+  const run = (options: {
+    codeSearch: FakeCodeSearch;
+    featureFlags?: InMemoryFeatureFlagStore;
+    model?: FakeAnalysisModel;
+  }) => {
+    const model = options.model ?? new FakeAnalysisModel();
+    const transcripts = new InMemoryTranscriptStore();
+    const ran = setup({
+      model,
+      transcripts,
+      codeSearch: options.codeSearch,
+      featureFlags: options.featureFlags ?? on(),
+    });
+    return { ...ran, model, transcripts };
+  };
+  const findingsCalls = (analysis: Analysis) =>
+    analysis.modelCalls.filter((call) => call.pass === "findings");
+
+  it("asks nothing of delphi-code with the flag off, and sends every pass what it sent before", async () => {
+    const codeSearch = searching();
+    const { analyze, model, transcripts } = run({
+      codeSearch,
+      featureFlags: new InMemoryFeatureFlagStore(),
+    });
+    const analysis = await analyze();
+    expect(codeSearch.calls).toEqual([]);
+    expect(analysis.codeSearch).toBeNull();
+    for (const call of model.calls) {
+      for (const key of ["codeSearch", "search", "searched", "withoutSearch"]) {
+        expect(call.options === undefined || !(key in call.options)).toBe(true);
+      }
+    }
+    expect((await transcripts.readInput(analysis.id))?.search).toBe(false);
+    expect(findingsCalls(analysis).every((call) => call.searches === undefined)).toBe(true);
+  });
+
+  it.each([
+    [
+      "delphi-code isn't installed",
+      { kind: "not-installed", message: "no" } as const,
+      "not-installed",
+    ],
+    ["delphi-code doesn't answer", { kind: "no-answer", message: "exited" } as const, "no-answer"],
+    ["it indexes only the PR's own repository", [OWN], "nothing-else"],
+  ] as const)(
+    "sends what it sent before when %s, and says why",
+    async (_, repositories, status) => {
+      const codeSearch = searching({ repositories });
+      const { analyze, model } = run({ codeSearch });
+      const analysis = await analyze();
+      expect(analysis.codeSearch).toEqual({ status, repositories: 0 });
+      expect(codeSearch.calls).toEqual(["available"]);
+      expect(model.calls.every((call) => call.options?.codeSearch === undefined)).toBe(true);
+    },
+  );
+
+  it("gives every pass the variant, and the findings pass the hits it asked for, once", async () => {
+    const codeSearch = searching();
+    const model = new FakeAnalysisModel();
+    model.scriptAsks("findings", [["the orders service reads the authorised flag"]]);
+    const { analyze, transcripts, logger } = run({ codeSearch, model });
+    const analysis = await analyze();
+    expect(analysis.codeSearch).toEqual({ status: "on", repositories: 1 });
+    expect(codeSearch.calls).toEqual(["available", "the orders service reads the authorised flag"]);
+    for (const pass of ["checkSize", "intent", "findings"] as const) {
+      expect(
+        model
+          .callsTo(pass)
+          .every((call) => call.options?.codeSearch === true || pass === "checkSize"),
+      ).toBe(true);
+    }
+    expect(model.callsTo("intent")[0]?.options?.search).toBeUndefined();
+    expect(typeof model.callsTo("findings")[0]?.options?.search).toBe("function");
+    const [call] = findingsCalls(analysis);
+    expect(call?.searches).toEqual([
+      {
+        query: "the orders service reads the authorised flag",
+        hits: [
+          {
+            repository: ORDERS,
+            path: "src/PaymentResponse.java",
+            fromLine: 3,
+            toLine: 4,
+            bytes: Buffer.byteLength(consumer.text),
+            cut: false,
+          },
+        ],
+        durationMs: 0,
+        error: null,
+      },
+    ]);
+    expect(JSON.stringify(analysis)).not.toContain("private boolean authorised");
+    expect((await transcripts.readInput(analysis.id))?.search).toBe(true);
+    const searched = logger.entries.filter((entry) => entry.message === "Searched code");
+    expect(searched).toEqual([
+      expect.objectContaining({
+        fields: expect.objectContaining({ queryLength: 44, kept: 1, dropped: 1 }),
+      }),
+    ]);
+    expect(JSON.stringify(logger.entries)).not.toContain("the orders service reads");
+  });
+
+  it("checks the size with room for what the findings pass can be given", async () => {
+    const { analyze, model } = run({ codeSearch: searching() });
+    await analyze();
+    expect(model.callsTo("checkSize").at(-1)?.options).toEqual({ codeSearch: true });
+  });
+
+  it("asks twice, a failed search answered with its error", async () => {
+    const codeSearch = searching({
+      otherwise: { kind: "timeout", message: "delphi-code took over 10 s" },
+    });
+    const model = new FakeAnalysisModel();
+    model.scriptAsks("findings", [["the orders service reads the authorised flag"], ["who else"]]);
+    const { analyze } = run({ codeSearch, model });
+    const analysis = await analyze();
+    const [call] = findingsCalls(analysis);
+    expect(call?.outcome).toBe("ok");
+    expect(call?.searches?.map((one) => [one.query, one.hits.length, one.error])).toEqual([
+      ["the orders service reads the authorised flag", 1, null],
+      ["who else", 0, "delphi-code took over 10 s"],
+    ]);
+  });
+
+  it("runs a pass that asks a third time again without search", async () => {
+    const model = new FakeAnalysisModel();
+    model.scriptAsks("findings", [["a"], ["b"], ["c"]]);
+    const { analyze, logger } = run({ codeSearch: searching(), model });
+    const analysis = await analyze();
+    const calls = findingsCalls(analysis);
+    expect(
+      calls.map((call) => [call.outcome, call.error?.kind ?? null, call.searches?.length ?? 0]),
+    ).toEqual([
+      ["failed", "search", 2],
+      ["ok", null, 0],
+    ]);
+    const again = model.callsTo("findings")[1]?.options;
+    expect(again?.withoutSearch).toBe(true);
+    expect(again?.search).toBeNull();
+    expect(logger.entries.map((entry) => entry.message)).toContain(
+      "Running a model pass again without code search",
+    );
+    expect(analysis.findings.length).toBeGreaterThan(0);
+  });
+
+  it("gives a retry the searches its answer rested on, and no way to ask", async () => {
+    const model = new FakeAnalysisModel();
+    model.scriptAsks("findings", [["the orders service reads the authorised flag"]]);
+    model.script(
+      "findings",
+      ok([
+        {
+          title: "Breaks orders",
+          explanation: "orders reads authorised.",
+          lines: { hunkId: unknownHunk, side: "new" as const, startLine: 1, line: 1 },
+          type: "contract" as const,
+          severity: "blocking" as const,
+          suggestion: null,
+          guidance: null,
+        },
+      ]),
+    );
+    const { analyze } = run({ codeSearch: searching(), model });
+    await analyze();
+    const retry = model.callsTo("findings")[1]?.options;
+    expect(retry?.feedback?.length).toBeGreaterThan(0);
+    expect(retry?.search).toBeNull();
+    expect(retry?.searched?.map((one) => one.query)).toEqual([
+      "the orders service reads the authorised flag",
+    ]);
+    expect(retry?.searched?.[0]?.hits[0]?.text).toBe(consumer.text);
+  });
+});

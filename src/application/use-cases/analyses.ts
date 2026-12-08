@@ -150,6 +150,7 @@ const newAnalysis = (
   modelError: null,
   modelOption: null,
   findingsEffort: null,
+  codeSearch: null,
   guidance: null,
   beforeModel: null,
   guardrails: null,

@@ -44,6 +44,8 @@ export interface RunShape {
   readonly tour: boolean;
   /** Its passes had the reader over the harness's files. */
   readonly reads: boolean;
+  /** It could search the reviewer's other repositories, so every pass sent the union with that variant. */
+  readonly search: boolean;
 }
 
 /** The input a run's passes were given, kept so a question later sends the same prefix. */

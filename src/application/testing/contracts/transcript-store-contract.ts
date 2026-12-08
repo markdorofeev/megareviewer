@@ -13,6 +13,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const kept: KeptInput = {
   tour: true,
   reads: true,
+  search: false,
   input: {
     ...smallFeatureInput,
     guidance: {
