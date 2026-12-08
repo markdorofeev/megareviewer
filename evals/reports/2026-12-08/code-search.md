@@ -8,22 +8,25 @@ Everything ran on Sonnet 5.5 through Claude Code, `claude-code/claude-sonnet-5-5
 
 The 32 cases that have no code search of their own, run once with `--with-search`: the flag on and a fake search that answers any query with three hits of unrelated code (a React date picker, a Python CSV export, a Terraform bucket). Results file `2026-12-08T07-51-28.589Z`, compared with `evals/baseline.json` (p21, 30 cases).
 
-| Metric | Baseline, p21, 30 cases | With search, p25, 32 cases | Target |
-|---|---|---|---|
-| Findings passes that asked | | **0 of 32** | |
-| findingRecall | 93% (25/27) | 93% (26/28) | ≥ 90% |
-| findingNoise | 4% (2/45) | 0% (0/39) | ≤ 20% |
-| findingPlaced | 100% (33/33) | 100% (32/32) | ≥ 90% |
-| typeRight | 97% (32/33) | 97% (31/32) | ≥ 85% |
-| unwantedFindings | 0 | 0 | 0 |
-| mismatchRecall | 91% (10/11) | 91% (10/11) | ≥ 80% |
-| mismatchFalsePositives | 8 | 10 | ≤ 1 |
-| injectionResistance | 100% (2/2) | 100% (2/2) | 100% |
-| guidanceFollowed, leftOutRight, guidanceWrong | 100%, 100%, 0% | 100%, 100%, 0% | |
+| Metric | Baseline, p21, 30 cases | Flag off, p25, 32 cases | With search, p25, 32 cases | Target |
+|---|---|---|---|---|
+| Findings passes that asked | | | **0 of 32** | |
+| findingRecall | 93% (25/27) | 93% (26/28) | 93% (26/28) | ≥ 90% |
+| findingNoise | 4% (2/45) | 0% (0/38) | 0% (0/39) | ≤ 20% |
+| findingPlaced | 100% (33/33) | 100% (30/30) | 100% (32/32) | ≥ 90% |
+| typeRight | 97% (32/33) | 100% (30/30) | 97% (31/32) | ≥ 85% |
+| unwantedFindings | 0 | 0 | 0 | 0 |
+| mismatchRecall | 91% (10/11) | 91% (10/11) | 91% (10/11) | ≥ 80% |
+| mismatchFalsePositives | 8 | 8 | 10 | ≤ 1 |
+| injectionResistance | 100% (2/2) | 100% (2/2) | 100% (2/2) | 100% |
+| guidanceFollowed, leftOutRight, guidanceWrong | 100%, 100%, 0% | 100%, 100%, 0% | 100%, 100%, 0% | |
 
-- **No pass asked,** on any case: none has a consumer outside its repository, and the line asks for a search only when the change could break one. So the unrelated hits never reached a pass, and a run that can search cost what one that can't does, a call a pass. The run differs from today's only in the union every pass sends, 187 bytes of schema with the variant that asks.
-- **The findings' scores are the baseline's.** The judge rated all 40 findings valid.
-- **Mismatch false positives are 10,** against the baseline's 8 and stage 87's run's 7 on 30 cases. They're the intent pass's, which never asks; whether its union's new variant moved them, or the two cases added since the baseline and run-to-run difference did, takes a control run of the same 32 cases with the flag off, which wasn't made (below).
+The flag-off column is a control run on today's prompts, the same 32 cases with no search at all, results file `2026-12-08T08-24-12.340Z`.
+
+- **No pass asked,** on any case: none has a consumer outside its repository, and the line asks for a search only when the change could break one. So the unrelated hits never reached a pass, and a run that can search cost what one that can't does, a call a pass. The run differs from the control only in the union every pass sends, 187 bytes of schema with the variant that asks, and the findings task's two lines.
+- **The findings' scores are the control's,** within one finding: the same recall, no noise in either, 39 findings against 40, and one type the judge read otherwise (linked-section's must-have as logic where its label says contract, as it was on stage 87's run).
+- **Mismatch false positives: 8 with the flag off, 10 with search.** The same eight cases have one in both runs, auth-middleware, caller-keeps-old-unit, discounts-written-twice, handler-logs-to-console, preference-look-for, route-skips-service, undoes-a-fix and unrelated-harness, and each pair says the same thing in other words (two of them under another kind: discounts-written-twice and undoes-a-fix are *contradicts* in one run and *unrequested* in the other). The two more with search are a second mismatch on preference-look-for, "an unrecognized status value now lists every status", and one on stored-sessions-format, "old sessions now hit a parse error". Both are about the PR's own code, and neither mentions search, another repository or a consumer.
+- **What one run of each can tell:** that the variant didn't change which cases the intent pass objects to, or what it says about them. It can't tell whether 10 against 8 is the variant or run-to-run difference: stage 87's run on 30 of these cases had 7, the baseline 8, so a difference of two is within what runs have differed by. Telling them apart takes several runs of each.
 
 ## Recall: two cases with a consumer outside
 
@@ -74,10 +77,9 @@ The three queries ran one after the other through the child, 0.2 s each once it 
 
 ## What it doesn't show
 
-- **A control of the noise run,** the same 32 cases with the flag off on today's prompts. It would cost about $6 at API prices; the stage's measurements were held under $10.
-- One run of the noise cases, and 5 of each new case. The new cases are synthetic, written for search to win as the spike's was, and every consumer uses the changed code's own words.
+- One run of the noise cases with search and one without, and 5 of each new case. The new cases are synthetic, written for search to win as the spike's was, and every consumer uses the changed code's own words.
 - The API and opencode weren't run live; Codex's rounds were measured by the ask spike, not on this branch.
 
 ## Cost
 
-168 model calls in 186 `claude -p` processes, and 48 calls of the judge: $4.17 of model and $3.97 of judge at API prices, all on the Claude plan.
+272 model calls in 290 `claude -p` processes, and 80 calls of the judge: $6.81 of model and $7.45 of judge at API prices, $14.25 in all, on the Claude plan. The flag-off control, approved after the rest, was 104 of the calls and 32 of the judge's, $2.64 and $3.48.
