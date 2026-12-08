@@ -47,6 +47,8 @@ Code, UI and docs use these names, and only these names, for these concepts. A n
 | Past change | A change the base branch took before the PR, by the commit it took it in, with its PR number and tickets when they're known |
 | Line history | Why the lines a hunk removes or rewrites were written: the past change that last wrote each range, and the hunk's recent past changes, with which were fixes. Read from a checkout with the base commit's history |
 | Feature flag | A switch for a feature still being measured, on this machine, off unless the reviewer turns it on |
+| Code search | A search of the reviewer's other repositories that delphi-code indexes, by what code does, which the findings pass asks megareviewer for in its answer. Read-only: megareviewer never indexes |
+| Search hit | Lines of a file in another repository that a code search returned, with its repository, path and lines. Evidence for a finding, never a point |
 | Call site | A use, at a line and column of a part, of a definition the PR changes: where the page shows the code a call runs |
 | Model provider | What runs the model passes and decides who pays: Claude Code, the Anthropic API, Codex, opencode |
 | Model option | A model on a provider, which the reviewer can choose when its provider can run it, with the reason when it can't |
@@ -95,7 +97,7 @@ domain  ←  application  ←  adapters  ←  cli (composition root)
 
 - **domain:** types and pure logic. No I/O, clock, randomness or framework. The one library it may import is Zod.
 - **application:** use cases (`AnalyzePullRequest`, `RecordVerdict`, `PublishReview`) and the ports they need (`GitHost`, `TicketSource`, `AnalysisModel`, `AnalysisStore`, `CodeParser`, `Clock`, `Logger`).
-- **adapters:** implementations of the ports (GitHub, Bitbucket, Jira, Claude, SQLite, tree-sitter), plus the HTTP API.
+- **adapters:** implementations of the ports (GitHub, Bitbucket, Jira, Claude, SQLite, tree-sitter, delphi-code), plus the HTTP API.
 - **cli:** wires adapters into use cases. It is the only place that knows concrete implementations.
 - **web:** talks to the server only through the HTTP API contract.
 
@@ -103,7 +105,7 @@ domain  ←  application  ←  adapters  ←  cli (composition root)
 src/
   domain/
   application/
-  adapters/{github,bitbucket,jira,model,sqlite,treesitter,git,http,transcripts}/
+  adapters/{github,bitbucket,jira,model,sqlite,treesitter,git,http,transcripts,delphi}/
   cli/
 contracts/   HTTP API schemas shared by server and web
 web/

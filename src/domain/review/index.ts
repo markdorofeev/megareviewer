@@ -61,6 +61,23 @@ export {
 } from "./clarification.ts";
 export { type CodeFlowsInput, codeFlows, looksGenerated } from "./code-flows.ts";
 export {
+  CodeSearchStatus,
+  type GivenHit,
+  HIT_BYTES,
+  HITS_PER_QUERY,
+  hitsToGive,
+  KeptSearch,
+  keptSearch,
+  MAX_SEARCH_ASKS,
+  QUERIES_PER_ASK,
+  RESULTS_PER_QUERY,
+  RunCodeSearch,
+  SEARCH_TIMEOUT_MS,
+  type Searched,
+  SearchHit,
+  searchKeyOf,
+} from "./code-search.ts";
+export {
   DataFlow,
   type DataFlowContext,
   type DataFlowProblem,

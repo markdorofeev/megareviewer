@@ -1,5 +1,9 @@
 export { describeAnalysisModelContract } from "./contracts/analysis-model-contract.ts";
 export { describeAnalysisStoreContract } from "./contracts/analysis-store-contract.ts";
+export {
+  type CodeSearchContractSetup,
+  describeCodeSearchContract,
+} from "./contracts/code-search-contract.ts";
 export { describeFeatureFlagStoreContract } from "./contracts/feature-flag-store-contract.ts";
 export { describeFileCacheContract } from "./contracts/file-cache-contract.ts";
 export {
@@ -54,6 +58,7 @@ export {
 } from "./fake-analysis-model.ts";
 export { type ClarifierCall, FakeClarifier } from "./fake-clarifier.ts";
 export { type CodeParserMethod, FakeCodeParser } from "./fake-code-parser.ts";
+export { FakeCodeSearch } from "./fake-code-search.ts";
 export { FakeGitHost, type GitHostMethod, type PublishAttempt } from "./fake-git-host.ts";
 export { FakeGuardrailAdvisor } from "./fake-guardrail-advisor.ts";
 export { FakeHarnessSource, gitBlobHash, type HarnessSourceMethod } from "./fake-harness-source.ts";

@@ -34,6 +34,7 @@ export type {
   SymbolReference,
   Token,
 } from "./code-parser.ts";
+export type { CodeSearch, CodeSearchError } from "./code-search.ts";
 export type { FeatureFlagStore } from "./feature-flag-store.ts";
 export type { FileCache } from "./file-cache.ts";
 export type { FileAt, GitHost, PublishOptions } from "./git-host.ts";

@@ -16,6 +16,7 @@ import {
   CHECKOUT_CONTRACT_FILES,
   describeAnalysisModelContract,
   describeAnalysisStoreContract,
+  describeCodeSearchContract,
   describeFeatureFlagStoreContract,
   describeFileCacheContract,
   describeGitHostContract,
@@ -32,6 +33,7 @@ import {
   describeTranscriptStoreContract,
   FakeAnalysisModel,
   FakeCodeParser,
+  FakeCodeSearch,
   FakeGitHost,
   FakeHarnessSource,
   FakeLocalCheckout,
@@ -281,6 +283,29 @@ describeRepositoryCopiesContract("fake", async () => {
 
 describeKnownCheckoutsContract("in-memory", (clock) => new InMemoryKnownCheckouts(clock));
 describeFeatureFlagStoreContract("in-memory", () => new InMemoryFeatureFlagStore());
+
+{
+  const orders = {
+    repository: "github.com/microservices-demo/orders",
+    path: "src/main/java/works/weave/socks/orders/controllers/OrdersController.java",
+    fromLine: 78,
+    toLine: 91,
+  };
+  const query = "check whether the payment service authorised the order";
+  describeCodeSearchContract("fake", {
+    search: () =>
+      new FakeCodeSearch({
+        hits: new Map([[query, [{ ...orders, text: "// Call payment service" }]]]),
+        repositories: [
+          "github.com/microservices-demo/orders",
+          "github.com/microservices-demo/payment",
+        ],
+      }),
+    repositories: ["github.com/microservices-demo/orders", "github.com/microservices-demo/payment"],
+    query,
+    first: orders,
+  });
+}
 describeLineHistoryStoreContract("in-memory", async () => ({
   store: new InMemoryLineHistoryStore(),
   analysisId: smallFeatureAnalysis.id,
