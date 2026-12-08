@@ -53,7 +53,12 @@ export const importedRead = (roots: number, imported: number): string | null => 
  * "6 preferences, CLAUDE.md and 3 files it imports": what a run read beside the code, as the
  * analysis recorded it. Null for a run that read nothing, or stored before runs read any.
  */
-export const guidanceRead = (guidance: Guidance | null, history = false): string | null => {
+export const guidanceRead = (
+  guidance: Guidance | null,
+  history = false,
+  /** A pass of the run searched the reviewer's other repositories. */
+  searched = false,
+): string | null => {
   const count = guidance?.preferences.length ?? 0;
   // The files left for a pass to read count only once one did, which its calls say.
   const given = guidance?.guidelines.filter((file) => file.given === "prompt") ?? [];
@@ -64,6 +69,7 @@ export const guidanceRead = (guidance: Guidance | null, history = false): string
     ...roots.map((file) => file.path),
     ...(imported === null ? [] : [imported]),
     ...(history ? ["line history"] : []),
+    ...(searched ? ["code search"] : []),
   ];
   return read.length === 0 ? null : AND.format(read);
 };
@@ -87,7 +93,8 @@ export const runLine = (
   history = false,
 ): string | null => {
   const name = runName(option);
-  const read = guidanceRead(guidance, history);
+  const searched = calls.some((call) => (call.searches?.length ?? 0) > 0);
+  const read = guidanceRead(guidance, history, searched);
   const line = read === null ? name : name === null ? `With ${read}` : `${name} with ${read}`;
   const opened = harnessRead(calls);
   if (opened === null) return line;

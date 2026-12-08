@@ -1781,6 +1781,7 @@ const Review = ({
           preferences={scopePath({ kind: "repo", repo: analysis.key.ref.repo })}
           transcriptUrl={(transcript) => client.transcriptUrl(analysisId, transcript)}
           lineHistory={view.lineHistory}
+          codeSearch={live.codeSearch}
         />
         {complete && !modelRunning && hasModelRun(live) && (
           // A new run of the code's stages under the same ID: the page starts afresh to follow it.

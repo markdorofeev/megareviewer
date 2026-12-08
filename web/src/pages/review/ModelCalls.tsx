@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { LineHistoryView } from "../../../../src/domain/history/index.ts";
 import {
   type Clarification,
+  type CodeSearchStatus,
   type Effort,
   type Guidance,
   type HarnessRead,
@@ -13,6 +14,7 @@ import {
   type ModelSession,
   type ModelUsage,
   modelFamily,
+  type RunCodeSearch,
   type TranscriptId,
 } from "../../../../src/domain/review/index.ts";
 import { Link } from "../../app/Link.tsx";
@@ -110,6 +112,62 @@ const ReadLog = ({ call }: { readonly call: ModelCall }) => {
       )}
     </div>
   );
+};
+
+/** The code searches a call asked for, each query with the hits it gave, or why it gave none. */
+const SearchLog = ({ call }: { readonly call: ModelCall }) => {
+  const searches = call.searches ?? [];
+  if (searches.length === 0) return null;
+  return (
+    <ol aria-label="What it searched" className="mt-1 flex flex-col gap-0.5 text-muted-foreground">
+      {searches.map((search, index) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: the log is fixed and can repeat a query.
+        <li key={index}>
+          <span className={search.error === null ? undefined : "text-destructive"}>Searched</span>{" "}
+          <span className="break-words text-foreground">“{search.query}”</span>
+          {", "}
+          {formatDuration(search.durationMs)}
+          {search.error !== null ? (
+            <span className="break-words">: {search.error}</span>
+          ) : search.hits.length === 0 ? (
+            ": no hits outside this repository"
+          ) : (
+            <ul className="pl-4">
+              {search.hits.map((hit) => (
+                <li
+                  key={`${hit.repository}/${hit.path}/${hit.fromLine}`}
+                  className="font-mono text-code-compact break-all"
+                >
+                  {hit.repository}/{hit.path}:{hit.fromLine}–{hit.toLine}
+                  {hit.cut && <span className="font-sans text-caption"> (cut)</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </li>
+      ))}
+    </ol>
+  );
+};
+
+const NO_SEARCH: Readonly<Record<Exclude<CodeSearchStatus, "on">, string>> = {
+  "not-installed": "Code search was on, but delphi-code isn't installed.",
+  "no-answer": "Code search was on, but delphi-code didn't answer.",
+  "nothing-else": "Code search was on, but delphi-code indexes no repository but this one.",
+};
+
+/** What the latest run could search, when the code-search flag was on; nothing with it off. */
+export const codeSearchLine = (
+  codeSearch: RunCodeSearch | null,
+  calls: readonly ModelCall[],
+): string | null => {
+  if (codeSearch === null) return null;
+  if (codeSearch.status !== "on") return NO_SEARCH[codeSearch.status];
+  const searches = calls.reduce((total, call) => total + (call.searches?.length ?? 0), 0);
+  const where = `${codeSearch.repositories} other ${codeSearch.repositories === 1 ? "repository" : "repositories"}`;
+  return searches === 0
+    ? `Code search on ${where}: the findings pass asked for none.`
+    : `Code search on ${where}: ${searches} ${searches === 1 ? "search" : "searches"}.`;
 };
 
 /** "12.3 s": when an entry of a call's log began, from its process's start. */
@@ -484,6 +542,7 @@ const CallRow = ({
           </ul>
         )}
         <ReadLog call={call} />
+        <SearchLog call={call} />
         {call.session !== undefined && (
           <Session session={call.session} durationMs={call.durationMs} />
         )}
@@ -517,6 +576,7 @@ export const ModelCalls = ({
   preferences = PREFERENCES_PATH,
   transcriptUrl,
   lineHistory = null,
+  codeSearch = null,
 }: {
   readonly calls: readonly ModelCall[];
   /** What the run's calls used, each by its pass and start. */
@@ -537,6 +597,8 @@ export const ModelCalls = ({
   readonly transcriptUrl?: (transcript: TranscriptId) => string;
   /** The analysis's line history; null with the flag off. */
   readonly lineHistory?: LineHistoryView | null;
+  /** What the latest run could search; null with the code-search flag off. */
+  readonly codeSearch?: RunCodeSearch | null;
 }) => {
   const [open, setOpen] = useState(false);
   const ordered = chronological(calls);
@@ -565,6 +627,9 @@ export const ModelCalls = ({
             answer has problems only it can fix runs once more, told what they are, and one whose
             reading failed runs once more without it.
           </p>
+          {codeSearchLine(codeSearch, calls) !== null && (
+            <p className="text-ui text-muted-foreground">{codeSearchLine(codeSearch, calls)}</p>
+          )}
           <table className="tabular w-full text-ui [&_td]:px-2 [&_td]:py-1 [&_td]:align-top [&_th]:px-2 [&_th]:py-1 [&_th]:text-left [&_th]:align-top [&_th]:font-normal [&_thead_th]:font-medium [&_thead_th]:text-muted-foreground">
             <thead>
               <tr>
