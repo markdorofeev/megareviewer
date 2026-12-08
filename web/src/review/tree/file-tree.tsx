@@ -343,9 +343,17 @@ export const FileTree = ({ files, activePath, onSelect, className }: FileTreePro
 const ROW =
   "relative flex min-h-7.5 cursor-default pr-[7px] select-none hover:bg-surface-row focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring";
 
+// Past the first levels a level indents less, so a deep file keeps room for its name; the guides
+// still mark each one.
 const INDENT = 14;
+const DEEP_INDENT = 8;
+const FULL_LEVELS = 3;
 
-const indent = (depth: number) => ({ paddingLeft: `${6 + depth * INDENT}px` });
+/** How far in a row at `depth` starts. */
+const inset = (depth: number) =>
+  Math.min(depth, FULL_LEVELS) * INDENT + Math.max(0, depth - FULL_LEVELS) * DEEP_INDENT;
+
+const indent = (depth: number) => ({ paddingLeft: `${6 + inset(depth)}px` });
 
 /** A line down from each heading the row is under, through the chevron's middle. */
 const Guides = ({ depth }: { readonly depth: number }) =>
@@ -356,7 +364,7 @@ const Guides = ({ depth }: { readonly depth: number }) =>
       aria-hidden="true"
       data-slot="tree-guide"
       className="pointer-events-none absolute inset-y-0 w-px bg-border"
-      style={{ left: `${12 + level * INDENT}px` }}
+      style={{ left: `${12 + inset(level)}px` }}
     />
   ));
 
