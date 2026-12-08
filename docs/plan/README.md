@@ -375,6 +375,16 @@ A diff shows what a PR takes away and never why it was there. This slice reads, 
 |---|---|---|---|
 | 90 | [Line history, behind a feature flag](90-line-history.md) | 30, 65, 66, 68, 75, 83, 87 | `src/domain/history/`, the feature flags and their panel, the history ports, tables and git and Jira reads, `<line_history>` and a finding's citations, Run details' Line history section |
 
+## Twenty-fifth slice: what a change breaks in another repository
+
+A rename that's consistent inside its own repository shows nothing wrong in its diff, while a service in another repository still reads the old name. The unchanged callers stop at the repository's edge. This slice lets the findings pass ask megareviewer to search the repositories the reviewer indexed with delphi-code, and read the hits before it answers. It's behind a feature flag, off until the evals show what it adds on PRs with nothing outside to find.
+
+| # | Stage | Depends on | Owns |
+|---|---|---|---|
+| 91 | [The findings pass searches the reviewer's other repositories, behind a feature flag](91-code-search.md) | 68, 79, 83, 84, 87, 90 | The code search in the domain, the `CodeSearch` port and `src/adapters/delphi/`, the `code-search` flag, the union's search variant and each transport's rounds, `ModelCall.searches`, searches in Run details, the code-search eval cases |
+
+One stage for one agent, in the PRs its doc orders. Three spikes are behind it, `evals/spikes/delphi-ask-in-answer/`, `delphi-search-before/` and `delphi-mcp-search/`: on one PR made for it, today's findings pass named the broken consumer in 0 of 5 runs and each way of searching in 5 of 5. The pass asking in its answer was taken because it costs nothing on a PR that needs no search, needs no tool, and runs on every transport.
+
 ## How to pick up a stage
 
 1. Check the stage doc's **Status** line. Only start a stage that says *Not started* and whose dependencies say *Done*.
