@@ -8,6 +8,7 @@ import {
   type ModelPass,
   QUERIES_PER_ASK,
   type Searched,
+  type Transcript,
 } from "../../../domain/review/index.ts";
 import { err, ok, type Result } from "../../../domain/shared/index.ts";
 import { modelError } from "./errors.ts";
@@ -104,4 +105,25 @@ export const runAsk = async (
     return err(searchRefused(`It asked to search more than ${MAX_SEARCH_ASKS} times.`));
   }
   return ok(await search(queries.slice(0, QUERIES_PER_ASK)));
+};
+
+/** The transcripts of a call's rounds as one conversation, in the order they ran. */
+export const joinTranscripts = (transcripts: readonly Transcript[]): Transcript | null => {
+  const [first] = transcripts;
+  if (first === undefined) return null;
+  return {
+    transport: first.transport,
+    entries: transcripts.flatMap((transcript, at) => [
+      ...(at === 0
+        ? []
+        : [
+            {
+              kind: "transport" as const,
+              label: "round",
+              text: `Round ${at + 1}, a new call with the searches the last asked for`,
+            },
+          ]),
+      ...transcript.entries,
+    ]),
+  };
 };

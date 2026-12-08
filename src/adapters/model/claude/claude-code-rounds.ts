@@ -1,4 +1,4 @@
-import type { ModelLogEntry, ModelSession, Transcript } from "../../../domain/review/index.ts";
+import type { ModelLogEntry, ModelSession } from "../../../domain/review/index.ts";
 
 /** When the last thing in a log ended, in ms from its process's start. */
 const endOf = (log: readonly ModelLogEntry[]): number =>
@@ -49,26 +49,5 @@ export const joinSessions = (
     refusals: sessions.flatMap((session) => session.refusals),
     emptySearches: sessions.flatMap((session) => session.emptySearches),
     stopped: sessions.some((session) => session.stopped),
-  };
-};
-
-/** The transcripts of a call's rounds as one conversation, in the order they ran. */
-export const joinTranscripts = (transcripts: readonly Transcript[]): Transcript | null => {
-  const [first] = transcripts;
-  if (first === undefined) return null;
-  return {
-    transport: first.transport,
-    entries: transcripts.flatMap((transcript, at) => [
-      ...(at === 0
-        ? []
-        : [
-            {
-              kind: "transport" as const,
-              label: "round",
-              text: `A new process for round ${at + 1}, with the searches it asked for`,
-            },
-          ]),
-      ...transcript.entries,
-    ]),
   };
 };

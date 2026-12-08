@@ -11,6 +11,7 @@ import {
 import { err, ok, type Result } from "../../../domain/shared/index.ts";
 import {
   asksSearch,
+  joinTranscripts,
   runAsk,
   SEARCH_ROOM_BYTES,
   searchAsked,
@@ -26,7 +27,7 @@ import { renderInput } from "../shared/render-input.ts";
 import { toolCallLogger } from "../shared/tool-calls.ts";
 import { runStructuredCall, type StructuredAnswer } from "./claude-code-call.ts";
 import { claudeCodeSystemPrompt, passCall } from "./claude-code-request.ts";
-import { joinSessions, joinTranscripts } from "./claude-code-rounds.ts";
+import { joinSessions } from "./claude-code-rounds.ts";
 import { readManagedMcpServers } from "./managed-mcp.ts";
 import { claudeModel } from "./models.ts";
 import { MAX_INPUT_TOKENS, MODEL } from "./request.ts";

@@ -60,6 +60,8 @@ export const passRequest = (
   effort?: Effort,
   /** The run was given line history: the prompt says what it is and a finding can cite it. */
   history = false,
+  /** The pass can ask to search, in its own message: no other pass's request changes. */
+  search = false,
 ): Omit<PassRequest, "stream"> => ({
   model,
   max_tokens: apiLimits(model).maxTokens,
@@ -83,7 +85,7 @@ export const passRequest = (
       content: [
         {
           type: "text",
-          text: pass === "clarification" ? message : passText(pass, message, history),
+          text: pass === "clarification" ? message : passText(pass, message, history, search),
         },
       ],
     },
@@ -93,7 +95,8 @@ export const passRequest = (
 /** One round of reading: what the model asked for, as it answered it, and what it was given. */
 export interface ReadRound {
   readonly asked: readonly ContentBlock[];
-  readonly given: readonly ToolResult[];
+  /** The tool's results, or the hits of the searches an answer asked for. */
+  readonly given: readonly (ToolResult | Anthropic.Beta.Messages.BetaTextBlockParam)[];
 }
 
 /** The API takes four breakpoints a request, and the PR has one. */

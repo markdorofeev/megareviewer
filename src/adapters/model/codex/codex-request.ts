@@ -182,6 +182,11 @@ export const codexRequest = (
      * session is kept to be resumed with them.
      */
     readonly reads?: boolean;
+    /**
+     * The run can search: the schema has the variant that asks, and the findings pass's session is
+     * kept to be resumed with the hits.
+     */
+    readonly search?: boolean;
     /** Default: the reviewer's. */
     readonly codexHome?: string;
   } = {},
@@ -189,11 +194,13 @@ export const codexRequest = (
   const effort = codexEffort(options.efforts ?? [], options.effort ?? PASS_EFFORT[pass]);
   const reads = options.reads === true;
   const history = options.history === true;
+  const search = options.search === true;
   const format = reads
-    ? readingAnswerFormat(options.tour, history)
-    : passAnswerFormat(options.tour, history);
+    ? readingAnswerFormat(options.tour, history, search)
+    : passAnswerFormat(options.tour, history, search);
+  const keep = reads || (search && pass === "findings");
   return {
-    args: (dir) => codexArgs(model, effort, dir, reads),
+    args: (dir) => codexArgs(model, effort, dir, keep),
     resume: (thread, stdin) => ({
       args: (dir) => codexResumeArgs(model, effort, dir, thread),
       stdin,

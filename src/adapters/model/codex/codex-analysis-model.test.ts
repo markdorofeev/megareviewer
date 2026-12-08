@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { SearchCode } from "../../../application/ports/index.ts";
 import {
   describeAnalysisModelContract,
   RecordingLogger,
@@ -8,10 +9,12 @@ import type {
   ModelBilling,
   ModelErrorKind,
   ModelPass,
+  Searched,
   Transcript,
   TranscriptEntry,
 } from "../../../domain/review/index.ts";
 import { GUIDANCE_BLOCK, withGuidance, withHarness } from "../shared/fixtures/guidance.ts";
+import { passAnswerFormat } from "../shared/output-schema.ts";
 import { ANSWER_READ_ROUNDS } from "../shared/render-input.ts";
 import { createCodexAnalysisModel, OVERHEAD_TOKENS } from "./codex-analysis-model.ts";
 import { NOT_INSTALLED, NOT_SIGNED_IN } from "./codex-errors.ts";
@@ -370,6 +373,106 @@ describe("CodexAnalysisModel", () => {
       expect(result.ok).toBe(true);
       expect(calls).toHaveLength(1);
       if (result.ok) expect(result.value.reads).toBeUndefined();
+    });
+  });
+
+  describe("code search", () => {
+    const ORDERS: Searched = {
+      query: "the orders service reads the authorised flag",
+      hits: [
+        {
+          repository: "github.com/microservices-demo/orders",
+          path: "src/PaymentResponse.java",
+          fromLine: 1,
+          toLine: 2,
+          text: "private boolean authorised;",
+          cut: false,
+        },
+      ],
+      dropped: 3,
+      durationMs: 230,
+      error: null,
+    };
+    const searching = () => {
+      const asked: (readonly string[])[] = [];
+      const search: SearchCode = async (queries) => {
+        asked.push(queries);
+        return queries.map((query) => ({ ...ORDERS, query }));
+      };
+      return { asked, search };
+    };
+    const ask = (...queries: string[]) => ({ answer: { pass: "search", queries } });
+    const schemaOf = (
+      call: { options: { files?: Readonly<Record<string, string>> } } | undefined,
+    ) => JSON.parse(call?.options.files?.[SCHEMA_FILE] ?? "{}");
+
+    it("resumes the thread with the hits after an ask, and keeps the searches", async () => {
+      const { asked, search } = searching();
+      let resumes = 0;
+      const { model, calls } = modelWith((_pass, args) =>
+        isResume(args)
+          ? resumes++ === 0
+            ? turn(ask("who else"), 2000, 1500)
+            : turn(NO_FINDINGS, 3000, 2500)
+          : turn(ask("the orders service")),
+      );
+      const result = await model.findings(smallFeatureInput, { codeSearch: true, search });
+      if (!result.ok) throw new Error(result.error.message);
+      expect(asked).toEqual([["the orders service"], ["who else"]]);
+      expect(calls).toHaveLength(3);
+      expect(calls[0]?.args).not.toContain("--ephemeral");
+      expect(calls[0]?.options.stdin).toContain('pass "search"');
+      expect(schemaOf(calls[0])).toEqual(passAnswerFormat(false, false, true).schema);
+      expect(calls[1]?.args.slice(-2)).toEqual(["0199-thread", "-"]);
+      expect(calls[1]?.options.stdin).toMatch(
+        /^<search_results>\n<search query="the orders service">/,
+      );
+      expect(calls[1]?.options.stdin).toMatch(/you can ask 1 more time\.$/);
+      expect(calls[2]?.options.stdin).toMatch(/can't ask again/);
+      expect(result.value.searches?.map((one) => one.query)).toEqual([
+        "the orders service",
+        "who else",
+      ]);
+    });
+
+    it("fails as a search error on a third ask", async () => {
+      const { search } = searching();
+      const { model } = modelWith(() => turn(ask("again")));
+      const result = await model.findings(smallFeatureInput, { codeSearch: true, search });
+      expect(!result.ok && result.error.kind).toBe("search");
+      expect(!result.ok && result.error.searches).toHaveLength(2);
+    });
+
+    it("gives a retry the searches, and fails one that asks", async () => {
+      const { model, calls } = modelWith(() => turn(ask("again")));
+      const result = await model.findings(smallFeatureInput, {
+        codeSearch: true,
+        search: null,
+        searched: [ORDERS],
+        feedback: ["A problem."],
+      });
+      expect(!result.ok && result.error.kind).toBe("search");
+      expect(calls[0]?.options.stdin).toContain("<search_results>");
+      expect(calls[0]?.options.stdin).toContain("can't ask again");
+    });
+
+    it("sends the intent pass the variant, ephemeral and untold, and today's request without search", async () => {
+      const { model, calls } = modelWith();
+      await model.intent(smallFeatureInput, { codeSearch: true });
+      expect(schemaOf(calls[0])).toEqual(passAnswerFormat(false, false, true).schema);
+      expect(calls[0]?.args).toContain("--ephemeral");
+      expect(calls[0]?.options.stdin).not.toContain('pass "search"');
+      const today = modelWith();
+      await today.model.findings(smallFeatureInput);
+      const without = modelWith();
+      await without.model.findings(smallFeatureInput, {
+        codeSearch: true,
+        withoutSearch: true,
+        search: null,
+      });
+      expect(without.calls[0]?.args).toEqual(today.calls[0]?.args);
+      expect(without.calls[0]?.options.stdin).toBe(today.calls[0]?.options.stdin);
+      expect(without.calls[0]?.options.files).toEqual(today.calls[0]?.options.files);
     });
   });
 

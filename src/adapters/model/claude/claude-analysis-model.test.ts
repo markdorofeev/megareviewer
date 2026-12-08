@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { describe, expect, it } from "vitest";
+import type { SearchCode } from "../../../application/ports/index.ts";
 import {
   describeAnalysisModelContract,
   RecordingLogger,
@@ -9,6 +10,7 @@ import {
   closedFindings,
   type ModelErrorKind,
   ModelPass,
+  type Searched,
   type Transcript,
 } from "../../../domain/review/index.ts";
 import { GUIDANCE_BLOCK, withGuidance } from "../shared/fixtures/guidance.ts";
@@ -878,5 +880,91 @@ describe("ClaudeAnalysisModel", () => {
       const result = await model.checkSize(smallFeatureInput);
       expect(result.ok ? null : result.error.kind).toBe("unauthorized");
     });
+  });
+});
+
+describe("a findings pass that can search, on the API", () => {
+  const findings = (smallFeature as { passes: { findings: FixtureMessage } }).passes.findings;
+  const answering = (answer: unknown): FixtureMessage => ({
+    ...findings,
+    stop_reason: "end_turn",
+    content: [
+      { type: "thinking", thinking: "", signature: "c2lnbmF0dXJl" },
+      { type: "text", text: JSON.stringify(answer) },
+    ],
+  });
+  const ask = (...queries: string[]) => answering({ answer: { pass: "search", queries } });
+  const hits: Searched = {
+    query: "q",
+    hits: [
+      {
+        repository: "github.com/microservices-demo/orders",
+        path: "src/PaymentResponse.java",
+        fromLine: 1,
+        toLine: 1,
+        text: "private boolean authorised;",
+        cut: false,
+      },
+    ],
+    dropped: 0,
+    durationMs: 1,
+    error: null,
+  };
+  const search: SearchCode = async (queries) => queries.map((query) => ({ ...hits, query }));
+
+  it("goes on with the conversation: the ask as the assistant's turn, the hits as the user's", async () => {
+    const { model, requests } = modelWith({
+      passes: { findings: [ask("the orders service"), findings] },
+    });
+    const result = await model.findings(smallFeatureInput, { codeSearch: true, search });
+    if (!result.ok) throw new Error(result.error.message);
+    expect(result.value.searches?.map((one) => one.query)).toEqual(["the orders service"]);
+    const [first, second] = requests;
+    const task = first?.body.messages.at(-1)?.content[0]?.text ?? "";
+    expect(task).toContain('pass "search"');
+    expect(task).toContain('"const":"search"');
+    expect(second?.body.messages.slice(0, first?.body.messages.length)).toEqual(
+      first?.body.messages,
+    );
+    const [assistant, user] = second?.body.messages.slice(-2) ?? [];
+    expect(assistant?.role).toBe("assistant");
+    expect(user?.content[0]?.text).toMatch(
+      /^<search_results>\n<search query="the orders service">/,
+    );
+    expect(user?.content[0]?.text).toMatch(/you can ask 1 more time\.$/);
+  });
+
+  it("fails as a search error on a third ask, and when it can't ask", async () => {
+    const { model } = modelWith({ passes: { findings: [ask("a"), ask("b"), ask("c")] } });
+    const third = await model.findings(smallFeatureInput, { codeSearch: true, search });
+    expect(!third.ok && third.error.kind).toBe("search");
+    expect(!third.ok && third.error.searches).toHaveLength(2);
+    const retry = modelWith({ passes: { findings: [ask("a")] } });
+    const refused = await retry.model.findings(smallFeatureInput, {
+      codeSearch: true,
+      search: null,
+      searched: [hits],
+      feedback: ["A problem."],
+    });
+    expect(!refused.ok && refused.error.kind).toBe("search");
+    expect(retry.requests[0]?.body.messages.at(-1)?.content[0]?.text).toContain("<search_results>");
+  });
+
+  it("sends every other pass, and a findings pass without search, what it sent before", async () => {
+    for (const pass of ["intent", "findings"] as const) {
+      const today = modelWith(recorded());
+      const can = modelWith(recorded());
+      const options =
+        pass === "findings"
+          ? { codeSearch: true, withoutSearch: true, search: null }
+          : { codeSearch: true };
+      await (pass === "intent"
+        ? today.model.intent(smallFeatureInput)
+        : today.model.findings(smallFeatureInput));
+      await (pass === "intent"
+        ? can.model.intent(smallFeatureInput, options)
+        : can.model.findings(smallFeatureInput, options));
+      expect(can.requests[0]?.body).toEqual(today.requests[0]?.body);
+    }
   });
 });

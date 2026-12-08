@@ -139,12 +139,18 @@ const respond = (answer: FixtureAnswer): Response => {
   });
 };
 
-/** What a request asks for: its last text, which rounds of reading only add results after. */
-const taskOf = (request: RecordedRequest): string =>
-  request.body.messages
+/**
+ * What a request asks for: its last text that names a task, since rounds of reading only add
+ * results after it and rounds of searching the hits.
+ */
+const taskOf = (request: RecordedRequest): string => {
+  const texts = request.body.messages
     .filter((message) => message.role === "user")
-    .flatMap((message) => message.content.flatMap(({ text }) => (text === undefined ? [] : [text])))
-    .at(-1) ?? "";
+    .flatMap((message) =>
+      message.content.flatMap(({ text }) => (text === undefined ? [] : [text])),
+    );
+  return texts.findLast((text) => /^Task: /m.test(text)) ?? texts.at(-1) ?? "";
+};
 
 /** The pass a request is for, from its task ("Task: risk."). */
 export const passOf = (request: RecordedRequest): ModelPass | null => {

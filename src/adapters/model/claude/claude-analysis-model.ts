@@ -8,8 +8,22 @@ import {
   type PassError,
   type PassOptions,
 } from "../../../application/ports/index.ts";
-import type { HarnessRead, ModelError } from "../../../domain/review/index.ts";
+import {
+  type HarnessRead,
+  MAX_SEARCH_ASKS,
+  type ModelError,
+  type Searched,
+} from "../../../domain/review/index.ts";
 import { err, ok, type Result } from "../../../domain/shared/index.ts";
+import {
+  afterSearch,
+  asksSearch,
+  runAsk,
+  SEARCH_ROOM_BYTES,
+  searchAsked,
+  searchBlock,
+  withSearches,
+} from "../shared/code-search.ts";
 import { callEffort, type Effort, type ModelTask } from "../shared/effort.ts";
 import {
   invalidOutput,
@@ -48,6 +62,9 @@ import {
 } from "./request.ts";
 import { apiVersion } from "./version.ts";
 
+/** Hits are counted at Claude Code's estimate: the room is reserved before any is known. */
+const SEARCH_BYTES_PER_TOKEN = 1.9;
+
 export interface ClaudeAnalysisModelOptions {
   /** Default: new Anthropic(), which resolves ANTHROPIC_API_KEY or an `ant auth login` profile. */
   readonly client?: Anthropic;
@@ -73,8 +90,17 @@ const apiCaller = (options: ClaudeAnalysisModelOptions) => {
     input: AnalysisInput,
     message: string,
     effort: Effort | undefined,
-    options: Pick<PassOptions, "onAnswering" | "onPartial" | "onTranscript"> | undefined,
-  ): Promise<Result<{ text: string; usage: ApiUsage; reads: HarnessRead[] }, PassError>> => {
+    options:
+      | Pick<
+          PassOptions,
+          "onAnswering" | "onPartial" | "onTranscript" | "search" | "searched" | "codeSearch"
+        >
+      | undefined,
+    /** The pass can ask to search. */
+    asks = false,
+  ): Promise<
+    Result<{ text: string; usage: ApiUsage; reads: HarnessRead[]; searches: Searched[] }, PassError>
+  > => {
     const { harness } = input;
     const request = passRequest(
       task,
@@ -84,12 +110,19 @@ const apiCaller = (options: ClaudeAnalysisModelOptions) => {
       harness !== null,
       effort,
       givesHistory(input),
+      asks,
     );
     const rounds: ReadRound[] = [];
     const logToolCall = toolCallLogger(logger, { transport: "api", pass: task });
     const reads: HarnessRead[] = [];
+    const searches: Searched[] = [];
+    let searchAsks = 0;
     const failed = (error: ModelError): Result<never, PassError> =>
-      err(reads.length > 0 ? { ...error, reads } : error);
+      err({
+        ...error,
+        ...(reads.length > 0 ? { reads } : {}),
+        ...(searches.length > 0 ? { searches } : {}),
+      });
 
     let total: ApiUsage | null = null;
     let written = "";
@@ -134,7 +167,33 @@ const apiCaller = (options: ClaudeAnalysisModelOptions) => {
       }
 
       const reading = harness !== null && message.stop_reason === "tool_use";
-      if (reading && rounds.length < MAX_READ_ROUNDS) {
+      const queries =
+        asks && message.stop_reason === "end_turn"
+          ? searchAsked(answerJson(answerText(message)))
+          : null;
+      if (queries !== null) {
+        const ran = await runAsk(queries, options, searchAsks);
+        if (!ran.ok) {
+          options?.onTranscript?.(apiTranscript(sent, answerEntries(message)));
+          return failed(ran.error);
+        }
+        searchAsks += 1;
+        searches.push(...ran.value);
+        logger.info("Model pass asked to search", {
+          pass: task,
+          ask: searchAsks,
+          queries: queries.length,
+        });
+        // The ask as the assistant's turn, the hits as the user's: the conversation goes on.
+        rounds.push({
+          asked: message.content,
+          given: [
+            { type: "text", text: `${searchBlock(ran.value)}\n\n${afterSearch(searchAsks)}` },
+          ],
+        });
+        continue;
+      }
+      if (reading && rounds.length - searchAsks < MAX_READ_ROUNDS) {
         const served = toolUses(message).map((use) =>
           serveRead(use, harness.contents, rounds.length + 1),
         );
@@ -160,7 +219,7 @@ const apiCaller = (options: ClaudeAnalysisModelOptions) => {
       if (rounds.length > 0 && message.stop_reason === "model_context_window_exceeded") {
         return failed(readTooMuch());
       }
-      return ok({ text: answerText(message), usage: total, reads });
+      return ok({ text: answerText(message), usage: total, reads, searches });
     }
   };
   return { client, model, limits, logger, ask };
@@ -178,7 +237,7 @@ export const createClaudeAnalysisModel = (options: ClaudeAnalysisModelOptions): 
     version: apiVersion(model),
     readsHarness: true,
 
-    async checkSize(input) {
+    async checkSize(input, sizeOptions) {
       const request = passRequest(
         "intent",
         renderInput(input),
@@ -196,6 +255,9 @@ export const createClaudeAnalysisModel = (options: ClaudeAnalysisModelOptions): 
       } catch (error) {
         return err(fromSdkError(error));
       }
+      if (sizeOptions?.codeSearch === true) {
+        inputTokens += Math.ceil(SEARCH_ROOM_BYTES / SEARCH_BYTES_PER_TOKEN);
+      }
       logger.debug("Measured the input", { inputTokens, maxInputTokens });
       return inputTokens > maxInputTokens
         ? err(tooLarge(inputTokens, maxInputTokens))
@@ -208,17 +270,26 @@ export const createClaudeAnalysisModel = (options: ClaudeAnalysisModelOptions): 
         pass,
         attempt: passOptions?.feedback ? "retry" : "first",
       });
+      const asks = asksSearch(pass, passOptions);
       const asked = await ask(
         pass,
         input,
-        passMessage(pass, passOptions?.feedback, input, passOptions?.previous),
+        withSearches(
+          passMessage(pass, passOptions?.feedback, input, passOptions?.previous, "tool", asks),
+          passOptions?.searched ?? [],
+          MAX_SEARCH_ASKS,
+        ),
         callEffort(passOptions),
         passOptions,
+        asks,
       );
       if (!asked.ok) return asked;
-      const { text, usage, reads } = asked.value;
+      const { text, usage, reads, searches } = asked.value;
       const answer = answerJson(text);
-      const read = reads.length > 0 ? { reads } : {};
+      const read = {
+        ...(reads.length > 0 ? { reads } : {}),
+        ...(searches.length > 0 ? { searches } : {}),
+      };
       if (answer === undefined) {
         return err({ ...invalidOutput("the answer isn't one JSON object"), ...read });
       }

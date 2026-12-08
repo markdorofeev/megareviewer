@@ -4,13 +4,25 @@ import type {
   Logger,
   PassError,
 } from "../../../application/ports/index.ts";
-import type {
-  HarnessRead,
-  ModelBilling,
-  ModelError,
-  ModelUsage,
+import {
+  type HarnessRead,
+  MAX_SEARCH_ASKS,
+  type ModelBilling,
+  type ModelError,
+  type ModelUsage,
+  type Searched,
 } from "../../../domain/review/index.ts";
 import { err, ok, type Result } from "../../../domain/shared/index.ts";
+import {
+  afterSearch,
+  asksSearch,
+  runAsk,
+  SEARCH_ROOM_BYTES,
+  searchAsked,
+  searchBlock,
+  sendsSearch,
+  withSearches,
+} from "../shared/code-search.ts";
 import { callEffort, type Effort } from "../shared/effort.ts";
 import { invalidOutput, readerFailed, roundsUsedUp, tooLarge } from "../shared/errors.ts";
 import { givesHistory } from "../shared/history-refs.ts";
@@ -190,11 +202,12 @@ export const createCodexAnalysisModel = (options: CodexAnalysisModelOptions): An
     version: codexVersion(model, effort),
     readsHarness: true,
 
-    async checkSize(input) {
-      const inputTokens = estimateTokens(
-        codexInstructions(renderInput(input, "answer")) +
-          passMessage("intent", undefined, input, undefined, "answer"),
-      );
+    async checkSize(input, sizeOptions) {
+      const inputTokens =
+        estimateTokens(
+          codexInstructions(renderInput(input, "answer")) +
+            passMessage("intent", undefined, input, undefined, "answer"),
+        ) + (sizeOptions?.codeSearch === true ? Math.ceil(SEARCH_ROOM_BYTES / BYTES_PER_TOKEN) : 0);
       logger.debug("Estimated the input", { inputTokens, maxInputTokens });
       return inputTokens > maxInputTokens
         ? err(tooLarge(inputTokens, maxInputTokens))
@@ -205,10 +218,17 @@ export const createCodexAnalysisModel = (options: CodexAnalysisModelOptions): An
       const input = passOptions?.withoutReader === true ? { ...given, harness: null } : given;
       const { harness } = input;
       const passEffort = effort ?? callEffort(passOptions);
+      const asks = asksSearch(pass, passOptions);
+      // A retry is given what its first answer was, and can't ask.
+      const earlier = passOptions?.searched ?? [];
       const request = codexRequest(
         pass,
         renderInput(input, "answer"),
-        passMessage(pass, passOptions?.feedback, input, passOptions?.previous, "answer"),
+        withSearches(
+          passMessage(pass, passOptions?.feedback, input, passOptions?.previous, "answer", asks),
+          earlier,
+          MAX_SEARCH_ASKS,
+        ),
         model,
         {
           ...(options.efforts === undefined ? {} : { efforts: options.efforts }),
@@ -216,6 +236,7 @@ export const createCodexAnalysisModel = (options: CodexAnalysisModelOptions): An
           ...(passOptions?.tour === true ? { tour: true } : {}),
           ...(harness === null ? {} : { reads: true }),
           ...(givesHistory(input) ? { history: true } : {}),
+          ...(sendsSearch(passOptions) ? { search: true } : {}),
         },
       );
       logger.debug("Model pass started", {
@@ -228,6 +249,10 @@ export const createCodexAnalysisModel = (options: CodexAnalysisModelOptions): An
       const watch = toolWatch(logToolCall);
       const transcript = createCodexTranscript(options.cliVersion);
       const reads: HarnessRead[] = [];
+      const searches: Searched[] = [];
+      let searchAsks = 0;
+      // Set from `next`, so a holder: TypeScript would narrow a `let` to null.
+      const stop: { refused: ModelError | null } = { refused: null };
       const rounds: ReturnType<typeof answerOf>[] = [];
       let asked = 0;
       let thread: string | null = null;
@@ -235,15 +260,41 @@ export const createCodexAnalysisModel = (options: CodexAnalysisModelOptions): An
       await run(recordedArgs(request, transcript), {
         ...runOptions(request),
         onLine: watch.onLine,
-        next(ran) {
+        async next(ran) {
           transcript.ran(ran);
           const round = answerOf(ran, watch.tool());
           rounds.push(round);
           if (!round.ok) return null;
           const { usage } = round.value;
-          logger.debug("Model round finished", { pass, round: asked + 1, ...added(usage, before) });
+          logger.debug("Model round finished", {
+            pass,
+            round: asked + searchAsks + 1,
+            ...added(usage, before),
+          });
           before = usage;
           thread ??= round.value.threadId;
+          const queries = asks ? searchAsked(round.value.answer) : null;
+          if (queries !== null) {
+            const ran = await runAsk(queries, passOptions, searchAsks);
+            if (!ran.ok || thread === null) {
+              stop.refused = ran.ok
+                ? readerFailed("Codex gave no thread to go on with")
+                : ran.error;
+              return null;
+            }
+            searchAsks += 1;
+            searches.push(...ran.value);
+            logger.info("Model pass asked to search", {
+              pass,
+              ask: searchAsks,
+              queries: queries.length,
+            });
+            return recordedResume(
+              request.resume(thread, `${searchBlock(ran.value)}\n\n${afterSearch(searchAsks)}`),
+              request,
+              transcript,
+            );
+          }
           const ask = ReadRequest.safeParse(round.value.answer);
           if (!ask.success || harness === null || asked >= ANSWER_READ_ROUNDS || thread === null) {
             return null;
@@ -260,19 +311,25 @@ export const createCodexAnalysisModel = (options: CodexAnalysisModelOptions): An
           );
         },
       });
+      const read = {
+        ...(reads.length > 0 ? { reads } : {}),
+        ...(searches.length > 0 ? { searches } : {}),
+      };
       const failed = (error: ModelError): Result<never, PassError> => {
         transcript.end(passOptions?.onTranscript, error.message);
         logger.warn("Model pass failed", { pass, kind: error.kind, message: error.message });
-        return err(reads.length > 0 ? { ...error, reads } : error);
+        return err({ ...error, ...read });
       };
-      const read = reads.length > 0 ? { reads } : {};
+      if (stop.refused !== null) return failed(stop.refused);
 
       const answered = rounds.at(-1) ?? err(invalidOutput("Codex didn't run"));
       if (!answered.ok) {
         // A resume that failed for a reason of its own, so the pass can run without the reads.
         return failed(
-          asked > 0 && answered.error.kind === "unexpected"
-            ? readerFailed(`After reading: ${answered.error.message}`)
+          (asked > 0 || searchAsks > 0) && answered.error.kind === "unexpected"
+            ? searchAsks > 0 && asked === 0
+              ? answered.error
+              : readerFailed(`After reading: ${answered.error.message}`)
             : answered.error,
         );
       }
@@ -327,6 +384,7 @@ export const createCodexClarifier = (
             ...(options.efforts === undefined ? {} : { efforts: options.efforts }),
             ...(shape.tour ? { tour: true } : {}),
             ...(givesHistory(input) ? { history: true } : {}),
+            ...(shape.search ? { search: true } : {}),
           },
         ),
         toolCallLogger(logger, { transport: "codex", pass: "clarification" }),

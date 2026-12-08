@@ -7,13 +7,23 @@ import {
   MAX_READ_ROUNDS,
   type PassError,
 } from "../../../application/ports/index.ts";
-import type {
-  HarnessRead,
-  ModelError,
-  ModelUsage,
-  Transcript,
+import {
+  type HarnessRead,
+  MAX_SEARCH_ASKS,
+  type ModelError,
+  type ModelUsage,
+  type Searched,
+  type Transcript,
 } from "../../../domain/review/index.ts";
 import { err, ok, type Result } from "../../../domain/shared/index.ts";
+import {
+  asksSearch,
+  joinTranscripts,
+  runAsk,
+  SEARCH_ROOM_BYTES,
+  searchAsked,
+  withSearches,
+} from "../shared/code-search.ts";
 import { callEffort, type Effort } from "../shared/effort.ts";
 import { invalidOutput, readerFailed, roundsUsedUp, tooLarge } from "../shared/errors.ts";
 import { givesHistory } from "../shared/history-refs.ts";
@@ -297,10 +307,11 @@ export const createOpencodeAnalysisModel = (
     version: opencodeVersion(providerID, model, effort),
     readsHarness: true,
 
-    async checkSize(input) {
-      const inputTokens = estimateTokens(
-        prEntry(renderInput(input)) + passText("intent", passMessage("intent", undefined, input)),
-      );
+    async checkSize(input, sizeOptions) {
+      const inputTokens =
+        estimateTokens(
+          prEntry(renderInput(input)) + passText("intent", passMessage("intent", undefined, input)),
+        ) + (sizeOptions?.codeSearch === true ? Math.ceil(SEARCH_ROOM_BYTES / BYTES_PER_TOKEN) : 0);
       logger.debug("Estimated the input", { inputTokens, maxInputTokens });
       return inputTokens > maxInputTokens
         ? err(tooLarge(inputTokens, maxInputTokens))
@@ -310,19 +321,42 @@ export const createOpencodeAnalysisModel = (
     async runPass(pass, given, passOptions) {
       const input = passOptions?.withoutReader === true ? { ...given, harness: null } : given;
       const passEffort = effort ?? callEffort(passOptions);
+      const asks = asksSearch(pass, passOptions);
+      const task = passMessage(
+        pass,
+        passOptions?.feedback,
+        input,
+        passOptions?.previous,
+        "tool",
+        asks,
+      );
+      // A retry is given what its first answer was, and can't ask.
+      const earlier = passOptions?.searched ?? [];
+      const searches: Searched[] = [];
+      const transcripts: Transcript[] = [];
+      let asked = 0;
+      const ended = () => {
+        const joined = joinTranscripts(transcripts);
+        if (joined !== null) passOptions?.onTranscript?.(joined);
+      };
       const callWith = (harness: PassHarness | null) =>
         runOpencodeCall(
           client,
           opencodeRequest(
             pass,
             renderInput(input),
-            passMessage(pass, passOptions?.feedback, input, passOptions?.previous),
+            withSearches(
+              task,
+              [...earlier, ...searches],
+              earlier.length > 0 ? MAX_SEARCH_ASKS : asked,
+            ),
             ref,
             {
               ...(options.variants === undefined ? {} : { variants: options.variants }),
               ...(passEffort === undefined ? {} : { effort: passEffort }),
               harness,
               history: givesHistory(input),
+              search: asks,
             },
           ),
           {
@@ -335,7 +369,7 @@ export const createOpencodeAnalysisModel = (
                     ...(options.roundsPollMs === undefined ? {} : { pollMs: options.roundsPollMs }),
                   },
             onToolCall: toolCallLogger(logger, { transport: "opencode", pass }),
-            onTranscript: passOptions?.onTranscript,
+            onTranscript: (transcript) => transcripts.push(transcript),
             version: options.version,
           },
         );
@@ -345,25 +379,60 @@ export const createOpencodeAnalysisModel = (
         attempt: passOptions?.feedback ? "retry" : "first",
       });
 
-      const called = await callInDirectory(input.harness, callWith);
-      if (!called.ok) {
-        logger.warn("Model pass failed", {
-          pass,
-          kind: called.error.kind,
-          message: called.error.message,
+      // A round after an ask is a new session on the same agent and entries, which reads the PR
+      // from the cache as a later pass does, its prompt the task, the hits and their line.
+      const rounds: OpencodeAnswer[] = [];
+      const reads: HarnessRead[] = [];
+      const failed = (error: PassError): Result<never, PassError> => {
+        ended();
+        logger.warn("Model pass failed", { pass, kind: error.kind, message: error.message });
+        const all = [...reads, ...(error.reads ?? [])];
+        return err({
+          ...error,
+          ...(all.length > 0 ? { reads: all } : {}),
+          ...(searches.length > 0 ? { searches } : {}),
         });
-        return err(called.error);
+      };
+      for (;;) {
+        const called = await callInDirectory(input.harness, callWith);
+        if (!called.ok) return failed(called.error);
+        rounds.push(called.value);
+        reads.push(...called.value.reads);
+        const queries = asks ? searchAsked(called.value.answer) : null;
+        if (queries === null) break;
+        const ran = await runAsk(queries, passOptions, asked);
+        if (!ran.ok) return failed(ran.error);
+        asked += 1;
+        searches.push(...ran.value);
+        logger.info("Model pass asked to search", { pass, ask: asked, queries: queries.length });
       }
-
+      const last = rounds.at(-1);
+      if (last === undefined) return failed(invalidOutput("opencode didn't run"));
+      ended();
+      const sum = (count: (round: OpencodeAnswer) => number) =>
+        rounds.reduce((total, round) => total + count(round), 0);
       const usage: ModelUsage = {
         pass,
-        ...called.value.tokens,
-        costUsd: options.priced ? called.value.costUsd : null,
+        inputTokens: sum((round) => round.tokens.inputTokens),
+        cacheReadTokens: sum((round) => round.tokens.cacheReadTokens),
+        cacheWriteTokens: sum((round) => round.tokens.cacheWriteTokens),
+        outputTokens: sum((round) => round.tokens.outputTokens),
+        costUsd: options.priced ? sum((round) => round.costUsd) : null,
         billing: "api",
       };
-      logger.info("Model pass finished", { ...usage, transport: "opencode", providerID, model });
-      const { reads } = called.value;
-      return ok({ answer: called.value.answer, usage, ...(reads.length > 0 ? { reads } : {}) });
+      logger.info("Model pass finished", {
+        ...usage,
+        transport: "opencode",
+        providerID,
+        model,
+        ...(rounds.length > 1 ? { rounds: rounds.length } : {}),
+      });
+      return ok({
+        answer: last.answer,
+        usage,
+        ...(reads.length > 0 ? { reads } : {}),
+        ...(searches.length > 0 ? { searches } : {}),
+      });
     },
   });
 };

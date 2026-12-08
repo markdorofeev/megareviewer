@@ -4,6 +4,7 @@ import { MODEL_STAGES, ModelPass } from "../../../domain/review/index.ts";
 import { fnv1a64 } from "../../../domain/shared/index.ts";
 import { withHarness } from "../shared/fixtures/guidance.ts";
 import { GUARDRAIL_CALL } from "../shared/guardrail-call.ts";
+import { passAnswerFormat } from "../shared/output-schema.ts";
 import { clarificationMessage } from "../shared/prompts/clarification.ts";
 import { passMessage } from "../shared/prompts/passes.ts";
 import { renderInput } from "../shared/render-input.ts";
@@ -19,6 +20,8 @@ import { codexEffort } from "./models.ts";
 import {
   CODEX_FINGERPRINT,
   CODEX_PROMPT_VERSION,
+  CODEX_SEARCH_FINGERPRINT,
+  CODEX_SEARCH_TOUR_FINGERPRINT,
   CODEX_TOUR_FINGERPRINT,
   codexVersion,
 } from "./version.ts";
@@ -252,6 +255,56 @@ describe("prompt version", () => {
       `A run with the tour changed its requests. Bump CODEX_PROMPT_VERSION in version.ts (now ` +
         `${CODEX_PROMPT_VERSION}) and set CODEX_TOUR_FINGERPRINT to "${current}".`,
     ).toBe(CODEX_TOUR_FINGERPRINT);
+  });
+
+  it("sends every pass of a run that can search the union with the variant, and is versioned", () => {
+    for (const [tour, fingerprint, name] of [
+      [false, CODEX_SEARCH_FINGERPRINT, "CODEX_SEARCH_FINGERPRINT"],
+      [true, CODEX_SEARCH_TOUR_FINGERPRINT, "CODEX_SEARCH_TOUR_FINGERPRINT"],
+    ] as const) {
+      const all = [
+        ...(tour ? ModelPass.options : MODEL_STAGES).map((pass) =>
+          codexRequest(
+            pass,
+            renderInput(smallFeatureInput, "answer"),
+            passMessage(pass, ["problem"], undefined, undefined, "answer", pass === "findings"),
+            "gpt-6-luna",
+            { codexHome: "/me/.codex", search: true, ...(tour ? { tour } : {}) },
+          ),
+        ),
+        codexRequest(
+          "clarification",
+          renderInput(smallFeatureInput, "answer"),
+          clarificationMessage(
+            { kind: "mismatch", mismatchKind: "unrequested", description: "D.", paths: ["a.ts"] },
+            [],
+            "Why?",
+            "union",
+          ),
+          "gpt-6-luna",
+          { codexHome: "/me/.codex", search: true, ...(tour ? { tour } : {}) },
+        ),
+      ];
+      const schemas = new Set(all.map((request) => request.files[SCHEMA_FILE]));
+      expect(schemas.size).toBe(1);
+      expect(JSON.parse([...schemas][0] ?? "")).toEqual(passAnswerFormat(tour, false, true).schema);
+      expect(new Set(all.map((request) => request.files[INSTRUCTIONS_FILE])).size).toBe(1);
+      const current = fnv1a64(
+        JSON.stringify(
+          all.map((request) => ({
+            ...request,
+            args: request.args("/tmp/run"),
+            resume: request.resume("thread", "").args("/tmp/run"),
+            env: request.env("/tmp/run"),
+          })),
+        ),
+      );
+      expect(
+        current,
+        `A run that can search changed its requests. Bump CODEX_PROMPT_VERSION in version.ts (now ` +
+          `${CODEX_PROMPT_VERSION}) and set ${name} to "${current}".`,
+      ).toBe(fingerprint);
+    }
   });
 
   it("names the model, and an effort for every pass", () => {

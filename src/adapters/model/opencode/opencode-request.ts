@@ -228,6 +228,8 @@ export const opencodeRequest = (
     readonly harness?: PassHarness | null;
     /** The run was given line history: the prompt says what it is and a finding can cite it. */
     readonly history?: boolean;
+    /** The pass can ask to search: its prompt's schema takes the variant that asks. */
+    readonly search?: boolean;
   } = {},
 ): OpencodeRequest => {
   const variant = variantFor(options.variants ?? [], options.effort ?? PASS_EFFORT[pass]);
@@ -244,7 +246,10 @@ export const opencodeRequest = (
       ...(options.harness == null ? {} : harnessSession(options.harness)),
     },
     entries: prEntries(renderedInput),
-    prompt: pass === "clarification" ? message : passText(pass, message, history),
+    prompt:
+      pass === "clarification"
+        ? message
+        : passText(pass, message, history, options.search === true),
   };
 };
 

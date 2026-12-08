@@ -24,9 +24,13 @@ const withRead = (schema: ReturnType<typeof passAnswerSchema>) =>
  * The format every pass of a run with something to read sends: the passes' variants and one that
  * asks to read, so that they still share one schema.
  */
-export const readingAnswerFormat = (tour: boolean | undefined, history = false) => ({
+export const readingAnswerFormat = (
+  tour: boolean | undefined,
+  history = false,
+  search = false,
+) => ({
   type: "json_schema",
-  schema: toStrictJsonSchema(withRead(passAnswerSchema(tour, history))),
+  schema: toStrictJsonSchema(withRead(passAnswerSchema(tour, history, search))),
 });
 
 const escapeRead = (

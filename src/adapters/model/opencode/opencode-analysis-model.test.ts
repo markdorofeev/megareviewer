@@ -1,13 +1,13 @@
 import { stat } from "node:fs/promises";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import type { InputHarness } from "../../../application/ports/index.ts";
+import type { InputHarness, SearchCode } from "../../../application/ports/index.ts";
 import {
   describeAnalysisModelContract,
   RecordingLogger,
   smallFeatureInput,
 } from "../../../application/testing/index.ts";
-import type { ModelErrorKind, Transcript } from "../../../domain/review/index.ts";
+import type { ModelErrorKind, Searched, Transcript } from "../../../domain/review/index.ts";
 import { err, ok } from "../../../domain/shared/index.ts";
 import { withGuidance } from "../shared/fixtures/guidance.ts";
 import { SYSTEM_PROMPT } from "../shared/prompts/system.ts";
@@ -681,5 +681,91 @@ describe("OpencodeAnalysisModel", () => {
       smallFeatureInput,
     );
     expect(small.ok ? null : small.error.kind).toBe("too-large");
+  });
+});
+
+describe("a findings pass that can search, through opencode", () => {
+  const searchSaying = (...queries: string[]) =>
+    sessionWith("findings", (messages) =>
+      messages.map((message) =>
+        message.type === "assistant"
+          ? {
+              ...message,
+              content: [
+                { type: "text", text: JSON.stringify({ answer: { pass: "search", queries } }) },
+              ],
+            }
+          : message,
+      ),
+    );
+  const hits: Searched = {
+    query: "q",
+    hits: [
+      {
+        repository: "github.com/microservices-demo/orders",
+        path: "src/PaymentResponse.java",
+        fromLine: 1,
+        toLine: 1,
+        text: "private boolean authorised;",
+        cut: false,
+      },
+    ],
+    dropped: 0,
+    durationMs: 1,
+    error: null,
+  };
+  const search: SearchCode = async (queries) => queries.map((query) => ({ ...hits, query }));
+  const prompts = (calls: readonly { path: string; body: unknown }[]) =>
+    calls.flatMap((call) =>
+      call.path.endsWith("/prompt") ? [(call.body as { text: string }).text] : [],
+    );
+
+  it("asks, and answers in a new session on the same agent with the hits after the task", async () => {
+    // The fake asks for a session's answer when it waits and when it reads: two a session.
+    let findingsAnswers = 0;
+    const { model, calls } = modelWith((pass) =>
+      pass === "findings" && findingsAnswers++ < 2
+        ? searchSaying("the orders service")
+        : recorded(pass ?? "intent"),
+    );
+    const transcripts: Transcript[] = [];
+    const result = await model.findings(smallFeatureInput, {
+      codeSearch: true,
+      search,
+      onTranscript: (transcript) => transcripts.push(transcript),
+    });
+    if (!result.ok) throw new Error(result.error.message);
+    expect(result.value.searches?.map((one) => one.query)).toEqual(["the orders service"]);
+    const [first, second] = prompts(calls);
+    expect(first).toContain('pass "search"');
+    expect(first).toContain('"const":"search"');
+    expect(second).toContain('<search query="the orders service">');
+    expect(second).toContain("you can ask 1 more time.");
+    const sessions = calls.filter((call) => call.method === "POST" && call.path === "/api/session");
+    expect(sessions.map((call) => call.body)).toEqual([sessions[0]?.body, sessions[0]?.body]);
+    expect(transcripts).toHaveLength(1);
+  });
+
+  it("fails as a search error on a third ask", async () => {
+    const { model } = modelWith((pass) =>
+      pass === "findings" ? searchSaying("again") : recorded("intent"),
+    );
+    const result = await model.findings(smallFeatureInput, { codeSearch: true, search });
+    expect(!result.ok && result.error.kind).toBe("search");
+    expect(!result.ok && result.error.searches).toHaveLength(2);
+  });
+
+  it("sends every other pass, and a findings pass without search, what it sent before", async () => {
+    const today = modelWith();
+    await today.model.intent(smallFeatureInput);
+    await today.model.findings(smallFeatureInput);
+    const can = modelWith();
+    await can.model.intent(smallFeatureInput, { codeSearch: true });
+    await can.model.findings(smallFeatureInput, {
+      codeSearch: true,
+      withoutSearch: true,
+      search: null,
+    });
+    expect(prompts(can.calls)).toEqual(prompts(today.calls));
   });
 });
