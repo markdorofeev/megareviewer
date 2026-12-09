@@ -66,11 +66,6 @@ const runCommand: RunCommand = (file, args) =>
 export const BITBUCKET_CREDENTIALS =
   "BITBUCKET_EMAIL and BITBUCKET_API_TOKEN, or BITBUCKET_USERNAME and BITBUCKET_APP_PASSWORD";
 
-export const NO_GIT_HOST =
-  "No git host is configured. For GitHub, set GITHUB_TOKEN or sign in with `gh auth login`. " +
-  `For Bitbucket Cloud, set ${BITBUCKET_CREDENTIALS}, ` +
-  "plus BITBUCKET_WORKSPACE to list its PRs in the picker.";
-
 /** The only module that reads the environment or runs other programs for configuration. */
 export const loadConfig = async (
   options: { env?: Env; run?: RunCommand; homeDir?: string } = {},
@@ -111,8 +106,6 @@ export const loadConfig = async (
       `BITBUCKET_WORKSPACE is set without credentials: also set ${BITBUCKET_CREDENTIALS}.`,
     );
   }
-  // A partial Bitbucket config already has its own problem.
-  if (github === null && noBitbucketCredentials && workspace === null) problems.push(NO_GIT_HOST);
 
   const jiraValues = readAll("Jira", ["JIRA_BASE_URL", "JIRA_EMAIL", "JIRA_API_TOKEN"]);
   let jira: JiraConfig | null = null;

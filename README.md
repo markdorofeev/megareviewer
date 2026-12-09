@@ -50,7 +50,7 @@ It goes into `~/.local/share/megareviewer`, linked as `~/.local/bin/megareviewer
 
 ## Credentials
 
-Set them as environment variables. You need at least one git host.
+Set them as environment variables, then restart megareviewer. Without a git host it still starts, and Connections says how to set each one up.
 
 **GitHub.** The first one found is used:
 
