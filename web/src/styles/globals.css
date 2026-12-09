@@ -781,9 +781,16 @@
   from { box-shadow: var(--elevation-ai), 0 0 0 0 var(--ai-accent); }
   to { box-shadow: var(--elevation-ai), 0 0 0 0.5rem transparent; }
 }
+/* Over the toggle's own shadows, Tailwind's, so a pressed Tour keeps its ring while it pulses. */
 @keyframes tour-arrive {
-  from { box-shadow: 0 0 0 0 var(--ai-soft-bd-strong); }
-  to { box-shadow: 0 0 0 0.5rem transparent; }
+  from {
+    box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000),
+      var(--tw-shadow, 0 0 #0000), 0 0 0 0 var(--ai-soft-bd-strong);
+  }
+  to {
+    box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000),
+      var(--tw-shadow, 0 0 #0000), 0 0 0 0.5rem transparent;
+  }
 }
 
 /* The receipt: chips one by one, each rising as its count rolls up, then what follows them. */
