@@ -10,6 +10,7 @@ import {
   useState,
 } from "react";
 import type { FileChange, Hunk } from "../../../../src/domain/diff/index.ts";
+import type { DiffView } from "../../lib/diff-view.ts";
 import { isMac, type ShortcutId, shortcutFor } from "../../lib/keymap.ts";
 import { cn } from "../../lib/utils.ts";
 import { Button } from "../../ui/button.tsx";
@@ -29,7 +30,7 @@ import {
 } from "./rows.ts";
 import type { HunkTokens } from "./syntax.ts";
 
-export type DiffView = "unified" | "split";
+export type { DiffView };
 
 /** Rows past this make the viewer draw only what's in view. */
 export const VIRTUALIZE_ABOVE = 300;

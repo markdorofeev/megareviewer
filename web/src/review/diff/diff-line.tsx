@@ -188,7 +188,7 @@ export interface DiffLineProps {
   readonly place?: string;
   /** Ranges of the code to wrap, e.g. calls; a new array each render re-renders the row. */
   readonly marks?: readonly LineMark[];
-  /** A point's card is under this line: a bug in the new number's cell, in its color. */
+  /** A point's card is under this line: a bug in the marked number's cell, in its color. */
   readonly flag?: PointTone | null;
 }
 
@@ -222,7 +222,7 @@ export const DiffLine = memo(function DiffLine({
   const number = line.newNo ?? line.oldNo;
   const markSide = layout === "split-old" ? "old" : "new";
   const showsFlag = (value: number, side: "old" | "new") =>
-    side === "new" && flag !== null && value < 1000;
+    side === markSide && flag !== null && value < 1000;
   const gutter = (value: number | null, side: "old" | "new") => (
     // biome-ignore lint/a11y/useKeyWithClickEvents: the grid's ↑ and ↓, with shift, do the same.
     // biome-ignore lint/a11y/noStaticElementInteractions: a cell of the grid; only the grid clicks it.
@@ -247,9 +247,10 @@ export const DiffLine = memo(function DiffLine({
           onClick={numberButton.onClick}
           onPointerDown={numberButton.onPointerDown}
           // As tall as a line of code: WCAG 2.5.8's inline exception, as for a link in a sentence.
+          // Its number is at the top, beside a wrapped line's first row.
           data-inline-target
           className={cn(
-            "peer/number h-full w-full cursor-pointer pr-2 text-right hover:bg-primary hover:text-primary-foreground focus-visible:bg-primary focus-visible:text-primary-foreground focus-visible:-outline-offset-2",
+            "peer/number flex h-full w-full cursor-pointer items-start justify-end pr-2 hover:bg-primary hover:text-primary-foreground focus-visible:bg-primary focus-visible:text-primary-foreground focus-visible:-outline-offset-2",
             // A plus beside the number says a click comments; the cell fits it only up to four
             // digits, so from 10,000 the fill alone says it.
             value < 10_000 &&
@@ -341,7 +342,7 @@ export const DiffLine = memo(function DiffLine({
         data-slot="line-code"
         className={cn(
           "pr-4",
-          wrap ? "min-w-0 flex-1 whitespace-pre-wrap break-all" : "whitespace-pre",
+          wrap ? "min-w-0 flex-1 whitespace-pre-wrap wrap-anywhere" : "whitespace-pre",
         )}
       >
         <span className="sr-only">{`${kind.label} line ${number ?? ""}: `}</span>

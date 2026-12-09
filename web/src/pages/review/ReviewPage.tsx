@@ -36,6 +36,7 @@ import {
 import { errorMessage, useAnalysisView, useApi, useMutation, useStatus } from "../../api/index.ts";
 import { Link } from "../../app/Link.tsx";
 import { navigate, reviewPath } from "../../app/router.ts";
+import { DiffViewProvider, useDiffViewChoice } from "../../lib/diff-view.ts";
 import { holdInView } from "../../lib/held-scroll.ts";
 import { useShortcuts } from "../../lib/keymap.ts";
 import { usePageFlags } from "../../lib/page-flags.tsx";
@@ -43,6 +44,7 @@ import { type PointTone, pointTone } from "../../lib/status.ts";
 import { cn } from "../../lib/utils.ts";
 import {
   CallPeek,
+  CODE_INSET,
   commentPlace,
   createCallPeekHandle,
   DANGER,
@@ -71,6 +73,7 @@ import { ClaudeElement, type Narrowing, RerunButton, stillEnding } from "./Claud
 import { callMarks } from "./calls.tsx";
 import { DataFlow } from "./DataFlow.tsx";
 import { Dialog } from "./Dialog.tsx";
+import { DiffViewSwitch } from "./DiffViewSwitch.tsx";
 import { dataFlowOf, noDataFlowOf, noDataFlowText } from "./data-flow.ts";
 import { FlowBowTie } from "./FlowBowTie.tsx";
 import { FlowLanes } from "./FlowLanes.tsx";
@@ -336,6 +339,8 @@ const Review = ({
   const [tourOn, setTourOn] = useStoredState("tour", true, parseBoolean);
   // Off until the reviewer turns it on: off, there's no Overview layout and its form isn't asked for.
   const [overviewOn, setOverviewOn] = useStoredState("overview", false, parseBoolean);
+  const diffChoice = useDiffViewChoice();
+  const diffView = diffChoice.shown;
   // What a run started here asks of its findings pass; a run already on the page keeps its own.
   const [findingsEffort, setFindingsEffort] = useStoredState(
     "findings-effort",
@@ -1271,7 +1276,7 @@ const Review = ({
       {
         row: true,
         className: PINNED,
-        bodyClassName: "flex max-w-3xl flex-col gap-2 py-2 pr-3 pl-29 font-sans",
+        bodyClassName: cn("flex max-w-3xl flex-col gap-2 py-2 font-sans", CODE_INSET),
       },
       here.map((point) => findingCard(point, id)),
     );
@@ -1670,36 +1675,39 @@ const Review = ({
               files={treeWithThreads}
               activePath={fileInView}
               onSelect={(path) => scrollTo(fileAnchor(path))}
+              beside={<DiffViewSwitch value={diffChoice.choice} onChange={diffChoice.setChoice} />}
               className="min-h-0 flex-1"
             />
           </Rail>
-          <MapLayout
-            analysis={analysis}
-            files={files}
-            deps={deps}
-            before={before}
-            after={
-              placement.elsewhere.length > 0 && (
-                <section
-                  aria-label="Comments on other files"
-                  className="flex flex-col gap-2 rounded-lg border bg-surface-subtle p-3"
-                >
-                  <h2 className="text-caption font-medium text-muted-foreground">
-                    Comments on files without a card here
-                  </h2>
-                  {placement.elsewhere.map((thread) => (
-                    <div key={thread.id} className="flex flex-col gap-1">
-                      <span className="font-mono text-code-compact">{thread.path}</span>
-                      {threadView(thread, null)}
-                    </div>
-                  ))}
-                </section>
-              )
-            }
-            trailingProofs={trailing}
-            scrollRequest={scrollRequest}
-            signatureOf={signatureOf}
-          />
+          <DiffViewProvider value={diffView}>
+            <MapLayout
+              analysis={analysis}
+              files={files}
+              deps={deps}
+              before={before}
+              after={
+                placement.elsewhere.length > 0 && (
+                  <section
+                    aria-label="Comments on other files"
+                    className="flex flex-col gap-2 rounded-lg border bg-surface-subtle p-3"
+                  >
+                    <h2 className="text-caption font-medium text-muted-foreground">
+                      Comments on files without a card here
+                    </h2>
+                    {placement.elsewhere.map((thread) => (
+                      <div key={thread.id} className="flex flex-col gap-1">
+                        <span className="font-mono text-code-compact">{thread.path}</span>
+                        {threadView(thread, null)}
+                      </div>
+                    ))}
+                  </section>
+                )
+              }
+              trailingProofs={trailing}
+              scrollRequest={scrollRequest}
+              signatureOf={signatureOf}
+            />
+          </DiffViewProvider>
         </div>
       ) : understand && tour !== null ? (
         <Understand
