@@ -1622,7 +1622,7 @@ const Review = ({
                 ...(explained ? { tour: true } : {}),
                 findingsEffort,
               });
-              if (!result.ok) return;
+              if (!result.ok) return asked.forget();
               follow();
             }}
           >
@@ -1914,8 +1914,10 @@ const Review = ({
           tour={explained}
           findingsEffort={findingsEffort}
           onClose={() => setRerunning(false)}
+          // The press is the request, as Request AI review's: input after it touches the page.
+          onRerun={asked.ask}
           onRestart={(seed) => {
-            if (reviewInProgress(seed.analysis)) asked.ask();
+            if (!reviewInProgress(seed.analysis)) asked.forget();
             restart(seed);
           }}
         />

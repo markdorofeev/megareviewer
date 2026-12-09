@@ -31,7 +31,7 @@ This stage writes them into `docs/design/tour.md` and the architecture file, eac
 - **An automatic opening isn't the reviewer's choice of layout.** It isn't stored as `review-layout`, so the next PR opens as the last one the reviewer chose did.
 - **The opening is seen as the page's doing.** The Tour layout comes in with a short transition of its own, from the motion tokens and none under reduced motion, where a press of the switch has what it has today. Focus goes where a press of the switch would put it, and "The tour is ready" is said once, as now.
 - **The review lands in the tour without moving it.** If the reviewer is in the Tour layout when the review lands, the chips come onto the steps and their sentences, the findings outside the steps come after the last step, and the step being read stays where it is in the window. The bar, the header and the document's title follow the landing as today. Going to the code afterwards shows it at rest with its points; find what `useLanding` does today when the layout isn't the code, keep it if that's this, and write down what it is.
-- **A re-run keeps the old tour until the new one arrives,** as it keeps the old findings until the landing, then shows the new one without points. A reviewer in the Tour layout then stays in it, on the step with the same number or the last.
+- **A Re-run's tour arrives as a first run's.** Re-run takes the old run off before it starts the new one, so there's no old tour to keep: the old run goes at once, as it does today, and the new tour arrives while the review runs and opens by itself on a page untouched since the dialog's Re-run was pressed. Try again after a run that didn't finish is a request from the page too, and gets the same rule. Keeping the old tour, without its points, until the new one arrives was the alternative: it's new behaviour nobody asked for, beside old findings that are already gone.
 - **The Overview's data flow arrives with the tour,** during the run too, drawn in place as it is after the landing.
 - **Open in code works from an early tour:** the code is the held one, without the run's points, and the landing there is today's.
 - **No new text, no new key, no setting.** The button's tooltip, description and announcement are today's. With the Tour switch off nothing changes.
@@ -43,7 +43,7 @@ This stage writes them into `docs/design/tour.md` and the architecture file, eac
 - [ ] Untouched page: the layout is the tour when it arrives, Back shows the code, and `review-layout` in storage is unchanged.
 - [ ] After a scroll, a key press or a click since the request, each tested: the layout stays and the button is ready. A page that opens on a run in progress never opens the tour by itself.
 - [ ] The review landing while the Tour layout is shown: chips and the findings outside the steps appear, and the step at the top of the window is where it was.
-- [ ] A re-run: the old tour until the new one arrives, then the new one without the old run's points.
+- [ ] A Re-run: the old run goes at once, and the new tour opens by itself on a page untouched since the dialog's Re-run; Try again's too.
 - [ ] The steps pass failing or the change too small mid-run: the button goes and the reason shows where it does today.
 - [ ] The arrival plays once, under 5 seconds, and not under reduced motion; the design-system page shows it and its snapshot is updated.
 - [ ] An e2e spec on the fake server with the review's passes held (a hold as `/__fake/hold-tour` is, no new fixture files): the tour opens by itself on an untouched page and doesn't after a scroll, and the review lands afterwards in both.
@@ -58,3 +58,21 @@ This stage writes them into `docs/design/tour.md` and the architecture file, eac
 - A real model run: the fake server is enough to see it, and a real one is the reviewer's to spend.
 
 ## Notes for later stages
+
+### Where the code differs from this doc
+
+- **The doc's first re-run decision rested on a wrong premise,** that a re-run keeps the old findings until the landing, and so could keep the old tour too; it doesn't, and the decision above replaced it, with the coordinator's agreement. Re-run takes the run off first (`RerunModel`: DELETE, then POST) and starts the page afresh from an analysis with neither steps nor findings, and every run's start sets `steps` to null. So during a Re-run there's no old tour to keep, and a reviewer in the Tour layout goes to the code when it starts, as before this stage. The dialog's Re-run press is the request (`onRerun`, a prop `RerunModel` gained for it, outside this stage's list): the watch starts there and lives above the page's restart, in `ReviewPage`'s state, so nothing is stored and the contract doesn't change. "Try again" after a failed run doesn't start the page afresh, so the held analysis keeps whatever that run left; its tour, if any, isn't shown while the new one is written (the button is written), as before this stage.
+- **No new hold on the fake server.** Stage 86's `/__fake/hold-findings` holds the fake model's findings pass on any PR, receipts-tour (#106) among them, so the review runs as long as it's held while the steps pass ends; with `/__fake/hold-tour` beside it the tour's arrival is timed too. Nothing in `src/cli/dev/` changed.
+- **"At its first step" is the tour's top:** the steps' sentences, then step 1, where a press of the switch on a tour not read yet goes (`enterTour(0)`). The focus stays where it was, as after that press.
+- **Re-run under the byline now comes with the landing's first painted frame** (`!landing.running`, as the header's intent), not in the render the landing measures. The e2e spec found it: the row it added moved the step being read 33 px on the fake server's tour, after the hold had noted where it was. It likely moved the code's top line at a landing too; that wasn't measured.
+- **The tour's hold applies while the steps' top is in the window,** unlike the code's: chips can come in above the line there. In Chrome, scroll anchoring already keeps the line in place once the header's row is in the right render; the hold is for browsers without it.
+- **`useMarksHeld` holds the code's top line when the steps stage changes to done or failed with the review's stages unchanged,** which covers the tour arriving while the review runs (the review's stages are the held ones then) as well as after the landing.
+- **The pulse draws over Tailwind's ring and shadow** (`--tw-ring-shadow` and the others in the keyframes): a tour opened by itself is pressed as it arrives, and the pulse's `box-shadow` replaced the pressed ring for its second.
+- **The arrival's design-system demo has no screenshot:** the bar's states are in the "components" section, which `design-system.spec.ts` doesn't capture. The baselines are unchanged; the demo's Replay the arrival plays it.
+- **The page test for the early tour starts from an analysis with points,** the page having seen the run start on it without the removal between: that's the only way a run's held analysis has points (another tab's Re-run, its removal and start between two reads), and it's what "the code and its points are as before the run" can test.
+- **`docs/architecture/ui-points.md`** got one clause ("but the tour once its pass has ended"): its "Nothing else changes until the review has ended" was no longer true. It isn't in this stage's list.
+
+### Still open
+
+- **The fake server's findings all fall outside the steps,** so the e2e spec sees "Findings outside the steps" come in and the header's growth held, but no chip coming onto a step above the one read. The page test counts the chips on the steps after the landing, and `useLanding`'s unit test holds a step's sentence 40 px of chips above it; a real run is the reviewer's to spend.
+- **Only Chrome was looked at.** In a browser without scroll anchoring the tour's hold does what Chrome's anchoring did on the fake server; that wasn't seen.

@@ -2174,6 +2174,65 @@ describe("the tour while the findings are written", () => {
     expect(layoutIs("map")).toBe(true);
   });
 
+  /** The tour's PR after a run, where the reviewer runs it again from the dialog. */
+  const rerunHere = async () => {
+    let running: AnalysisView | null = null;
+    const page = renderReview({
+      view: tourAnalysisView,
+      respond: (request) => {
+        if (request.url === `${viewPath}/model` && request.method === "POST") {
+          running = reviewing("running");
+          return jsonResponse(200, { analysisId: id });
+        }
+        return request.url === viewPath && request.method === "GET" && running !== null
+          ? jsonResponse(200, running)
+          : undefined;
+      },
+    });
+    await loaded();
+    await userEvent.click(screen.getByRole("button", { name: "Re-run" }));
+    const dialog = await screen.findByRole("dialog", { name: "Re-run AI review" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Re-run" }));
+    // The old run is gone at once, its tour with it: the page starts afresh on the new one.
+    await within(reviewBar()).findByRole("button", { name: /^Reviewing · / });
+    expect(tourButton().getAttribute("aria-disabled")).toBe("true");
+    return {
+      setView: (next: AnalysisView) => {
+        running = next;
+        page.setView(next);
+      },
+    };
+  };
+
+  it("opens a Re-run's tour by itself on a page left untouched since the dialog's Re-run", async () => {
+    const { setView } = await rerunHere();
+    setView(reviewing("done"));
+    await waitFor(() => expect(layoutIs("tour")).toBe(true));
+  });
+
+  it("leaves the layout as it is after a key pressed since the dialog's Re-run", async () => {
+    const { setView } = await rerunHere();
+    fireEvent.keyDown(document.body, { key: "Shift" });
+    setView(reviewing("done"));
+    await ready();
+    expect(layoutIs("map")).toBe(true);
+  });
+
+  it("opens the tour of a run tried again by itself, as one asked for", async () => {
+    const failed = analysisFailed(ran, "findings", "Overloaded");
+    const { setView } = renderReview({
+      view: { ...tourAnalysisView, analysis: { ...failed, steps: null, dataFlow: null } },
+      respond: (request) =>
+        request.url === `${viewPath}/model` ? jsonResponse(200, { analysisId: id }) : undefined,
+    });
+    await loaded();
+    await userEvent.click(within(reviewBar()).getByRole("button", { name: "Try again" }));
+    setView(reviewing("running"));
+    await within(reviewBar()).findByRole("button", { name: /^Reviewing · / });
+    setView(reviewing("done"));
+    await waitFor(() => expect(layoutIs("tour")).toBe(true));
+  });
+
   it("never opens the tour by itself on a page opened while the review runs", async () => {
     const { setView } = renderReview({ view: reviewing("running") });
     await loaded();
