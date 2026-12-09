@@ -127,6 +127,34 @@ describe("loadConfig: Bitbucket", () => {
     expect(problems).toEqual([]);
   });
 
+  it("uses an app password when the API-token pair is incomplete", async () => {
+    const { config, problems } = await load({
+      BITBUCKET_EMAIL: "lee@example.com",
+      BITBUCKET_USERNAME: "lee",
+      BITBUCKET_APP_PASSWORD: "app-password",
+    });
+    expect(config.bitbucket?.credential).toBe("app password");
+    expect(problems).toEqual([]);
+  });
+
+  it("names what each pair lacks when neither is complete", async () => {
+    const { config, problems } = await load({
+      BITBUCKET_EMAIL: "lee@example.com",
+      BITBUCKET_APP_PASSWORD: "app-password",
+    });
+    expect(config.bitbucket).toBeNull();
+    expect(problems).toEqual([
+      "Bitbucket is partly configured: also set BITBUCKET_API_TOKEN, or BITBUCKET_USERNAME.",
+    ]);
+  });
+
+  it("names both pairs for a workspace without credentials", async () => {
+    const { problems } = await load({ ...GITHUB, BITBUCKET_WORKSPACE: "acme" });
+    expect(problems).toEqual([
+      "BITBUCKET_WORKSPACE is set without credentials: also set BITBUCKET_EMAIL and BITBUCKET_API_TOKEN, or BITBUCKET_USERNAME and BITBUCKET_APP_PASSWORD.",
+    ]);
+  });
+
   it("reports an app password without a username, and no extra no-host problem", async () => {
     const { config, problems } = await load({
       BITBUCKET_APP_PASSWORD: "app-password",

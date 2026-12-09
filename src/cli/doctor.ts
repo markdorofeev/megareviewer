@@ -45,7 +45,12 @@ import type { HostKind } from "../domain/review/index.ts";
 import { err, ok, type Result } from "../domain/shared/index.ts";
 import { clonesSummary, downloadsSummary, repoName } from "./clones.ts";
 import { copiesFolder, createHosts, createTicketSource, systemClock } from "./compose.ts";
-import type { BitbucketCredential, Config, GitHubTokenSource } from "./config.ts";
+import {
+  BITBUCKET_CREDENTIALS,
+  type BitbucketCredential,
+  type Config,
+  type GitHubTokenSource,
+} from "./config.ts";
 import {
   anthropicConfigured,
   claudeCodeProblem,
@@ -146,12 +151,7 @@ const checkBitbucket = async (deps: DoctorDeps): Promise<Check> => {
   const { bitbucket } = deps.config;
   const host = deps.hosts.bitbucket;
   if (bitbucket === null || host === undefined) {
-    return check(
-      "skip",
-      "Bitbucket",
-      "not configured",
-      "Set BITBUCKET_EMAIL and BITBUCKET_API_TOKEN (a scoped Atlassian API token).",
-    );
+    return check("skip", "Bitbucket", "not configured", `Set ${BITBUCKET_CREDENTIALS}.`);
   }
   const user = await host.currentUser();
   if (!user.ok) {

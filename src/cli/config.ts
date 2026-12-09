@@ -63,10 +63,13 @@ const runCommand: RunCommand = (file, args) =>
     );
   });
 
+export const BITBUCKET_CREDENTIALS =
+  "BITBUCKET_EMAIL and BITBUCKET_API_TOKEN, or BITBUCKET_USERNAME and BITBUCKET_APP_PASSWORD";
+
 export const NO_GIT_HOST =
   "No git host is configured. For GitHub, set GITHUB_TOKEN or sign in with `gh auth login`. " +
-  "For Bitbucket Cloud, set BITBUCKET_EMAIL and BITBUCKET_API_TOKEN (a scoped Atlassian API " +
-  "token), plus BITBUCKET_WORKSPACE to list its PRs in the picker.";
+  `For Bitbucket Cloud, set ${BITBUCKET_CREDENTIALS}, ` +
+  "plus BITBUCKET_WORKSPACE to list its PRs in the picker.";
 
 /** The only module that reads the environment or runs other programs for configuration. */
 export const loadConfig = async (
@@ -98,14 +101,14 @@ export const loadConfig = async (
 
   const github = await readGitHub(read, run);
 
-  const bitbucket = readBitbucket(read, readAll);
+  const bitbucket = readBitbucket(read, problems);
   const workspace = read("BITBUCKET_WORKSPACE");
   const noBitbucketCredentials = [...API_TOKEN_NAMES, ...APP_PASSWORD_NAMES].every(
     (name) => read(name) === null,
   );
   if (workspace !== null && noBitbucketCredentials) {
     problems.push(
-      "BITBUCKET_WORKSPACE is set without credentials: also set BITBUCKET_EMAIL and BITBUCKET_API_TOKEN.",
+      `BITBUCKET_WORKSPACE is set without credentials: also set ${BITBUCKET_CREDENTIALS}.`,
     );
   }
   // A partial Bitbucket config already has its own problem.
@@ -152,34 +155,30 @@ const API_TOKEN_NAMES = ["BITBUCKET_EMAIL", "BITBUCKET_API_TOKEN"] as const;
 const APP_PASSWORD_NAMES = ["BITBUCKET_USERNAME", "BITBUCKET_APP_PASSWORD"] as const;
 
 /**
- * An API token wins over an app password, so a stray BITBUCKET_USERNAME left for another tool
- * isn't reported as a partial app password.
+ * Whichever pair is complete is used, an API token first, so a stray variable of the other pair,
+ * left for another tool, is never a problem.
  */
 const readBitbucket = (
   read: (name: string) => string | null,
-  readAll: <const N extends string>(
-    service: string,
-    names: readonly N[],
-  ) => Record<N, string> | null,
+  problems: string[],
 ): Omit<BitbucketConfig, "workspace"> | null => {
-  if (API_TOKEN_NAMES.some((name) => read(name) !== null)) {
-    const values = readAll("Bitbucket", API_TOKEN_NAMES);
-    return values === null
-      ? null
-      : {
-          credential: "api token",
-          username: values.BITBUCKET_EMAIL,
-          password: values.BITBUCKET_API_TOKEN,
-        };
+  const email = read("BITBUCKET_EMAIL");
+  const apiToken = read("BITBUCKET_API_TOKEN");
+  if (email !== null && apiToken !== null) {
+    return { credential: "api token", username: email, password: apiToken };
   }
-  const values = readAll("Bitbucket", APP_PASSWORD_NAMES);
-  return values === null
-    ? null
-    : {
-        credential: "app password",
-        username: values.BITBUCKET_USERNAME,
-        password: values.BITBUCKET_APP_PASSWORD,
-      };
+  const username = read("BITBUCKET_USERNAME");
+  const appPassword = read("BITBUCKET_APP_PASSWORD");
+  if (username !== null && appPassword !== null) {
+    return { credential: "app password", username, password: appPassword };
+  }
+  const missing = [API_TOKEN_NAMES, APP_PASSWORD_NAMES]
+    .filter((names) => names.some((name) => read(name) !== null))
+    .map((names) => names.filter((name) => read(name) === null).join(" and "));
+  if (missing.length > 0) {
+    problems.push(`Bitbucket is partly configured: also set ${missing.join(", or ")}.`);
+  }
+  return null;
 };
 
 const readGitHub = async (

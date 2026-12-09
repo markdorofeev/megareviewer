@@ -96,7 +96,7 @@ describe("connectionsOf", () => {
       name: "Bitbucket",
       state: "optional",
       detail: "Lists and opens Bitbucket pull requests.",
-      fix: "Set BITBUCKET_EMAIL and BITBUCKET_API_TOKEN, and BITBUCKET_WORKSPACE to list its pull requests, then restart megareviewer.",
+      fix: "Set BITBUCKET_EMAIL and BITBUCKET_API_TOKEN, or BITBUCKET_USERNAME and BITBUCKET_APP_PASSWORD, and BITBUCKET_WORKSPACE to list its pull requests, then restart megareviewer.",
     });
   });
 
