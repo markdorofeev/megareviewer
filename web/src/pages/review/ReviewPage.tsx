@@ -243,14 +243,40 @@ type ReturnTo =
 const NO_UNCHANGED: readonly UnchangedCallers[] = [];
 const NONE_WRITTEN: readonly WrittenFinding[] = [];
 
+/** The steps pass has ended: the tour, the data flow or why there's none are this run's. */
+const tourEnded = (analysis: Analysis): boolean =>
+  analysis.stages.steps === "done" || analysis.stages.steps === "failed";
+
 /**
- * The analysis the page shows: the live one, except while Claude runs, when it stays as it was
- * before, so nothing in the code moves until everything that will land has arrived.
+ * The analysis the page shows: the live one, except while Claude's review runs, when it stays as it
+ * was before, so nothing in the code moves until everything that will land has arrived. The tour
+ * is the exception: once its pass has ended, its fields are the live ones, so it's read while the
+ * findings are written.
  */
 const useSettled = (live: Analysis, running: boolean): Analysis => {
   const [held, setHeld] = useState(live);
   if (!running && held !== live) setHeld(live);
-  return running ? held : live;
+  // The live analysis the tour was taken from, kept until its steps stage changes again: every
+  // event brings a new object, and a new one each time would draw the page again.
+  const [tour, setTour] = useState<Analysis | null>(null);
+  if (!running && tour !== null) setTour(null);
+  if (running && tourEnded(live) && tour?.stages.steps !== live.stages.steps) setTour(live);
+  const settled = useMemo(
+    (): Analysis =>
+      tour === null
+        ? held
+        : {
+            ...held,
+            steps: tour.steps,
+            dataFlow: tour.dataFlow,
+            stepsError: tour.stepsError,
+            // The data flow's byline names the model that wrote it.
+            modelOption: tour.modelOption,
+            stages: { ...held.stages, steps: tour.stages.steps },
+          },
+    [held, tour],
+  );
+  return running ? settled : live;
 };
 
 /**
@@ -324,7 +350,7 @@ const Review = ({
   // and its guardrail call can end after it, without landing it again.
   const modelRunning = reviewInProgress(live);
   // The code, the tree and the receipt stay as they were until Claude's run ends; only the
-  // header follows it.
+  // header and, once written, the tour follow it.
   // A guardrail call's marks, after the landing, don't move the code being read either.
   const analysis = useMarksHeld(useSettled(live, modelRunning));
   const runModel = useMutation(client.runModel);
@@ -453,19 +479,20 @@ const Review = ({
     [analysis, expandedGroups],
   );
   // With the Tour switch on and a tour, the Tour layout is Understand. The tour is drawn from the
-  // analysis shown; whether it's being written, from the live one.
+  // analysis shown; whether it's being written, from the live one. While the review runs it has no
+  // points: those on show are none, or the last run's, which aren't this tour's.
   const noTour = tourOn ? noTourOf(live) : null;
   const tour = useMemo(
-    () => (tourOn ? tourOf(analysis, points) : null),
-    [tourOn, analysis, points],
+    () => (tourOn ? tourOf(analysis, modelRunning ? NO_POINTS : points) : null),
+    [tourOn, analysis, modelRunning, points],
   );
 
   const tourReady = tourOn && noTour === null && tour !== null;
-  // From the review's landing, the tour's button keeps its place while the tour is written, and
-  // for the render its arrival is held in.
+  // From the run's start, the tour's button keeps its place while the tour is written, and for the
+  // render its arrival is held in.
   const tourSwitch: TourSwitch = tourReady
     ? "ready"
-    : tourOn && !modelRunning && (noTour?.kind === "writing" || (noTour === null && tour === null))
+    : tourOn && (noTour?.kind === "writing" || (noTour === null && tour === null))
       ? "writing"
       : null;
   const [layout, setLayout] = useLayout(tourReady, overviewOn);

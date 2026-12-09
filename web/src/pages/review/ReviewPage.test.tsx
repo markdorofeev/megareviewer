@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
@@ -1910,7 +1910,10 @@ describe("the tour", () => {
     await loaded();
     // The bar counts the review's passes, with the tour or without.
     expect(within(reviewBar()).getByRole("button", { name: /^Reviewing · 0 of 2$/ })).toBeTruthy();
-    expect(layoutSwitch().queryByRole("button", { name: "Tour" })).toBeNull();
+    // The tour's button has its place from the run's start.
+    expect(layoutSwitch().getByRole("button", { name: "Tour" }).getAttribute("aria-disabled")).toBe(
+      "true",
+    );
     const landings: string[] = [];
     const page = document.querySelector("[data-slot=review-page]");
     if (page === null) throw new Error("no page");
@@ -2010,6 +2013,117 @@ describe("the tour", () => {
     expect(screen.queryByText(/the tour/i)).toBeNull();
     expect(layoutSwitch().queryByRole("button", { name: "Tour" })).toBeNull();
     expect(window.location.search).toBe("?view=overview");
+  });
+});
+
+describe("the tour while the findings are written", () => {
+  const ran = tourAnalysisView.analysis;
+  const tourRegion = () => screen.getByRole("region", { name: "Tour steps" });
+  const tourButton = () => layoutSwitch().getByRole("button", { name: "Tour" });
+  const ready = () =>
+    waitFor(() => expect(tourButton().hasAttribute("aria-disabled")).toBe(false));
+  /** The tour's PR before anyone asked for the model. */
+  const unasked: AnalysisView = {
+    ...tourAnalysisView,
+    analysis: {
+      ...analysisFailed(ran, "intent", "unused"),
+      stages: { ...ran.stages, intent: "skipped", findings: "skipped", steps: "skipped" },
+      modelError: null,
+      modelOption: null,
+      steps: null,
+      dataFlow: null,
+    },
+  };
+  /** Its run with the review still running, and the steps pass in `steps`. */
+  const reviewing = (
+    steps: "running" | "done" | "failed" | "skipped",
+    written = ran.steps,
+  ): AnalysisView => {
+    const running = analysisInProgress(ran, 2);
+    return {
+      ...tourAnalysisView,
+      analysis: {
+        ...running,
+        modelOption: ran.modelOption,
+        stages: { ...running.stages, steps },
+        steps: steps === "done" ? written : null,
+        dataFlow: steps === "done" ? ran.dataFlow : null,
+        stepsError:
+          steps === "failed" ? { stage: "steps", code: "model-error", message: "Overloaded" } : null,
+      },
+    };
+  };
+  /** The page on the tour's PR, where the reviewer asks for a review and it starts. */
+  const askHere = async () => {
+    const page = renderReview({
+      view: unasked,
+      respond: (request) =>
+        request.url === `${viewPath}/model` ? jsonResponse(200, { analysisId: id }) : undefined,
+    });
+    await loaded();
+    const button = within(reviewBar()).getByRole("button", { name: "Request AI review" });
+    await waitFor(() => expect(button.getAttribute("aria-disabled")).not.toBe("true"));
+    await userEvent.click(button);
+    page.setView(reviewing("running"));
+    await within(reviewBar()).findByRole("button", { name: /^Reviewing · / });
+    return page;
+  };
+
+  it("has the Tour button as written from the run's start, when the run asked for a tour", async () => {
+    await askHere();
+    expect(tourButton().getAttribute("aria-disabled")).toBe("true");
+    expect(description(tourButton())).toBe("Claude is still writing the tour");
+    cleanup();
+
+    // A run that asked for none, and the Tour switch off: the switch is what it was.
+    renderReview({ view: reviewing("skipped") });
+    await loaded();
+    expect(layoutSwitch().queryByRole("button", { name: "Tour" })).toBeNull();
+    cleanup();
+    window.localStorage.setItem("megareviewer:tour", "false");
+    renderReview({ view: reviewing("running") });
+    await loaded();
+    expect(layoutSwitch().queryByRole("button", { name: "Tour" })).toBeNull();
+  });
+
+  it("shows the tour once its pass has ended, without points, and the code as before the run", async () => {
+    // The page saw the run start on an analysis with points: the last run's, still on show.
+    const { setView } = renderReview({ view: fixture });
+    await loaded();
+    setView(reviewing("done"));
+    await ready();
+    expect(description(tourButton())).toBe("4 steps");
+    expect(tourButton().textContent).toContain("4");
+    // The review is still running, and the code is as it was, with its points.
+    expect(within(reviewBar()).getByRole("button", { name: /^Reviewing · / })).toBeTruthy();
+    expect(pointCard(FINDING)).toBeTruthy();
+
+    await userEvent.click(tourButton());
+    await waitFor(() => expect(layoutIs("tour")).toBe(true));
+    const steps = within(tourRegion());
+    expect(steps.getAllByRole("heading", { level: 2, name: /^Step \d/ })).toHaveLength(4);
+    expect(steps.queryAllByRole("button", { name: /^Finding/ })).toHaveLength(0);
+    expect(steps.queryByRole("region", { name: "After the tour" })).toBeNull();
+    const list = within(screen.getByRole("navigation", { name: "Steps" }));
+    expect(list.getAllByRole("link").map((one) => one.textContent)).not.toContainEqual(
+      expect.stringContaining("finding"),
+    );
+    // The data flow came with it, drawn in place.
+    await userEvent.click(layoutSwitch().getByRole("button", { name: "Overview" }));
+    expect(dataFlowRegion()).toBeTruthy();
+  });
+
+  it.each([
+    ["fails", "failed" as const, "The data flow couldn't be written: Overloaded"],
+    ["leaves too few steps", "done" as const, null],
+  ])("takes the button off when the tour %s while the review runs", async (_, status, line) => {
+    const { setView } = await askHere();
+    setView(reviewing(status, []));
+    await waitFor(() => expect(layoutSwitch().queryByRole("button", { name: "Tour" })).toBeNull());
+    expect(screen.queryByText("The tour is ready")).toBeNull();
+    expect(layoutIs("map")).toBe(true);
+    await userEvent.click(layoutSwitch().getByRole("button", { name: "Overview" }));
+    expect(noDataFlow()?.textContent ?? null).toBe(line);
   });
 });
 
