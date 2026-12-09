@@ -7,6 +7,7 @@ import {
   byTreePath,
   fileTree,
   type TreeEntry,
+  testDirectories,
   treeOrder,
   withoutModuleRepeat,
 } from "../../review/tree/paths.ts";
@@ -147,6 +148,17 @@ describe("fileTree", () => {
   });
 });
 
+describe("testDirectories", () => {
+  it("names the outermost directories that hold only tests, on the many-folder fixtures", () => {
+    expect(testDirectories(fileTree(JAVA_SERVICE_PATHS))).toEqual(["src/test"]);
+    expect(testDirectories(fileTree(DEEP_APP_PATHS))).toEqual(["web/tests/e2e"]);
+  });
+
+  it("leaves out a directory where a test sits beside its code", () => {
+    expect(testDirectories(fileTree(MONOREPO_PATHS))).toEqual([]);
+  });
+});
+
 describe("withoutModuleRepeat", () => {
   it("leaves out a module's package path after src/, and only that", () => {
     expect(withoutModuleRepeat("m/com.acme.core/src/com/acme/core/pgo/A.java")).toBe(
@@ -182,12 +194,9 @@ const row = (name: string): HTMLElement => {
 const heading = (path: string) =>
   screen.queryAllByRole("treeitem").find((item) => item.dataset.key === `${path}/`) ?? null;
 
-const entries = paths.map((path) => ({
-  path,
-  status: "modified" as const,
-  additions: 1,
-  deletions: 0,
-}));
+const asEntries = (list: readonly string[]) =>
+  list.map((path) => ({ path, status: "modified" as const, additions: 1, deletions: 0 }));
+const entries = asEntries(paths);
 
 const renderRail = (current: string | null, onGo = vi.fn()) =>
   render(<FileTree files={entries} activePath={current} onSelect={onGo} />);
@@ -239,6 +248,17 @@ describe("FileTree as the rail", () => {
     expect(heading("delphi_code/http_api")?.getAttribute("aria-expanded")).toBe("false");
     expect(heading("delphi_code/http_api")?.textContent).toBe("http_api2");
     expect(() => row("http_api/app.py")).toThrow();
+  });
+
+  it("opens a directory of tests closed until one of its files comes into view", () => {
+    const java = asEntries(JAVA_SERVICE_PATHS);
+    const test = "src/test/java/com/acmecorp/fulfillment/orders/entities/CustomerOrderTest.java";
+    const { rerender } = render(<FileTree files={java} activePath={null} onSelect={vi.fn()} />);
+    expect(heading("src/test")?.getAttribute("aria-expanded")).toBe("false");
+    expect(heading("src/main")?.getAttribute("aria-expanded")).toBe("true");
+
+    rerender(<FileTree files={java} activePath={test} onSelect={vi.fn()} />);
+    expect(heading("src/test")?.getAttribute("aria-expanded")).toBe("true");
   });
 
   it("gives every row its full path and status in its tooltip", () => {

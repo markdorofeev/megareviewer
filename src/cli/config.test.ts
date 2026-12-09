@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Env, loadConfig, NO_GIT_HOST, type RunCommand } from "./config.ts";
+import { type Env, loadConfig, type RunCommand } from "./config.ts";
 
 const GH_MISSING: RunCommand = async () => null;
 
@@ -43,10 +43,11 @@ describe("loadConfig: GitHub", () => {
     expect(config.github).toEqual({ token: "ghp_b", source: "GH_TOKEN" });
   });
 
-  it("is not configured when gh is missing or fails", async () => {
+  it("is not configured when gh is missing or fails, and starts with no git host", async () => {
     const { config, problems } = await load({});
     expect(config.github).toBeNull();
-    expect(problems).toEqual([NO_GIT_HOST]);
+    expect(config.bitbucket).toBeNull();
+    expect(problems).toEqual([]);
   });
 
   it("is not configured when gh prints nothing", async () => {
@@ -83,7 +84,7 @@ describe("loadConfig: Bitbucket", () => {
     expect(problems).toEqual(["Bitbucket is partly configured: also set BITBUCKET_API_TOKEN."]);
   });
 
-  it("reports a token without an email, and no extra no-host problem", async () => {
+  it("reports a token without an email", async () => {
     const { problems } = await load({ BITBUCKET_API_TOKEN: "x" });
     expect(problems).toEqual(["Bitbucket is partly configured: also set BITBUCKET_EMAIL."]);
   });
@@ -127,7 +128,35 @@ describe("loadConfig: Bitbucket", () => {
     expect(problems).toEqual([]);
   });
 
-  it("reports an app password without a username, and no extra no-host problem", async () => {
+  it("uses an app password when the API-token pair is incomplete", async () => {
+    const { config, problems } = await load({
+      BITBUCKET_EMAIL: "lee@example.com",
+      BITBUCKET_USERNAME: "lee",
+      BITBUCKET_APP_PASSWORD: "app-password",
+    });
+    expect(config.bitbucket?.credential).toBe("app password");
+    expect(problems).toEqual([]);
+  });
+
+  it("names what each pair lacks when neither is complete", async () => {
+    const { config, problems } = await load({
+      BITBUCKET_EMAIL: "lee@example.com",
+      BITBUCKET_APP_PASSWORD: "app-password",
+    });
+    expect(config.bitbucket).toBeNull();
+    expect(problems).toEqual([
+      "Bitbucket is partly configured: also set BITBUCKET_API_TOKEN, or BITBUCKET_USERNAME.",
+    ]);
+  });
+
+  it("names both pairs for a workspace without credentials", async () => {
+    const { problems } = await load({ ...GITHUB, BITBUCKET_WORKSPACE: "acme" });
+    expect(problems).toEqual([
+      "BITBUCKET_WORKSPACE is set without credentials: also set BITBUCKET_EMAIL and BITBUCKET_API_TOKEN, or BITBUCKET_USERNAME and BITBUCKET_APP_PASSWORD.",
+    ]);
+  });
+
+  it("reports an app password without a username", async () => {
     const { config, problems } = await load({
       BITBUCKET_APP_PASSWORD: "app-password",
       BITBUCKET_WORKSPACE: "acme",

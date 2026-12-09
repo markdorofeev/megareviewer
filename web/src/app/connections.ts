@@ -55,7 +55,7 @@ const HOST_FIX: Readonly<Record<HostKind, { readonly connect: string; readonly a
     adds: "Lists and opens GitHub pull requests.",
   },
   bitbucket: {
-    connect: `Set BITBUCKET_EMAIL and BITBUCKET_API_TOKEN, and BITBUCKET_WORKSPACE to list its pull requests, ${RESTART}`,
+    connect: `Set BITBUCKET_EMAIL and BITBUCKET_API_TOKEN, or BITBUCKET_USERNAME and BITBUCKET_APP_PASSWORD, and BITBUCKET_WORKSPACE to list its pull requests, ${RESTART}`,
     adds: "Lists and opens Bitbucket pull requests.",
   },
 };
