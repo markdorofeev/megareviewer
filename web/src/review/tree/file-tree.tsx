@@ -7,7 +7,14 @@ import { FileIcon, FolderIcon } from "./file-icon.tsx";
 import { fileKind } from "./file-kind.ts";
 import { type FileEntry, filterFiles } from "./files.ts";
 import { splitName } from "./names.ts";
-import { directoryOf, fileTree, nameOf, type TreeEntry, treeOrder } from "./paths.ts";
+import {
+  directoryOf,
+  fileTree,
+  nameOf,
+  type TreeEntry,
+  testDirectories,
+  treeOrder,
+} from "./paths.ts";
 
 export interface FileTreeProps {
   readonly files: readonly FileEntry[];
@@ -78,7 +85,14 @@ export const FileTree = ({ files, activePath, onSelect, className }: FileTreePro
   const filter = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [show, setShow] = useState<Show>("all");
-  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
+  const [closed, setClosed] = useState<ReadonlySet<string>>(
+    () =>
+      new Set(
+        testDirectories(fileTree(files.map((file) => file.path))).filter(
+          (dir) => !activePath?.startsWith(`${dir}/`),
+        ),
+      ),
+  );
   const [focused, setFocused] = useState<string | null>(null);
   // When the file in view changes, open the directories down to it, so its row is drawn and
   // highlighted. Done while rendering rather than in an effect, so the row exists by the time
