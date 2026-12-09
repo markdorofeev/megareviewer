@@ -763,9 +763,11 @@
   from { opacity: 0; translate: 0 0.75rem; }
 }
 
-/* The review landing in the tour: the chips take no room in the unpainted render, so the line
-   being read is held where it is, then rise onto their steps as the code's cards would unfold. */
-[data-landing="measure"] [data-slot="tour-points"] {
+/* The review landing in the tour: the chips and the row's counts take no room in the unpainted
+   render, so the line being read is held where it is, a row wrapped by the counts included, then
+   rise onto their steps as the code's cards would unfold. */
+[data-landing="measure"] [data-slot="tour-points"],
+[data-landing="measure"] [data-slot="step-findings"] {
   display: none;
 }
 [data-landing="landing"] [data-slot="tour-points"],

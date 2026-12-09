@@ -2055,14 +2055,15 @@ describe("the tour while the findings are written", () => {
       },
     };
   };
-  /** The page on the tour's PR, where the reviewer asks for a review and it starts. */
-  const askHere = async () => {
+  /** The page on the tour's PR, where the reviewer does `first`, asks for a review and it starts. */
+  const askHere = async (first: () => Promise<void> = async () => {}) => {
     const page = renderReview({
       view: unasked,
       respond: (request) =>
         request.url === `${viewPath}/model` ? jsonResponse(200, { analysisId: id }) : undefined,
     });
     await loaded();
+    await first();
     const button = within(reviewBar()).getByRole("button", { name: "Request AI review" });
     await waitFor(() => expect(button.getAttribute("aria-disabled")).not.toBe("true"));
     await userEvent.click(button);
@@ -2164,6 +2165,33 @@ describe("the tour while the findings are written", () => {
     await ready();
     expect(screen.getByText("The tour is ready")).toBeTruthy();
     expect(layoutIs("map")).toBe(true);
+  });
+
+  /** Clicks the first of the buttons named `name`, once there's one. */
+  const clickFirst = async (name: string | RegExp) => {
+    const [button] = await screen.findAllByRole("button", { name });
+    if (button === undefined) throw new Error(`no ${name}`);
+    await userEvent.click(button);
+  };
+
+  it.each([
+    ["a line comment's box", () => clickFirst(/^Comment on line \d+$/)],
+    ["a thread's reply", () => clickFirst("Reply…")],
+  ])("leaves the layout as it is with %s open since before the request", async (_, open) => {
+    const { setView } = await askHere(async () => {
+      await open();
+      await typeInField(
+        await screen.findByRole("textbox", { name: /^(Comment on|Reply to)/ }),
+        "Half",
+      );
+    });
+    expect(document.querySelector("[data-slot=comment-field]")).not.toBeNull();
+    setView(reviewing("done"));
+    await ready();
+    expect(layoutIs("map")).toBe(true);
+    expect(screen.getByRole("textbox", { name: /^(Comment on|Reply to)/ }).textContent).toContain(
+      "Half",
+    );
   });
 
   it("leaves the layout as it is when the window isn't where it was at the request", async () => {

@@ -892,7 +892,11 @@ const Review = ({
     arrival.current = { tour: tourSwitch, running: modelRunning };
     if (before.running && !modelRunning) asked.forget();
     if (before.tour !== "writing" || tourSwitch !== "ready" || !modelRunning) return;
-    if (!asked.untouched()) return;
+    // A comment box open since before the request would be taken from under its writer: the line
+    // comment's is the page's, a thread's reply keeps its own, so it's looked for.
+    const writing =
+      openComment !== null || document.querySelector("[data-slot=comment-field]") !== null;
+    if (!asked.untouched() || writing) return;
     asked.forget();
     setByItself("opening");
     enterTour(0, false);
