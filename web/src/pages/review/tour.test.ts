@@ -20,6 +20,7 @@ const view = (changes: Partial<Analysis> = {}) => {
 
 const step = (n: number, ...excerpts: PointLines[]): Step => ({
   id: StepId.parse(`t${n}`),
+  title: `Title ${n}`,
   sentence: `Step ${n}`,
   excerpts,
 });
@@ -52,6 +53,16 @@ describe("tourOf", () => {
       [1, "Step 1", 1],
       [2, "Step 2", 2],
       [3, "Step 3", 1],
+    ]);
+  });
+
+  it("lists a step written before titles by its sentence", () => {
+    const [first, ...rest] = analysis.steps ?? [];
+    if (first === undefined) throw new Error("no steps");
+    const tour = view({ steps: [{ ...first, title: null }, ...rest] });
+    expect(tour.steps.map((one) => one.title)).toEqual([
+      first.sentence,
+      ...rest.map((one) => one.title),
     ]);
   });
 

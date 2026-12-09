@@ -129,7 +129,11 @@ describe("a ref of the run's guidance in text the reviewer reads", () => {
 
   it("is replaced in a step's sentence", async () => {
     const model = new FakeAnalysisModel();
-    const step = (n: number) => ({ sentence: `${said} ${n}`, excerpts: [lines] });
+    const step = (n: number) => ({
+      title: `${said} ${n}`,
+      sentence: `${said} ${n}`,
+      excerpts: [lines],
+    });
     model.script("steps", ok([step(1), step(2), step(3)]));
     const steps = await runSteps(
       model,
@@ -389,7 +393,11 @@ describe("a step whose two excerpts show the same lines", () => {
     startLine,
     line,
   });
-  const step = (...excerpts: ReturnType<typeof on>[]) => ({ sentence: "A receipt", excerpts });
+  const step = (...excerpts: ReturnType<typeof on>[]) => ({
+    title: "Receipt",
+    sentence: "A receipt",
+    excerpts,
+  });
   const overlapping = [
     step(on(route, 1, 2), on(route, 2, 3)),
     step(on(tests, 1, 4)),
@@ -445,9 +453,13 @@ describe("the steps pass's retry", () => {
   const far = "h_zzzzzzzzzzzzzzzz";
   // Its last two steps on `hunkId` when there's one.
   const tour = (hunkId?: string) => [
-    { sentence: "A receipt route", excerpts: [on(route, 2, 2)] },
-    { sentence: "An export route", excerpts: [on(route, 3, 3, hunkId)] },
-    { sentence: "Another user's order is a 404", excerpts: [on(tests, 1, 4, hunkId)] },
+    { title: "Receipt route", sentence: "A receipt route", excerpts: [on(route, 2, 2)] },
+    { title: "Export route", sentence: "An export route", excerpts: [on(route, 3, 3, hunkId)] },
+    {
+      title: "Order 404",
+      sentence: "Another user's order is a 404",
+      excerpts: [on(tests, 1, 4, hunkId)],
+    },
   ];
   const routePath = route.path;
   const testsPath = tests.path;
@@ -574,10 +586,11 @@ describe("an answer wrong in one place", () => {
   const nearTests = tests.id.slice(0, -1);
   const far = "h_zzzzzzzzzzzzzzzz";
   const fourSteps = (last: string) => [
-    { sentence: "A receipt route", excerpts: [on(route, 2, 2)] },
-    { sentence: "An export route", excerpts: [on(route, 3, 3)] },
-    { sentence: "Another user's order is a 404", excerpts: [on(tests, 1, 4)] },
+    { title: "Receipt route", sentence: "A receipt route", excerpts: [on(route, 2, 2)] },
+    { title: "Export route", sentence: "An export route", excerpts: [on(route, 3, 3)] },
+    { title: "Order 404", sentence: "Another user's order is a 404", excerpts: [on(tests, 1, 4)] },
     {
+      title: "Admin check",
       sentence: "Non-admins are said to be rejected",
       excerpts: [on(route, 3, 3), on(tests, 6, 10, last)],
     },

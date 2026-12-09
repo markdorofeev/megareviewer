@@ -1790,12 +1790,12 @@ describe("the tour", () => {
     expect(steps.queryByText("Suggested depth")).toBeNull();
     const list = within(screen.getByRole("navigation", { name: "Steps" }));
     expect(list.getAllByRole("link").map((one) => one.textContent)).toEqual([
-      "1GET /orders/:id/receipt sends an order's receipt as plain text, or a 404■1, 1 blocking finding",
-      "2cachedReceipt keeps each order's receipt in memory once it's rendered▲1, 1 major finding",
-      "3Tax lines are fetched up to 3 times before the receipt fails●1, 1 minor finding",
-      "4Receipt lines show prices through formatMoney and dates through dayjs",
+      "1Receipt download■1, 1 blocking finding",
+      "2Receipt cache▲1, 1 major finding",
+      "3Tax line retries●1, 1 minor finding",
+      "4Price and date formatting",
     ]);
-    await userEvent.click(list.getByRole("link", { name: /^3Tax lines/ }));
+    await userEvent.click(list.getByRole("link", { name: /^3Tax line retries/ }));
     expect(document.activeElement?.textContent).toContain("Step 3:");
     expect(screen.queryByRole("region", { name: "Overview of the changed files" })).toBeNull();
   });
@@ -1863,7 +1863,7 @@ describe("the tour", () => {
     const current = document.querySelector("[data-slot=tour-step][aria-current=step]");
     expect(current?.textContent).toContain("cachedReceipt keeps each order's receipt");
     const list = screen.getByRole("navigation", { name: "Steps" });
-    expect(list.querySelector("[aria-current=step]")?.textContent).toContain("cachedReceipt");
+    expect(list.querySelector("[aria-current=step]")?.textContent).toContain("Receipt cache");
   });
 
   it("switches with the bar between the tour's current step and its lines in the map", async () => {

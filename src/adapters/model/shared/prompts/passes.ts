@@ -61,6 +61,7 @@ Order the tour by meaning, not by the order the code runs in and not by file. Ea
 
 - 3 to 7 steps. When the change makes fewer than 3 such things true, answer with no steps. When it makes more than 7, merge the closest ones into one step.
 - sentence: what is now true, as behavior someone outside the code notices, in present tense, in at most 20 words, with code names in backticks and no period at the end ("A token is verified against the host before it's saved"). Never how the code is built: a step about how the change works inside says what that gives or costs someone outside ("A slow host no longer holds up the page: each one is asked in the background"), and one that can't say it is no step.
+- title: the step's name in the tour's table of contents, 2 to 4 words, sentence case, no period ("Token check before saving", "Receipt cache"). It names what the sentence says without saying it again, and a reader who sees only the titles knows what the change covers.
 - excerpts: the lines that show the sentence is true, usually 4 to 14 of them, more when it takes more to show it: hunkId, side ("new" for "+" and unchanged lines, "old" for "-" lines, so a removed check can be shown), and startLine to line. Use only line numbers the hunk shows, and only hunks sent in full. One excerpt per step; two when what the sentence says rests on two places, in one file or in two, never on lines the other shows.
 - No step on a test, a generated file or docs.
 - Nothing that looks wrong: that's another task's. A step says what the code does.

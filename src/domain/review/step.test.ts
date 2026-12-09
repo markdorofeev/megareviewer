@@ -46,6 +46,7 @@ const on = (one: Hunk, startLine: number, line: number, side: "new" | "old" = "n
 });
 
 const step = (...excerpts: StepDraft["excerpts"]): StepDraft => ({
+  title: "Token saving",
   sentence: "A token is saved",
   excerpts,
 });
@@ -145,7 +146,12 @@ describe("validateSteps on what the sent schema doesn't check", () => {
       step({ ...on(client, 1, 2), hunkId: "h_0123456789abcde" }),
     ];
     expect(keptSteps(steps, validateSteps(steps, context()), context())).toEqual([
-      { id: "t1", sentence: "A token is saved", excerpts: [on(client, 1, 2), on(client, 4, 5)] },
+      {
+        id: "t1",
+        title: "Token saving",
+        sentence: "A token is saved",
+        excerpts: [on(client, 1, 2), on(client, 4, 5)],
+      },
     ]);
   });
 });
@@ -180,6 +186,11 @@ describe("mendStepHunks", () => {
 describe("keptSteps", () => {
   it("numbers the steps in tour order", () => {
     expect(keptSteps(tour, [], context()).map((kept) => kept.id)).toEqual(["t1", "t2", "t3"]);
+  });
+
+  it("keeps a step with a blank title, as one without", () => {
+    const steps = [{ ...step(on(client, 1, 4)), title: " " }];
+    expect(keptSteps(steps, [], context()).map((kept) => kept.title)).toEqual([null]);
   });
 
   it("drops bad excerpts, steps left with none, a second excerpt on the same lines and steps past seven", () => {

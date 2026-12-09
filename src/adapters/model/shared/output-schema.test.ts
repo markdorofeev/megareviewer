@@ -185,6 +185,7 @@ describe("the answer format of a run with the tour", () => {
   it("parses a steps answer, and leaves a step without an excerpt for the checks", () => {
     const step = {
       sentence: "A token is saved",
+      title: "Token saving",
       excerpts: [{ hunkId: "h_0123456789abcdef", side: "new", startLine: 1, line: 4 }],
     };
     expect(PassAnswer.parse({ answer: { pass: "steps", steps: [step] } }).answer).toEqual({
@@ -196,6 +197,10 @@ describe("the answer format of a run with the tour", () => {
       PassAnswer.safeParse({ answer: { pass: "steps", steps: [{ ...step, excerpts: [] }] } })
         .success,
     ).toBe(true);
+    // An answer recorded before titles.
+    const { title: _, ...untitled } = step;
+    const recorded = PassAnswer.parse({ answer: { pass: "steps", steps: [untitled] } }).answer;
+    expect(recorded.pass === "steps" && recorded.steps[0]?.title).toBe("");
   });
 
   // graal #15134's steps pass, 26 Nov: "must match pattern" at answer.steps[3].excerpts[1].hunkId
@@ -204,6 +209,7 @@ describe("the answer format of a run with the tour", () => {
     const excerpt = { hunkId: "h_0123456789abcdef", side: "new", startLine: 1, line: 4 };
     const steps = [0, 1, 2, 3].map((at) => ({
       sentence: `Step ${at + 1}`,
+      title: `Step ${at + 1}`,
       excerpts: at === 3 ? [excerpt, { ...excerpt, hunkId: "h_0123456789abcde" }] : [excerpt],
     }));
     const parsed = PassAnswer.parse({ answer: { pass: "steps", steps } }).answer;

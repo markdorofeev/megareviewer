@@ -40,7 +40,7 @@ test("with the Tour switch off, a run asks for no tour and there's no Tour layou
   await expect(layouts.getByRole("button", { name: "Tour" })).toHaveCount(0);
 });
 
-test("the steps' sentences stay beside the steps as they scroll, marking the current one", async ({
+test("the steps' titles stay under the bar as the steps scroll, marking the current one", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
