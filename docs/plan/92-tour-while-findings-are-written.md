@@ -1,6 +1,6 @@
 # Stage 92: The tour while the findings are written
 
-**Status:** In progress (branch `claude/tour-findings-timings-abe8a8`)
+**Status:** Done on `claude/tour-findings-timings-abe8a8` (`2a405f68`, `33d6f88b`, `3f452afa`, `d9a3bc4f`, `45dfc8bd`, `ff946d86`, `d6705d63`, `cb3a9e51`, and the commit that marks it done), not merged. `pnpm check`: 280 test files, 5,422 passed, 39 skipped, no dependency violations. `pnpm e2e`: 113 passed.
 **Depends on:** 85, 86
 **Owns:** what the page shows of a run before its review lands, in `web/src/pages/review/ReviewPage.tsx`, `LayoutSwitch.tsx`, `useLayout.ts`, `useLanding.ts`, `useMarksHeld.ts`, `tour.ts` and `Understand.tsx`, with their tests; the tour's arrival in `web/src/styles/globals.css` and on the design-system page (`web/src/design-system/ReviewBarDemo.tsx`); a hold of the review's passes on the fake server in `src/cli/dev/`; `e2e/tour.spec.ts`; this stage's text in `docs/design/tour.md` and `docs/architecture/ui-review-page.md` or `ui-layouts.md`
 
@@ -38,17 +38,17 @@ This stage writes them into `docs/design/tour.md` and the architecture file, eac
 
 ## Definition of done
 
-- [ ] A page test, review running and the live analysis's steps pass ended: the switch has Tour with its count, enabled, the tour has its steps and no chips, and the code and its points are as before the run.
-- [ ] From the run's start, with a tour asked for, the button is there as written; without one, or with the Tour switch off, the switch is today's.
-- [ ] Untouched page: the layout is the tour when it arrives, Back shows the code, and `review-layout` in storage is unchanged.
-- [ ] After a scroll, a key press or a click since the request, each tested: the layout stays and the button is ready. A page that opens on a run in progress never opens the tour by itself.
-- [ ] The review landing while the Tour layout is shown: chips and the findings outside the steps appear, and the step at the top of the window is where it was.
-- [ ] A Re-run: the old run goes at once, and the new tour opens by itself on a page untouched since the dialog's Re-run; Try again's too.
-- [ ] The steps pass failing or the change too small mid-run: the button goes and the reason shows where it does today.
-- [ ] The arrival plays once, under 5 seconds, and not under reduced motion; the design-system page shows it and its snapshot is updated.
-- [ ] An e2e spec on the fake server with the review's passes held (a hold as `/__fake/hold-tour` is, no new fixture files): the tour opens by itself on an untouched page and doesn't after a scroll, and the review lands afterwards in both.
-- [ ] Seen in the browser against `pnpm dev:fake` with the hold: the arrival, the automatic opening and the landing in the tour, in light and dark.
-- [ ] `pnpm check` and the e2e suite pass, with `pnpm check:contrast` if a token is added.
+- [x] A page test, review running and the live analysis's steps pass ended: the switch has Tour with its count, enabled, the tour has its steps and no chips, and the code and its points are as before the run.
+- [x] From the run's start, with a tour asked for, the button is there as written; without one, or with the Tour switch off, the switch is today's.
+- [x] Untouched page: the layout is the tour when it arrives, Back shows the code, and `review-layout` in storage is unchanged.
+- [x] After a scroll, a key press or a click since the request, each tested: the layout stays and the button is ready. A page that opens on a run in progress never opens the tour by itself.
+- [x] The review landing while the Tour layout is shown: chips and the findings outside the steps appear, and the step at the top of the window is where it was.
+- [x] A Re-run: the old run goes at once, and the new tour opens by itself on a page untouched since the dialog's Re-run; Try again's too.
+- [x] The steps pass failing or the change too small mid-run: the button goes and the reason shows where it does today.
+- [x] The arrival plays once, under 5 seconds, and not under reduced motion; the design-system page shows it, with a replay. No screenshot covers the bar's demos, so no baseline changed (see the notes).
+- [x] An e2e spec on the fake server with the review's passes held (a hold as `/__fake/hold-tour` is, no new fixture files): the tour opens by itself on an untouched page and doesn't after a scroll, and the review lands afterwards in both.
+- [x] Seen in the browser against `pnpm dev:fake` with the hold: the arrival, the automatic opening and the landing in the tour, in light and dark.
+- [x] `pnpm check` and the e2e suite pass, with `pnpm check:contrast` if a token is added.
 
 ## Out of scope
 
