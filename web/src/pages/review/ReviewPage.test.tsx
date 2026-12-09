@@ -2021,8 +2021,7 @@ describe("the tour while the findings are written", () => {
   const ran = tourAnalysisView.analysis;
   const tourRegion = () => screen.getByRole("region", { name: "Tour steps" });
   const tourButton = () => layoutSwitch().getByRole("button", { name: "Tour" });
-  const ready = () =>
-    waitFor(() => expect(tourButton().hasAttribute("aria-disabled")).toBe(false));
+  const ready = () => waitFor(() => expect(tourButton().hasAttribute("aria-disabled")).toBe(false));
   /** The tour's PR before anyone asked for the model. */
   const unasked: AnalysisView = {
     ...tourAnalysisView,
@@ -2050,7 +2049,9 @@ describe("the tour while the findings are written", () => {
         steps: steps === "done" ? written : null,
         dataFlow: steps === "done" ? ran.dataFlow : null,
         stepsError:
-          steps === "failed" ? { stage: "steps", code: "model-error", message: "Overloaded" } : null,
+          steps === "failed"
+            ? { stage: "steps", code: "model-error", message: "Overloaded" }
+            : null,
       },
     };
   };
