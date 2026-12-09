@@ -117,6 +117,9 @@ const PAIRS = [
   ["AI label on quiet press", "primary", "ai-quiet-active", 4.5],
   ["AI label on card", "primary", "card", 4.5],
   ["New-commits border (non-text)", "ai-soft-bd-strong", "background", 3],
+  // Request AI review before a run: its gradient border's accent end and its sparkle.
+  ["AI invite border's accent end (non-text)", "ai-accent", "background", 3],
+  ["AI invite sparkle (non-text)", "ai-accent", "ai-soft-bg", 3],
   // The tour: a box on it, the current one and its pill, a finding's chip, a step's lines
   // marked in the map and the label over them, and the ledger's counts on its cards.
   ["Tour box name on its tint", "foreground", "ai-soft-bg", 4.5],

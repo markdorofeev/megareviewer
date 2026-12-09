@@ -111,11 +111,12 @@ const ThreadChip = ({
   );
 };
 
-type AiVariant = "ai" | "ai-strong" | "ai-quiet";
+type AiVariant = "ai" | "ai-strong" | "ai-quiet" | "ai-invite";
 
 /**
  * The AI review's split button: its action, and beside it the arrow that opens the model choice.
- * Tinted, never filled: AI reads apart from committing a review. Its tooltip names the model and
+ * Tinted, never filled: AI reads apart from committing a review. Before a run it invites: a
+ * gradient border with a glow, which pulses once when the page opens. Its tooltip names the model and
  * who pays, or why nothing can run, when the button stays focusable but disabled. Busy while
  * Claude runs: not clickable, with a spinner, and how far it got for screen readers.
  */
@@ -180,7 +181,16 @@ const AiSplit = ({
   const opens = busy !== null && written !== null;
   return (
     // biome-ignore lint/a11y/useSemanticElements: a split button's two halves, not a form's fields.
-    <span role="group" aria-label="AI review" className="flex shrink-0 items-center">
+    <span
+      role="group"
+      aria-label="AI review"
+      data-slot={variant === "ai-invite" ? "ai-invite" : undefined}
+      className={cn(
+        "flex shrink-0 items-center",
+        // Its buttons' borders are transparent, so this gradient is their border.
+        variant === "ai-invite" && "rounded-md bg-linear-to-r from-primary to-ai-accent shadow-ai",
+      )}
+    >
       {opens ? (
         <Popover>
           <PopoverTrigger
@@ -210,7 +220,10 @@ const AiSplit = ({
           <TooltipTrigger render={button}>
             <Icon
               aria-hidden="true"
-              className={cn(busy !== null && "animate-spin motion-reduce:animate-none")}
+              className={cn(
+                busy !== null && "animate-spin motion-reduce:animate-none",
+                variant === "ai-invite" && "text-ai-accent",
+              )}
             />
             {label}
           </TooltipTrigger>
@@ -423,7 +436,7 @@ export const ClaudeElement = ({
   ) : runnable ? (
     <AiSplit
       choice={choice}
-      variant={failed === null ? "ai" : "ai-quiet"}
+      variant={failed !== null ? "ai-quiet" : locked !== null ? "ai" : "ai-invite"}
       compact={points.length > 0}
       icon={locked !== null ? LockIcon : failed === null ? SparklesIcon : RefreshCwIcon}
       label={

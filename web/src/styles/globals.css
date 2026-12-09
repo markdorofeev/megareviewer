@@ -117,6 +117,7 @@
   --elevation-sm: 0 1px 2px rgb(24 24 27 / 0.06);
   --elevation-md: 0 4px 12px rgb(24 24 27 / 0.08), 0 1px 2px rgb(24 24 27 / 0.06);
   --elevation-lg: 0 16px 40px rgb(24 24 27 / 0.14), 0 2px 6px rgb(24 24 27 / 0.06);
+  --elevation-ai: 0 2px 12px -2px color-mix(in srgb, var(--ai-accent) 45%, transparent);
 
   /* shadcn/ui core */
   --background: #FFFFFF;
@@ -177,6 +178,8 @@
   --ai-soft-bd-strong: #8D87EE;
   /* Pressed: 12% of the primary. */
   --ai-soft-active: #EAE9FC;
+  /* Request AI review's border runs from the primary to this, with a glow of it: 5.4:1. */
+  --ai-accent: #9333EA;
   --review-pending: #9A6700;
   --review-pending-bg: #FDF6E3;
   --review-commented: #5B5B66;
@@ -246,6 +249,7 @@
   --elevation-sm: 0 1px 2px rgb(0 0 0 / 0.5);
   --elevation-md: 0 4px 12px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(255 255 255 / 0.04);
   --elevation-lg: 0 16px 40px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.06);
+  --elevation-ai: 0 2px 12px -2px color-mix(in srgb, var(--ai-accent) 45%, transparent);
 
   /* shadcn/ui core */
   --background: #1F1F1F;
@@ -305,6 +309,7 @@
   --ai-soft-bd-strong: #6567AD;
   /* Pressed goes darker rather than nearer the primary, which would drop the label under 4.5:1. */
   --ai-soft-active: #222228;
+  --ai-accent: #C084FC;
   --review-pending: #FBBF24;
   --review-pending-bg: #3D3012;
   --review-commented: #A1A1AA;
@@ -482,6 +487,7 @@
   --color-ai-soft-active: var(--ai-soft-active);
   --color-ai-quiet-hover: color-mix(in srgb, var(--primary) 6%, var(--card));
   --color-ai-quiet-active: color-mix(in srgb, var(--primary) 12%, var(--card));
+  --color-ai-accent: var(--ai-accent);
   --color-review-pending: var(--review-pending);
   --color-review-pending-bg: var(--review-pending-bg);
   --color-review-commented: var(--review-commented);
@@ -565,6 +571,7 @@
   --shadow-sm: var(--elevation-sm);
   --shadow-md: var(--elevation-md);
   --shadow-lg: var(--elevation-lg);
+  --shadow-ai: var(--elevation-ai);
 
   --ease-standard: var(--motion-ease);
 }
@@ -694,6 +701,14 @@
    slow duration, so none under reduced motion. */
 [data-slot="layout-switch"] [data-arrived] {
   animation: tour-arrive calc(var(--duration-slow) * 5) var(--motion-ease) 1;
+}
+/* Request AI review when the page opens: the same pulse, from its border's accent end. */
+[data-slot="ai-invite"] {
+  animation: ai-invite calc(var(--duration-slow) * 5) var(--motion-ease) var(--duration-slow) 1;
+}
+@keyframes ai-invite {
+  from { box-shadow: var(--elevation-ai), 0 0 0 0 var(--ai-accent); }
+  to { box-shadow: var(--elevation-ai), 0 0 0 0.5rem transparent; }
 }
 @keyframes tour-arrive {
   from { box-shadow: 0 0 0 0 var(--ai-soft-bd-strong); }
