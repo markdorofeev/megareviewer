@@ -146,7 +146,7 @@ describe("a finding's problem", () => {
 
 describe("a step's problem", () => {
   const tour: TourDraft = {
-    steps: [{ sentence: "Orders are served", excerpts: [lines(30, 31)] }],
+    steps: [{ title: "Orders", sentence: "Orders are served", excerpts: [lines(30, 31)] }],
     flow: null,
   };
   const say = (problem: Parameters<typeof describeStepProblem>[0]) =>

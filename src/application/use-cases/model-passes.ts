@@ -657,7 +657,11 @@ const flowFeedback = (problem: DataFlowProblem): string => {
 const tourTexts: Rewrite<TourDraft> = ({ steps, flow }, text) => {
   const optional = (one: string | null) => (one === null ? null : text(one));
   return {
-    steps: steps.map((draft) => ({ ...draft, sentence: text(draft.sentence) })),
+    steps: steps.map((draft) => ({
+      ...draft,
+      title: text(draft.title),
+      sentence: text(draft.sentence),
+    })),
     flow:
       flow === null
         ? null

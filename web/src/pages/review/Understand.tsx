@@ -8,8 +8,9 @@ import { Button } from "../../ui/button.tsx";
 import { ModelText } from "./IntentLine.tsx";
 import type { TourExcerpt, TourStep, TourView } from "./tour.ts";
 
-// The Understand layout with a tour: the steps' sentences, the steps, then Claude's findings on no
-// step. The window scrolls; from 1024px the sentences stay beside the steps, under the bar.
+// The Understand layout with a tour: the steps' titles in a row, the steps, then Claude's findings
+// on no step. The window scrolls, and the titles stay under the bar: one row that keeps its size
+// as it sticks, so nothing under it moves.
 
 export const stepAnchor = (number: number): string => `tour-step-${number}`;
 
@@ -56,7 +57,7 @@ const StepFindings = ({
   return (
     <span
       data-slot="step-findings"
-      className="ml-auto flex shrink-0 gap-1.5 pl-1 font-semibold text-caption tabular-nums"
+      className="flex shrink-0 gap-1.5 font-semibold text-caption tabular-nums"
     >
       {counts.map(({ severity, count }) => (
         <span key={severity} className={POINT_TONE[severity].text}>
@@ -73,7 +74,7 @@ const StepFindings = ({
   );
 };
 
-/** The steps' sentences, the tour at a glance, each a link to its step. */
+/** The steps' titles, the tour's table of contents, each a link to its step. */
 const StepList = ({
   tour,
   current,
@@ -85,31 +86,17 @@ const StepList = ({
   readonly stateOf: (point: Point) => PointState;
   readonly onGoToStep: (number: number) => void;
 }) => {
-  const list = useRef<HTMLElement>(null);
-  // The rail scrolls on its own when the steps outgrow the window; the current one stays in it.
-  useEffect(() => {
-    const rail = list.current;
-    if (current === null || rail === null || rail.scrollHeight <= rail.clientHeight) return;
-    const item = rail.querySelector<HTMLElement>(`a[href="#${stepAnchor(current)}"]`);
-    if (item === null) return;
-    const top = item.offsetTop - rail.offsetTop;
-    if (top < rail.scrollTop) rail.scrollTop = top;
-    else if (top + item.offsetHeight > rail.scrollTop + rail.clientHeight) {
-      rail.scrollTop = top + item.offsetHeight - rail.clientHeight;
-    }
-  }, [current]);
   return (
     <nav
-      ref={list}
       aria-label="Steps"
       data-slot="tour-step-list"
-      className="border-b py-3 lg:sticky lg:top-[var(--review-bar-h,0px)] lg:max-h-[calc(100vh-var(--review-bar-h,0px))] lg:overflow-y-auto lg:border-b-0 lg:py-5"
+      className="sticky top-[var(--review-bar-h,0px)] z-10 border-b bg-background py-2"
     >
-      <ol className="flex flex-col gap-0.5">
+      <ol className="flex flex-wrap items-center gap-1.5">
         {tour.steps.map((step) => {
           const isCurrent = step.number === current;
           return (
-            <li key={step.id}>
+            <li key={step.id} className="min-w-0">
               <a
                 href={`#${stepAnchor(step.number)}`}
                 {...(isCurrent ? { "aria-current": "step" as const } : {})}
@@ -118,13 +105,15 @@ const StepList = ({
                   onGoToStep(step.number);
                 }}
                 className={cn(
-                  "flex items-start gap-2 rounded-md px-2 py-1.5 text-foreground text-ui",
-                  isCurrent ? "bg-ai-soft" : "hover:bg-accent",
+                  "flex min-h-7 items-center gap-1.5 rounded-lg border px-2 py-0.5 text-foreground text-ui",
+                  isCurrent
+                    ? "border-primary bg-background"
+                    : "border-ai-soft-bd bg-ai-soft hover:bg-ai-soft-hover",
                 )}
               >
                 <StepNumber number={step.number} current={isCurrent} />
-                <span className="min-w-0">
-                  <ModelText text={step.sentence} />
+                <span className="min-w-0 truncate">
+                  <ModelText text={step.title} />
                 </span>
                 <StepFindings points={step.points} stateOf={stateOf} />
               </a>
@@ -297,11 +286,15 @@ const TourEnd = ({
   );
 };
 
-/** How far down the window the review bar reaches once it's stuck: what a step is scrolled under. */
 const barHeight = () =>
   document.querySelector("[data-slot=review-bar]")?.getBoundingClientRect().height ?? 0;
 
-/** The step whose top last passed under the bar, as the window scrolls. */
+/** How far down the window the bar and the steps' list under it reach once stuck. */
+const stuckHeight = () =>
+  barHeight() +
+  (document.querySelector("[data-slot=tour-step-list]")?.getBoundingClientRect().height ?? 0);
+
+/** The step whose top last passed under the steps' list, as the window scrolls. */
 const useCurrentStep = (container: React.RefObject<HTMLDivElement | null>, count: number) => {
   const [current, setCurrent] = useState<number | null>(count > 0 ? 1 : null);
   // A step the page went to stays current until the reader moves, whatever the geometry says.
@@ -326,7 +319,7 @@ const useCurrentStep = (container: React.RefObject<HTMLDivElement | null>, count
       frame = 0;
       const root = container.current;
       if (root === null || pinned.current !== null) return;
-      const line = barHeight() + 8;
+      const line = stuckHeight() + 8;
       const sections = [...root.querySelectorAll<HTMLElement>("[data-slot=tour-step]")];
       let passed = sections.length > 0 ? 1 : null;
       sections.forEach((section, index) => {
@@ -349,9 +342,9 @@ const useCurrentStep = (container: React.RefObject<HTMLDivElement | null>, count
   return { current, pin };
 };
 
-/** Scrolls `element` to just under the bar, instantly: nothing moves on its own. */
-const scrollUnderBar = (element: HTMLElement) => {
-  const top = window.scrollY + element.getBoundingClientRect().top - barHeight() - 8;
+/** Scrolls `element` to just under the steps' list, instantly: nothing moves on its own. */
+const scrollUnderList = (element: HTMLElement) => {
+  const top = window.scrollY + element.getBoundingClientRect().top - stuckHeight() - 4;
   window.scrollTo({ top: Math.max(0, top), behavior: "instant" });
 };
 
@@ -393,16 +386,16 @@ export const Understand = ({
   const goToStep = useCallback((step: number) => {
     setGoing((previous) => ({ step, n: (previous?.n ?? 0) + 1 }));
   }, []);
-  // The step at the top under the bar, focused and current.
+  // The step at the top under the steps' list, focused and current.
   useLayoutEffect(() => {
     if (going === null) return;
     const section = document.getElementById(stepAnchor(going.step));
     if (section === null) return;
-    scrollUnderBar(section);
+    scrollUnderList(section);
     section.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
     pin(going.step);
     // Steps above it take their size once near the window, and would push it down.
-    return holdInPlace("[data-slot=understand]", () => scrollUnderBar(section));
+    return holdInPlace("[data-slot=understand]", () => scrollUnderList(section));
   }, [going, pin]);
 
   const landed = useRef<number | null>(null);
@@ -429,7 +422,7 @@ export const Understand = ({
       ref={container}
       data-slot="understand"
       data-opened={byItself ? "by-itself" : undefined}
-      className="grid min-w-0 items-start gap-x-8 lg:grid-cols-[18rem_minmax(0,1fr)]"
+      className="flex min-w-0 flex-col"
     >
       <StepList tour={tour} current={current} stateOf={stateOf} onGoToStep={goToStep} />
       <section className="min-w-0 max-w-[73.75rem]" aria-label="Tour steps">

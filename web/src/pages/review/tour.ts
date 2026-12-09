@@ -32,6 +32,8 @@ export interface TourExcerpt {
 export interface TourStep {
   readonly id: StepId;
   readonly number: number;
+  /** Its name in the tour's list; its sentence where the model gave none. */
+  readonly title: string;
   readonly sentence: string;
   readonly excerpts: readonly TourExcerpt[];
   /** Claude's points on its lines. */
@@ -112,6 +114,7 @@ export const tourOf = (
     return {
       id: step.id,
       number: at + 1,
+      title: step.title ?? step.sentence,
       sentence: step.sentence,
       excerpts,
       points: onIt,

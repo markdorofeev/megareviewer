@@ -35,15 +35,18 @@ const stepsOf = (input: AnalysisInput): StepDraft[] => {
   });
   return [
     {
+      title: "Receipt download",
       sentence: "`GET /orders/:id/receipt` sends the user's own order's receipt as plain text",
       excerpts: [on(route, 'get("/orders/:id/receipt"', "renderReceipt(order)")],
     },
     {
+      title: "Receipt cache",
       sentence:
         "`renderReceipt` serves a receipt from memory for an hour before rendering it again",
       excerpts: [on(receipt, "export function renderReceipt", "return text;")],
     },
     {
+      title: "Receipt config",
       sentence: "The app config adds a receipt currency and footer",
       excerpts: [on(config, "- phone", "footer:")],
     },

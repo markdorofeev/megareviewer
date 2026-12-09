@@ -15,12 +15,14 @@ export const MIN_STEPS = 3;
 export const MAX_STEPS = 7;
 
 /**
- * A place on the page's tour: one sentence of what the change makes true, and the lines that show
- * it, in one place or two.
+ * A place on the page's tour: a short title, one sentence of what the change makes true, and the
+ * lines that show it, in one place or two.
  */
 export const Step = z
   .object({
     id: StepId,
+    /** A few words naming it, for the tour's list; null on a step written before titles. */
+    title: z.string().min(1).nullable().default(null),
     sentence: z.string().min(1),
     excerpts: z.array(PointLines).min(1).max(2).readonly(),
   })
@@ -34,6 +36,8 @@ export type Step = z.infer<typeof Step>;
 export const StepDraft = z
   .object({
     sentence: z.string(),
+    // An answer recorded before titles has none.
+    title: z.string().default(""),
     excerpts: z.array(DraftLines).readonly(),
   })
   .readonly();
@@ -120,7 +124,7 @@ export const validateSteps = (steps: readonly StepDraft[], context: StepContext)
 /**
  * The steps kept after the retry, numbered: a bad excerpt is dropped, and so is a step left with
  * none, one with a blank sentence, the second of two excerpts on the same lines, excerpts past the
- * second, and every step past the seventh.
+ * second, and every step past the seventh. A blank title is none, and keeps its step.
  */
 export const keptSteps = (
   steps: readonly StepDraft[],
@@ -150,7 +154,10 @@ export const keptSteps = (
           return lines === null ? [] : [lines];
         })
         .slice(0, overlapping(index) ? 1 : 2);
-      return excerpts.length === 0 || blank(index) ? [] : [{ sentence: step.sentence, excerpts }];
+      const title = step.title.trim() === "" ? null : step.title;
+      return excerpts.length === 0 || blank(index)
+        ? []
+        : [{ title, sentence: step.sentence, excerpts }];
     })
     .map((step, index) => ({ ...step, id: StepId.parse(`t${index + 1}`) }));
 };
