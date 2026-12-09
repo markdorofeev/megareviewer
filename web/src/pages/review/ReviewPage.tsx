@@ -449,11 +449,10 @@ const Review = ({
   );
   // With the Tour switch on and a tour, the Tour layout is Understand. The tour is drawn from the
   // analysis shown; whether it's being written, from the live one.
-  const tourOverview = useMemo(() => fileOverview(analysis), [analysis]);
   const noTour = tourOn ? noTourOf(live) : null;
   const tour = useMemo(
-    () => (tourOn ? tourOf(analysis, tourOverview, points) : null),
-    [tourOn, analysis, tourOverview, points],
+    () => (tourOn ? tourOf(analysis, points) : null),
+    [tourOn, analysis, points],
   );
 
   const tourReady = tourOn && noTour === null && tour !== null;

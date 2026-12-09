@@ -12,11 +12,9 @@ import {
   type PointLines,
   type StepId,
 } from "../../../../src/domain/review/index.ts";
-import { directoryOf } from "../../review/tree/paths.ts";
-import { type FileOverview, groupKey, type OverviewNode } from "./overview.ts";
 
-// The Understand layout's tour: everything it draws, from the analysis's steps, the overview's
-// directories and Claude's points. Only the steps' sentences and lines are the model's.
+// The Understand layout's tour: everything it draws, from the analysis's steps and Claude's
+// points. Only the steps' sentences and lines are the model's.
 
 /** One excerpt of a step: the rows of its hunk from its first line to its last, both sides. */
 export interface TourExcerpt {
@@ -35,28 +33,13 @@ export interface TourStep {
   readonly id: StepId;
   readonly number: number;
   readonly sentence: string;
-  /** The directories its lines are in, by the overview's node keys: one or two. */
-  readonly boxes: readonly string[];
   readonly excerpts: readonly TourExcerpt[];
   /** Claude's points on its lines. */
   readonly points: readonly Point[];
 }
 
-export interface TourBox {
-  /** The directory, by the overview's node key: one box each. */
-  readonly key: string;
-  readonly label: string;
-  /** The steps with lines in it, by number. */
-  readonly steps: readonly number[];
-}
-
 export interface TourView {
   readonly steps: readonly TourStep[];
-  /**
-   * The strip: the directories the steps' lines are in, each once, in the order the steps first
-   * reach them. The steps go by what matters most, so the strip says where they are, not a path.
-   */
-  readonly boxes: readonly TourBox[];
   /** Claude's findings no step shows. */
   readonly outside: readonly Point[];
 }
@@ -85,7 +68,6 @@ const overlaps = (a: { start: number; end: number }, b: { start: number; end: nu
 /** The tour as Understand draws it, or null when the analysis has none to show. */
 export const tourOf = (
   analysis: Pick<Analysis, "files" | "steps" | "parts">,
-  overview: FileOverview,
   points: readonly Point[],
 ): TourView | null => {
   if (analysis.steps === null || analysis.steps.length < MIN_STEPS) return null;
@@ -96,12 +78,6 @@ export const tourOf = (
     analysis.files.flatMap((file) => file.hunks.map((hunk) => [hunk.id, file] as const)),
   );
   const byHunk = partsByHunk(analysis.parts);
-  const nodes = new Map<string, OverviewNode>(
-    [...overview.rows.flat(), ...overview.strip].map((node) => [node.key, node]),
-  );
-  const boxOf = (path: string) => overview.placeOf.get(path) ?? groupKey(directoryOf(path));
-  const labelOf = (key: string) =>
-    nodes.get(key)?.label ?? (key.startsWith("group:") ? key.slice("group:".length) : key);
 
   const steps = analysis.steps.map((step, at): TourStep => {
     const excerpts = step.excerpts.flatMap((lines, n): TourExcerpt[] => {
@@ -137,27 +113,16 @@ export const tourOf = (
       id: step.id,
       number: at + 1,
       sentence: step.sentence,
-      boxes: [...new Set(excerpts.map((excerpt) => boxOf(excerpt.path)))],
       excerpts,
       points: onIt,
     };
   });
 
-  const stepsIn = new Map<string, number[]>();
-  for (const step of steps) {
-    for (const directory of step.boxes) {
-      stepsIn.set(directory, [...(stepsIn.get(directory) ?? []), step.number]);
-    }
-  }
-  const boxes = [...stepsIn].map(
-    ([key, numbers]): TourBox => ({ key, label: labelOf(key), steps: numbers }),
-  );
-
   const chipped = new Set(steps.flatMap((step) => step.points.map((point) => point.id)));
   const outside = points.filter(
     (point) => point.guidance?.effect !== "left-out" && !chipped.has(point.id),
   );
-  return { steps, boxes, outside };
+  return { steps, outside };
 };
 
 /** Why Understand has no tour to show, for the line under the bar; null when it has one. */
@@ -181,9 +146,3 @@ export const noTourOf = (
   }
   return hasModelRun(analysis) ? { kind: "without-tour" } : { kind: "no-review" };
 };
-
-/** "1, 2 and 3". */
-export const listOf = (numbers: readonly number[]): string =>
-  numbers.length < 2
-    ? numbers.join("")
-    : `${numbers.slice(0, -1).join(", ")} and ${numbers.at(-1)}`;
