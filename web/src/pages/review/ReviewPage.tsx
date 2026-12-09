@@ -1537,7 +1537,9 @@ const Review = ({
           />
         }
         rerun={
-          !modelRunning &&
+          // From the landing's first painted frame, as the header's intent: in the render that's
+          // measured it would move the line the landing holds.
+          !landing.running &&
           !view.stale &&
           hasModelRun(live) &&
           !modelRunnable(live) && (

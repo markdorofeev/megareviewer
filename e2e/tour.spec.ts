@@ -170,3 +170,83 @@ test("lands the review before a tour written after it, which comes in without mo
     page.getByRole("region", { name: "Tour steps" }).getByRole("heading", { name: /^Step \d/ }),
   ).toHaveCount(3);
 });
+
+/** Opens a PR from its link, waits for the code's analysis, then asks Claude, without waiting. */
+const askForReview = async (page: Page, url: string, title: string) => {
+  await page.goto(`/?token=${TOKEN}`);
+  await page.getByRole("textbox", { name: "Pull request link" }).fill(url);
+  await page.getByRole("button", { name: "Review", exact: true }).click();
+  await expect(page).toHaveURL(/\/review\/a_[0-9a-f]+(\?view=\w+)?$/);
+  await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Analysis progress" })).toBeHidden();
+  await page.getByRole("button", { name: "Request AI review" }).click();
+};
+
+test("opens the tour by itself while the findings are written, and the review lands in it in place", async ({
+  page,
+  server,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await server.request.post("/__fake/hold-findings");
+  await askForReview(page, PR.receiptsTour, TITLE);
+
+  // The review is still running when the tour arrives, and the page, left alone, shows it.
+  await expect(layout(page)).toHaveAttribute("data-layout", "tour");
+  await expect(page).toHaveURL(/\?view=tour$/);
+  await expect(page.locator("[data-slot=model-hairline]")).toHaveCount(1);
+  const tour = page.getByRole("group", { name: "Layout" }).getByRole("button", { name: "Tour" });
+  await expect(tour).toHaveAttribute("aria-pressed", "true");
+  await expect(tour).toHaveAttribute("data-arrived", "true");
+  await expect(page.locator("[data-slot=understand]")).toHaveAttribute("data-opened", "by-itself");
+  expect(await page.evaluate(() => localStorage.getItem("megareviewer:review-layout"))).toBeNull();
+  const steps = page.getByRole("region", { name: "Tour steps" });
+  await expect(steps.getByRole("heading", { level: 2, name: /^Step \d/ })).toHaveCount(3);
+  await expect(steps.locator("[data-slot=tour-point]")).toHaveCount(0);
+
+  // The reader is on the second step when the review lands: the chips on the first don't move it.
+  // The opening's transition has ended, so nothing moves but what the landing brings.
+  await page
+    .locator("[data-slot=understand]")
+    .evaluate((tour) => Promise.all(tour.getAnimations().map((one) => one.finished)));
+  const second = steps.getByRole("heading", { level: 2, name: /^Step 2:/ });
+  await steps
+    .locator("[data-slot=tour-step]")
+    .nth(1)
+    .evaluate((step) => step.scrollIntoView({ block: "start" }));
+  const top = (await second.boundingBox())?.y ?? Number.NaN;
+  await server.request.post("/__fake/release-findings");
+  await expect(steps.locator("[data-slot=tour-point]").first()).toBeVisible();
+  await expect(layout(page)).toHaveAttribute("data-landing", "done");
+  expect(Math.abs(((await second.boundingBox())?.y ?? Number.NaN) - top)).toBeLessThan(1);
+  await expect(layout(page)).toHaveAttribute("data-layout", "tour");
+
+  // Back is the code, with the review's findings at rest.
+  await page.goBack();
+  await expect(layout(page)).toHaveAttribute("data-layout", "map");
+  await expect(page.locator("[data-slot=point-fold]").first()).toBeVisible();
+});
+
+test("only brings the Tour button when the page was scrolled since the request", async ({
+  page,
+  server,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await server.request.post("/__fake/hold-findings");
+  await server.request.post("/__fake/hold-tour");
+  await askForReview(page, PR.receiptsTour, TITLE);
+  const tour = page.getByRole("group", { name: "Layout" }).getByRole("button", { name: "Tour" });
+  await expect(tour).toHaveAttribute("aria-disabled", "true");
+  await page.mouse.move(640, 400);
+  await page.mouse.wheel(0, 300);
+  await server.request.post("/__fake/release-tour");
+
+  await expect(tour).not.toHaveAttribute("aria-disabled", "true");
+  await expect(tour).toHaveAttribute("data-arrived", "true");
+  await expect(layout(page)).toHaveAttribute("data-layout", "map");
+
+  await server.request.post("/__fake/release-findings");
+  await expect(page.locator("[data-slot=model-hairline]")).toHaveCount(0);
+  await expect(layout(page)).toHaveAttribute("data-landing", "done");
+  await expect(layout(page)).toHaveAttribute("data-layout", "map");
+  await expect(page.locator("[data-slot=point-fold]").first()).toBeVisible();
+});

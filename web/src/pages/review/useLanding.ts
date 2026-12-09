@@ -24,12 +24,8 @@ const nothing = () => {};
  */
 const holdTourTop = (): (() => void) => {
   const box = document.querySelector(TOUR)?.getBoundingClientRect();
-  if (
-    window.scrollY <= 1 ||
-    box === undefined ||
-    box.top >= 0 ||
-    typeof document.elementFromPoint !== "function"
-  ) {
+  // Unlike the code's, with the steps' top in the window chips can still come in above the line.
+  if (window.scrollY <= 1 || box === undefined || typeof document.elementFromPoint !== "function") {
     return nothing;
   }
   const x = box.left + box.width / 2;

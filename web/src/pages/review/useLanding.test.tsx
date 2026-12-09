@@ -122,15 +122,15 @@ describe("useLanding", () => {
 
   it("holds what's at the top of the window in the tour while the chips come onto the steps", () => {
     setTokens(TOKENS);
-    // The tour scrolled under the bar: its steps start above the window, a step's sentence is at
-    // its top, and the chips, which take no room while measuring, would push it down 40px.
+    // The tour scrolled, its steps starting in the window still: a step's sentence is at the
+    // window's top, and the chips, which take no room while measuring, would push it down 40px.
     const area = document.createElement("section");
     area.setAttribute("aria-label", "Tour steps");
     area.innerHTML = '<section data-slot="tour-step"><h2>Step 2</h2></section>';
     document.body.append(area);
     const heading = area.querySelector("h2");
     if (heading === null) throw new Error("no step");
-    area.getBoundingClientRect = () => DOMRect.fromRect({ y: -600, width: 800, height: 2000 });
+    area.getBoundingClientRect = () => DOMRect.fromRect({ y: 40, width: 800, height: 2000 });
     heading.getBoundingClientRect = () => {
       const phase = document.querySelector("[data-landing]")?.getAttribute("data-landing");
       return DOMRect.fromRect({ y: phase === "measure" ? 80 : 120, height: 28 });
