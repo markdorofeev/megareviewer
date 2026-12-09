@@ -13,6 +13,7 @@ export { type Density, DiffLine, type LineMark, type PointLanding } from "./diff
 export { type DiffView, DiffViewer, type DiffViewerProps } from "./diff/diff-viewer.tsx";
 export { FilePath, FileStatusChip, UnchangedUses } from "./diff/file-path.tsx";
 export {
+  CODE_INSET,
   commentPlace,
   HunkCard,
   type HunkCardProps,
@@ -21,6 +22,7 @@ export {
   type LinePlace,
   PINNED,
   type PointLine,
+  sideBySide,
 } from "./diff/hunk-card.tsx";
 export {
   CollapsedHunk,

@@ -6,7 +6,14 @@ import { ClaudeElement } from "../pages/review/ClaudeElement.tsx";
 import { FindingCard, PointFold } from "../pages/review/PointCard.tsx";
 import { PointStepper } from "../pages/review/PointStepper.tsx";
 import { tokenMs, useLanding } from "../pages/review/useLanding.ts";
-import { FileTree, HunkCard, type LinePlace, PINNED, type PointLine } from "../review/index.ts";
+import {
+  CODE_INSET,
+  FileTree,
+  HunkCard,
+  type LinePlace,
+  PINNED,
+  type PointLine,
+} from "../review/index.ts";
 import { Button } from "../ui/button.tsx";
 import {
   DESIGN_RUN,
@@ -85,7 +92,7 @@ export const LandingDemo = () => {
         {...(row
           ? {
               className: PINNED,
-              bodyClassName: "flex max-w-3xl flex-col gap-2 py-2 pr-3 pl-29 font-sans",
+              bodyClassName: `flex max-w-3xl flex-col gap-2 py-2 font-sans ${CODE_INSET}`,
             }
           : { bodyClassName: "flex flex-col gap-2 border-b bg-surface-subtle p-3" })}
       >

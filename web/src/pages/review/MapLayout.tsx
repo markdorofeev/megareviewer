@@ -1,6 +1,7 @@
 import { Fragment, memo, type ReactNode, useEffect, useMemo, useState } from "react";
 import type { MechanicalProof, PartId } from "../../../../src/domain/diff/index.ts";
 import type { Analysis, AnalysisId } from "../../../../src/domain/review/index.ts";
+import { useDiffView } from "../../lib/diff-view.ts";
 import { cn } from "../../lib/utils.ts";
 import {
   FileNotices,
@@ -9,6 +10,7 @@ import {
   lineCounts,
   MechanicalGroup,
   PINNED,
+  sideBySide,
   ThreadCount,
 } from "../../review/index.ts";
 import { FoldView, useFileText } from "./FoldView.tsx";
@@ -92,6 +94,7 @@ const FileCard = ({
   readonly deps: HunkDeps;
   readonly signatureOf: (id: PartId) => string;
 }) => {
+  const split = sideBySide(useDiffView(), group.file);
   const items = deps.index.items(group.partIds);
   const added = items.reduce((sum, item) => sum + lineCounts(item.hunk).added, 0);
   const deleted = items.reduce((sum, item) => sum + lineCounts(item.hunk).deleted, 0);
@@ -160,7 +163,8 @@ const FileCard = ({
       </header>
       {/* One sideways scroll for all the file's lines, so its parts and folds line up. */}
       <div data-slot="file-lines" className="@container overflow-x-auto rounded-b-lg">
-        <div className="w-max min-w-full">
+        {/* Side by side, lines wrap in their halves, so the card doesn't scroll sideways. */}
+        <div className={split ? "w-full" : "w-max min-w-full"}>
           {group.partIds.map((id, at) => {
             const previous = group.partIds[at - 1];
             const gap = previous === undefined ? null : gapBetween(previous, id, deps.index);

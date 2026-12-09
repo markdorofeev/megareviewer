@@ -1,5 +1,5 @@
 import { ChevronRightIcon, MessageSquare, SearchIcon } from "lucide-react";
-import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { cn, cssVars } from "../../lib/utils.ts";
 import { Input } from "../../ui/input.tsx";
 import { ScrollArea } from "../../ui/scroll-area.tsx";
@@ -13,6 +13,8 @@ export interface FileTreeProps {
   readonly files: readonly FileEntry[];
   readonly activePath: string | null;
   readonly onSelect: (path: string) => void;
+  /** Beside the filter, such as how the code is shown. */
+  readonly beside?: ReactNode;
   readonly className?: string;
 }
 
@@ -72,7 +74,7 @@ const tooltip = (file: FileEntry): string => {
 };
 
 /** The changed files: filtered with `/` or by Claude's findings, each with its status and counts. */
-export const FileTree = ({ files, activePath, onSelect, className }: FileTreeProps) => {
+export const FileTree = ({ files, activePath, onSelect, beside, className }: FileTreeProps) => {
   const nav = useRef<HTMLElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const filter = useRef<HTMLInputElement>(null);
@@ -238,32 +240,35 @@ export const FileTree = ({ files, activePath, onSelect, className }: FileTreePro
       className={cn("flex min-h-0 flex-col font-tree", className)}
     >
       <div className="px-2.5 pt-2.5 pb-1">
-        <div className="relative">
-          <SearchIcon
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground"
-          />
-          <Input
-            ref={filter}
-            type="text"
-            value={query}
-            spellCheck={false}
-            autoComplete="off"
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") {
-                event.preventDefault();
-                setQuery("");
-                event.currentTarget.blur();
-              } else if (event.key === "ArrowDown") {
-                event.preventDefault();
-                focusRow(tabbable);
-              }
-            }}
-            placeholder="Filter files"
-            aria-label="Filter files by name or path"
-            className="h-7.5 pl-7"
-          />
+        <div className="flex items-center gap-1.5">
+          <div className="relative min-w-0 flex-1">
+            <SearchIcon
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground"
+            />
+            <Input
+              ref={filter}
+              type="text"
+              value={query}
+              spellCheck={false}
+              autoComplete="off"
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  event.preventDefault();
+                  setQuery("");
+                  event.currentTarget.blur();
+                } else if (event.key === "ArrowDown") {
+                  event.preventDefault();
+                  focusRow(tabbable);
+                }
+              }}
+              placeholder="Filter files"
+              aria-label="Filter files by name or path"
+              className="h-7.5 pl-7"
+            />
+          </div>
+          {beside}
         </div>
         <div className="mt-1 flex h-7 items-center justify-between text-caption text-muted-foreground">
           <span className="tabular" aria-live="polite">

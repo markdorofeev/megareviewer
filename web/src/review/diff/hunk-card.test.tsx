@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { partHunk } from "../../../../src/domain/diff/index.ts";
 import type { RiskAssessment, RiskClass } from "../../../../src/domain/review/index.ts";
+import { DiffViewProvider } from "../../lib/diff-view.ts";
 import { typeInField } from "../../testing/editor.ts";
 import { FORMATS } from "../editor/formats.ts";
 import { HunkCard, type HunkCardProps } from "./hunk-card.tsx";
@@ -789,5 +790,113 @@ describe("HunkCard", () => {
     expect(screen.getByRole("region").querySelector("header")?.textContent).toMatch(
       /^src\/token\.ts →renamed to src\/credentials\.tsrenamed/,
     );
+  });
+});
+
+describe("HunkCard side by side", () => {
+  const renderSplit = (ui: ReactNode) =>
+    render(ui, {
+      wrapper: ({ children }) => (
+        <HighlighterContext.Provider value={pendingHighlighter()}>
+          <DiffViewProvider value="split">{children}</DiffViewProvider>
+        </HighlighterContext.Provider>
+      ),
+    });
+  const pairs = (container: HTMLElement) =>
+    [...container.querySelectorAll<HTMLElement>("[data-slot=line-pair]")].map((pair) =>
+      [...pair.children].map((half) =>
+        half.getAttribute("role") === "row" ? cells(half as HTMLElement) : null,
+      ),
+    );
+
+  it("puts a deleted line beside the added line that replaces it, and context on both sides", () => {
+    const { container } = renderSplit(<Cards cards={[first]} />);
+    const code = "ordersRouter.get(async (req, res) => {";
+    expect(pairs(container)).toEqual([
+      [
+        ["12", `unchanged line 12: ${code}`],
+        ["12", `unchanged line 12: ${code}`],
+      ],
+      [
+        ["13", "removed line 13:   res.json(orders.map(toResponse));"],
+        ["13", "added line 13:   res.json({ items: orders.map(toResponse) });"],
+      ],
+      [
+        ["14", "unchanged line 14: });"],
+        ["14", "unchanged line 14: });"],
+      ],
+    ]);
+  });
+
+  it("leaves the old half empty beside an added line with nothing to replace", () => {
+    const { container } = renderSplit(<Cards cards={[second]} />);
+    expect(pairs(container)[1]).toEqual([null, ["41", "added line 41: b"]]);
+  });
+
+  it("keeps a new file unified, with no other side to show", () => {
+    const [file] = parseFiles([
+      "diff --git a/src/new.ts b/src/new.ts",
+      "new file mode 100644",
+      "--- /dev/null",
+      "+++ b/src/new.ts",
+      "@@ -0,0 +1,2 @@",
+      "+a",
+      "+b",
+    ]);
+    if (file === undefined) throw new Error("no file");
+    const hunk = firstHunk(file);
+    const { container } = renderSplit(<HunkCard hunk={hunk} file={file} risk={null} />);
+    expect(container.querySelector("[data-slot=line-pair]")).toBeNull();
+    expect(screen.getAllByRole("row").map(cells)).toEqual([
+      ["", "1", "added line 1: a"],
+      ["", "2", "added line 2: b"],
+    ]);
+  });
+
+  it("puts each line's comment button on the half its comment goes on, once", () => {
+    renderSplit(<Cards cards={[first]} onOpenComment={vi.fn()} onComment={vi.fn()} />);
+    expect(
+      screen.getAllByRole("button", { name: /^Comment on/ }).map((one) => one.ariaLabel),
+    ).toEqual([
+      "Comment on line 12",
+      "Comment on old line 13",
+      "Comment on line 13",
+      "Comment on line 14",
+    ]);
+  });
+
+  it("marks a point's line on the half it rests on", () => {
+    const { container } = renderSplit(
+      <Cards
+        cards={[first]}
+        pointLines={
+          new Map([
+            ["old:13", { kind: "major" }],
+            ["new:12", { kind: "minor" }],
+          ])
+        }
+      />,
+    );
+    const marked = [...container.querySelectorAll<HTMLElement>("[data-point-mark]")].map(
+      (cell) => `${cell.textContent} ${cell.dataset.pointMark}`,
+    );
+    expect(marked).toEqual(["12 minor", "13 major"]);
+    const [context, changed] = container.querySelectorAll("[data-slot=line-pair]");
+    expect(context?.lastElementChild?.getAttribute("data-point")).toBe("minor");
+    expect(changed?.firstElementChild?.getAttribute("data-point")).toBe("major");
+  });
+
+  it("puts what's on both lines of a pair under it, the old line's first", () => {
+    renderSplit(
+      <Cards
+        cards={[first]}
+        threadsAt={(place) => (place.line === 13 ? <p>{`A thread on ${place.side} 13`}</p> : null)}
+      />,
+    );
+    const rows = screen.getAllByRole("row").map((row) => row.textContent ?? "");
+    const at = rows.indexOf("A thread on old 13");
+    expect(rows[at - 1]).toContain("added line 13");
+    expect(rows[at + 1]).toBe("A thread on new 13");
+    expect(rows[at + 2]).toContain("unchanged line 14");
   });
 });
