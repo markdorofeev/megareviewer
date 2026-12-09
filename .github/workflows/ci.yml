@@ -122,13 +122,13 @@ jobs:
       - run: node scripts/check-package.ts
       - run: node dist/cli.js --version
 
-      - name: doctor without credentials exits 1 and says why
+      - name: doctor with a partly set host exits 1 and says why
         run: |
           set +e
-          output=$(env -u GITHUB_TOKEN -u GH_TOKEN -u ANTHROPIC_API_KEY node dist/cli.js doctor 2>&1)
+          output=$(env -u GITHUB_TOKEN -u GH_TOKEN -u ANTHROPIC_API_KEY BITBUCKET_API_TOKEN=x node dist/cli.js doctor 2>&1)
           status=$?
           set -e
           echo "$output"
           test "$status" -eq 1
-          echo "$output" | grep -q "No git host is configured"
+          echo "$output" | grep -q "Bitbucket is partly configured: also set BITBUCKET_EMAIL."
           echo "$output" | grep -q "Anthropic API: not configured"
