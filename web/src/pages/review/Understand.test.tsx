@@ -1,20 +1,19 @@
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { pointsOf } from "../../../../src/domain/review/index.ts";
+import { type PointState, pointsOf } from "../../../../src/domain/review/index.ts";
 import { tourAnalysisView } from "../../../dev/fixtures/index.ts";
-import { fileOverview } from "./overview.ts";
 import { type TourView, tourOf } from "./tour.ts";
 import { Understand } from "./Understand.tsx";
 
 const analysis = tourAnalysisView.analysis;
-const fixtureTour = tourOf(analysis, fileOverview(analysis), pointsOf(analysis));
+const fixtureTour = tourOf(analysis, pointsOf(analysis));
 
-const draw = (changes: Partial<TourView> = {}) => {
+const draw = (changes: Partial<TourView> = {}, stateOf: () => PointState = () => "open") => {
   if (fixtureTour === null) throw new Error("no tour");
   render(
     <Understand
       tour={{ ...fixtureTour, ...changes }}
-      stateOf={() => "open"}
+      stateOf={stateOf}
       renderExcerpt={() => null}
       onOpenPoint={() => {}}
       onOpenInCode={() => {}}
@@ -35,5 +34,18 @@ describe("the findings outside the steps", () => {
   it("aren't drawn when every finding is on a step", () => {
     const steps = draw({ outside: [] });
     expect(steps.queryByRole("region", { name: "After the tour" })).toBeNull();
+  });
+});
+
+describe("the steps' sentences", () => {
+  it("mark each step's findings by severity, leaving dismissed ones out", () => {
+    draw();
+    const links = within(screen.getByRole("navigation", { name: "Steps" })).getAllByRole("link");
+    expect(links[0]?.textContent).toContain("1 blocking finding");
+    expect(links[3]?.textContent).not.toContain("finding");
+    cleanup();
+    draw({}, () => "dismissed");
+    const dismissed = within(screen.getByRole("navigation", { name: "Steps" }));
+    expect(dismissed.getAllByRole("link")[0]?.textContent).not.toContain("finding");
   });
 });

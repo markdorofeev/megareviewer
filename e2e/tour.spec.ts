@@ -40,36 +40,24 @@ test("with the Tour switch off, a run asks for no tour and there's no Tour layou
   await expect(layouts.getByRole("button", { name: "Tour" })).toHaveCount(0);
 });
 
-test("scrolling the tour moves its steps by what was scrolled, under a compact strip", async ({
+test("the steps' sentences stay beside the steps as they scroll, marking the current one", async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
   await openReview(page, PR.receiptsTour, TITLE);
   await page.getByRole("group", { name: "Layout" }).getByRole("button", { name: "Tour" }).click();
-  await expect(page.locator("[data-slot=tour-step]").first()).toBeVisible();
+  const list = page.getByRole("navigation", { name: "Steps" });
+  await expect(list.getByRole("link")).toHaveCount(3);
+  const top = (await list.boundingBox())?.y ?? Number.NaN;
 
-  // One strip that shrank as it stuck under the bar threw the steps forward by the difference.
-  const moved = await page.evaluate(async () => {
-    const step = document.querySelector("[data-slot=tour-step]");
-    if (step === null) return null;
-    const settled = () =>
-      new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(null))));
-    window.scrollTo(0, 0);
-    await settled();
-    const from = step.getBoundingClientRect().top;
-    for (let scroll = 0; scroll < 8; scroll += 1) {
-      window.scrollBy(0, 60);
-      await settled();
-    }
-    return { steps: from - step.getBoundingClientRect().top, window: window.scrollY };
-  });
-  expect(moved?.window).toBeGreaterThan(300);
-  expect(Math.abs((moved?.steps ?? 0) - (moved?.window ?? Number.NaN))).toBeLessThan(1);
-
-  // The path is still in reach, on one line under the bar, and goes to a step.
-  const compact = page.locator("[data-slot=tour-strip-compact]");
-  await expect(compact.locator("[data-slot=tour-box]").first()).toBeVisible();
-  await compact.locator("[data-slot=tour-box]").last().click();
+  await list.getByRole("link").last().click();
   await expect(page.locator(":focus")).toContainText("Step 3:");
+  await expect(list.locator("[aria-current=step]")).toContainText("3");
+  // It sticks under the bar rather than scrolling away with the steps.
+  const bar = (await page.locator("[data-slot=review-bar]").boundingBox())?.height ?? Number.NaN;
+  const stuck = (await list.boundingBox())?.y ?? Number.NaN;
+  expect(stuck).toBeLessThan(top);
+  expect(Math.abs(stuck - bar)).toBeLessThan(2);
 });
 
 for (const theme of ["light", "dark"] as const) {
@@ -89,8 +77,8 @@ for (const theme of ["light", "dark"] as const) {
       steps.getByRole("region", { name: "After the tour" }).getByRole("heading", { level: 2 }),
     ).toHaveText(["Findings outside the steps"]);
 
-    // A box goes to its step.
-    await page.getByRole("button", { name: /^config\/, step 3/ }).click();
+    // A sentence goes to its step.
+    await page.getByRole("navigation", { name: "Steps" }).getByRole("link").nth(2).click();
     await expect(page.locator(":focus")).toContainText("Step 3:");
 
     // A comment on a step's line is a draft of the review, which the map and Submit review show.

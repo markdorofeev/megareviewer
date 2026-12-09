@@ -2,7 +2,6 @@ import { type ReactNode, useMemo } from "react";
 import { partHunk } from "../../../src/domain/diff/index.ts";
 import { pointsOf } from "../../../src/domain/review/index.ts";
 import { tourAnalysisView } from "../../dev/fixtures/index.ts";
-import { fileOverview } from "../pages/review/overview.ts";
 import { type TourExcerpt, tourOf } from "../pages/review/tour.ts";
 import { TourLanding, Understand } from "../pages/review/Understand.tsx";
 import { HunkCard, type PointLine } from "../review/index.ts";
@@ -11,7 +10,7 @@ const analysis = tourAnalysisView.analysis;
 
 /** The Understand layout on the fixture PR's tour, and the pieces it shows elsewhere. */
 export const TourDemo = () => {
-  const tour = useMemo(() => tourOf(analysis, fileOverview(analysis), pointsOf(analysis)), []);
+  const tour = useMemo(() => tourOf(analysis, pointsOf(analysis)), []);
   const found = (excerpt: TourExcerpt) =>
     analysis.files
       .flatMap((file) => file.hunks.map((hunk) => ({ hunk, file })))

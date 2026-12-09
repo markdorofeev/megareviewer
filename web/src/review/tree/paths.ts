@@ -1,3 +1,4 @@
+import { isTestFile } from "../../../../src/domain/diff/index.ts";
 import { type FolderKind, folderKind } from "./file-kind.ts";
 
 // The changed files as a directory tree, for the rail beside the code. Pure, so the overview can
@@ -122,3 +123,15 @@ export const fileTree = (paths: readonly string[]): readonly TreeEntry[] => {
 /** The tree's files in its order, which is the order the page shows them. */
 export const treeOrder = (tree: readonly TreeEntry[]): string[] =>
   tree.flatMap((entry) => (entry.kind === "file" ? [entry.path] : treeOrder(entry.children)));
+
+/**
+ * The outermost directories whose every file is a test, which the tree opens closed: tests are
+ * read after the code they test.
+ */
+export const testDirectories = (tree: readonly TreeEntry[]): string[] =>
+  tree.flatMap((entry) => {
+    if (entry.kind === "file") return [];
+    return treeOrder(entry.children).every(isTestFile)
+      ? [entry.path]
+      : testDirectories(entry.children);
+  });

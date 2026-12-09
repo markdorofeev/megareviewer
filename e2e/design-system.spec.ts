@@ -61,6 +61,8 @@ for (const combination of COMBINATIONS) {
       await expect(card.locator('[class*="text-syntax-"]').first()).toBeVisible();
     }
     await page.addStyleTag({ content: "#tour * { content-visibility: visible !important; }" });
+    // The steps' list sticks under where the window was scrolled to; at its place it's one picture.
+    await page.addStyleTag({ content: "#tour [data-slot=tour-step-list] { position: static; }" });
     for (const section of [
       "foundations",
       "screens",
