@@ -26,6 +26,9 @@ const buttonVariants = cva(
         ai: "border-primary bg-ai-soft text-primary hover:bg-ai-soft-hover active:bg-ai-soft-active aria-expanded:bg-ai-soft-hover aria-disabled:hover:bg-ai-soft",
         "ai-strong":
           "border-ai-soft-bd-strong bg-ai-soft text-primary hover:bg-ai-soft-hover active:bg-ai-soft-active aria-expanded:bg-ai-soft-hover aria-disabled:hover:bg-ai-soft",
+        // Request AI review before a run: its border is the gradient behind it, which AiSplit draws.
+        "ai-invite":
+          "border-transparent bg-ai-soft font-semibold text-primary hover:bg-ai-soft-hover active:bg-ai-soft-active aria-expanded:bg-ai-soft-hover aria-disabled:hover:bg-ai-soft",
         "ai-quiet":
           "border-ai-soft-bd bg-card text-primary hover:bg-ai-quiet-hover active:bg-ai-quiet-active aria-expanded:bg-ai-quiet-hover aria-disabled:hover:bg-card",
         approve:

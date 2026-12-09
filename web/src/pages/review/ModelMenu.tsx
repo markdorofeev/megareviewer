@@ -124,7 +124,7 @@ export const ModelMenu = ({
   readonly choice: ModelChoice;
   readonly disabled: boolean;
   /** The button's beside it, so the two read as one control. */
-  readonly variant: "default" | "outline" | "ai" | "ai-strong" | "ai-quiet";
+  readonly variant: "default" | "outline" | "ai" | "ai-strong" | "ai-quiet" | "ai-invite";
   readonly size?: "xs" | "sm" | "default";
 }) => {
   const id = useId();
