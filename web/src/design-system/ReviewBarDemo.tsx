@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import {
   MODEL_STAGES,
   type ModelOptions,
@@ -30,6 +30,7 @@ import { type HairlineState, ReviewBar } from "../pages/review/ReviewBar.tsx";
 import { SubmitButtons } from "../pages/review/SubmitButtons.tsx";
 import { ThreadStepper, threadChip } from "../pages/review/ThreadStepper.tsx";
 import { threadSteps } from "../pages/review/thread-steps.ts";
+import { Button } from "../ui/button.tsx";
 import { DESIGN_RUN, POINTS, PULL_REQUEST, THREADS, useDemoChoice } from "./fixtures.ts";
 
 /** The point card's points and a second finding, so the stepper has more than one to walk. */
@@ -251,6 +252,48 @@ const Verdicts = ({
 );
 
 /** The bar under the header in each state a reviewer sees it in, and the stepper's. */
+/** How long the replayed tour is written for before it arrives. */
+const WRITING_MS = 1500;
+
+/** The tour arriving while Claude writes its findings, at rest until it's replayed. */
+const TourArrivalDemo = () => {
+  const [tour, setTour] = useState<TourSwitch>("ready");
+  const [plays, setPlays] = useState(0);
+  useEffect(() => {
+    if (plays === 0) return;
+    const timer = window.setTimeout(() => setTour("ready"), WRITING_MS);
+    return () => window.clearTimeout(timer);
+  }, [plays]);
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <div className="w-full">
+        <BarDemo
+          label="The tour arrives while Claude writes its findings: the spinner settles into the route, the count comes in, the AI's tint crosses the button and pulses out, once"
+          run={{
+            ...DESIGN_RUN,
+            stages: { ...DESIGN_RUN.stages, steps: tour === "ready" ? "done" : "running" },
+          }}
+          points={[]}
+          running
+          hairline="running"
+          tour={tour}
+        />
+      </div>
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={tour === "writing"}
+        onClick={() => {
+          setTour("writing");
+          setPlays((count) => count + 1);
+        }}
+      >
+        Replay the arrival
+      </Button>
+    </div>
+  );
+};
+
 export const ReviewBarStates = (): ReactNode => (
   <div className="flex flex-col gap-4">
     <BarDemo
@@ -388,11 +431,12 @@ export const ReviewBarStates = (): ReactNode => (
       start={PointId.parse("f1")}
     />
     <BarDemo
-      label="The review has landed and the tour is still being written: its button keeps its place, disabled, and says why on hover or focus, as Re-run does"
+      label="The tour is still being written, from the run's start: its button keeps its place, disabled, and says why on hover or focus, as Re-run does"
       run={{ ...RAN, stages: { ...RAN.stages, steps: "running" } }}
       tour="writing"
       start={PointId.parse("f1")}
     />
+    <TourArrivalDemo />
     <BarDemo
       label="The tour has arrived: Tour, in the AI's tint with its count of steps, is a click away"
       run={{ ...RAN, stages: { ...RAN.stages, steps: "done" } }}

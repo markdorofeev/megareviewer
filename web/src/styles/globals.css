@@ -112,6 +112,15 @@
   --landing-wash: 350ms;
   --landing-unfold: 250ms;
   --landing-total: 1100ms;
+  /* The tour arriving while the review runs: its button's sequence, each part's start and length,
+     the last ending under 5s (WCAG 2.2.2). */
+  --tour-arrive-icon: 300ms;
+  --tour-arrive-at-count: 150ms;
+  --tour-arrive-count: 300ms;
+  --tour-arrive-at-sweep: 300ms;
+  --tour-arrive-sweep: 700ms;
+  --tour-arrive-at-ring: 850ms;
+  --tour-arrive-ring: 1000ms;
 
   /* elevation */
   --elevation-sm: 0 1px 2px rgb(24 24 27 / 0.06);
@@ -414,6 +423,13 @@
     --landing-wash: 0ms;
     --landing-unfold: 0ms;
     --landing-total: 0ms;
+    --tour-arrive-icon: 0ms;
+    --tour-arrive-at-count: 0ms;
+    --tour-arrive-count: 0ms;
+    --tour-arrive-at-sweep: 0ms;
+    --tour-arrive-sweep: 0ms;
+    --tour-arrive-at-ring: 0ms;
+    --tour-arrive-ring: 0ms;
   }
   /* hunk: also stop animations and transitions that don't read the duration tokens: popups'
      enter and exit, spinners, skeleton pulses. Unlayered, so it wins over every utility. */
@@ -697,11 +713,46 @@
   animation: landing-fade-in var(--duration-slow) var(--motion-ease) var(--duration-base) both;
 }
 
-/* The tour arriving on the page: its tint pulses out from the Tour button once. Five times the
-   slow duration, so none under reduced motion. */
+/* The tour arriving on a page that saw it written, once: the spinner settles into the route, the
+   count of steps comes in, the AI's tint crosses the button, then pulses out from it. Each part ends
+   at rest, so under reduced motion, where the tokens are 0, the button is simply there. */
 [data-slot="layout-switch"] [data-arrived] {
-  animation: tour-arrive calc(var(--duration-slow) * 5) var(--motion-ease) 1;
+  position: relative;
+  overflow: hidden;
+  animation: tour-arrive var(--tour-arrive-ring) var(--motion-ease) var(--tour-arrive-at-ring) 1;
 }
+[data-slot="layout-switch"] [data-arrived] [data-slot="tour-icon"] {
+  animation: tour-arrive-icon var(--tour-arrive-icon) var(--motion-ease) both;
+}
+[data-slot="layout-switch"] [data-arrived] [data-slot="tour-count"] {
+  animation: tour-arrive-count var(--tour-arrive-count) var(--motion-ease) var(--tour-arrive-at-count)
+    both;
+}
+[data-slot="layout-switch"] [data-arrived]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    100deg,
+    transparent 15%,
+    color-mix(in oklab, var(--ai-accent) 30%, transparent) 50%,
+    transparent 85%
+  );
+  animation: tour-arrive-sweep var(--tour-arrive-sweep) ease-in-out var(--tour-arrive-at-sweep) both;
+}
+@keyframes tour-arrive-icon {
+  from { opacity: 0; scale: 0.5; rotate: -120deg; }
+}
+/* Its width grows from nothing, the toggle's 0.25rem gap with it, so the pager beside slides. */
+@keyframes tour-arrive-count {
+  from { grid-template-columns: 0fr; margin-inline-start: -0.25rem; opacity: 0; }
+}
+@keyframes tour-arrive-sweep {
+  from { translate: -100% 0; }
+  to { translate: 100% 0; }
+}
+
 /* Request AI review when the page opens: the same pulse, from its border's accent end. */
 [data-slot="ai-invite"] {
   animation: ai-invite calc(var(--duration-slow) * 5) var(--motion-ease) var(--duration-slow) 1;
