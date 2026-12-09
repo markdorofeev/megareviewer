@@ -54,7 +54,10 @@ const StepFindings = ({
   });
   if (counts.length === 0) return null;
   return (
-    <span className="ml-auto flex shrink-0 gap-1.5 pl-1 font-semibold text-caption tabular-nums">
+    <span
+      data-slot="step-findings"
+      className="ml-auto flex shrink-0 gap-1.5 pl-1 font-semibold text-caption tabular-nums"
+    >
       {counts.map(({ severity, count }) => (
         <span key={severity} className={POINT_TONE[severity].text}>
           <span aria-hidden="true">
@@ -210,7 +213,7 @@ const StepSection = ({
           <ModelText text={step.sentence} />
         </h2>
         {step.points.length > 0 && (
-          <div className="flex flex-col gap-1.5">
+          <div data-slot="tour-points" className="flex flex-col gap-1.5">
             {step.points.map((point) => (
               <PointChip
                 key={point.id}
@@ -360,6 +363,7 @@ export const Understand = ({
   onOpenInCode,
   onCurrentStep,
   landOn = null,
+  byItself = false,
 }: {
   readonly tour: TourView;
   readonly stateOf: (point: Point) => PointState;
@@ -375,6 +379,8 @@ export const Understand = ({
     /** Back from the code, where the window is put back as the reader left it: focus only. */
     readonly inPlace?: boolean;
   } | null;
+  /** The page opened it, not the reviewer: it comes in with a transition of its own. */
+  readonly byItself?: boolean;
 }) => {
   const container = useRef<HTMLDivElement>(null);
   const { current, pin } = useCurrentStep(container, tour.steps.length);
@@ -422,6 +428,7 @@ export const Understand = ({
     <div
       ref={container}
       data-slot="understand"
+      data-opened={byItself ? "by-itself" : undefined}
       className="grid min-w-0 items-start gap-x-8 lg:grid-cols-[18rem_minmax(0,1fr)]"
     >
       <StepList tour={tour} current={current} stateOf={stateOf} onGoToStep={goToStep} />

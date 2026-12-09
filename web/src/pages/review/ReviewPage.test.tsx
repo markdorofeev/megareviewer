@@ -41,6 +41,7 @@ import { fakeFetch, jsonResponse, type RecordedRequest } from "../../testing/fet
 import { Toaster } from "../../ui/sonner.tsx";
 import { firstSentence } from "./IntentLine.tsx";
 import { ReviewPage } from "./ReviewPage.tsx";
+import { tourOf } from "./tour.ts";
 
 const fixture = fixtureAnalysisView;
 const analysis = fixture.analysis;
@@ -2111,6 +2112,85 @@ describe("the tour while the findings are written", () => {
     // The data flow came with it, drawn in place.
     await userEvent.click(layoutSwitch().getByRole("button", { name: "Overview" }));
     expect(dataFlowRegion()).toBeTruthy();
+  });
+
+  it("opens the tour by itself on the page the review was asked from, left untouched since", async () => {
+    window.localStorage.setItem("megareviewer:review-layout", '"map"');
+    const { setView } = await askHere();
+    const writing = tourButton();
+    setView(reviewing("done"));
+    await waitFor(() => expect(layoutIs("tour")).toBe(true));
+    expect(window.location.search).toBe("?view=tour");
+    expect(tourButton().getAttribute("aria-pressed")).toBe("true");
+    expect(tourButton()).not.toBe(writing);
+    expect(tourButton().getAttribute("data-arrived")).toBe("true");
+    expect(screen.getByText("The tour is ready").closest("[role=status]")).not.toBeNull();
+    // It comes in as the page's doing, and isn't the reviewer's choice of layout.
+    expect(document.querySelector("[data-slot=understand]")?.getAttribute("data-opened")).toBe(
+      "by-itself",
+    );
+    expect(window.localStorage.getItem("megareviewer:review-layout")).toBe('"map"');
+
+    // The review lands in it: the chips come onto the steps, and the layout and its button stay.
+    const arrived = tourButton();
+    setView(tourAnalysisView);
+    await waitFor(() =>
+      expect(within(tourRegion()).getAllByRole("button", { name: /^Finding/ }).length).toBe(
+        tourOf(ran, pointsOf(ran))?.steps.flatMap((step) => step.points).length,
+      ),
+    );
+    expect(layoutIs("tour")).toBe(true);
+    expect(tourButton()).toBe(arrived);
+
+    // Back is the code, at rest with its points.
+    act(() => window.history.back());
+    await waitFor(() => expect(layoutIs("map")).toBe(true));
+    expect(pointCard(FINDING)).toBeTruthy();
+    expect(document.querySelector("[data-slot=review-page]")?.getAttribute("data-landing")).toBe(
+      "done",
+    );
+  });
+
+  it.each([
+    ["a scroll", () => fireEvent.wheel(window)],
+    ["a key", () => fireEvent.keyDown(document.body, { key: "Shift" })],
+    ["a click", () => fireEvent.pointerDown(document.body)],
+    ["a touch", () => fireEvent.touchStart(document.body)],
+  ])("leaves the layout as it is after %s since the request", async (_, touch) => {
+    const { setView } = await askHere();
+    touch();
+    setView(reviewing("done"));
+    await ready();
+    expect(screen.getByText("The tour is ready")).toBeTruthy();
+    expect(layoutIs("map")).toBe(true);
+  });
+
+  it("leaves the layout as it is when the window isn't where it was at the request", async () => {
+    const { setView } = await askHere();
+    vi.spyOn(window, "scrollY", "get").mockReturnValue(320);
+    setView(reviewing("done"));
+    await ready();
+    expect(layoutIs("map")).toBe(true);
+  });
+
+  it("never opens the tour by itself on a page opened while the review runs", async () => {
+    const { setView } = renderReview({ view: reviewing("running") });
+    await loaded();
+    setView(reviewing("done"));
+    await ready();
+    expect(layoutIs("map")).toBe(true);
+  });
+
+  it("doesn't open a tour that arrives after the review has landed", async () => {
+    const { setView } = await askHere();
+    setView({
+      ...tourAnalysisView,
+      analysis: { ...ran, stages: { ...ran.stages, steps: "running" }, steps: null },
+    });
+    await waitFor(() => expect(pointCard(FINDING)).toBeTruthy());
+    setView(tourAnalysisView);
+    await ready();
+    expect(layoutIs("map")).toBe(true);
   });
 
   it.each([

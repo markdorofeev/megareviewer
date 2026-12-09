@@ -47,6 +47,7 @@ describe("the tour's arrival", () => {
       "--tour-arrive-sweep",
       "--tour-arrive-at-ring",
       "--tour-arrive-ring",
+      "--tour-open",
     ]) {
       expect(token(name, reduced), name).toBe(0);
     }

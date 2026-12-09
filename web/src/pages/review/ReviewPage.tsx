@@ -136,7 +136,7 @@ import { useClarifications } from "./useClarifications.ts";
 import { useFileInView } from "./useFileInView.ts";
 import { useHarness } from "./useHarness.ts";
 import { useLanding } from "./useLanding.ts";
-import { cameFrom, useLayout } from "./useLayout.ts";
+import { cameFrom, type Untouched, useLayout, watchUntouched } from "./useLayout.ts";
 import { useMarksHeld } from "./useMarksHeld.ts";
 import { usePoints } from "./usePoints.ts";
 import { usePullRequestStatus } from "./usePullRequestStatus.ts";
@@ -149,6 +149,19 @@ const NO_POINT_IDS: readonly PointId[] = [];
 const parsePointIds = (stored: unknown): readonly PointId[] | undefined =>
   PointId.array().safeParse(stored).data;
 
+/**
+ * Where the reviewer asked for Claude's review on this page, so the tour can open by itself when
+ * it arrives on a page nothing was done on since. A Re-run starts the page afresh, so it's kept
+ * above that.
+ */
+interface AskedHere {
+  /** The reviewer asked for a run now. */
+  readonly ask: () => void;
+  /** They asked on this page for this analysis, and haven't touched it since. */
+  readonly untouched: () => boolean;
+  readonly forget: () => void;
+}
+
 export const ReviewPage = ({ analysisId }: { readonly analysisId: AnalysisId }) => {
   // A retry, or a re-analysis of an unchanged PR, runs again under the same ID. A new run starts
   // the page afresh, so it follows the new run's events; one whose view is in hand starts from it.
@@ -160,12 +173,29 @@ export const ReviewPage = ({ analysisId }: { readonly analysisId: AnalysisId }) 
     (seed: AnalysisView | null = null) => setRun(({ count }) => ({ count: count + 1, seed })),
     [],
   );
+  const watch = useRef<{ readonly id: AnalysisId; readonly page: Untouched } | null>(null);
+  const asked = useMemo(
+    (): AskedHere => ({
+      ask: () => {
+        watch.current?.page.stop();
+        watch.current = { id: analysisId, page: watchUntouched() };
+      },
+      untouched: () => watch.current?.id === analysisId && watch.current.page.untouched(),
+      forget: () => {
+        watch.current?.page.stop();
+        watch.current = null;
+      },
+    }),
+    [analysisId],
+  );
+  useEffect(() => () => watch.current?.page.stop(), []);
   return (
     <ReviewLoader
       key={`${analysisId}/${run.count}`}
       analysisId={analysisId}
       seed={run.seed}
       restart={restart}
+      asked={asked}
     />
   );
 };
@@ -174,10 +204,12 @@ const ReviewLoader = ({
   analysisId,
   seed,
   restart,
+  asked,
 }: {
   readonly analysisId: AnalysisId;
   readonly seed: AnalysisView | null;
   readonly restart: (seed?: AnalysisView | null) => void;
+  readonly asked: AskedHere;
 }) => {
   const { view, error, refetch, follow, progress } = useAnalysisView(analysisId, seed);
   if (view === null) {
@@ -207,7 +239,14 @@ const ReviewLoader = ({
     return <ReviewSkeleton />;
   }
   return (
-    <Review view={view} refetch={refetch} follow={follow} restart={restart} written={progress} />
+    <Review
+      view={view}
+      refetch={refetch}
+      follow={follow}
+      restart={restart}
+      written={progress}
+      asked={asked}
+    />
   );
 };
 
@@ -332,6 +371,7 @@ const Review = ({
   follow,
   restart,
   written,
+  asked,
 }: {
   readonly view: AnalysisView;
   readonly refetch: () => Promise<void>;
@@ -339,6 +379,7 @@ const Review = ({
   readonly restart: (seed?: AnalysisView | null) => void;
   /** The findings the findings pass has written so far, as the model wrote them. */
   readonly written: readonly WrittenFinding[];
+  readonly asked: AskedHere;
 }) => {
   const { client } = useApi();
   const { status } = useStatus();
@@ -831,12 +872,31 @@ const Review = ({
     setFromStep(null);
     setHighlight(new Set());
   }, [layout]);
-  /** The tour on step `step`, or at its top for 0. */
-  const enterTour = (step: number) => {
+  /** The tour on step `step`, or at its top for 0; `chosen` unless the page opens it by itself. */
+  const enterTour = (step: number, chosen = true) => {
     setReturnTo(null);
-    setLayout("tour", layout === "map" ? { from: "code", step } : null);
+    setLayout("tour", layout === "map" ? { from: "code", step } : null, chosen);
     setLandOn((previous) => ({ step, n: (previous?.n ?? 0) + 1 }));
   };
+  // The tour opened by the page rather than the reviewer, which comes in with a transition of its
+  // own: "opening" until the layout is the tour, "open" while it stays.
+  const [byItself, setByItself] = useState<"opening" | "open" | null>(null);
+  if (byItself === "opening" && understand) setByItself("open");
+  if (byItself === "open" && !understand) setByItself(null);
+  // The tour arriving while the review runs, on the page it was asked from and left untouched
+  // since, opens by itself: the reviewer asked for Claude's reading and is waiting for it.
+  const arrival = useRef({ tour: tourSwitch, running: modelRunning });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the tour or the run changes.
+  useEffect(() => {
+    const before = arrival.current;
+    arrival.current = { tour: tourSwitch, running: modelRunning };
+    if (before.running && !modelRunning) asked.forget();
+    if (before.tour !== "writing" || tourSwitch !== "ready" || !modelRunning) return;
+    if (!asked.untouched()) return;
+    asked.forget();
+    setByItself("opening");
+    enterTour(0, false);
+  }, [tourSwitch, modelRunning, asked]);
   /** The map on an excerpt's lines, marked, under a label naming its step. */
   const openInCode = (step: TourStep, excerpt: TourExcerpt) => {
     toCode({ kind: "tour", step: step.number });
@@ -1553,6 +1613,7 @@ const Review = ({
             narrowed={narrowed === "thread" && threadStepCount > 0 ? narrowed : walkedType}
             onNarrow={narrow}
             onRun={async () => {
+              asked.ask();
               const optionId = modelChoice.chosen?.id;
               const result = await runModel.run(analysisId, {
                 ...(optionId === undefined ? {} : { optionId }),
@@ -1747,6 +1808,7 @@ const Review = ({
             if (step !== null) writeSession(storedStepKey, step);
           }}
           landOn={landOn}
+          byItself={byItself !== null}
         />
       ) : (
         <div className="flex flex-col gap-3">
@@ -1850,7 +1912,10 @@ const Review = ({
           tour={explained}
           findingsEffort={findingsEffort}
           onClose={() => setRerunning(false)}
-          onRestart={(seed) => restart(seed)}
+          onRestart={(seed) => {
+            if (reviewInProgress(seed.analysis)) asked.ask();
+            restart(seed);
+          }}
         />
       )}
       {submitting !== null && (

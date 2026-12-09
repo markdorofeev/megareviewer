@@ -11,6 +11,43 @@ export type LandingPhase = "measure" | "landing" | "done";
 
 /** The code the scroll is held in. */
 const CODE = "[aria-label=Changes]";
+/** The tour's steps, held instead while the Tour layout is shown. */
+const TOUR = '[aria-label="Tour steps"]';
+/** What can be at the top of the window in the tour: a line, a step's sentence, an excerpt. */
+const TOUR_TOP = "[role=row][data-line], [data-slot=tour-step] h2, [data-slot=tour-card]";
+
+const nothing = () => {};
+
+/**
+ * Notes what's at the top of the window in the tour and returns what puts it back there, so chips
+ * coming onto the steps above it don't move the step being read.
+ */
+const holdTourTop = (): (() => void) => {
+  const box = document.querySelector(TOUR)?.getBoundingClientRect();
+  if (
+    window.scrollY <= 1 ||
+    box === undefined ||
+    box.top >= 0 ||
+    typeof document.elementFromPoint !== "function"
+  ) {
+    return nothing;
+  }
+  const x = box.left + box.width / 2;
+  let held: Element | null = null;
+  // Down from the window's top: the bar is over it and holds none of these.
+  for (let y = 1; y < window.innerHeight && held === null; y += 6) {
+    const found = document.elementFromPoint(x, y)?.closest(TOUR_TOP) ?? null;
+    if (found !== null && found.getBoundingClientRect().top >= 0) held = found;
+  }
+  if (held === null) return nothing;
+  const line = held;
+  const top = line.getBoundingClientRect().top;
+  return () => {
+    if (!line.isConnected) return;
+    const moved = line.getBoundingClientRect().top - top;
+    if (moved !== 0) window.scrollBy({ top: moved, behavior: "instant" });
+  };
+};
 
 /** A motion token in milliseconds: 0 when it isn't set, and under reduced motion. */
 export const tokenMs = (name: string): number => {
@@ -43,7 +80,9 @@ const NOWHERE: ReadonlyMap<PointId, number> = new Map();
  * The one owner of the landing's timeline. It plays only when this page saw Claude's run go from
  * running to ended, so an analysis opened again is at rest. The receipt, the tree and the code
  * read the phase from `data-landing` on the page and their place in it from `--landing-i`; CSS
- * does the rest, timed by the motion tokens.
+ * does the rest, timed by the motion tokens. It plays in whichever layout is shown: in the tour the
+ * steps' chips come in under the line being read, and the code, when the reviewer goes to it, is
+ * at rest.
  */
 export const useLanding = (
   running: boolean,
@@ -83,7 +122,7 @@ export const useLanding = (
   const restore = useRef<(() => void) | null>(null);
   useLayoutEffect(() => {
     if (phase !== "measure") return;
-    restore.current = holdTopLine(CODE);
+    restore.current = document.querySelector(CODE) !== null ? holdTopLine(CODE) : holdTourTop();
     // Zero under reduced motion: every step is an instant change.
     if (tokenMs("--landing-total") === 0) {
       setPhase("done");

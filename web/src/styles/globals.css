@@ -113,7 +113,7 @@
   --landing-unfold: 250ms;
   --landing-total: 1100ms;
   /* The tour arriving while the review runs: its button's sequence, each part's start and length,
-     the last ending under 5s (WCAG 2.2.2). */
+     the last ending under 5s (WCAG 2.2.2), and the layout opening by itself. */
   --tour-arrive-icon: 300ms;
   --tour-arrive-at-count: 150ms;
   --tour-arrive-count: 300ms;
@@ -121,6 +121,7 @@
   --tour-arrive-sweep: 700ms;
   --tour-arrive-at-ring: 850ms;
   --tour-arrive-ring: 1000ms;
+  --tour-open: 300ms;
 
   /* elevation */
   --elevation-sm: 0 1px 2px rgb(24 24 27 / 0.06);
@@ -430,6 +431,7 @@
     --tour-arrive-sweep: 0ms;
     --tour-arrive-at-ring: 0ms;
     --tour-arrive-ring: 0ms;
+    --tour-open: 0ms;
   }
   /* hunk: also stop animations and transitions that don't read the duration tokens: popups'
      enter and exit, spinners, skeleton pulses. Unlayered, so it wins over every utility. */
@@ -753,6 +755,24 @@
   to { translate: 100% 0; }
 }
 
+/* The tour the page opened by itself comes in, so it's seen as the page's doing. */
+[data-slot="understand"][data-opened="by-itself"] {
+  animation: tour-open var(--tour-open) var(--motion-ease) both;
+}
+@keyframes tour-open {
+  from { opacity: 0; translate: 0 0.75rem; }
+}
+
+/* The review landing in the tour: the chips take no room in the unpainted render, so the line
+   being read is held where it is, then rise onto their steps as the code's cards would unfold. */
+[data-landing="measure"] [data-slot="tour-points"] {
+  display: none;
+}
+[data-landing="landing"] [data-slot="tour-points"],
+[data-landing="landing"] [data-slot="tour-end"],
+[data-landing="landing"] [data-slot="step-findings"] {
+  animation: landing-rise var(--duration-slow) var(--motion-ease) var(--landing-at-code) both;
+}
 /* Request AI review when the page opens: the same pulse, from its border's accent end. */
 [data-slot="ai-invite"] {
   animation: ai-invite calc(var(--duration-slow) * 5) var(--motion-ease) var(--duration-slow) 1;
