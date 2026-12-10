@@ -9,7 +9,7 @@ import {
   type Reviewer,
 } from "../../../src/domain/review/index.ts";
 import { DEEP_APP_PATHS, JAVA_SERVICE_PATHS, MONOREPO_PATHS } from "../../dev/fixtures/index.ts";
-import { type PointTone, VERDICT_STATUS } from "../lib/status.ts";
+import { VERDICT_STATUS } from "../lib/status.ts";
 import { FindingCard } from "../pages/review/PointCard.tsx";
 import type { ShownClarification } from "../pages/review/useClarifications.ts";
 import {
@@ -28,7 +28,6 @@ import {
   HunkCard,
   type LineComment,
   type LinePlace,
-  type PointLine,
   PrHeader,
   PullRequestStateBadge,
   ReviewerStack,
@@ -86,7 +85,7 @@ export const DomainComponents = () => {
             intent={
               <span>
                 Retries back off exponentially instead of waiting a fixed second.{" "}
-                <span className="text-severity-major">▲ AbortError is no longer retried</span>
+                <span className="text-muted-foreground">⚠ AbortError is no longer retried</span>
               </span>
             }
             tabs={[
@@ -674,39 +673,9 @@ const PointStates = () => {
           onOpen: setTalking,
         }}
       />
-      {hunk !== undefined && (
-        <Card>
-          <HunkCard
-            hunk={hunk}
-            file={RETRY_FILE}
-            risk={null}
-            pointLines={MARKED_LINES}
-            flags={MARK_FLAGS}
-          />
-        </Card>
-      )}
     </div>
   );
 };
-
-/** Points' lines on the retry file's first hunk, by "side:line", in each severity's color. */
-const MARKED_LINES: ReadonlyMap<string, PointLine> = new Map([
-  ["old:14", { kind: "blocking" }],
-  ["new:14", { kind: "blocking" }],
-  ["new:15", { kind: "major" }],
-  ["new:16", { kind: "major" }],
-  ["new:18", { kind: "mismatch" }],
-  ["old:21", { kind: "minor" }],
-  ["new:21", { kind: "minor" }],
-  ["new:22", { kind: "minor" }],
-  ["new:23", { kind: "mismatch" }],
-]);
-const MARK_FLAGS: ReadonlyMap<string, PointTone> = new Map([
-  ["new:14", "blocking"],
-  ["new:16", "major"],
-  ["new:18", "mismatch"],
-  ["new:22", "minor"],
-]);
 
 const HEAD = "9e8d7c6b5a49382716051f2e3d4c5b6a79881726";
 

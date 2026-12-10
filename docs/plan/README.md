@@ -343,8 +343,9 @@ The time before the first model call (collect and prep again, guidance, fitting 
 | 84 | [Findings beside the intent](84-findings-beside-the-intent.md) | 83 | The passes' order, the cache signal on Claude Code, the link call |
 | 85 | [The review lands before the tour](85-review-lands-before-the-tour.md) | 84 | A run's end, the tour's late arrival on the page |
 | 86 | [Findings as they're written](86-findings-as-they-are-written.md) | 83, 84, 85 | The partial answer, the progress event, the bar's running label |
+| 92 | [The tour while the findings are written](92-tour-while-findings-are-written.md) | 85, 86 | What the page shows of a run before its review lands: the tour's early arrival and its automatic opening |
 
-One after the other, for one agent, since all four change `run-pipeline.ts` and the model adapters. Stage 83 changes no prompt and needs no evals. Stage 84 changes what the findings pass reads and is the only one measured on the evals; it can stop there. Not in this slice, and measured first if taken up: the findings pass's effort by risk, splitting it by flow on large PRs, retries of what the server mends anyway, and a smaller input. The findings pass's effort as a whole was measured on 2026-12-04 and 2026-12-05: high stays, and the reviewer can choose another for a run ([Model passes](../architecture/model-passes.md)).
+One after the other, for one agent, since all four change `run-pipeline.ts` and the model adapters. Stage 83 changes no prompt and needs no evals. Stage 84 changes what the findings pass reads and is the only one measured on the evals; it can stop there. Stage 92 came after the others and is the page's alone: it changes nothing in the run. Not in this slice, and measured first if taken up: the findings pass's effort by risk, splitting it by flow on large PRs, retries of what the server mends anyway, and a smaller input. The findings pass's effort as a whole was measured on 2026-12-04 and 2026-12-05: high stays, and the reviewer can choose another for a run ([Model passes](../architecture/model-passes.md)).
 
 ## Twenty-second slice: asking Claude about a point
 
@@ -384,6 +385,44 @@ A rename that's consistent inside its own repository shows nothing wrong in its 
 | 91 | [The findings pass searches the reviewer's other repositories, behind a feature flag](91-code-search.md) | 68, 79, 83, 84, 87, 90 | The code search in the domain, the `CodeSearch` port and `src/adapters/delphi/`, the `code-search` flag, the union's search variant and each transport's rounds, `ModelCall.searches`, searches in Run details, the code-search eval cases |
 
 One stage for one agent, in the PRs its doc orders. Three spikes are behind it, `evals/spikes/delphi-ask-in-answer/`, `delphi-search-before/` and `delphi-mcp-search/`: on one PR made for it, today's findings pass named the broken consumer in 0 of 5 runs and each way of searching in 5 of 5. The pass asking in its answer was taken because it costs nothing on a PR that needs no search, needs no tool, and runs on every transport.
+
+## Twenty-sixth slice: one meaning per color
+
+A target that differs from everything around it in one feature, a hue, a shape or a place, is found at a glance however busy the screen; one told by a combination is found by checking items one by one. The review page spends its hues several times over: indigo is the reviewer's place, everything the model wrote, the tour, a running check and an open thread; one amber is a minor finding, the reviewer's draft, a pending review and a warning; a blocking finding on a removed line is red on red. This slice gives each hue one owner.
+
+| Hue | Owner after the slice |
+|---|---|
+| Green and red | The diff, and the PR's state in the header |
+| Amber | A finding, with its severity as its shape; ink in the color-blind diff |
+| Indigo, as a line or a solid fill | The reviewer: where they are, what they chose, what they'll press |
+| Indigo, as a tinted box | The AI review's control and the Tour button |
+| Cool hues | Syntax |
+| Grey | Everything else |
+
+| # | Stage | Depends on | Owns |
+|---|---|---|---|
+| 93 | [Nothing but a finding is amber](93-amber-only-for-findings.md) | 61, 87, 88 | The draft's, the warning's, the pending verdict's, the intent chips' and the Connections button's amber; `diff-mod-fg`; the color table in `ui-design-system.md` |
+| 94 | [One color for a finding](94-one-finding-color.md) | 93 | The finding's tokens, `SEVERITY_STATUS` and `POINT_TONE`, and every site that reads them |
+| 95 | [Indigo is the reviewer](95-indigo-is-the-reviewer.md) | 87, 92 | The indigo and the AI tint outside the AI review's control and the Tour button; the selection wash and the hunk highlight's fill; the running, merged and thread-marker tokens |
+| 96 | [The AI review and the Tour are always highlighted](96-ai-review-and-tour-highlighted.md) | 92, 95 | The AI review's control in every state, the Tour button, the `ai` button variants and their tokens |
+| 97 | [A marks lane beside neutral line numbers](97-marks-lane.md) | 94, 95 | A code row's gutter, the gutter tint tokens |
+| 98 | [Teal for added lines in the color-blind diff](98-teal-added-in-color-blind-diff.md) | 62 | The color-blind palette's added values |
+| 99 | [A point's bar beside the code, joined to its card](99-bar-joins-card.md) | 97 | A code row's gutter, `CODE_INSET`, the bar of a finding's card |
+| 100 | [A point's lines show their rail only while it's current](100-current-point-rail.md) | 99 | A code row's gutter, `PointLine`, a finding's card under its lines |
+| 101 | [No amber rail or indigo outline in the code](101-no-marks-in-the-code.md) | 100 | A code row's gutter and edge, the current card's and hunk's rings, the comment box's lines |
+
+One after the other, for one agent, in this order: all six change `globals.css`, the contrast script and the design-system screenshots. 93 comes before 94 so amber is free before every finding takes it, and 95 before 96 so the tint is off everything else before the two controls keep it. 97 is the one stage that changes a layout, the code row's width, and the others stand without it. 99 came after the slice landed: the user rejected 97's lane in the real app, and 99 takes it back. 100 takes back 99's bar on every point's lines and its join to the card, also after the user saw it, and 101 takes away 100's rail and every indigo outline in the code.
+
+`pnpm e2e` and the design-system screenshots run once, after the last stage, and not per stage as each stage's definition of done says: every stage moves the same screenshots, and one agent lands them together. A stage is done when `pnpm check` passes and it was seen in the browser; the end-to-end specs each stage names are rewritten in that stage and first run at the end.
+
+The distances the stage docs quote are between two token values, as OKLab ΔE × 100, for normal vision and under the Machado 2009 simulation of deuteranopia and protanopia. They compare pairs of colors, not whole screens. The visual-search results the rule rests on were measured on abstract displays, not on code review pages.
+
+When the last stage lands, on a PR with findings, a draft and a tour:
+
+- For each signal the reviewer searches for, a finding, the current place, a changed line, one feature finds it.
+- In a greyscale screenshot, severity, the diff's sign and every state still read.
+- After "Start" lands on a finding, the only indigo outline or bar in the tree is the current place, and in the code there's none but the keyboard's focus and a selection being dragged.
+- A review screen has five hue families: the diff's pair, the finding, indigo, and syntax counted as one.
 
 ## How to pick up a stage
 

@@ -21,6 +21,7 @@ export const RerunModel = ({
   findingsEffort,
   onClose,
   onRestart,
+  onRerun,
 }: {
   readonly analysisId: AnalysisId;
   readonly view: AnalysisView;
@@ -35,6 +36,8 @@ export const RerunModel = ({
   readonly onClose: () => void;
   /** The page starts afresh from this view. */
   readonly onRestart: (view: AnalysisView) => void;
+  /** The reviewer pressed Re-run: the moment the new run was asked for. */
+  readonly onRerun?: () => void;
 }) => {
   const { client } = useApi();
   const [pending, setPending] = useState(false);
@@ -45,6 +48,7 @@ export const RerunModel = ({
   const [removed, setRemoved] = useState<RemovedModelRun | null>(null);
 
   const rerun = async () => {
+    onRerun?.();
     setPending(true);
     setError(null);
     let without = removed;

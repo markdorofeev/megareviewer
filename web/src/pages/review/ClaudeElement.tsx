@@ -1,5 +1,4 @@
 import {
-  BugIcon,
   ChevronDownIcon,
   InfoIcon,
   Loader2Icon,
@@ -111,11 +110,12 @@ const ThreadChip = ({
   );
 };
 
-type AiVariant = "ai" | "ai-strong" | "ai-quiet";
+type AiVariant = "ai" | "ai-invite";
 
 /**
  * The AI review's split button: its action, and beside it the arrow that opens the model choice.
- * Tinted, never filled: AI reads apart from committing a review. Its tooltip names the model and
+ * Tinted, never filled: AI reads apart from committing a review. Before a run it invites: a
+ * gradient border with a glow, which pulses once when the page opens. Its tooltip names the model and
  * who pays, or why nothing can run, when the button stays focusable but disabled. Busy while
  * Claude runs: not clickable, with a spinner, and how far it got for screen readers.
  */
@@ -180,7 +180,16 @@ const AiSplit = ({
   const opens = busy !== null && written !== null;
   return (
     // biome-ignore lint/a11y/useSemanticElements: a split button's two halves, not a form's fields.
-    <span role="group" aria-label="AI review" className="flex shrink-0 items-center">
+    <span
+      role="group"
+      aria-label="AI review"
+      data-slot={variant === "ai-invite" ? "ai-invite" : undefined}
+      className={cn(
+        "flex shrink-0 items-center",
+        // Its buttons' borders are transparent, so this gradient is their border.
+        variant === "ai-invite" && "rounded-md bg-linear-to-r from-primary to-ai-accent shadow-ai",
+      )}
+    >
       {opens ? (
         <Popover>
           <PopoverTrigger
@@ -210,7 +219,10 @@ const AiSplit = ({
           <TooltipTrigger render={button}>
             <Icon
               aria-hidden="true"
-              className={cn(busy !== null && "animate-spin motion-reduce:animate-none")}
+              className={cn(
+                busy !== null && "animate-spin motion-reduce:animate-none",
+                variant === "ai-invite" && "text-ai-accent",
+              )}
             />
             {label}
           </TooltipTrigger>
@@ -273,11 +285,10 @@ export const WrittenList = ({
             key={index}
             className="flex min-h-7 items-center gap-2 px-2 py-1"
           >
-            <BugIcon
-              aria-hidden="true"
-              className={cn("size-3.5 shrink-0", SEVERITY_TEXT[finding.severity])}
-            />
-            <SeverityChip severity={finding.severity} />
+            <span aria-hidden="true" className="w-3.5 shrink-0 text-center text-finding">
+              {SEVERITY_STATUS[finding.severity].glyph}
+            </span>
+            <SeverityChip severity={finding.severity} glyph={false} />
             <span className="min-w-0 flex-1">{finding.title}</span>
           </li>
         ))}
@@ -285,12 +296,6 @@ export const WrittenList = ({
     </div>
   );
 };
-
-const SEVERITY_TEXT = {
-  blocking: "text-severity-blocker",
-  major: "text-severity-major",
-  minor: "text-severity-minor",
-} as const satisfies Record<WrittenFinding["severity"], string>;
 
 /** The passes whose results aren't in, and why, when a run ended early. */
 const missingNote = (analysis: ClaudeRun): string | null => {
@@ -387,7 +392,7 @@ export const ClaudeElement = ({
   const split = running ? (
     <AiSplit
       choice={choice}
-      variant="ai-quiet"
+      variant="ai"
       compact
       icon={Loader2Icon}
       label={
@@ -411,7 +416,7 @@ export const ClaudeElement = ({
   ) : reanalyze !== null ? (
     <AiSplit
       choice={choice}
-      variant="ai-strong"
+      variant="ai"
       compact={ran}
       icon={RefreshCwIcon}
       label={reanalyze.starting ? "Starting…" : "Re-analyze · new commits"}
@@ -423,7 +428,7 @@ export const ClaudeElement = ({
   ) : runnable ? (
     <AiSplit
       choice={choice}
-      variant={failed === null ? "ai" : "ai-quiet"}
+      variant={failed !== null || locked !== null ? "ai" : "ai-invite"}
       compact={points.length > 0}
       icon={locked !== null ? LockIcon : failed === null ? SparklesIcon : RefreshCwIcon}
       label={
@@ -453,7 +458,7 @@ export const ClaudeElement = ({
   // Before any run: what one would do, beside the button.
   const prompt = !running && reanalyze === null && !ran && (
     <span className="flex min-w-0 items-center gap-2 whitespace-nowrap text-muted-foreground max-lg:hidden">
-      <SparklesIcon aria-hidden="true" className="size-3.5 shrink-0 text-primary" />
+      <SparklesIcon aria-hidden="true" className="size-3.5 shrink-0" />
       <span className="font-semibold text-foreground">No AI review yet</span>
       {filesChanged !== null && filesChanged > 0 && (
         <span className="truncate max-xl:hidden">
@@ -570,7 +575,7 @@ export const RerunButton = ({
   return (
     <AiSplit
       choice={choice}
-      variant="ai-quiet"
+      variant="ai"
       compact
       size="xs"
       icon={RefreshCwIcon}

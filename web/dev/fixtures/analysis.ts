@@ -725,21 +725,25 @@ export const fixtureAnalysisView: AnalysisView = {
 export const fixtureSteps: readonly Step[] = [
   {
     id: StepId.parse("t1"),
+    title: "Receipt download",
     sentence: "`GET /orders/:id/receipt` sends an order's receipt as plain text, or a 404",
     excerpts: [{ hunkId: h.receiptRoute, side: "new", startLine: 14, line: 21 }],
   },
   {
     id: StepId.parse("t2"),
+    title: "Receipt cache",
     sentence: "`cachedReceipt` keeps each order's receipt in memory once it's rendered",
     excerpts: [{ hunkId: h.retryAndCache, side: "new", startLine: 41, line: 50 }],
   },
   {
     id: StepId.parse("t3"),
+    title: "Tax line retries",
     sentence: "Tax lines are fetched up to 3 times before the receipt fails",
     excerpts: [{ hunkId: h.retryAndCache, side: "new", startLine: 29, line: 39 }],
   },
   {
     id: StepId.parse("t4"),
+    title: "Price and date formatting",
     sentence: "Receipt lines show prices through `formatMoney` and dates through dayjs",
     excerpts: [{ hunkId: h.receiptFormatting, side: "new", startLine: 3, line: 13 }],
   },

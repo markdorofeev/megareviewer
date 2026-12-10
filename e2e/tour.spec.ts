@@ -40,36 +40,24 @@ test("with the Tour switch off, a run asks for no tour and there's no Tour layou
   await expect(layouts.getByRole("button", { name: "Tour" })).toHaveCount(0);
 });
 
-test("scrolling the tour moves its steps by what was scrolled, under a compact strip", async ({
+test("the steps' titles stay under the bar as the steps scroll, marking the current one", async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
   await openReview(page, PR.receiptsTour, TITLE);
   await page.getByRole("group", { name: "Layout" }).getByRole("button", { name: "Tour" }).click();
-  await expect(page.locator("[data-slot=tour-step]").first()).toBeVisible();
+  const list = page.getByRole("navigation", { name: "Steps" });
+  await expect(list.getByRole("link")).toHaveCount(3);
+  const top = (await list.boundingBox())?.y ?? Number.NaN;
 
-  // One strip that shrank as it stuck under the bar threw the steps forward by the difference.
-  const moved = await page.evaluate(async () => {
-    const step = document.querySelector("[data-slot=tour-step]");
-    if (step === null) return null;
-    const settled = () =>
-      new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(null))));
-    window.scrollTo(0, 0);
-    await settled();
-    const from = step.getBoundingClientRect().top;
-    for (let scroll = 0; scroll < 8; scroll += 1) {
-      window.scrollBy(0, 60);
-      await settled();
-    }
-    return { steps: from - step.getBoundingClientRect().top, window: window.scrollY };
-  });
-  expect(moved?.window).toBeGreaterThan(300);
-  expect(Math.abs((moved?.steps ?? 0) - (moved?.window ?? Number.NaN))).toBeLessThan(1);
-
-  // The path is still in reach, on one line under the bar, and goes to a step.
-  const compact = page.locator("[data-slot=tour-strip-compact]");
-  await expect(compact.locator("[data-slot=tour-box]").first()).toBeVisible();
-  await compact.locator("[data-slot=tour-box]").last().click();
+  await list.getByRole("link").last().click();
   await expect(page.locator(":focus")).toContainText("Step 3:");
+  await expect(list.locator("[aria-current=step]")).toContainText("3");
+  // It sticks under the bar rather than scrolling away with the steps.
+  const bar = (await page.locator("[data-slot=review-bar]").boundingBox())?.height ?? Number.NaN;
+  const stuck = (await list.boundingBox())?.y ?? Number.NaN;
+  expect(stuck).toBeLessThan(top);
+  expect(Math.abs(stuck - bar)).toBeLessThan(2);
 });
 
 for (const theme of ["light", "dark"] as const) {
@@ -89,8 +77,8 @@ for (const theme of ["light", "dark"] as const) {
       steps.getByRole("region", { name: "After the tour" }).getByRole("heading", { level: 2 }),
     ).toHaveText(["Findings outside the steps"]);
 
-    // A box goes to its step.
-    await page.getByRole("button", { name: /^config\/, step 3/ }).click();
+    // A sentence goes to its step.
+    await page.getByRole("navigation", { name: "Steps" }).getByRole("link").nth(2).click();
     await expect(page.locator(":focus")).toContainText("Step 3:");
 
     // A comment on a step's line is a draft of the review, which the map and Submit review show.
@@ -181,4 +169,84 @@ test("lands the review before a tour written after it, which comes in without mo
   await expect(
     page.getByRole("region", { name: "Tour steps" }).getByRole("heading", { name: /^Step \d/ }),
   ).toHaveCount(3);
+});
+
+/** Opens a PR from its link, waits for the code's analysis, then asks Claude, without waiting. */
+const askForReview = async (page: Page, url: string, title: string) => {
+  await page.goto(`/?token=${TOKEN}`);
+  await page.getByRole("textbox", { name: "Pull request link" }).fill(url);
+  await page.getByRole("button", { name: "Review", exact: true }).click();
+  await expect(page).toHaveURL(/\/review\/a_[0-9a-f]+(\?view=\w+)?$/);
+  await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Analysis progress" })).toBeHidden();
+  await page.getByRole("button", { name: "Request AI review" }).click();
+};
+
+test("opens the tour by itself while the findings are written, and the review lands in it in place", async ({
+  page,
+  server,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await server.request.post("/__fake/hold-findings");
+  await askForReview(page, PR.receiptsTour, TITLE);
+
+  // The review is still running when the tour arrives, and the page, left alone, shows it.
+  await expect(layout(page)).toHaveAttribute("data-layout", "tour");
+  await expect(page).toHaveURL(/\?view=tour$/);
+  await expect(page.locator("[data-slot=model-hairline]")).toHaveCount(1);
+  const tour = page.getByRole("group", { name: "Layout" }).getByRole("button", { name: "Tour" });
+  await expect(tour).toHaveAttribute("aria-pressed", "true");
+  await expect(tour).toHaveAttribute("data-arrived", "true");
+  await expect(page.locator("[data-slot=understand]")).toHaveAttribute("data-opened", "by-itself");
+  expect(await page.evaluate(() => localStorage.getItem("megareviewer:review-layout"))).toBeNull();
+  const steps = page.getByRole("region", { name: "Tour steps" });
+  await expect(steps.getByRole("heading", { level: 2, name: /^Step \d/ })).toHaveCount(3);
+  await expect(steps.locator("[data-slot=tour-point]")).toHaveCount(0);
+
+  // The reader is on the second step when the review lands: the chips on the first don't move it.
+  // The opening's transition has ended, so nothing moves but what the landing brings.
+  await page
+    .locator("[data-slot=understand]")
+    .evaluate((tour) => Promise.all(tour.getAnimations().map((one) => one.finished)));
+  const second = steps.getByRole("heading", { level: 2, name: /^Step 2:/ });
+  await steps
+    .locator("[data-slot=tour-step]")
+    .nth(1)
+    .evaluate((step) => step.scrollIntoView({ block: "start" }));
+  const top = (await second.boundingBox())?.y ?? Number.NaN;
+  await server.request.post("/__fake/release-findings");
+  await expect(steps.locator("[data-slot=tour-point]").first()).toBeVisible();
+  await expect(layout(page)).toHaveAttribute("data-landing", "done");
+  expect(Math.abs(((await second.boundingBox())?.y ?? Number.NaN) - top)).toBeLessThan(1);
+  await expect(layout(page)).toHaveAttribute("data-layout", "tour");
+
+  // Back is the code, with the review's findings at rest.
+  await page.goBack();
+  await expect(layout(page)).toHaveAttribute("data-layout", "map");
+  await expect(page.locator("[data-slot=point-fold]").first()).toBeVisible();
+});
+
+test("only brings the Tour button when the page was scrolled since the request", async ({
+  page,
+  server,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await server.request.post("/__fake/hold-findings");
+  await server.request.post("/__fake/hold-tour");
+  await askForReview(page, PR.receiptsTour, TITLE);
+  const tour = page.getByRole("group", { name: "Layout" }).getByRole("button", { name: "Tour" });
+  await expect(tour).toHaveAttribute("aria-disabled", "true");
+  await page.mouse.move(640, 400);
+  await page.mouse.wheel(0, 300);
+  await server.request.post("/__fake/release-tour");
+
+  await expect(tour).not.toHaveAttribute("aria-disabled", "true");
+  await expect(tour).toHaveAttribute("data-arrived", "true");
+  await expect(layout(page)).toHaveAttribute("data-layout", "map");
+
+  await server.request.post("/__fake/release-findings");
+  await expect(page.locator("[data-slot=model-hairline]")).toHaveCount(0);
+  await expect(layout(page)).toHaveAttribute("data-landing", "done");
+  await expect(layout(page)).toHaveAttribute("data-layout", "map");
+  await expect(page.locator("[data-slot=point-fold]").first()).toBeVisible();
 });

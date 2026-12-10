@@ -25,7 +25,7 @@ const STATUS_NAMES: Readonly<Record<StageStatus, string>> = {
 // Spelled out because Tailwind only generates the classes it finds whole in the source.
 const TONES: Readonly<Record<StageStatus, string>> = {
   pending: "text-muted-foreground",
-  running: "text-primary font-medium",
+  running: "text-foreground font-medium",
   done: "text-review-approved",
   failed: "text-destructive font-medium",
   skipped: "text-muted-foreground",

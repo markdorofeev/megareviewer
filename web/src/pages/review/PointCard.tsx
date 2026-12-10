@@ -38,6 +38,7 @@ import {
   POINT_TONE,
   pointTone,
   SEVERITY_STATUS,
+  SEVERITY_WORD,
 } from "../../lib/status.ts";
 import { cn, cssVars } from "../../lib/utils.ts";
 import { CHIP, lineRef, RefChip, SuggestionDiff, ThreadBody } from "../../review/thread/index.ts";
@@ -106,7 +107,7 @@ const Meta = ({ point, underLines }: { readonly point: Point; readonly underLine
       <span
         key="severity"
         data-slot="severity"
-        className={cn("inline-flex items-center gap-1 font-medium", POINT_TONE[severity].text)}
+        className={cn("inline-flex items-center gap-1 font-medium", SEVERITY_WORD[severity])}
       >
         <span aria-hidden="true">{SEVERITY_STATUS[severity].glyph}</span>
         <span className="capitalize">{SEVERITY_STATUS[severity].label}</span>
@@ -169,7 +170,6 @@ const Folded = ({
     className={cn(
       "flex scroll-mt-24 flex-wrap items-center gap-x-2 gap-y-0.5 text-muted-foreground",
       className,
-      current && RING,
     )}
   >
     <FindingIcon aria-hidden="true" className="size-3.5 shrink-0" />
@@ -402,10 +402,19 @@ export const TypeChip = ({ type }: { readonly type: FindingType }) => (
   </span>
 );
 
-/** How much Claude thinks a finding matters, while it's Claude's. */
-export const SeverityChip = ({ severity }: { readonly severity: Severity }) => (
+/**
+ * How much Claude thinks a finding matters, while it's Claude's. A row that leads with the glyph
+ * gives the chip its word alone.
+ */
+export const SeverityChip = ({
+  severity,
+  glyph = true,
+}: {
+  readonly severity: Severity;
+  readonly glyph?: boolean;
+}) => (
   <span data-slot="severity" className={cn(CHIP, SEVERITY_STATUS[severity].className)}>
-    <span aria-hidden="true">{SEVERITY_STATUS[severity].glyph}</span>
+    {glyph && <span aria-hidden="true">{SEVERITY_STATUS[severity].glyph}</span>}
     {SEVERITY_STATUS[severity].label}
   </span>
 );
@@ -501,14 +510,14 @@ const Conversation = ({
       id={id}
       aria-label={`Questions to ${family}`}
       data-slot="conversation"
-      className="flex flex-col gap-3 rounded-md border border-ai-soft-bd bg-ai-soft px-3 py-2.5"
+      className="flex flex-col gap-3 rounded-md border bg-surface-subtle px-3 py-2.5"
     >
       {conversation.exchanges.length > 0 && (
         <ol className="flex flex-col gap-3" aria-live="polite">
           {conversation.exchanges.map((exchange) => (
             <li
               key={exchange.id}
-              className="flex flex-col gap-1.5 border-t border-ai-soft-bd pt-3 first:border-t-0 first:pt-0"
+              className="flex flex-col gap-1.5 border-t pt-3 first:border-t-0 first:pt-0"
             >
               <div
                 data-slot="question"
@@ -524,7 +533,10 @@ const Conversation = ({
                 ))}
               </div>
               <div>
-                <span className="sr-only">{family} answered: </span>
+                <span className="text-caption font-medium text-muted-foreground">
+                  {family}
+                  <span className="sr-only"> answered:</span>
+                </span>
                 <Answer exchange={exchange} />
               </div>
             </li>
@@ -620,7 +632,6 @@ const AskToggle = ({
   );
 };
 
-const RING = "shadow-[inset_0_0_0_2px_var(--ring)]";
 /** A finding's card, in the code's column. */
 const SHELL = "relative max-w-3xl rounded-lg border bg-thread-bg";
 /** Going to a card keeps the lines it rests on, above it, in view. */
@@ -730,12 +741,7 @@ export const FindingCard = memo(function FindingCard({
       aria-labelledby={`${id}-title`}
       tabIndex={-1}
       style={cssVars({ "--lines-above": linesAbove })}
-      className={cn(
-        SHELL,
-        SCROLL_UNDER_LINES,
-        "flex flex-col gap-2 py-2.5 pr-4 pl-5",
-        current && RING,
-      )}
+      className={cn(SHELL, SCROLL_UNDER_LINES, "flex flex-col gap-2 py-2.5 pr-4 pl-5")}
     >
       {/* Inside the card's left edge. */}
       <span

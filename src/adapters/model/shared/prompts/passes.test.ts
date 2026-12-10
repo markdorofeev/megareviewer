@@ -162,7 +162,7 @@ describe("what guidance adds to a task", () => {
     expect(
       fnv1a64(JSON.stringify(messages)),
       "A run with guidance sends something else. Bump every transport's prompt version.",
-    ).toBe("5b95c5f68367d90d");
+    ).toBe("431e7d14e7c9e21b");
   });
 
   it("comes before the problems with an earlier answer", () => {

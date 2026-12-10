@@ -37,7 +37,7 @@ Code, UI and docs use these names, and only these names, for these concepts. A n
 | Flow path | Where a change is reached and the changed files it runs from there, in call order: a flow's entry points, or a file's definitions no changed code calls, with code several paths run on each. What the overview's preview forms draw |
 | Stop | A changed file on a flow path, under one that calls it there unless the path starts in it; *new* when the PR adds it and *changed* otherwise. Tests, docs, generated and mechanical files are never stops |
 | Tour | The page's tour of a PR: a few steps, what matters most first, which the model writes and the Tour layout shows |
-| Step | A place on the page's tour: one sentence of something the change makes true, and the lines that show it, in one place or two. The model writes the steps and the server checks them |
+| Step | A place on the page's tour: a title of a few words, one sentence of something the change makes true, and the lines that show it, in one place or two. The model writes the steps and the server checks them |
 | Data flow | How data moves through a change: where it comes in, the stations it passes through in the order it moves, and where it ends up. The model writes it with the steps and the server checks it. What the Overview draws |
 | Station | A place on the data flow: a role, the changed files that play it, when it runs, whether it keeps data for a later station, and what it hands the next one, with the changed files that only define what's handed on |
 | Checkout | A local git clone of the PR's repository, read at the PR's head commit and never changed: the one megareviewer was pointed at, one it read before, or one found by searching the home folder |
@@ -63,7 +63,7 @@ Code, UI and docs use these names, and only these names, for these concepts. A n
 | Reviewer | Someone asked to review a PR or who has, with the verdict of their latest review on the host, or none yet |
 | Review status | What a PR's reviews add up to on its host: *approved*, *changes requested*, or neither |
 | Check | One CI result on a commit: *passed*, *failed*, *running* or *skipped* |
-| Severity | How much Claude thinks a finding matters: *minor*, *major* or *blocking*. It ranks the findings and colors their marks. Comments carry none |
+| Severity | How much Claude thinks a finding matters: *minor*, *major* or *blocking*. It ranks the findings and shapes their marks, ● ▲ ■. Comments carry none |
 | Suggestion | The lines a comment proposes in place of the ones it's on |
 | Connection | A service megareviewer reads from, GitHub, Bitbucket, Claude or Jira, and whether it works |
 | Review activity | The reviews and comments the reviewer posted from megareviewer on this machine, by day |
@@ -142,7 +142,8 @@ Don't over-apply it. An interface exists only at an I/O boundary or when there's
 
 ### UI
 
-- **Tokens only.** Colors, type, radius, shadows and durations come from `web/src/styles/globals.css` through Tailwind's utilities (`bg-diff-add-bg`, `text-severity-major`, `text-ui`). No hex, `rgb()`, palette colors such as `bg-zinc-100`, or inline colors. A color that isn't there is added to the tokens, with its pairs in `pnpm check:contrast`, not to a component.
+- **Tokens only.** Colors, type, radius, shadows and durations come from `web/src/styles/globals.css` through Tailwind's utilities (`bg-diff-add-bg`, `text-finding`, `text-ui`). No hex, `rgb()`, palette colors such as `bg-zinc-100`, or inline colors. A color that isn't there is added to the tokens, with its pairs in `pnpm check:contrast`, not to a component.
+- **One owner per hue.** Each hue means one thing, as the table in [ui-design-system.md](docs/architecture/ui-design-system.md#what-each-color-means) says: a state that isn't its owner is grey with its glyph and word.
 - **Primitives from `web/src/ui`.** shadcn/ui on Base UI, owned here; a change from upstream is marked `// hunk:`. No other component library.
 - **Classes with `cn()`,** from `web/src/lib/utils.ts`, and `cva` for a component with more than two variants. Tailwind generates only the classes it finds whole, so a class chosen by a value is spelled out in a map.
 - **Never color alone.** A severity, verdict, status or changed line also has a glyph or a word.

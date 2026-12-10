@@ -200,7 +200,7 @@ export const ReviewHeader = ({
         <ul className="flex flex-col gap-2" aria-label="Warnings">
           {warnings.map((warning) => (
             <li key={warning} className={WARNING}>
-              <span aria-hidden="true">⚠ </span>
+              <span aria-hidden="true">ⓘ </span>
               {warning}
             </li>
           ))}
@@ -209,7 +209,7 @@ export const ReviewHeader = ({
       {warnings.length > SHOWN_WARNINGS && (
         <details className={WARNING}>
           <summary className="cursor-pointer">
-            <span aria-hidden="true">⚠ </span>
+            <span aria-hidden="true">ⓘ </span>
             {warnings.length} warnings
           </summary>
           <ul className="mt-1 list-disc pl-5">

@@ -47,50 +47,46 @@ export const FINDING_TYPE_STATUS: Readonly<Record<FindingType, StatusStyle>> = {
   },
 };
 
-/** How much Claude thinks a finding matters, while it's Claude's. */
+/**
+ * How much Claude thinks a finding matters, while it's Claude's. Every finding is the finding's
+ * amber, so its severity is its shape: ■ ▲ ●, with blocking's chip filled.
+ */
 export const SEVERITY_STATUS: Readonly<Record<Severity, StatusStyle>> = {
   blocking: {
     label: "blocking",
     glyph: "■",
-    className: "text-severity-blocker bg-review-changes-bg border-severity-blocker/25",
+    className: "text-finding-foreground bg-finding border-finding",
   },
-  major: {
-    label: "major",
-    glyph: "▲",
-    className: "text-severity-major bg-severity-major-bg border-severity-major/25",
-  },
-  minor: {
-    label: "minor",
-    glyph: "●",
-    className: "text-severity-minor bg-review-pending-bg border-severity-minor/25",
-  },
+  major: { label: "major", glyph: "▲", className: "text-finding border-transparent" },
+  minor: { label: "minor", glyph: "●", className: "text-finding border-transparent" },
 };
 
-/** What colors a point: a finding's severity, or grey for a mismatch no finding names. */
+/** A severity's word where it stands in a line of text: blocking filled, as its chip is. */
+export const SEVERITY_WORD: Readonly<Record<Severity, string>> = {
+  blocking: "rounded-sm bg-finding px-1 text-finding-foreground",
+  major: "text-finding",
+  minor: "text-finding",
+};
+
+/** What colors a point: a finding's amber, or grey for a mismatch no finding names. */
 export type PointTone = Severity | "mismatch";
 
 export const pointTone = (point: Pick<Point, "severity">): PointTone =>
   point.severity ?? "mismatch";
 
-/** A point's color as text, as a bar, and as a chip. */
+const FINDING_TONE = {
+  text: "text-finding",
+  bar: "bg-finding",
+  chip: "border-finding/25 bg-finding-bg text-finding",
+} as const;
+
+/** A point's color as text, as a bar, and as a chip: one for every finding. */
 export const POINT_TONE: Readonly<
   Record<PointTone, { readonly text: string; readonly bar: string; readonly chip: string }>
 > = {
-  blocking: {
-    text: "text-severity-blocker",
-    bar: "bg-severity-blocker",
-    chip: SEVERITY_STATUS.blocking.className,
-  },
-  major: {
-    text: "text-severity-major",
-    bar: "bg-severity-major",
-    chip: SEVERITY_STATUS.major.className,
-  },
-  minor: {
-    text: "text-severity-minor",
-    bar: "bg-severity-minor",
-    chip: SEVERITY_STATUS.minor.className,
-  },
+  blocking: FINDING_TONE,
+  major: FINDING_TONE,
+  minor: FINDING_TONE,
   mismatch: {
     text: "text-muted-foreground",
     bar: "bg-muted-foreground",
@@ -115,7 +111,7 @@ export const VERDICT_STATUS: Readonly<Record<ReviewMark, StatusStyle>> = {
   pending: {
     label: "Pending",
     glyph: "○",
-    className: "text-review-pending bg-review-pending-bg border-review-pending/25",
+    className: "text-muted-foreground bg-muted border-border",
   },
 };
 
@@ -180,7 +176,7 @@ export const PR_STATE_STATUS: Readonly<
 > = {
   open: { label: "Open", className: "text-foreground bg-secondary border-transparent" },
   draft: { label: "Draft", className: "text-muted-foreground bg-muted border-border" },
-  merged: { label: "Merged", className: "text-pr-merged bg-pr-merged-bg border-pr-merged/25" },
+  merged: { label: "Merged", className: "text-foreground bg-secondary border-border" },
   closed: {
     label: "Closed",
     className: "text-review-changes bg-review-changes-bg border-review-changes/25",
@@ -207,7 +203,7 @@ export const CHECK_STATUS: Readonly<
 > = {
   passed: { label: "Passed", glyph: "✓", tone: "text-ci-success" },
   failed: { label: "Failed", glyph: "✕", tone: "text-ci-failure" },
-  running: { label: "Running", glyph: "◌", tone: "text-ci-running" },
+  running: { label: "Running", glyph: "◌", tone: "text-foreground" },
   skipped: { label: "Skipped", glyph: "–", tone: "text-ci-skipped" },
 };
 

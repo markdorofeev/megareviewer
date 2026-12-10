@@ -58,14 +58,46 @@ export const useLayout = (tour: boolean, overview: boolean) => {
     if (layoutOfSearch(search) === layout) return;
     window.history.replaceState(window.history.state, "", layoutUrl(window.location, layout));
   }, [layout, search]);
-  /** Shows `next` on a new history entry, keeping where it came from; nothing when it's shown. */
+  /**
+   * Shows `next` on a new history entry, keeping where it came from; nothing when it's shown. A
+   * layout the page opened by itself isn't the reviewer's choice, so it isn't kept (`chosen`).
+   */
   const setLayout = useCallback(
-    (next: Layout, from: CameFrom | null = null) => {
-      store(() => next);
+    (next: Layout, from: CameFrom | null = null, chosen = true) => {
+      if (chosen) store(() => next);
       if (next === layout) return;
       navigate(layoutUrl(window.location, next), from === null ? null : { ...from });
     },
     [layout, store],
   );
   return [layout, setLayout] as const;
+};
+
+/** What counts as touching the page. Moving the pointer doesn't. */
+const TOUCHES = ["pointerdown", "keydown", "wheel", "touchstart"] as const;
+
+/** Whether the page has been left as it was since a moment, and what stops watching it. */
+export interface Untouched {
+  readonly untouched: () => boolean;
+  readonly stop: () => void;
+}
+
+/**
+ * Watches the page from now for a press, a key, a scroll or a touch. A scroll that no event
+ * here saw, such as a drag of the scrollbar, still shows as the window not being where it was.
+ */
+export const watchUntouched = (target: Window = window): Untouched => {
+  const at = target.scrollY;
+  let touched = false;
+  const stop = () => {
+    for (const touch of TOUCHES) target.removeEventListener(touch, onTouch, true);
+  };
+  const onTouch = () => {
+    touched = true;
+    stop();
+  };
+  for (const touch of TOUCHES) {
+    target.addEventListener(touch, onTouch, { capture: true, passive: true });
+  }
+  return { untouched: () => !touched && target.scrollY === at, stop };
 };

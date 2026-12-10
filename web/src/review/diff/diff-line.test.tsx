@@ -71,69 +71,122 @@ describe("DiffLine marks", () => {
   });
 });
 
-describe("a point's mark", () => {
+describe("a tour step's rail", () => {
   const cells = (container: HTMLElement) => [
     ...container.querySelectorAll<HTMLElement>("[role=gridcell]"),
   ];
-  const marked = (container: HTMLElement) =>
-    cells(container).filter((cell) => cell.dataset.pointMark !== undefined);
+  const railed = (container: HTMLElement) =>
+    container.querySelector<HTMLElement>("[data-point-mark]");
 
-  it("is on the number beside the code, and no other cell", () => {
+  it("is a bar on the code side of the number beside the code, which it leaves neutral", () => {
     const { container } = render(
-      <DiffLine line={line({ kind: "context", oldNo: 6, newNo: 7 })} pointKind="step" />,
+      <DiffLine line={line({ kind: "add", oldNo: null, newNo: 7 })} pointKind="step" rail />,
     );
-    const [old, current] = cells(container);
-    expect(marked(container)).toEqual([current]);
-    expect(current?.dataset.pointMark).toBe("step");
+    const [old, number, code] = cells(container);
+    expect(railed(container)).toBe(number);
+    expect(number?.dataset.pointMark).toBe("step");
+    expect(number?.nextElementSibling?.textContent).toBe("+");
+    expect(number?.className).toContain("before:right-0");
+    expect(number?.className).toContain("before:w-[3px]");
     expect(old?.dataset.pointMark).toBeUndefined();
+    for (const cell of [old, number]) {
+      expect(cell?.className).not.toMatch(
+        /(^| )(bg|text)-(finding|primary|ai-soft|muted)|font-medium|before:inset-0|isolate/,
+      );
+      expect(cell?.className).toContain("text-diff-gutter-fg");
+      expect(cell?.className).toContain("bg-diff-add-bg");
+    }
+    expect(code?.dataset.slot).toBe("line-code");
   });
 
-  it("is on the old number in the old side of a split", () => {
+  it("isn't drawn on a point's line, which keeps the point for the landing's wash", () => {
+    for (const kind of ["blocking", "major", "minor", "mismatch"] as const) {
+      const { container } = render(<DiffLine line={line()} pointKind={kind} />);
+      expect(railed(container)).toBeNull();
+      for (const cell of cells(container)) expect(cell.className).not.toContain("before:");
+      expect(container.querySelector("[role=row]")?.getAttribute("data-point")).toBe(kind);
+    }
+  });
+
+  it("leaves the row as wide as its numbers, marker and code, with nothing before the numbers", () => {
+    const { container } = render(<DiffLine line={line()} pointKind="step" rail />);
+    const row = container.querySelector("[role=row]");
+    expect(row?.firstElementChild).toBe(cells(container)[0]);
+    expect(container.querySelector("[data-slot=marks-lane]")).toBeNull();
+  });
+
+  it("is on the number of the old half in the old side of a split", () => {
     const { container } = render(
       <DiffLine
         line={line({ kind: "del", oldNo: 6, newNo: null })}
         layout="split-old"
-        pointKind="major"
+        pointKind="step"
+        rail
       />,
     );
-    expect(marked(container).map((cell) => cell.textContent)).toEqual(["6"]);
+    expect(cells(container).map((cell) => cell.textContent)).toEqual(["6", expect.any(String)]);
+    expect(railed(container)).toBe(cells(container)[0]);
+    expect(railed(container)?.className).toContain("bg-diff-del-bg");
   });
 
-  it("takes the color of what it marks", () => {
-    const of = (kind: LineMarkKind) =>
-      marked(render(<DiffLine line={line()} pointKind={kind} />).container)[0]?.className ?? "";
-    expect(of("blocking")).toContain("text-severity-blocker");
-    expect(of("major")).toContain("text-severity-major");
-    expect(of("minor")).toContain("text-severity-minor");
-    expect(of("mismatch")).not.toContain("severity");
+  it("is on the new number only, unified, on a removed line too", () => {
+    const { container } = render(
+      <DiffLine line={line({ kind: "del", oldNo: 6, newNo: null })} pointKind="step" rail />,
+    );
+    expect(cells(container).indexOf(railed(container) ?? container)).toBe(1);
+    expect(container.querySelectorAll("[data-point-mark]")).toHaveLength(1);
   });
 
-  it("has a bug at the end of the lines, in the card's color", () => {
-    const flag = (tone: "major" | null) =>
-      render(<DiffLine line={line()} flag={tone} />).container.querySelector(
-        "[data-slot=finding-flag]",
-      );
-    expect(flag("major")?.getAttribute("class")).toContain("text-severity-major");
-    expect(flag(null)).toBeNull();
+  it("is grey, never a finding's amber", () => {
+    const { container } = render(<DiffLine line={line()} pointKind="step" rail />);
+    expect(railed(container)?.className).toContain("before:bg-muted-foreground");
+    expect(container.innerHTML).not.toMatch(/bg-finding/);
   });
 
-  it("leaves the edge bar to the focus and the open comment box", () => {
-    const row = (props: { focused?: boolean; marked?: boolean }) =>
+  it("draws no glyph, bug or step number on the row", () => {
+    for (const kind of ["blocking", "mismatch", "step"] as const) {
+      const { container } = render(<DiffLine line={line()} pointKind={kind} rail />);
+      expect(
+        container.querySelector("[data-slot=finding-flag], [data-slot=step-number], svg"),
+      ).toBeNull();
+      expect(container.textContent).not.toMatch(/[■▲●]/);
+    }
+  });
+
+  it("leaves the edge bar to the focus and a selection, not the open comment box", () => {
+    const row = (props: {
+      focused?: boolean;
+      marked?: boolean;
+      selected?: boolean;
+      selecting?: boolean;
+    }) =>
       render(<DiffLine line={line()} pointKind="major" {...props} />).container.querySelector(
         "[role=row]",
-      )?.className ?? "";
-    expect(row({})).not.toMatch(/after:w-\[3px\]/);
-    expect(row({ focused: true })).toMatch(/after:bg-ring/);
-    expect(row({ marked: true })).toMatch(/after:bg-ring/);
+      );
+    expect(row({})?.className).not.toMatch(/after:w-\[3px\]/);
+    expect(row({ focused: true })?.className).toMatch(/after:bg-ring/);
+    expect(row({ selected: true })?.className).toMatch(/after:bg-ring/);
+    expect(row({ selecting: true })?.className).toMatch(/after:bg-ring/);
+    const marked = row({ marked: true });
+    expect(marked?.className).not.toMatch(/after:/);
+    expect(marked?.getAttribute("data-marked")).toBe("true");
+  });
+
+  it("leaves a selected line's background the diff's: a rail, no wash", () => {
+    const row = render(<DiffLine line={line()} selected />).container.querySelector("[role=row]");
+    expect(row?.getAttribute("aria-selected")).toBe("true");
+    expect(row?.className).toContain("bg-diff-add-bg");
+    expect(row?.className).not.toMatch(/before:bg-primary/);
   });
 });
 
 describe("the comment button on a line's number", () => {
-  const numbered = (overrides: Partial<ViewLine> = {}, flagged = false) => {
+  const numbered = (overrides: Partial<ViewLine> = {}, pointKind: LineMarkKind | null = null) => {
     const { container } = render(
       <DiffLine
         line={line(overrides)}
-        flag={flagged ? "major" : null}
+        pointKind={pointKind}
+        rail={pointKind !== null}
         numberButton={{ side: "new", label: "Comment on line 7", onClick: () => {} }}
       />,
     );
@@ -142,7 +195,6 @@ describe("the comment button on a line's number", () => {
     return {
       row: container.querySelector("[role=row]"),
       classes: button.className.split(" "),
-      flag: container.querySelector("[data-slot=finding-flag]"),
     };
   };
   const plusOnRow = "group-hover/line:before:content-['+']";
@@ -168,13 +220,10 @@ describe("the comment button on a line's number", () => {
     expect(numbered({ newNo: 9_999 }).classes).toContain(plusOnRow);
   });
 
-  it("keeps a finding's bug on the row's hover, and gives way to the plus on the number's", () => {
-    const { classes, flag } = numbered({}, true);
-    expect(classes).not.toContain(plusOnRow);
-    expect(classes).toContain("hover:before:content-['+']");
-    expect(flag?.getAttribute("class")).toContain("peer-hover/number:hidden");
-    expect(flag?.getAttribute("class")).not.toContain("group-hover/line:hidden");
-    // Past three digits the bug isn't drawn, so the plus is.
-    expect(numbered({ newNo: 1_000 }, true).classes).toContain(plusOnRow);
+  it("shows the plus on a marked line too, with the bar on the cell beside the button", () => {
+    const { classes, row } = numbered({}, "step");
+    expect(classes).toContain(plusOnRow);
+    expect(classes.filter((one) => one.startsWith("before:bg-"))).toEqual([]);
+    expect(row?.querySelector("[data-point-mark] > button")).not.toBeNull();
   });
 });

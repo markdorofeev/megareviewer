@@ -147,7 +147,7 @@ describe("FileTree", () => {
       <FileTree
         files={[
           { path: "src/A.java", status: "modified", additions: 1, deletions: 0 },
-          { path: "src/test/java/ATest.java", status: "added", additions: 1, deletions: 0 },
+          { path: "src/ATest.java", status: "added", additions: 1, deletions: 0 },
         ]}
         activePath={null}
         onSelect={() => undefined}
@@ -160,7 +160,7 @@ describe("FileTree", () => {
     expect(light?.getAttribute("src")).toContain("E7EFFD");
     expect(dark?.getAttribute("src")).toContain("25324D");
     expect(dark?.className).toContain("dark:block");
-    expect(row("src/test/java/ATest.java").querySelector("[data-test-mark]")).not.toBeNull();
+    expect(row("src/ATest.java").querySelector("[data-test-mark]")).not.toBeNull();
   });
 });
 

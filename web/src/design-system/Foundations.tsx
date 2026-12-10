@@ -37,13 +37,10 @@ const COLOR_GROUPS: readonly { readonly title: string; readonly tokens: readonly
     tokens: [
       "diff-add-bg",
       "diff-add-word",
-      "diff-add-gutter",
       "diff-add-fg",
       "diff-del-bg",
       "diff-del-word",
-      "diff-del-gutter",
       "diff-del-fg",
-      "diff-mod-fg",
       "diff-hunk-bg",
       "diff-hunk-fg",
       "diff-gutter-bg",
@@ -58,31 +55,22 @@ const COLOR_GROUPS: readonly { readonly title: string; readonly tokens: readonly
   },
   {
     title: "Review states",
-    tokens: ["approved", "changes", "pending", "commented"].flatMap((state) => [
+    tokens: ["approved", "changes", "commented"].flatMap((state) => [
       `review-${state}`,
       `review-${state}-bg`,
     ]),
   },
   {
     title: "Comments",
-    tokens: ["thread-bg", "thread-border", "thread-marker", "suggestion-bg"],
+    tokens: ["thread-bg", "thread-border", "suggestion-bg"],
   },
   {
-    title: "CI (no component uses them yet), and the severity of Claude's findings",
-    tokens: [
-      "ci-success",
-      "ci-failure",
-      "ci-running",
-      "ci-running-bg",
-      "ci-queued",
-      "ci-skipped",
-      "severity-blocker",
-      "severity-major",
-      "severity-major-bg",
-      "severity-minor",
-      "severity-nit",
-      "severity-info",
-    ],
+    title: "CI",
+    tokens: ["ci-success", "ci-failure", "ci-queued", "ci-skipped"],
+  },
+  {
+    title: "A finding, whatever its severity (ink in the color-blind diff)",
+    tokens: ["finding", "finding-bg", "finding-foreground"],
   },
   {
     title: "Review activity, by pull requests reviewed a day",

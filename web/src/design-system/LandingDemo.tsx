@@ -6,7 +6,14 @@ import { ClaudeElement } from "../pages/review/ClaudeElement.tsx";
 import { FindingCard, PointFold } from "../pages/review/PointCard.tsx";
 import { PointStepper } from "../pages/review/PointStepper.tsx";
 import { tokenMs, useLanding } from "../pages/review/useLanding.ts";
-import { FileTree, HunkCard, type LinePlace, PINNED, type PointLine } from "../review/index.ts";
+import {
+  CODE_INSET,
+  FileTree,
+  HunkCard,
+  type LinePlace,
+  PINNED,
+  type PointLine,
+} from "../review/index.ts";
 import { Button } from "../ui/button.tsx";
 import {
   DESIGN_RUN,
@@ -49,9 +56,7 @@ export const LandingDemo = () => {
       if (pointLines.has(`${side}:${line}`)) continue;
       pointLines.set(`${side}:${line}`, {
         kind: pointTone(point),
-        ...(at === undefined
-          ? {}
-          : { landing: { at, line: line - startLine, lines: last - startLine + 1 } }),
+        ...(at === undefined ? {} : { landing: { at } }),
       });
     }
   }
@@ -85,7 +90,7 @@ export const LandingDemo = () => {
         {...(row
           ? {
               className: PINNED,
-              bodyClassName: "flex max-w-3xl flex-col gap-2 py-2 pr-3 pl-29 font-sans",
+              bodyClassName: `flex max-w-3xl flex-col gap-2 py-2 font-sans ${CODE_INSET}`,
             }
           : { bodyClassName: "flex flex-col gap-2 border-b bg-surface-subtle p-3" })}
       >
@@ -100,13 +105,6 @@ export const LandingDemo = () => {
     );
     return fold(here, true, here.map(card));
   };
-  const flags = new Map(
-    points.flatMap((point) =>
-      point.lines === null
-        ? []
-        : [[`${point.lines.side}:${point.lines.line}`, pointTone(point)] as const],
-    ),
-  );
   const unlined = points.filter((point) => point.lines === null);
   const tree = run === "after" ? TREE_FILES : TREE_FILES.map(({ findings: _, ...file }) => file);
   const ran = { ...DESIGN_RUN, stages: mapModelStages(DESIGN_RUN.stages, () => "done" as const) };
@@ -163,7 +161,6 @@ export const LandingDemo = () => {
             afterHeader={fold(unlined, false, unlined.map(card))}
             pointLines={pointLines}
             pointsAt={pointsAt}
-            flags={flags}
           />
         )}
       </div>

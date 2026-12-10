@@ -43,7 +43,7 @@ export const CommentComposer = ({
   return (
     <form
       className={cn(
-        "flex flex-col gap-2 rounded-lg border border-l-3 border-l-review-pending bg-thread-bg p-3",
+        "flex flex-col gap-2 rounded-lg border border-l-3 border-l-muted-foreground bg-thread-bg p-3",
         className,
       )}
       onSubmit={(event) => {

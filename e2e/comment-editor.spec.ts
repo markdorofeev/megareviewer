@@ -195,6 +195,50 @@ test("undoes and redoes, and pastes Markdown, a URL over text and a table", asyn
   ]);
 });
 
+test("shows a text field's focus in the code in the foreground, and outside it in the primary", async ({
+  page,
+}) => {
+  await openReview(page, PR.smallFeature, "Add receipt download endpoint");
+  const outline = (field: Locator) =>
+    field.evaluate((element) => {
+      const style = getComputedStyle(element);
+      const probe = document.createElement("span");
+      document.body.append(probe);
+      const of = (token: string) => {
+        probe.style.color = `var(--${token})`;
+        return getComputedStyle(probe).color;
+      };
+      const colors = { foreground: of("foreground"), ring: of("ring") };
+      probe.remove();
+      return {
+        width: style.outlineWidth,
+        color:
+          style.outlineColor === colors.foreground
+            ? "foreground"
+            : style.outlineColor === colors.ring
+              ? "ring"
+              : style.outlineColor,
+      };
+    });
+  const changes = page.getByRole("region", { name: "Changes" });
+  const receipts = changes.locator('[data-slot=file-card][data-path="src/services/receipts.ts"]');
+  await receipts.getByRole("button", { name: "Comment on line 3", exact: true }).click();
+  const comment = page.getByRole("textbox", { name: "Comment on line 3" });
+  await expect(comment).toBeFocused();
+  await expect.poll(() => outline(comment)).toEqual({ width: "2px", color: "foreground" });
+  await page.keyboard.press("Escape");
+
+  const thread = changes.getByRole("article", { name: "Thread on line 4", exact: true });
+  await thread.getByRole("button", { name: "Reply…" }).click();
+  const reply = thread.getByRole("textbox", { name: "Reply to the thread on line 4" });
+  await expect(reply).toBeFocused();
+  await expect.poll(() => outline(reply)).toEqual({ width: "2px", color: "foreground" });
+
+  const filter = page.getByRole("textbox", { name: "Filter files by name or path" });
+  await filter.click();
+  await expect.poll(() => outline(filter)).toEqual({ width: "2px", color: "ring" });
+});
+
 test("quotes a thread's comment in its reply, and posts the quote as Markdown", async ({
   page,
 }) => {

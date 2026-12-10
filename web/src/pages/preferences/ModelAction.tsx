@@ -82,7 +82,7 @@ export const ModelActionButton = (props: ModelActionProps) => {
         <TooltipTrigger
           render={
             <Button
-              variant="ai-quiet"
+              variant="outline"
               disabled={busy || choice.locked !== null || choice.chosen === null}
               focusableWhenDisabled
               aria-busy={busy}
@@ -109,7 +109,7 @@ export const ModelActionButton = (props: ModelActionProps) => {
       <ModelMenu
         choice={choice}
         disabled={busy || choice.options.length === 0}
-        variant="ai-quiet"
+        variant="outline"
         size="default"
       />
       {/* The tooltip is for the eye; a screen reader reads the same words as the description. */}

@@ -231,5 +231,6 @@ describe.each(
     expect(withHistory.rest).toEqual(without.rest);
     expect(without.history).toBeNull();
     expect(withHistory.history).not.toBeNull();
-  });
+    // Two whole-pipeline runs of a large case outlast the 5 s default on a loaded CI runner.
+  }, 30_000);
 });

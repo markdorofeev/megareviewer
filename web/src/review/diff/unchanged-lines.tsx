@@ -1,4 +1,5 @@
 import type { HunkId } from "../../../../src/domain/diff/index.ts";
+import { useDiffView } from "../../lib/diff-view.ts";
 import { DiffLine } from "./diff-line.tsx";
 import type { ViewLine } from "./rows.ts";
 import type { SyntaxToken } from "./syntax.ts";
@@ -21,10 +22,12 @@ export const UnchangedLines = ({
   /** A hunk next to the lines, for their keys. */
   readonly hunkId: HunkId;
   readonly lines: readonly UnchangedLine[];
-}) =>
-  lines.length === 0 ? null : (
+}) => {
+  const split = useDiffView() === "split";
+  if (lines.length === 0) return null;
+  return (
     <div role="table" aria-label="Unchanged lines">
-      <div className="w-max min-w-full">
+      <div className={split ? "w-full" : "w-max min-w-full"}>
         {lines.map(({ oldNo, newNo, text, tokens }) => {
           const line: ViewLine = {
             key: `${hunkId}:unchanged:${newNo}`,
@@ -37,8 +40,20 @@ export const UnchangedLines = ({
             wordRanges: [],
             notes: [],
           };
-          return <DiffLine key={newNo} line={line} cellRole="cell" />;
+          return split ? (
+            <div
+              key={newNo}
+              data-slot="line-pair"
+              className="grid grid-cols-2 divide-x divide-border *:min-w-0"
+            >
+              <DiffLine line={line} cellRole="cell" layout="split-old" wrap />
+              <DiffLine line={line} cellRole="cell" layout="split-new" wrap />
+            </div>
+          ) : (
+            <DiffLine key={newNo} line={line} cellRole="cell" />
+          );
         })}
       </div>
     </div>
   );
+};

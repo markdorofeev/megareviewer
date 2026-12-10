@@ -151,7 +151,7 @@ export const PublishDialog = ({
               {preview.comments.map((comment) => (
                 <li
                   key={comment.key}
-                  className="min-w-0 border-l-2 border-l-review-pending py-0.5 pl-2.5"
+                  className="min-w-0 border-l-2 border-l-muted-foreground py-0.5 pl-2.5"
                 >
                   <code className="font-mono text-code-compact text-muted-foreground">
                     {comment.path}:

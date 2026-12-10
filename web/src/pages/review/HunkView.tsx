@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import type { PartId, UnchangedCallers } from "../../../../src/domain/diff/index.ts";
-import type { PointTone } from "../../lib/status.ts";
 import {
   type HostComments,
   HunkCard,
@@ -17,7 +16,6 @@ export interface HunkDeps {
   readonly index: PartIndex;
   /** Uses outside the pull request of what a part changes, read from a local checkout. */
   readonly unchangedOf: (id: PartId) => readonly UnchangedCallers[];
-  readonly highlighted: ReadonlySet<PartId>;
   readonly commentsOf: (id: PartId) => readonly LineComment[];
   readonly openComment: { readonly partId: PartId; readonly place: LinePlace } | null;
   readonly onOpenComment: (id: PartId, place: LinePlace | null) => void;
@@ -38,8 +36,6 @@ export interface HunkDeps {
   readonly pointsAt: (id: PartId, place: LinePlace) => ReactNode;
   /** The lines of a part Claude's points rest on, by "side:line", each with its color. */
   readonly pointLinesOf: (id: PartId) => ReadonlyMap<string, PointLine> | undefined;
-  /** The lines of a part with a point's card under them, each with its color. */
-  readonly flagsOf: (id: PartId) => ReadonlyMap<string, PointTone> | undefined;
   /** The host's threads on a line of a part, shown under it. */
   readonly threadsAt: (id: PartId, place: LinePlace) => ReactNode;
   /** A file's threads its card can't put on a line, under "Earlier comments". */
@@ -74,7 +70,6 @@ export const HunkView = ({ id, deps }: { readonly id: PartId; readonly deps: Hun
       hunk={hunk}
       file={file}
       risk={risk}
-      highlighted={deps.highlighted.has(id)}
       unchanged={deps.unchangedOf(id)}
       inFile
       comments={deps.commentsOf(id)}
@@ -93,7 +88,6 @@ export const HunkView = ({ id, deps }: { readonly id: PartId; readonly deps: Hun
       {...(deps.pointLinesOf(id) === undefined ? {} : { pointLines: deps.pointLinesOf(id) })}
       threadsAt={(place) => deps.threadsAt(id, place)}
       pointsAt={(place) => deps.pointsAt(id, place)}
-      {...(deps.flagsOf(id) === undefined ? {} : { flags: deps.flagsOf(id) })}
       hostComments={deps.hostComments}
       {...markProps(deps.marksOf(id))}
     />

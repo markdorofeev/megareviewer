@@ -535,6 +535,13 @@ describe("a point's questions to the model", () => {
     expect(within(conversation).getByRole("textbox")).toBeTruthy();
   });
 
+  it("names Claude on each answer, as a reply names its person, on a neutral panel", () => {
+    card([exchange(1)]);
+    const conversation = screen.getByRole("region", { name: "Questions to Claude" });
+    expect(within(conversation).getByText("Claude").textContent).toBe("Claude answered:");
+    expect(conversation.outerHTML).not.toMatch(/ai-soft|text-primary(?![-\w])/);
+  });
+
   it("draws an answer's code and paragraphs as a comment's, and its links as text", () => {
     card([
       exchange(1, {

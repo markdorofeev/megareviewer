@@ -163,7 +163,7 @@ export const ReviewSubmitForm = ({
             {pending.map((comment) => (
               <li
                 key={comment.id}
-                className="rounded-md border-l-3 border-l-review-pending bg-surface-subtle px-2 py-1"
+                className="rounded-md border-l-3 border-l-muted-foreground bg-surface-subtle px-2 py-1"
               >
                 <span className="font-mono text-code-compact text-muted-foreground">
                   {comment.path}:{comment.line}

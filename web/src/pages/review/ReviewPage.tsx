@@ -36,13 +36,15 @@ import {
 import { errorMessage, useAnalysisView, useApi, useMutation, useStatus } from "../../api/index.ts";
 import { Link } from "../../app/Link.tsx";
 import { navigate, reviewPath } from "../../app/router.ts";
+import { DiffViewProvider, useDiffViewChoice } from "../../lib/diff-view.ts";
 import { holdInView } from "../../lib/held-scroll.ts";
 import { useShortcuts } from "../../lib/keymap.ts";
 import { usePageFlags } from "../../lib/page-flags.tsx";
-import { type PointTone, pointTone } from "../../lib/status.ts";
+import { pointTone } from "../../lib/status.ts";
 import { cn } from "../../lib/utils.ts";
 import {
   CallPeek,
+  CODE_INSET,
   commentPlace,
   createCallPeekHandle,
   DANGER,
@@ -71,6 +73,7 @@ import { ClaudeElement, type Narrowing, RerunButton, stillEnding } from "./Claud
 import { callMarks } from "./calls.tsx";
 import { DataFlow } from "./DataFlow.tsx";
 import { Dialog } from "./Dialog.tsx";
+import { DiffViewSwitch } from "./DiffViewSwitch.tsx";
 import { dataFlowOf, noDataFlowOf, noDataFlowText } from "./data-flow.ts";
 import { FlowBowTie } from "./FlowBowTie.tsx";
 import { FlowLanes } from "./FlowLanes.tsx";
@@ -133,7 +136,7 @@ import { useClarifications } from "./useClarifications.ts";
 import { useFileInView } from "./useFileInView.ts";
 import { useHarness } from "./useHarness.ts";
 import { useLanding } from "./useLanding.ts";
-import { cameFrom, useLayout } from "./useLayout.ts";
+import { cameFrom, type Untouched, useLayout, watchUntouched } from "./useLayout.ts";
 import { useMarksHeld } from "./useMarksHeld.ts";
 import { usePoints } from "./usePoints.ts";
 import { usePullRequestStatus } from "./usePullRequestStatus.ts";
@@ -146,6 +149,19 @@ const NO_POINT_IDS: readonly PointId[] = [];
 const parsePointIds = (stored: unknown): readonly PointId[] | undefined =>
   PointId.array().safeParse(stored).data;
 
+/**
+ * Where the reviewer asked for Claude's review on this page, so the tour can open by itself when
+ * it arrives on a page nothing was done on since. A Re-run starts the page afresh, so it's kept
+ * above that.
+ */
+interface AskedHere {
+  /** The reviewer asked for a run now. */
+  readonly ask: () => void;
+  /** They asked on this page for this analysis, and haven't touched it since. */
+  readonly untouched: () => boolean;
+  readonly forget: () => void;
+}
+
 export const ReviewPage = ({ analysisId }: { readonly analysisId: AnalysisId }) => {
   // A retry, or a re-analysis of an unchanged PR, runs again under the same ID. A new run starts
   // the page afresh, so it follows the new run's events; one whose view is in hand starts from it.
@@ -157,12 +173,29 @@ export const ReviewPage = ({ analysisId }: { readonly analysisId: AnalysisId }) 
     (seed: AnalysisView | null = null) => setRun(({ count }) => ({ count: count + 1, seed })),
     [],
   );
+  const watch = useRef<{ readonly id: AnalysisId; readonly page: Untouched } | null>(null);
+  const asked = useMemo(
+    (): AskedHere => ({
+      ask: () => {
+        watch.current?.page.stop();
+        watch.current = { id: analysisId, page: watchUntouched() };
+      },
+      untouched: () => watch.current?.id === analysisId && watch.current.page.untouched(),
+      forget: () => {
+        watch.current?.page.stop();
+        watch.current = null;
+      },
+    }),
+    [analysisId],
+  );
+  useEffect(() => () => watch.current?.page.stop(), []);
   return (
     <ReviewLoader
       key={`${analysisId}/${run.count}`}
       analysisId={analysisId}
       seed={run.seed}
       restart={restart}
+      asked={asked}
     />
   );
 };
@@ -171,10 +204,12 @@ const ReviewLoader = ({
   analysisId,
   seed,
   restart,
+  asked,
 }: {
   readonly analysisId: AnalysisId;
   readonly seed: AnalysisView | null;
   readonly restart: (seed?: AnalysisView | null) => void;
+  readonly asked: AskedHere;
 }) => {
   const { view, error, refetch, follow, progress } = useAnalysisView(analysisId, seed);
   if (view === null) {
@@ -204,7 +239,14 @@ const ReviewLoader = ({
     return <ReviewSkeleton />;
   }
   return (
-    <Review view={view} refetch={refetch} follow={follow} restart={restart} written={progress} />
+    <Review
+      view={view}
+      refetch={refetch}
+      follow={follow}
+      restart={restart}
+      written={progress}
+      asked={asked}
+    />
   );
 };
 
@@ -240,14 +282,40 @@ type ReturnTo =
 const NO_UNCHANGED: readonly UnchangedCallers[] = [];
 const NONE_WRITTEN: readonly WrittenFinding[] = [];
 
+/** The steps pass has ended: the tour, the data flow or why there's none are this run's. */
+const tourEnded = (analysis: Analysis): boolean =>
+  analysis.stages.steps === "done" || analysis.stages.steps === "failed";
+
 /**
- * The analysis the page shows: the live one, except while Claude runs, when it stays as it was
- * before, so nothing in the code moves until everything that will land has arrived.
+ * The analysis the page shows: the live one, except while Claude's review runs, when it stays as it
+ * was before, so nothing in the code moves until everything that will land has arrived. The tour
+ * is the exception: once its pass has ended, its fields are the live ones, so it's read while the
+ * findings are written.
  */
 const useSettled = (live: Analysis, running: boolean): Analysis => {
   const [held, setHeld] = useState(live);
   if (!running && held !== live) setHeld(live);
-  return running ? held : live;
+  // The live analysis the tour was taken from, kept until its steps stage changes again: every
+  // event brings a new object, and a new one each time would draw the page again.
+  const [tour, setTour] = useState<Analysis | null>(null);
+  if (!running && tour !== null) setTour(null);
+  if (running && tourEnded(live) && tour?.stages.steps !== live.stages.steps) setTour(live);
+  const settled = useMemo(
+    (): Analysis =>
+      tour === null
+        ? held
+        : {
+            ...held,
+            steps: tour.steps,
+            dataFlow: tour.dataFlow,
+            stepsError: tour.stepsError,
+            // The data flow's byline names the model that wrote it.
+            modelOption: tour.modelOption,
+            stages: { ...held.stages, steps: tour.stages.steps },
+          },
+    [held, tour],
+  );
+  return running ? settled : live;
 };
 
 /**
@@ -303,6 +371,7 @@ const Review = ({
   follow,
   restart,
   written,
+  asked,
 }: {
   readonly view: AnalysisView;
   readonly refetch: () => Promise<void>;
@@ -310,6 +379,7 @@ const Review = ({
   readonly restart: (seed?: AnalysisView | null) => void;
   /** The findings the findings pass has written so far, as the model wrote them. */
   readonly written: readonly WrittenFinding[];
+  readonly asked: AskedHere;
 }) => {
   const { client } = useApi();
   const { status } = useStatus();
@@ -321,7 +391,7 @@ const Review = ({
   // and its guardrail call can end after it, without landing it again.
   const modelRunning = reviewInProgress(live);
   // The code, the tree and the receipt stay as they were until Claude's run ends; only the
-  // header follows it.
+  // header and, once written, the tour follow it.
   // A guardrail call's marks, after the landing, don't move the code being read either.
   const analysis = useMarksHeld(useSettled(live, modelRunning));
   const runModel = useMutation(client.runModel);
@@ -336,6 +406,8 @@ const Review = ({
   const [tourOn, setTourOn] = useStoredState("tour", true, parseBoolean);
   // Off until the reviewer turns it on: off, there's no Overview layout and its form isn't asked for.
   const [overviewOn, setOverviewOn] = useStoredState("overview", false, parseBoolean);
+  const diffChoice = useDiffViewChoice();
+  const diffView = diffChoice.shown;
   // What a run started here asks of its findings pass; a run already on the page keeps its own.
   const [findingsEffort, setFindingsEffort] = useStoredState(
     "findings-effort",
@@ -448,20 +520,20 @@ const Review = ({
     [analysis, expandedGroups],
   );
   // With the Tour switch on and a tour, the Tour layout is Understand. The tour is drawn from the
-  // analysis shown; whether it's being written, from the live one.
-  const tourOverview = useMemo(() => fileOverview(analysis), [analysis]);
+  // analysis shown; whether it's being written, from the live one. While the review runs it has no
+  // points: those on show are none, or the last run's, which aren't this tour's.
   const noTour = tourOn ? noTourOf(live) : null;
   const tour = useMemo(
-    () => (tourOn ? tourOf(analysis, tourOverview, points) : null),
-    [tourOn, analysis, tourOverview, points],
+    () => (tourOn ? tourOf(analysis, modelRunning ? NO_POINTS : points) : null),
+    [tourOn, analysis, modelRunning, points],
   );
 
   const tourReady = tourOn && noTour === null && tour !== null;
-  // From the review's landing, the tour's button keeps its place while the tour is written, and
-  // for the render its arrival is held in.
+  // From the run's start, the tour's button keeps its place while the tour is written, and for the
+  // render its arrival is held in.
   const tourSwitch: TourSwitch = tourReady
     ? "ready"
-    : tourOn && !modelRunning && (noTour?.kind === "writing" || (noTour === null && tour === null))
+    : tourOn && (noTour?.kind === "writing" || (noTour === null && tour === null))
       ? "writing"
       : null;
   const [layout, setLayout] = useLayout(tourReady, overviewOn);
@@ -540,8 +612,6 @@ const Review = ({
     narrowed !== "thread" && walked.some((point) => point.type === narrowed) ? narrowed : null;
   // When this page saw Claude's run start, for the time since.
   const [rerunning, setRerunning] = useState(false);
-  // The hunks of a point the reviewer went to.
-  const [highlight, setHighlight] = useState<ReadonlySet<PartId>>(new Set());
   const [scrollRequest, setScrollRequest] = useState<ScrollRequest | null>(null);
   // The verdict the dialog opens on, while it's open.
   const [submitting, setSubmitting] = useState<PublicationVerdict | null>(null);
@@ -726,7 +796,6 @@ const Review = ({
     if (folded.has(id)) showLeftOut(id);
     // The stepper stays on what was gone to.
     setNarrowed((narrowing) => (narrowing === point?.type ? narrowing : null));
-    setHighlight(new Set((point?.hunkIds ?? []).flatMap(index.partsOf)));
     if (layout === "overview") {
       if (cardPart !== undefined) showHunk(cardPart);
     } else {
@@ -798,14 +867,36 @@ const Review = ({
     }
     setReturnTo(null);
     setFromStep(null);
-    setHighlight(new Set());
   }, [layout]);
-  /** The tour on step `step`, or at its top for 0. */
-  const enterTour = (step: number) => {
+  /** The tour on step `step`, or at its top for 0; `chosen` unless the page opens it by itself. */
+  const enterTour = (step: number, chosen = true) => {
     setReturnTo(null);
-    setLayout("tour", layout === "map" ? { from: "code", step } : null);
+    setLayout("tour", layout === "map" ? { from: "code", step } : null, chosen);
     setLandOn((previous) => ({ step, n: (previous?.n ?? 0) + 1 }));
   };
+  // The tour opened by the page rather than the reviewer, which comes in with a transition of its
+  // own: "opening" until the layout is the tour, "open" while it stays.
+  const [byItself, setByItself] = useState<"opening" | "open" | null>(null);
+  if (byItself === "opening" && understand) setByItself("open");
+  if (byItself === "open" && !understand) setByItself(null);
+  // The tour arriving while the review runs, on the page it was asked from and left untouched
+  // since, opens by itself: the reviewer asked for Claude's reading and is waiting for it.
+  const arrival = useRef({ tour: tourSwitch, running: modelRunning });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the tour or the run changes.
+  useEffect(() => {
+    const before = arrival.current;
+    arrival.current = { tour: tourSwitch, running: modelRunning };
+    if (before.running && !modelRunning) asked.forget();
+    if (before.tour !== "writing" || tourSwitch !== "ready" || !modelRunning) return;
+    // A comment box open since before the request would be taken from under its writer: the line
+    // comment's is the page's, a thread's reply keeps its own, so it's looked for.
+    const writing =
+      openComment !== null || document.querySelector("[data-slot=comment-field]") !== null;
+    if (!asked.untouched() || writing) return;
+    asked.forget();
+    setByItself("opening");
+    enterTour(0, false);
+  }, [tourSwitch, modelRunning, asked]);
   /** The map on an excerpt's lines, marked, under a label naming its step. */
   const openInCode = (step: TourStep, excerpt: TourExcerpt) => {
     toCode({ kind: "tour", step: step.number });
@@ -828,7 +919,6 @@ const Review = ({
   const goToThread = (id: ThreadId) => {
     setNarrowed("thread");
     setCurrentThread(id);
-    setHighlight(new Set());
     toCode();
     scrollTo(threadAnchor(id));
   };
@@ -1003,7 +1093,6 @@ const Review = ({
     scrollTo(hunkAnchor(partId));
   };
   const onEscape = () => {
-    if (highlight.size > 0) return setHighlight(new Set());
     if (layout === "map") backFromCode();
   };
   // The verdict is the reviewer's own, so a complete analysis can always be published.
@@ -1154,7 +1243,7 @@ const Review = ({
       />
     );
   };
-  // The lines each part's points rest on, so they take the mark; where points overlap, the first's.
+  // The lines each part's points rest on, for the landing's wash; where points overlap, the first's.
   // A point landing in view gives its lines their place in the timeline.
   const pointLines = useMemo(() => {
     const byPart = new Map<PartId, Map<string, PointLine>>();
@@ -1170,9 +1259,7 @@ const Review = ({
           if (lines.has(key)) continue;
           lines.set(key, {
             kind: pointTone(point),
-            ...(at === undefined
-              ? {}
-              : { landing: { at, line: line - startLine, lines: last - startLine + 1 } }),
+            ...(at === undefined ? {} : { landing: { at } }),
           });
         }
       }
@@ -1189,7 +1276,7 @@ const Review = ({
       ),
     [analysis.files],
   );
-  // The lines of the step the map was opened from, marked on their numbers where no point is.
+  // The lines of the step the map was opened from, which show its rail.
   const stepLines = useMemo(() => {
     if (fromStep === null) return null;
     const hunk = hunkFiles.get(fromStep.excerpt.hunkId)?.hunk;
@@ -1205,7 +1292,8 @@ const Review = ({
       const own = pointLines.get(id);
       if (stepLines === null || hunkIdOf(id) !== stepLines.hunkId) return own;
       const merged = new Map<string, PointLine>(own ?? []);
-      for (const key of stepLines.keys) if (!merged.has(key)) merged.set(key, { kind: "step" });
+      // The step's rail shows on all its lines, a point's too.
+      for (const key of stepLines.keys) merged.set(key, { ...merged.get(key), kind: "step" });
       return merged;
     },
     [pointLines, stepLines],
@@ -1272,24 +1360,11 @@ const Review = ({
       {
         row: true,
         className: PINNED,
-        bodyClassName: "flex max-w-3xl flex-col gap-2 py-2 pr-3 pl-29 font-sans",
+        bodyClassName: cn("flex max-w-3xl flex-col gap-2 py-2 font-sans", CODE_INSET),
       },
       here.map((point) => findingCard(point, id)),
     );
   };
-  const flagsOf = useCallback(
-    (id: PartId): ReadonlyMap<string, PointTone> | undefined => {
-      const lines = cardPlaces.underLine.get(id);
-      if (lines === undefined) return undefined;
-      return new Map(
-        [...lines].flatMap(([key, here]) => {
-          const first = here.find((point) => !folded.has(point.id));
-          return first === undefined ? [] : [[key, pointTone(first)] as const];
-        }),
-      );
-    },
-    [cardPlaces, folded],
-  );
   // Map cards render again only when their signature changes, so their handlers call the latest.
   const latest = useRef({ goToPoint, raisePoint, saveRule });
   latest.current = { goToPoint, raisePoint, saveRule };
@@ -1325,7 +1400,6 @@ const Review = ({
     const parts: unknown[] = [
       epochOf(analysis),
       readOnly,
-      highlight.has(id),
       openComment?.partId === id ? JSON.stringify(openComment.place) : "",
       ...commentsOf(id).map((comment) => JSON.stringify(comment)),
     ];
@@ -1383,7 +1457,6 @@ const Review = ({
   const deps: HunkDeps = {
     index,
     unchangedOf,
-    highlighted: highlight,
     commentsOf,
     openComment,
     onOpenComment: openCommentOn,
@@ -1406,7 +1479,6 @@ const Review = ({
     marksOf,
     pointsOn,
     pointsAt,
-    flagsOf,
     pointLinesOf,
     threadsAt,
     earlierThreads,
@@ -1446,7 +1518,9 @@ const Review = ({
           />
         }
         rerun={
-          !modelRunning &&
+          // From the landing's first painted frame, as the header's intent: in the render that's
+          // measured it would move the line the landing holds.
+          !landing.running &&
           !view.stale &&
           hasModelRun(live) &&
           !modelRunnable(live) && (
@@ -1522,13 +1596,14 @@ const Review = ({
             narrowed={narrowed === "thread" && threadStepCount > 0 ? narrowed : walkedType}
             onNarrow={narrow}
             onRun={async () => {
+              asked.ask();
               const optionId = modelChoice.chosen?.id;
               const result = await runModel.run(analysisId, {
                 ...(optionId === undefined ? {} : { optionId }),
                 ...(explained ? { tour: true } : {}),
                 findingsEffort,
               });
-              if (!result.ok) return;
+              if (!result.ok) return asked.forget();
               follow();
             }}
           >
@@ -1641,7 +1716,7 @@ const Review = ({
       {threads.error !== null && (
         <div role="status" className={cn(WARNING, "flex flex-wrap items-center gap-3")}>
           <span>
-            <span aria-hidden="true">⚠ </span>
+            <span aria-hidden="true">ⓘ </span>
             Couldn't read the comments on the pull request. {errorMessage(threads.error)}
           </span>
           <Button variant="outline" size="sm" onClick={threads.reload}>
@@ -1671,36 +1746,39 @@ const Review = ({
               files={treeWithThreads}
               activePath={fileInView}
               onSelect={(path) => scrollTo(fileAnchor(path))}
+              beside={<DiffViewSwitch value={diffChoice.choice} onChange={diffChoice.setChoice} />}
               className="min-h-0 flex-1"
             />
           </Rail>
-          <MapLayout
-            analysis={analysis}
-            files={files}
-            deps={deps}
-            before={before}
-            after={
-              placement.elsewhere.length > 0 && (
-                <section
-                  aria-label="Comments on other files"
-                  className="flex flex-col gap-2 rounded-lg border bg-surface-subtle p-3"
-                >
-                  <h2 className="text-caption font-medium text-muted-foreground">
-                    Comments on files without a card here
-                  </h2>
-                  {placement.elsewhere.map((thread) => (
-                    <div key={thread.id} className="flex flex-col gap-1">
-                      <span className="font-mono text-code-compact">{thread.path}</span>
-                      {threadView(thread, null)}
-                    </div>
-                  ))}
-                </section>
-              )
-            }
-            trailingProofs={trailing}
-            scrollRequest={scrollRequest}
-            signatureOf={signatureOf}
-          />
+          <DiffViewProvider value={diffView}>
+            <MapLayout
+              analysis={analysis}
+              files={files}
+              deps={deps}
+              before={before}
+              after={
+                placement.elsewhere.length > 0 && (
+                  <section
+                    aria-label="Comments on other files"
+                    className="flex flex-col gap-2 rounded-lg border bg-surface-subtle p-3"
+                  >
+                    <h2 className="text-caption font-medium text-muted-foreground">
+                      Comments on files without a card here
+                    </h2>
+                    {placement.elsewhere.map((thread) => (
+                      <div key={thread.id} className="flex flex-col gap-1">
+                        <span className="font-mono text-code-compact">{thread.path}</span>
+                        {threadView(thread, null)}
+                      </div>
+                    ))}
+                  </section>
+                )
+              }
+              trailingProofs={trailing}
+              scrollRequest={scrollRequest}
+              signatureOf={signatureOf}
+            />
+          </DiffViewProvider>
         </div>
       ) : understand && tour !== null ? (
         <Understand
@@ -1713,6 +1791,7 @@ const Review = ({
             if (step !== null) writeSession(storedStepKey, step);
           }}
           landOn={landOn}
+          byItself={byItself !== null}
         />
       ) : (
         <div className="flex flex-col gap-3">
@@ -1816,7 +1895,12 @@ const Review = ({
           tour={explained}
           findingsEffort={findingsEffort}
           onClose={() => setRerunning(false)}
-          onRestart={(seed) => restart(seed)}
+          // The press is the request, as Request AI review's: input after it touches the page.
+          onRerun={asked.ask}
+          onRestart={(seed) => {
+            if (!reviewInProgress(seed.analysis)) asked.forget();
+            restart(seed);
+          }}
         />
       )}
       {submitting !== null && (

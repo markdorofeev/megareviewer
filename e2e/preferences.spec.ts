@@ -277,12 +277,12 @@ test("a point says what it's from, a left-out one is shown, and a rule is saved 
     "From REVIEW.md",
   );
 
-  // The point "Naming" left out is one line, no step and in no count, with no mark on its line.
+  // The point "Naming" left out is one line, no step and in no count, and not on its line's row.
   const leftOut = pointCard(page, NAMING);
   await expect(leftOut).toHaveAttribute("data-left-out", "true");
   await expect(leftOut).toContainText("Left out by your preference: Naming");
   await expect(position(page)).toHaveAccessibleName("2 major findings, show all");
-  const marks = page.locator("[data-point-mark]");
+  const marks = page.locator("[role=row][data-point]");
   const marked = await marks.count();
 
   await page.getByRole("button", { name: "Run details…" }).click();

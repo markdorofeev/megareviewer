@@ -87,6 +87,36 @@ describe("useMarksHeld", () => {
     expect(result.current).toBe(done);
   });
 
+  it.each(["done", "failed"] as const)(
+    "holds it when the tour's pass ends %s while the review runs, the review shown as before",
+    (steps) => {
+      // While the review runs the page shows the analysis from before it, but its tour's fields.
+      const before: Analysis = { ...base, stages: { ...base.stages, steps: "skipped" } };
+      const { result, rerender } = renderHook(({ analysis }) => useMarksHeld(analysis), {
+        initialProps: { analysis: before },
+      });
+      const arrived: Analysis = { ...before, stages: { ...before.stages, steps } };
+
+      rerender({ analysis: arrived });
+
+      expect(hold).toHaveBeenCalledTimes(1);
+      expect(restore).toHaveBeenCalledTimes(1);
+      expect(result.current).toBe(arrived);
+    },
+  );
+
+  it("holds nothing when a run starts writing a tour", () => {
+    const { result, rerender } = renderHook(({ analysis }) => useMarksHeld(analysis), {
+      initialProps: { analysis: base },
+    });
+    const next: Analysis = { ...base, stages: { ...base.stages, steps: "pending" } };
+
+    rerender({ analysis: next });
+
+    expect(result.current).toBe(next);
+    expect(hold).not.toHaveBeenCalled();
+  });
+
   it("shows any other change at once, holding nothing", () => {
     const { result, rerender } = renderHook(({ analysis }) => useMarksHeld(analysis), {
       initialProps: { analysis: base },

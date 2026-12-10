@@ -115,7 +115,7 @@ const Row = ({
       <span className="-my-[3px] ml-auto flex shrink-0 items-center gap-2">
         {source !== "written" && (
           <span className="flex items-center gap-1 text-caption text-muted-foreground">
-            <SparklesIcon aria-hidden="true" className="size-3 text-primary" />
+            <SparklesIcon aria-hidden="true" className="size-3" />
             From your reviews
           </span>
         )}

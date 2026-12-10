@@ -2421,14 +2421,17 @@ describe("a run with the tour", () => {
 
   const tourOf = (analysis: Analysis) => [
     {
+      title: "Receipt route",
       sentence: "The route sends a receipt",
       excerpts: [lines(analysis, "src/routes/orders.ts", 33, 40)],
     },
     {
+      title: "Receipt cache",
       sentence: "A receipt is cached for an hour",
       excerpts: [lines(analysis, "src/services/receipts.ts", 8, 19)],
     },
     {
+      title: "Receipt footer",
       sentence: "The config adds a footer",
       excerpts: [lines(analysis, "config/app.yaml", 31, 35)],
     },
@@ -2477,7 +2480,10 @@ describe("a run with the tour", () => {
     const model = new FakeAnalysisModel();
     const { analysis, runModel } = await codeOnly(model);
     const outside = lines(analysis, "src/services/receipts.ts", 30, 31);
-    const wrong = [...tourOf(analysis), { sentence: "Past the hunk", excerpts: [outside] }];
+    const wrong = [
+      ...tourOf(analysis),
+      { title: "Past", sentence: "Past the hunk", excerpts: [outside] },
+    ];
     model.script("steps", ok(wrong));
     const after = await runModel(analysis.id, undefined, true);
     expect(after.steps).toHaveLength(3);
@@ -2508,6 +2514,7 @@ describe("a run with the tour", () => {
     const second = await codeOnly(sparse);
     const [route, receipts] = tourOf(second.analysis);
     const outside = {
+      title: "Outside",
       sentence: "Outside",
       excerpts: [lines(second.analysis, "config/app.yaml", 90, 91)],
     };

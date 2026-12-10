@@ -7,14 +7,17 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "../../ui/tooltip.tsx";
 import type { Layout } from "./model.ts";
 
 /**
- * Where the tour is: there to switch to, still being written after the review has landed, or
- * nothing, when no run asked for one or it couldn't be written.
+ * Where the tour is: there to switch to, still being written, from the run's start, or nothing,
+ * when no run asked for one or it couldn't be written.
  */
 export type TourSwitch = "ready" | "writing" | null;
 
-/** The AI's tint, pressed or not: a pressed Tour is told by the toggle's ring. */
+/**
+ * The AI's tint with the primary as its border, pressed or not and while the tour is written: a
+ * pressed Tour is told by the toggle's ring.
+ */
 const AI_TINT =
-  "bg-ai-soft text-primary hover:bg-ai-soft-hover hover:text-primary aria-pressed:bg-ai-soft aria-pressed:text-primary";
+  "border border-primary bg-ai-soft text-primary hover:bg-ai-soft-hover hover:text-primary aria-pressed:bg-ai-soft aria-pressed:text-primary";
 
 /**
  * The code, the overview while it's on, or the tour once there's one, at the start of the bar so
@@ -22,7 +25,9 @@ const AI_TINT =
  * and stay its accessible names. While the tour is written its button is in place, disabled, so
  * the switch doesn't grow and move the pager when it arrives. Tour is in the AI's tint, since
  * Claude wrote it, with its count of steps, so it's seen as something to take rather than a
- * second way to show the code; when it arrives on the page its tint pulses once (globals.css).
+ * second way to show the code. When it arrives on a page that saw it written, it plays one
+ * sequence (globals.css): the spinner gives way to the route, the count comes in, the tint crosses
+ * the button and pulses out from it.
  */
 export const LayoutSwitch = ({
   layout,
@@ -83,7 +88,10 @@ export const LayoutSwitch = ({
                     disabled
                     focusableWhenDisabled
                     aria-describedby={writingId}
-                    className={cn("h-6 aria-disabled:cursor-progress", AI_TINT)}
+                    className={cn(
+                      "h-6 aria-disabled:cursor-progress aria-disabled:opacity-100",
+                      AI_TINT,
+                    )}
                   />
                 ) : (
                   <Toggle
@@ -107,13 +115,14 @@ export const LayoutSwitch = ({
                   className="animate-spin motion-reduce:animate-none"
                 />
               ) : (
-                <Icon aria-hidden="true" />
+                <Icon aria-hidden="true" data-slot={value === "tour" ? "tour-icon" : undefined} />
               )}
               <span className="max-2xl:sr-only">{label}</span>
               {value === "tour" && steps !== null && tour === "ready" && (
-                // Kept at every width: it says how long the tour is.
-                <span aria-hidden="true" className="tabular font-normal">
-                  {steps}
+                // Kept at every width: it says how long the tour is. A grid of one track, so its
+                // arrival can grow its width from nothing rather than push the bar at once.
+                <span aria-hidden="true" data-slot="tour-count" className="inline-grid">
+                  <span className="tabular min-w-0 overflow-hidden font-normal">{steps}</span>
                 </span>
               )}
             </TooltipTrigger>

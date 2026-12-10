@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
@@ -41,6 +41,7 @@ import { fakeFetch, jsonResponse, type RecordedRequest } from "../../testing/fet
 import { Toaster } from "../../ui/sonner.tsx";
 import { firstSentence } from "./IntentLine.tsx";
 import { ReviewPage } from "./ReviewPage.tsx";
+import { tourOf } from "./tour.ts";
 
 const fixture = fixtureAnalysisView;
 const analysis = fixture.analysis;
@@ -162,6 +163,9 @@ const _storedReviewed = (): unknown =>
   JSON.parse(window.localStorage.getItem("megareviewer:reviewed-hunks") ?? "[]");
 const rail = () => screen.getByRole("complementary", { name: "Files" });
 /** The row under the header that stays at the top of the window. */
+/** The AI review's control and the Tour button, in every state: the AI's tint and a primary border. */
+const AI_HIGHLIGHT = /(?=.*\bbg-ai-soft\b)(?=.*\bborder-primary\b)/;
+
 const reviewBar = () => {
   const bar = document.querySelector<HTMLElement>("[data-slot=review-bar]");
   if (bar === null) throw new Error("no review bar");
@@ -272,7 +276,9 @@ describe("ReviewPage states", () => {
       view: { ...fixture, analysis: analysisInProgress(analysis, 3) },
     });
     await loaded();
-    expect(within(reviewBar()).getByRole("button", { name: /^Reviewing · 1 of 2$/ })).toBeTruthy();
+    expect(
+      within(reviewBar()).getByRole("button", { name: /^Reviewing · 1 of 2$/ }).className,
+    ).toMatch(AI_HIGHLIGHT);
     const written = [
       {
         title: "Any signed-in user can read every customer's receipt",
@@ -540,10 +546,10 @@ describe("ReviewPage states", () => {
       view: { ...fixture, analysis: analysisFailed(analysis, "intent", "Overloaded") },
     });
     await loaded();
-    // Quiet, in the AI's outline rather than its tint: the run has had its go.
+    // Highlighted as the AI review is in every state: the tint and the primary border.
     const again = within(reviewBar()).getByRole("button", { name: "Try again" });
     expect(again.getAttribute("data-slot")).toBe("request-review");
-    expect(again.className).toContain("border-ai-soft-bd");
+    expect(again.className).toMatch(AI_HIGHLIGHT);
     expect(within(reviewBar()).getByRole("alert").textContent).toBe(
       "Claude couldn't finish: Overloaded",
     );
@@ -839,9 +845,9 @@ describe("header", () => {
           : undefined,
     });
     await loaded();
-    await userEvent.click(
-      within(reviewBar()).getByRole("button", { name: "Re-analyze · new commits" }),
-    );
+    const reanalyze = within(reviewBar()).getByRole("button", { name: "Re-analyze · new commits" });
+    expect(reanalyze.className).toMatch(AI_HIGHLIGHT);
+    await userEvent.click(reanalyze);
     expect(requests.find((request) => request.url === "/api/analyses")?.body).toEqual({
       url: "https://github.com/acme/shop/pull/128",
     });
@@ -900,9 +906,7 @@ describe("intent", () => {
       within(intent).getByRole("button", { name: /Caches receipts forever\./ }),
     );
     expect(scrolledTo().at(-1)).toBe("point-m2");
-    expect(cardOf(p.retry).dataset.highlighted === "true").toBe(true);
-    await userEvent.keyboard("{Escape}");
-    expect(cardOf(p.retry).dataset.highlighted === "true").toBe(false);
+    expect(pointCard(/Caches receipts forever/).dataset.current).toBe("true");
   });
 
   it("shows stated and inferred intent side by side in the details when they disagree", async () => {
@@ -1089,15 +1093,19 @@ describe("points", () => {
   const rows = (list: HTMLElement) =>
     within(within(list).getByRole("list", { name: "Findings" })).getAllByRole("button");
 
-  it("sit under the last of their lines, with a bug on it and the mismatch they show", async () => {
+  it("sit under the last of their lines, with the mismatch they show", async () => {
     renderReview();
     await loaded();
     const card = cardOf(h.receiptRoute);
     const finding = within(card).getByRole("article", { name: FINDING });
     expect(comesBefore(lineRow(card, "added line 15"), finding)).toBe(true);
     expect(comesBefore(finding, lineRow(card, "added line 16"))).toBe(true);
-    expect(lineRow(card, "added line 15").querySelector("[data-slot=finding-flag]")).not.toBeNull();
-    expect(lineRow(card, "added line 21").querySelector("[data-slot=finding-flag]")).toBeNull();
+    // The card says where the point is; its lines keep the point for the landing, with no rail.
+    expect(lineRow(card, "added line 15").getAttribute("data-point")).toBe("blocking");
+    expect(card.querySelector("[data-point-mark]")).toBeNull();
+    // The card under the line names the severity, so the line carries no glyph of its own.
+    expect(card.querySelector("[data-slot=finding-flag]")).toBeNull();
+    expect(lineRow(card, "added line 15").textContent).not.toMatch(/[■▲●]/);
     // The SHOP-142 mismatch is a line of the finding that shows it, not a card of its own.
     expect(finding.textContent).toContain("Contradicts what was asked:");
     expect(screen.queryByRole("article", { name: /^SHOP-142 says/ })).toBeNull();
@@ -1126,18 +1134,29 @@ describe("points", () => {
     await userEvent.click(back);
     expect(scrolledTo().at(-1)).toBe("point-m2");
     expect(pointCard(/Adds dayjs/).dataset.current).toBe("true");
-    expect(cardOf(h.dependency).dataset.highlighted === "true").toBe(true);
   });
 
-  it("mark a finding's lines on their numbers, in its severity's color", async () => {
+  it("leave a finding's lines and card unmarked, current or not", async () => {
     renderReview();
     await loaded();
     const card = cardOf(h.receiptRoute);
-    const marked = [...card.querySelectorAll("[data-point-mark]")];
-    expect(marked.map((cell) => cell.getAttribute("data-point-mark"))).toEqual(["blocking"]);
-    // The mark is on the number beside the code, not on the row's edge.
-    expect(lineRow(card, "added line 15").getAttribute("data-point")).toBe("blocking");
-    expect(lineRow(card, "added line 15").className).not.toMatch(/after:/);
+    const row = lineRow(card, "added line 15");
+    const unmarked = () => {
+      expect(document.querySelector("[data-point-mark]")).toBeNull();
+      expect(row.className).not.toMatch(/after:|finding/);
+      expect(pointCard(FINDING).className).not.toMatch(/var\(--ring\)/);
+      expect(card.className).not.toMatch(/var\(--ring\)/);
+    };
+    unmarked();
+    await step("Start");
+    // The pager's title says which one is current; the card only carries it for the page.
+    expect(pointCard(FINDING).dataset.current).toBe("true");
+    unmarked();
+    await step("Next finding");
+    expect(pointCard(FINDING).dataset.current).toBeUndefined();
+    unmarked();
+    // Its lines keep the point for the landing's wash.
+    expect(row.getAttribute("data-point")).toBe("blocking");
   });
 
   it("add a finding to the review as a draft with its suggestion", async () => {
@@ -1416,19 +1435,20 @@ describe("points", () => {
     expect(position().textContent).toBe("1 of 3");
   });
 
-  it("are listed by severity, each with its type and its severity in words", async () => {
+  it("are listed by severity, each led by its severity's glyph, with its type and severity in words", async () => {
     renderReview();
     await loaded();
     const list = await openList();
     expect(
       rows(list).map((row) => [
+        row.querySelector("[data-slot=point-glyph]")?.textContent,
         row.querySelector("[data-slot=finding-type]")?.textContent,
         row.querySelector("[data-slot=severity]")?.textContent,
       ]),
     ).toEqual([
-      ["◆contract", "■blocking"],
-      ["ƒlogic", "▲major"],
-      ["ƒlogic", "●minor"],
+      ["■", "◆contract", "blocking"],
+      ["▲", "ƒlogic", "major"],
+      ["●", "ƒlogic", "minor"],
     ]);
   });
 
@@ -1788,8 +1808,15 @@ describe("the tour", () => {
       "Any signed-in user can read every customer's receipt",
     );
     expect(steps.queryByText("Suggested depth")).toBeNull();
-    const strip = screen.getByRole("group", { name: "Directories on the tour" });
-    expect(within(strip).getByRole("button", { name: /^src\/routes\/, step 1/ })).toBeTruthy();
+    const list = within(screen.getByRole("navigation", { name: "Steps" }));
+    expect(list.getAllByRole("link").map((one) => one.textContent)).toEqual([
+      "1Receipt download■1, 1 blocking finding",
+      "2Receipt cache▲1, 1 major finding",
+      "3Tax line retries●1, 1 minor finding",
+      "4Price and date formatting",
+    ]);
+    await userEvent.click(list.getByRole("link", { name: /^3Tax line retries/ }));
+    expect(document.activeElement?.textContent).toContain("Step 3:");
     expect(screen.queryByRole("region", { name: "Overview of the changed files" })).toBeNull();
   });
 
@@ -1847,7 +1874,10 @@ describe("the tour", () => {
     expect(label?.textContent).toContain("Tour step 2");
     // The label is what the map scrolls to, not the top of the part it's in.
     expect(scrolledTo().at(-1)).toBe(label?.id);
-    expect(document.querySelectorAll("[data-point-mark=step]").length).toBeGreaterThan(0);
+    // Every line of the step shows its rail, those the cache finding rests on too.
+    expect(document.querySelectorAll("[data-point-mark=step]")).toHaveLength(10);
+    // The "Tour step 2" label names the step, so its lines carry no number.
+    expect(document.querySelector("[data-slot=step-number]")).toBeNull();
 
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(layoutIs("tour")).toBe(true));
@@ -1855,9 +1885,8 @@ describe("the tour", () => {
     // The step it came back to is the current one.
     const current = document.querySelector("[data-slot=tour-step][aria-current=step]");
     expect(current?.textContent).toContain("cachedReceipt keeps each order's receipt");
-    expect(
-      screen.getByRole("button", { name: /^src\/services\/, steps 2, 3 and 4, current step$/ }),
-    ).toBeTruthy();
+    const list = screen.getByRole("navigation", { name: "Steps" });
+    expect(list.querySelector("[aria-current=step]")?.textContent).toContain("Receipt cache");
   });
 
   it("switches with the bar between the tour's current step and its lines in the map", async () => {
@@ -1904,7 +1933,10 @@ describe("the tour", () => {
     await loaded();
     // The bar counts the review's passes, with the tour or without.
     expect(within(reviewBar()).getByRole("button", { name: /^Reviewing · 0 of 2$/ })).toBeTruthy();
-    expect(layoutSwitch().queryByRole("button", { name: "Tour" })).toBeNull();
+    // The tour's button has its place from the run's start.
+    expect(layoutSwitch().getByRole("button", { name: "Tour" }).getAttribute("aria-disabled")).toBe(
+      "true",
+    );
     const landings: string[] = [];
     const page = document.querySelector("[data-slot=review-page]");
     if (page === null) throw new Error("no page");
@@ -1924,7 +1956,9 @@ describe("the tour", () => {
     const tour = layoutSwitch().getByRole("button", { name: "Tour" });
     expect(tour.getAttribute("aria-disabled")).toBe("true");
     expect(description(tour)).toBe("Claude is still writing the tour");
+    expect(tour.className).toMatch(AI_HIGHLIGHT);
     const rerun = screen.getByRole("button", { name: "Re-run" });
+    expect(rerun.className).toMatch(AI_HIGHLIGHT);
     expect(rerun.getAttribute("aria-disabled")).toBe("true");
     expect(description(rerun)).toBe("Claude is still writing the tour");
     const remove = screen.getByRole("button", { name: "Remove AI review…" });
@@ -2004,6 +2038,284 @@ describe("the tour", () => {
     expect(screen.queryByText(/the tour/i)).toBeNull();
     expect(layoutSwitch().queryByRole("button", { name: "Tour" })).toBeNull();
     expect(window.location.search).toBe("?view=overview");
+  });
+});
+
+describe("the tour while the findings are written", () => {
+  const ran = tourAnalysisView.analysis;
+  const tourRegion = () => screen.getByRole("region", { name: "Tour steps" });
+  const tourButton = () => layoutSwitch().getByRole("button", { name: "Tour" });
+  const ready = () => waitFor(() => expect(tourButton().hasAttribute("aria-disabled")).toBe(false));
+  /** The tour's PR before anyone asked for the model. */
+  const unasked: AnalysisView = {
+    ...tourAnalysisView,
+    analysis: {
+      ...analysisFailed(ran, "intent", "unused"),
+      stages: { ...ran.stages, intent: "skipped", findings: "skipped", steps: "skipped" },
+      modelError: null,
+      modelOption: null,
+      steps: null,
+      dataFlow: null,
+    },
+  };
+  /** Its run with the review still running, and the steps pass in `steps`. */
+  const reviewing = (
+    steps: "running" | "done" | "failed" | "skipped",
+    written = ran.steps,
+  ): AnalysisView => {
+    const running = analysisInProgress(ran, 2);
+    return {
+      ...tourAnalysisView,
+      analysis: {
+        ...running,
+        modelOption: ran.modelOption,
+        stages: { ...running.stages, steps },
+        steps: steps === "done" ? written : null,
+        dataFlow: steps === "done" ? ran.dataFlow : null,
+        stepsError:
+          steps === "failed"
+            ? { stage: "steps", code: "model-error", message: "Overloaded" }
+            : null,
+      },
+    };
+  };
+  /** The page on the tour's PR, where the reviewer does `first`, asks for a review and it starts. */
+  const askHere = async (first: () => Promise<void> = async () => {}) => {
+    const page = renderReview({
+      view: unasked,
+      respond: (request) =>
+        request.url === `${viewPath}/model` ? jsonResponse(200, { analysisId: id }) : undefined,
+    });
+    await loaded();
+    await first();
+    const button = within(reviewBar()).getByRole("button", { name: "Request AI review" });
+    await waitFor(() => expect(button.getAttribute("aria-disabled")).not.toBe("true"));
+    await userEvent.click(button);
+    page.setView(reviewing("running"));
+    await within(reviewBar()).findByRole("button", { name: /^Reviewing · / });
+    return page;
+  };
+
+  it("has the Tour button as written from the run's start, when the run asked for a tour", async () => {
+    await askHere();
+    expect(tourButton().getAttribute("aria-disabled")).toBe("true");
+    expect(description(tourButton())).toBe("Claude is still writing the tour");
+    cleanup();
+
+    // A run that asked for none, and the Tour switch off: the switch is what it was.
+    renderReview({ view: reviewing("skipped") });
+    await loaded();
+    expect(layoutSwitch().queryByRole("button", { name: "Tour" })).toBeNull();
+    cleanup();
+    window.localStorage.setItem("megareviewer:tour", "false");
+    renderReview({ view: reviewing("running") });
+    await loaded();
+    expect(layoutSwitch().queryByRole("button", { name: "Tour" })).toBeNull();
+  });
+
+  it("shows the tour once its pass has ended, without points, and the code as before the run", async () => {
+    // The page saw the run start on an analysis with points: the last run's, still on show.
+    const { setView } = renderReview({ view: fixture });
+    await loaded();
+    setView(reviewing("done"));
+    await ready();
+    expect(description(tourButton())).toBe("4 steps");
+    expect(tourButton().textContent).toContain("4");
+    // The review is still running, and the code is as it was, with its points.
+    expect(within(reviewBar()).getByRole("button", { name: /^Reviewing · / })).toBeTruthy();
+    expect(pointCard(FINDING)).toBeTruthy();
+
+    await userEvent.click(tourButton());
+    await waitFor(() => expect(layoutIs("tour")).toBe(true));
+    const steps = within(tourRegion());
+    expect(steps.getAllByRole("heading", { level: 2, name: /^Step \d/ })).toHaveLength(4);
+    expect(steps.queryAllByRole("button", { name: /^Finding/ })).toHaveLength(0);
+    expect(steps.queryByRole("region", { name: "After the tour" })).toBeNull();
+    const list = within(screen.getByRole("navigation", { name: "Steps" }));
+    expect(list.getAllByRole("link").map((one) => one.textContent)).not.toContainEqual(
+      expect.stringContaining("finding"),
+    );
+    // The data flow came with it, drawn in place.
+    await userEvent.click(layoutSwitch().getByRole("button", { name: "Overview" }));
+    expect(dataFlowRegion()).toBeTruthy();
+  });
+
+  it("opens the tour by itself on the page the review was asked from, left untouched since", async () => {
+    window.localStorage.setItem("megareviewer:review-layout", '"map"');
+    const { setView } = await askHere();
+    const writing = tourButton();
+    setView(reviewing("done"));
+    await waitFor(() => expect(layoutIs("tour")).toBe(true));
+    expect(window.location.search).toBe("?view=tour");
+    expect(tourButton().getAttribute("aria-pressed")).toBe("true");
+    expect(tourButton()).not.toBe(writing);
+    expect(tourButton().getAttribute("data-arrived")).toBe("true");
+    expect(screen.getByText("The tour is ready").closest("[role=status]")).not.toBeNull();
+    // It comes in as the page's doing, and isn't the reviewer's choice of layout.
+    expect(document.querySelector("[data-slot=understand]")?.getAttribute("data-opened")).toBe(
+      "by-itself",
+    );
+    expect(window.localStorage.getItem("megareviewer:review-layout")).toBe('"map"');
+
+    // The review lands in it: the chips come onto the steps, and the layout and its button stay.
+    const arrived = tourButton();
+    setView(tourAnalysisView);
+    await waitFor(() =>
+      expect(within(tourRegion()).getAllByRole("button", { name: /^Finding/ }).length).toBe(
+        tourOf(ran, pointsOf(ran))?.steps.flatMap((step) => step.points).length,
+      ),
+    );
+    expect(layoutIs("tour")).toBe(true);
+    expect(tourButton()).toBe(arrived);
+
+    // Back is the code, at rest with its points.
+    act(() => window.history.back());
+    await waitFor(() => expect(layoutIs("map")).toBe(true));
+    expect(pointCard(FINDING)).toBeTruthy();
+    expect(document.querySelector("[data-slot=review-page]")?.getAttribute("data-landing")).toBe(
+      "done",
+    );
+  });
+
+  it.each([
+    ["a scroll", () => fireEvent.wheel(window)],
+    ["a key", () => fireEvent.keyDown(document.body, { key: "Shift" })],
+    ["a click", () => fireEvent.pointerDown(document.body)],
+    ["a touch", () => fireEvent.touchStart(document.body)],
+  ])("leaves the layout as it is after %s since the request", async (_, touch) => {
+    const { setView } = await askHere();
+    touch();
+    setView(reviewing("done"));
+    await ready();
+    expect(screen.getByText("The tour is ready")).toBeTruthy();
+    expect(layoutIs("map")).toBe(true);
+  });
+
+  /** Clicks the first of the buttons named `name`, once there's one. */
+  const clickFirst = async (name: string | RegExp) => {
+    const [button] = await screen.findAllByRole("button", { name });
+    if (button === undefined) throw new Error(`no ${name}`);
+    await userEvent.click(button);
+  };
+
+  it.each([
+    ["a line comment's box", () => clickFirst(/^Comment on line \d+$/)],
+    ["a thread's reply", () => clickFirst("Reply…")],
+  ])("leaves the layout as it is with %s open since before the request", async (_, open) => {
+    const { setView } = await askHere(async () => {
+      await open();
+      await typeInField(
+        await screen.findByRole("textbox", { name: /^(Comment on|Reply to)/ }),
+        "Half",
+      );
+    });
+    expect(document.querySelector("[data-slot=comment-field]")).not.toBeNull();
+    setView(reviewing("done"));
+    await ready();
+    expect(layoutIs("map")).toBe(true);
+    expect(screen.getByRole("textbox", { name: /^(Comment on|Reply to)/ }).textContent).toContain(
+      "Half",
+    );
+  });
+
+  it("leaves the layout as it is when the window isn't where it was at the request", async () => {
+    const { setView } = await askHere();
+    vi.spyOn(window, "scrollY", "get").mockReturnValue(320);
+    setView(reviewing("done"));
+    await ready();
+    expect(layoutIs("map")).toBe(true);
+  });
+
+  /** The tour's PR after a run, where the reviewer runs it again from the dialog. */
+  const rerunHere = async () => {
+    let running: AnalysisView | null = null;
+    const page = renderReview({
+      view: tourAnalysisView,
+      respond: (request) => {
+        if (request.url === `${viewPath}/model` && request.method === "POST") {
+          running = reviewing("running");
+          return jsonResponse(200, { analysisId: id });
+        }
+        return request.url === viewPath && request.method === "GET" && running !== null
+          ? jsonResponse(200, running)
+          : undefined;
+      },
+    });
+    await loaded();
+    await userEvent.click(screen.getByRole("button", { name: "Re-run" }));
+    const dialog = await screen.findByRole("dialog", { name: "Re-run AI review" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Re-run" }));
+    // The old run is gone at once, its tour with it: the page starts afresh on the new one.
+    await within(reviewBar()).findByRole("button", { name: /^Reviewing · / });
+    expect(tourButton().getAttribute("aria-disabled")).toBe("true");
+    return {
+      setView: (next: AnalysisView) => {
+        running = next;
+        page.setView(next);
+      },
+    };
+  };
+
+  it("opens a Re-run's tour by itself on a page left untouched since the dialog's Re-run", async () => {
+    const { setView } = await rerunHere();
+    setView(reviewing("done"));
+    await waitFor(() => expect(layoutIs("tour")).toBe(true));
+  });
+
+  it("leaves the layout as it is after a key pressed since the dialog's Re-run", async () => {
+    const { setView } = await rerunHere();
+    fireEvent.keyDown(document.body, { key: "Shift" });
+    setView(reviewing("done"));
+    await ready();
+    expect(layoutIs("map")).toBe(true);
+  });
+
+  it("opens the tour of a run tried again by itself, as one asked for", async () => {
+    const failed = analysisFailed(ran, "findings", "Overloaded");
+    const { setView } = renderReview({
+      view: { ...tourAnalysisView, analysis: { ...failed, steps: null, dataFlow: null } },
+      respond: (request) =>
+        request.url === `${viewPath}/model` ? jsonResponse(200, { analysisId: id }) : undefined,
+    });
+    await loaded();
+    await userEvent.click(within(reviewBar()).getByRole("button", { name: "Try again" }));
+    setView(reviewing("running"));
+    await within(reviewBar()).findByRole("button", { name: /^Reviewing · / });
+    setView(reviewing("done"));
+    await waitFor(() => expect(layoutIs("tour")).toBe(true));
+  });
+
+  it("never opens the tour by itself on a page opened while the review runs", async () => {
+    const { setView } = renderReview({ view: reviewing("running") });
+    await loaded();
+    setView(reviewing("done"));
+    await ready();
+    expect(layoutIs("map")).toBe(true);
+  });
+
+  it("doesn't open a tour that arrives after the review has landed", async () => {
+    const { setView } = await askHere();
+    setView({
+      ...tourAnalysisView,
+      analysis: { ...ran, stages: { ...ran.stages, steps: "running" }, steps: null },
+    });
+    await waitFor(() => expect(pointCard(FINDING)).toBeTruthy());
+    setView(tourAnalysisView);
+    await ready();
+    expect(layoutIs("map")).toBe(true);
+  });
+
+  it.each([
+    ["fails", "failed" as const, "The data flow couldn't be written: Overloaded"],
+    ["leaves too few steps", "done" as const, null],
+  ])("takes the button off when the tour %s while the review runs", async (_, status, line) => {
+    const { setView } = await askHere();
+    setView(reviewing(status, []));
+    await waitFor(() => expect(layoutSwitch().queryByRole("button", { name: "Tour" })).toBeNull());
+    expect(screen.queryByText("The tour is ready")).toBeNull();
+    expect(layoutIs("map")).toBe(true);
+    await userEvent.click(layoutSwitch().getByRole("button", { name: "Overview" }));
+    expect(noDataFlow()?.textContent ?? null).toBe(line);
   });
 });
 

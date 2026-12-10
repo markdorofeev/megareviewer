@@ -77,7 +77,7 @@ const Proposal = ({
       </div>
       <div className="ml-auto flex shrink-0 items-center gap-1.5">
         <Button
-          variant="ai-quiet"
+          variant="outline"
           size="sm"
           aria-label={`Add suggestion: ${text}`}
           aria-busy={pending === "accept"}
@@ -142,7 +142,7 @@ export const SuggestionList = ({
       tabIndex={-1}
       aria-label={label}
       data-slot="suggestions"
-      className="divide-y divide-ai-soft-bd overflow-hidden rounded-lg border border-ai-soft-bd bg-ai-soft"
+      className="divide-y overflow-hidden rounded-lg border bg-card"
     >
       {proposals.map((proposal) => (
         <Proposal key={proposal.id} proposal={proposal} scopes={scopes} actions={moving} />

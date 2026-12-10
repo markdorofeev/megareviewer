@@ -49,9 +49,9 @@ const OverviewScreen = () => {
             Retries back off exponentially instead of waiting a fixed second.{" "}
             <button
               type="button"
-              className="text-left text-severity-major underline-offset-2 hover:underline"
+              className="text-left text-muted-foreground underline-offset-2 hover:underline"
             >
-              ▲ Also stops retrying aborted requests, which wasn't asked
+              ⚠ Also stops retrying aborted requests, which wasn't asked
             </button>
           </span>
         }

@@ -23,8 +23,8 @@ const MISMATCH_NAMES: Readonly<Record<IntentMismatchKind, string>> = {
 // Spelled out because Tailwind only generates the classes it finds whole in the source.
 const MISMATCH_TONES: Readonly<Record<IntentMismatchKind, string>> = {
   contradicts: "text-review-changes bg-review-changes-bg border-review-changes/25",
-  missing: "text-review-pending bg-review-pending-bg border-review-pending/25",
-  unrequested: "text-review-pending bg-review-pending-bg border-review-pending/25",
+  missing: "text-foreground bg-muted border-border",
+  unrequested: "text-foreground bg-muted border-border",
 };
 
 const MODEL_TEXT = "whitespace-pre-line";

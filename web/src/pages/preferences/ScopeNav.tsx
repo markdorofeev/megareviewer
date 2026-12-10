@@ -78,9 +78,8 @@ const Count = ({ entry }: { readonly entry: ScopeEntry }) =>
       aria-hidden="true"
       className={cn(
         "tabular shrink-0 text-caption",
-        entry.ai
-          ? "font-medium text-primary in-data-highlighted:text-accent-foreground"
-          : "text-muted-foreground",
+        "text-muted-foreground",
+        entry.ai && "font-medium",
       )}
     >
       {entry.count}
@@ -106,7 +105,6 @@ const Row = ({
         // The tree's hover fill: primary text is under 4.5:1 on accent in dark.
         "relative flex h-[34px] w-full items-center gap-2 rounded-md px-2.5 text-ui hover:bg-surface-row [&_svg]:text-muted-foreground",
         "aria-[current=page]:bg-secondary aria-[current=page]:font-medium aria-[current=page]:before:absolute aria-[current=page]:before:inset-y-[7px] aria-[current=page]:before:left-0 aria-[current=page]:before:w-0.5 aria-[current=page]:before:rounded-full aria-[current=page]:before:bg-primary",
-        entry.ai && "[&_svg]:text-primary",
       )}
     >
       {entry.icon}
@@ -183,7 +181,7 @@ const Option = ({ entry }: { readonly entry: ScopeEntry }) => (
     aria-label={nameOf(entry)}
     className="h-[34px] gap-2 pl-2.5 data-selected:font-medium [&_svg]:text-muted-foreground"
   >
-    <span className={cn("flex", entry.ai && "[&_svg]:text-primary")}>{entry.icon}</span>
+    <span className="flex">{entry.icon}</span>
     <ScopeName entry={entry} />
     <Count entry={entry} />
   </SelectItem>
@@ -228,9 +226,7 @@ export const ScopeSelect = ({
           <SelectValue>
             {() => (
               <span className="flex min-w-0 flex-1 items-center gap-2">
-                <span className={cn("flex", chosen.ai && "[&_svg]:text-primary")}>
-                  {chosen.icon}
-                </span>
+                <span className="flex">{chosen.icon}</span>
                 <span className="min-w-0 flex-1 truncate">{chosen.full}</span>
                 <Count entry={chosen} />
               </span>

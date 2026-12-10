@@ -87,10 +87,10 @@ const types = async () => {
 const pointCard = (title: RegExp) => screen.getByRole("article", { name: title });
 const guidanceOf = (title: RegExp) =>
   pointCard(title).querySelector("[data-slot=point-guidance]")?.textContent;
-/** The points' marks on the numbers of the hunk that adds the retry and the cache. */
+/** The points on the lines of the hunk that adds the retry and the cache, rail or not. */
 const retryMarks = () =>
-  [...document.querySelectorAll(`[id^="hunk-${fixtureHunks.retryAndCache}"] [data-point-mark]`)]
-    .map((cell) => cell.getAttribute("data-point-mark"))
+  [...document.querySelectorAll(`[id^="hunk-${fixtureHunks.retryAndCache}"] [data-point]`)]
+    .map((row) => row.getAttribute("data-point"))
     .filter((kind) => kind !== "step");
 const stepTitle = () => reviewBar().querySelector("[data-slot=stepper-title]")?.textContent ?? null;
 

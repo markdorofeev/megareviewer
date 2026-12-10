@@ -60,6 +60,10 @@ const ratio = (a, b) => {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 };
 
+// What the rail on a tour step's lines stands between: the number cell, on its row's tint or the
+// plain gutter, and the marker column, on the row's tint.
+const RAIL_SURFACES = ["diff-add-bg", "diff-del-bg", "diff-gutter-bg", "background"];
+
 // [label, foreground token, background token, target]
 const PAIRS = [
   // hunk: the main page: its text on the page, the field's and squares' borders, the busiest
@@ -69,7 +73,10 @@ const PAIRS = [
   ["Input border on card (non-text)", "input", "card", 3],
   ["Primary border on card (non-text)", "primary", "card", 3],
   ["Busiest day's dot (non-text)", "primary-foreground", "primary", 3],
-  ["Connections with an issue", "review-pending", "review-pending-bg", 4.5],
+  // A connection with an issue is a neutral chip: amber is a finding's.
+  ["Connections with an issue", "foreground", "muted", 4.5],
+  ["Connections with an issue, its border and bar (non-text)", "muted-foreground", "muted", 3],
+  ["Connections button with an issue, its border (non-text)", "muted-foreground", "background", 3],
   ["Connections failing", "destructive", "review-changes-bg", 4.5],
   ["Connected check", "ci-success", "background", 3],
   ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => [
@@ -87,8 +94,11 @@ const PAIRS = [
   ["Code on added word", "foreground", "diff-add-word", 4.5],
   ["Code on removed line", "foreground", "diff-del-bg", 4.5],
   ["Code on removed word", "foreground", "diff-del-word", 4.5],
-  ["+ marker", "diff-add-fg", "diff-add-gutter", 4.5],
-  ["− marker", "diff-del-fg", "diff-del-gutter", 4.5],
+  ["+ marker", "diff-add-fg", "diff-add-bg", 4.5],
+  ["− marker", "diff-del-fg", "diff-del-bg", 4.5],
+  // hunk: a line's number is neutral on every line, on its row's own tint.
+  ["Number on an added line", "diff-gutter-fg", "diff-add-bg", 4.5],
+  ["Number on a removed line", "diff-gutter-fg", "diff-del-bg", 4.5],
   ["Line numbers", "diff-gutter-fg", "diff-gutter-bg", 4.5],
   ["Hunk header", "diff-hunk-fg", "diff-hunk-bg", 4.5],
   // hunk: every syntax color on every line and word tint, since a changed word can be any token.
@@ -113,26 +123,33 @@ const PAIRS = [
     surface,
     4.5,
   ]),
-  ["AI label on quiet hover", "primary", "ai-quiet-hover", 4.5],
-  ["AI label on quiet press", "primary", "ai-quiet-active", 4.5],
   ["AI label on card", "primary", "card", 4.5],
-  ["New-commits border (non-text)", "ai-soft-bd-strong", "background", 3],
+  // Its border carries the highlight in every state: the primary against the bar and the header.
+  ["AI control's border on the bar (non-text)", "primary", "background", 3],
+  ["AI control's border on its tint (non-text)", "primary", "ai-soft-bg", 3],
+  // Request AI review before a run: its gradient border's accent end and its sparkle.
+  ["AI invite border's accent end (non-text)", "ai-accent", "background", 3],
+  ["AI invite sparkle (non-text)", "ai-accent", "ai-soft-bg", 3],
   // The tour: a box on it, the current one and its pill, a finding's chip, a step's lines
   // marked in the map and the label over them, and the ledger's counts on its cards.
-  ["Tour box name on its tint", "foreground", "ai-soft-bg", 4.5],
-  ["Tour box number on its tint", "primary", "ai-soft-bg", 4.5],
-  ["Tour box border on its tint (non-text)", "primary", "ai-soft-bg", 3],
+  ["Tour box name", "foreground", "background", 4.5],
+  ["Tour box number", "muted-foreground", "background", 4.5],
+  ["Tour box number's ring (non-text)", "input", "background", 3],
+  ["Tour box name on hover", "foreground", "surface-row", 4.5],
+  ["Tour box number on hover", "muted-foreground", "surface-row", 4.5],
   ["Current tour box border (non-text)", "primary", "background", 3],
   ["Current step pill and filled number", "primary-foreground", "primary", 4.5],
   ["Box off the tour, dashed (non-text)", "input", "background", 3],
   ["Finding chip", "review-changes", "review-changes-bg", 4.5],
   ["Step line's number in the map", "primary", "ai-soft-bg", 4.5],
   ["Step line's rail (non-text)", "primary", "ai-soft-bg", 3],
-  ["Tour landing sentence", "foreground", "ai-soft-bg", 4.5],
+  ["Tour landing strip", "foreground", "muted", 4.5],
   // A point's conversation: the question quoted, the answer's code spans and why it failed.
-  ["Question in a conversation", "muted-foreground", "ai-soft-bg", 4.5],
+  ["Question in a conversation", "muted-foreground", "surface-subtle", 4.5],
+  ["Claude named on its answer", "muted-foreground", "surface-subtle", 4.5],
+  ["Answer in a conversation", "foreground", "surface-subtle", 4.5],
   ["Code span in an answer", "foreground", "muted", 4.5],
-  ["Answer that failed", "destructive", "ai-soft-bg", 4.5],
+  ["Answer that failed", "destructive", "surface-subtle", 4.5],
   ["Ledger + lines on card", "stat-add", "card", 4.5],
   ["Ledger − lines on card", "stat-del", "card", 4.5],
   ...["review-approved", "review-approved-hover", "review-approved-active"].map((surface) => [
@@ -143,19 +160,26 @@ const PAIRS = [
   ]),
   ["Approve fill on background (non-text)", "review-approved", "background", 3],
   ["Changes requested badge", "review-changes", "review-changes-bg", 4.5],
-  ["Pending badge", "review-pending", "review-pending-bg", 4.5],
-  ["CI running badge", "ci-running", "ci-running-bg", 4.5],
+  ["Pending badge", "muted-foreground", "muted", 4.5],
+  // A warning: a neutral strip, its border set apart from the page, a card or a dialog.
+  ["Warning strip text", "foreground", "muted", 4.5],
+  ...["background", "card", "popover"].map((surface) => [
+    `Warning strip border on ${surface} (non-text)`,
+    "muted-foreground",
+    surface,
+    3,
+  ]),
+  ["Intent mismatch chip", "foreground", "muted", 4.5],
   ["Open PR badge", "foreground", "secondary", 4.5],
-  ["Merged PR badge", "pr-merged", "pr-merged-bg", 4.5],
+  ["Merged PR badge", "foreground", "secondary", 4.5],
   // hunk: the CI summary and reviewers' marks in the header, on the page's background.
   ["CI passed on background", "ci-success", "background", 4.5],
   ["CI failed on background", "ci-failure", "background", 4.5],
-  ["CI running on background", "ci-running", "background", 4.5],
+  ["CI running on background", "foreground", "background", 4.5],
   ["CI skipped on background", "ci-skipped", "background", 4.5],
   ["Approved mark (non-text)", "review-approved", "background", 3],
   ["Changes mark (non-text)", "review-changes", "background", 3],
   ["Commented mark (non-text)", "review-commented", "background", 3],
-  ["Severity major", "severity-major", "severity-major-bg", 4.5],
   ["Input border (non-text)", "input", "background", 3],
   ["Focus ring (non-text)", "ring", "background", 3],
   // hunk: what the review components put where: counts and headings on the page, cards
@@ -190,27 +214,31 @@ const PAIRS = [
     [`Extension, folder path and counts on ${row} row`, "muted-foreground", fill, 4.5],
     [`+ lines on ${row} row`, "stat-add", fill, 4.5],
     [`− lines on ${row} row`, "stat-del", fill, 4.5],
-    [`Finding dot on ${row} row (non-text)`, "severity-minor", fill, 3],
+    [`Finding dot on ${row} row (non-text)`, "finding", fill, 3],
     [`Focus outline on ${row} row (non-text)`, "ring", fill, 3],
   ]),
   ["Current row bar (non-text)", "primary", "diff-hunk-bg", 3],
   ["Pressed filter in the tree", "foreground", "secondary", 4.5],
   ["Directory name on hover", "foreground", "accent", 4.5],
   // hunk: the focused diff line's 3px bar, over the gutter of each kind of line.
+  // hunk: a text field's focus outline in the code, in the foreground: on the field, and on the
+  // card or thread around it.
+  ...["background", "card", "thread-bg"].map((surface) => [
+    `Text field's focus in the code on ${surface} (non-text)`,
+    "foreground",
+    surface,
+    3,
+  ]),
   ["Focused line bar on diff-gutter-bg (non-text)", "ring", "diff-gutter-bg", 3],
-  ["Focused line bar on diff-add-gutter (non-text)", "ring", "diff-add-gutter", 3],
-  ["Focused line bar on diff-del-gutter (non-text)", "ring", "diff-del-gutter", 3],
+  ["Focused line bar on diff-add-bg (non-text)", "ring", "diff-add-bg", 3],
+  ["Focused line bar on diff-del-bg (non-text)", "ring", "diff-del-bg", 3],
   // hunk: the plus a line's number shows while the pointer is on its row.
-  ...[
-    "diff-gutter-bg",
-    "diff-add-gutter",
-    "diff-del-gutter",
-    "review-changes-bg",
-    "severity-major-bg",
-    "review-pending-bg",
-    "muted",
-    "ai-soft-bg",
-  ].map((cell) => [`Comment plus on ${cell} (non-text)`, "muted-foreground", cell, 3]),
+  ...["diff-gutter-bg", "diff-add-bg", "diff-del-bg"].map((cell) => [
+    `Comment plus on ${cell} (non-text)`,
+    "muted-foreground",
+    cell,
+    3,
+  ]),
   // hunk: a file's status chip: new, deleted or renamed, on its own tint.
   ["New file chip", "diff-add-fg", "diff-add-bg", 4.5],
   ["Deleted file chip", "diff-del-fg", "diff-del-bg", 4.5],
@@ -233,13 +261,15 @@ const PAIRS = [
   ["Thread time and labels", "muted-foreground", "thread-bg", 4.5],
   ["Thread error", "destructive", "thread-bg", 4.5],
   ["Resolved label on thread", "review-approved", "thread-bg", 4.5],
-  ["Suggested change title", "primary", "thread-bg", 4.5],
-  ["Draft comment bar (non-text)", "review-pending", "thread-bg", 3],
-  // hunk: Claude's points on the lines, each in its severity's color, a mismatch's in grey.
+  ["Suggested change title", "muted-foreground", "thread-bg", 4.5],
+  ["Draft comment bar (non-text)", "muted-foreground", "thread-bg", 3],
+  ["Draft chip", "muted-foreground", "muted", 4.5],
+  ["Draft comment border in the publish dialog (non-text)", "muted-foreground", "popover", 3],
+  ["Draft comment border in the submit panel (non-text)", "muted-foreground", "surface-subtle", 3],
+  // hunk: Claude's points on the lines, a finding in its amber whatever its severity, a mismatch's
+  // in grey.
   ...[
-    ["Blocking", "severity-blocker", "review-changes-bg"],
-    ["Major", "severity-major", "severity-major-bg"],
-    ["Minor", "severity-minor", "review-pending-bg"],
+    ["Finding", "finding", "finding-bg"],
     ["Mismatch", "muted-foreground", "muted"],
   ].flatMap(([name, color, tint]) => [
     [`${name} point's label on its card`, color, "thread-bg", 4.5],
@@ -249,37 +279,30 @@ const PAIRS = [
     [`${name} count in the review bar`, color, "background", 4.5],
     [`${name} Start in the review bar`, name === "Mismatch" ? "foreground" : color, tint, 4.5],
     [`${name} point's glyph in the list (non-text)`, color, "popover", 3],
-    // A marked line's number on its tint, and its rail on the tint and on the row beside it.
-    [`${name} mark's number`, name === "Mismatch" ? "foreground" : color, tint, 4.5],
-    ...[tint, "diff-add-bg", "diff-del-bg", "background", "surface-subtle"].map((surface) => [
-      `${name} mark's rail on ${surface} (non-text)`,
-      color,
-      surface,
-      3,
-    ]),
-    // The bug at the end of a point's lines: on the mark's tint, or the gutter it stands in.
-    ...[tint, "diff-add-gutter", "diff-gutter-bg"].map((surface) => [
-      `${name} flag on ${surface} (non-text)`,
-      color,
-      surface,
-      3,
-    ]),
   ]),
-  ["Open thread bar (non-text)", "thread-marker", "thread-bg", 3],
+  // A tour step's lines: a neutral rail.
+  ...RAIL_SURFACES.map((surface) => [
+    `Step rail on ${surface} (non-text)`,
+    "muted-foreground",
+    surface,
+    3,
+  ]),
+  ["Open thread bar (non-text)", "foreground", "thread-bg", 3],
   ["Resolved thread bar (non-text)", "review-approved", "thread-bg", 3],
   ["Outdated thread bar (non-text)", "muted-foreground", "thread-bg", 3],
-  ["Severity minor chip", "severity-minor", "review-pending-bg", 4.5],
-  ["Severity blocking chip", "severity-blocker", "review-changes-bg", 4.5],
+  // Major and minor are their glyph and word in amber on the card; blocking is a filled chip.
+  ["Blocking chip", "finding-foreground", "finding", 4.5],
+  ["Finding chip in the tour", "finding", "finding-bg", 4.5],
   // hunk: the preferences page: the current scope's row, the proposals' AI tint, the kind's
   // segment and chip, the form over its limit, and the repository's tooltip.
   ["Current scope's name", "foreground", "secondary", 4.5],
   ["Current scope's count", "muted-foreground", "secondary", 4.5],
-  ["Current Suggestions count", "primary", "secondary", 4.5],
+  ["Current Suggestions count", "muted-foreground", "secondary", 4.5],
   ["Current scope's bar (non-text)", "primary", "secondary", 3],
-  ["Hovered Suggestions count", "primary", "surface-row", 4.5],
+  ["Hovered Suggestions count", "muted-foreground", "surface-row", 4.5],
   ["Highlighted scope option's count", "muted-foreground", "accent", 4.5],
-  ["Proposal's evidence on its tint", "muted-foreground", "ai-soft-bg", 4.5],
-  ["Proposal's text on its tint", "foreground", "ai-soft-bg", 4.5],
+  ["Proposal's evidence on its card", "muted-foreground", "card", 4.5],
+  ["Proposal's text on its card", "foreground", "card", 4.5],
   ["Kind chip", "secondary-foreground", "secondary", 4.5],
   ["Chosen kind's ring (non-text)", "foreground", "secondary", 3],
   ["Unchosen kind on card", "muted-foreground", "card", 4.5],

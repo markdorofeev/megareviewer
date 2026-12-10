@@ -21,9 +21,7 @@ const Row = ({
       aria-hidden="true"
       className={cn(
         "w-5 shrink-0 select-none text-center",
-        kind === "add"
-          ? "bg-diff-add-gutter text-diff-add-fg"
-          : "bg-diff-del-gutter text-diff-del-fg",
+        kind === "add" ? "bg-diff-add-bg text-diff-add-fg" : "bg-diff-del-bg text-diff-del-fg",
       )}
     >
       {kind === "add" ? "+" : "−"}
@@ -60,7 +58,7 @@ export const SuggestionDiff = ({
       className="overflow-x-auto rounded-md border font-code text-code-compact"
     >
       {title !== undefined && (
-        <p className="border-b px-2 py-1 font-sans text-caption font-medium text-primary">
+        <p className="border-b px-2 py-1 font-sans text-caption font-medium text-muted-foreground">
           {title}
         </p>
       )}

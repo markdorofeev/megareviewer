@@ -1,5 +1,5 @@
 import { ChevronRightIcon, MessageSquare, SearchIcon } from "lucide-react";
-import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { cn, cssVars } from "../../lib/utils.ts";
 import { Input } from "../../ui/input.tsx";
 import { ScrollArea } from "../../ui/scroll-area.tsx";
@@ -7,12 +7,21 @@ import { FileIcon, FolderIcon } from "./file-icon.tsx";
 import { fileKind } from "./file-kind.ts";
 import { type FileEntry, filterFiles } from "./files.ts";
 import { splitName } from "./names.ts";
-import { directoryOf, fileTree, nameOf, type TreeEntry, treeOrder } from "./paths.ts";
+import {
+  directoryOf,
+  fileTree,
+  nameOf,
+  type TreeEntry,
+  testDirectories,
+  treeOrder,
+} from "./paths.ts";
 
 export interface FileTreeProps {
   readonly files: readonly FileEntry[];
   readonly activePath: string | null;
   readonly onSelect: (path: string) => void;
+  /** Beside the filter, such as how the code is shown. */
+  readonly beside?: ReactNode;
   readonly className?: string;
 }
 
@@ -72,13 +81,20 @@ const tooltip = (file: FileEntry): string => {
 };
 
 /** The changed files: filtered with `/` or by Claude's findings, each with its status and counts. */
-export const FileTree = ({ files, activePath, onSelect, className }: FileTreeProps) => {
+export const FileTree = ({ files, activePath, onSelect, beside, className }: FileTreeProps) => {
   const nav = useRef<HTMLElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const filter = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [show, setShow] = useState<Show>("all");
-  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
+  const [closed, setClosed] = useState<ReadonlySet<string>>(
+    () =>
+      new Set(
+        testDirectories(fileTree(files.map((file) => file.path))).filter(
+          (dir) => !activePath?.startsWith(`${dir}/`),
+        ),
+      ),
+  );
   const [focused, setFocused] = useState<string | null>(null);
   // When the file in view changes, open the directories down to it, so its row is drawn and
   // highlighted. Done while rendering rather than in an effect, so the row exists by the time
@@ -238,32 +254,35 @@ export const FileTree = ({ files, activePath, onSelect, className }: FileTreePro
       className={cn("flex min-h-0 flex-col font-tree", className)}
     >
       <div className="px-2.5 pt-2.5 pb-1">
-        <div className="relative">
-          <SearchIcon
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground"
-          />
-          <Input
-            ref={filter}
-            type="text"
-            value={query}
-            spellCheck={false}
-            autoComplete="off"
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") {
-                event.preventDefault();
-                setQuery("");
-                event.currentTarget.blur();
-              } else if (event.key === "ArrowDown") {
-                event.preventDefault();
-                focusRow(tabbable);
-              }
-            }}
-            placeholder="Filter files"
-            aria-label="Filter files by name or path"
-            className="h-7.5 pl-7"
-          />
+        <div className="flex items-center gap-1.5">
+          <div className="relative min-w-0 flex-1">
+            <SearchIcon
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground"
+            />
+            <Input
+              ref={filter}
+              type="text"
+              value={query}
+              spellCheck={false}
+              autoComplete="off"
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  event.preventDefault();
+                  setQuery("");
+                  event.currentTarget.blur();
+                } else if (event.key === "ArrowDown") {
+                  event.preventDefault();
+                  focusRow(tabbable);
+                }
+              }}
+              placeholder="Filter files"
+              aria-label="Filter files by name or path"
+              className="h-7.5 pl-7"
+            />
+          </div>
+          {beside}
         </div>
         <div className="mt-1 flex h-7 items-center justify-between text-caption text-muted-foreground">
           <span className="tabular" aria-live="polite">
@@ -527,7 +546,7 @@ const FileRow = ({
             style={cssVars({ "--landing-i": landing?.at ?? 0, "--landing-n": landing?.of ?? 1 })}
             className="inline-flex items-center gap-[2.5px]"
           >
-            <i className="size-1.5 rounded-full bg-severity-minor" />
+            <i className="size-1.5 rounded-full bg-finding" />
             {findings > 1 && findings}
           </span>
         )}

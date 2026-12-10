@@ -7,21 +7,20 @@ import {
   StepId,
 } from "../../../../src/domain/review/index.ts";
 import { fixtureHunks, tourAnalysisView } from "../../../dev/fixtures/index.ts";
-import { fileOverview } from "./overview.ts";
 import { noTourOf, rowsOf, tourOf } from "./tour.ts";
 
 const analysis = tourAnalysisView.analysis;
-const overview = fileOverview(analysis);
 const points = pointsOf(analysis);
 
 const view = (changes: Partial<Analysis> = {}) => {
-  const tour = tourOf({ ...analysis, ...changes }, overview, points);
+  const tour = tourOf({ ...analysis, ...changes }, points);
   if (tour === null) throw new Error("no tour");
   return tour;
 };
 
 const step = (n: number, ...excerpts: PointLines[]): Step => ({
   id: StepId.parse(`t${n}`),
+  title: `Title ${n}`,
   sentence: `Step ${n}`,
   excerpts,
 });
@@ -38,50 +37,32 @@ describe("tourOf", () => {
     expect(tour.steps[2]?.excerpts).toHaveLength(1);
   });
 
-  it("draws each directory the steps' lines are in once, with its steps' numbers", () => {
-    const tour = view();
-    expect(tour.boxes.map((box) => [box.label, box.steps])).toEqual([
-      ["src/routes/", [1]],
-      ["src/services/", [2, 3, 4]],
-    ]);
-  });
-
-  it("keeps one box for a directory the steps come back to, in the order they first reach it", () => {
+  it("numbers the steps in the order the model wrote them, a step in two places once", () => {
     const tour = view({
       steps: [
         step(1, { hunkId: fixtureHunks.retryAndCache, side: "new", startLine: 41, line: 50 }),
-        step(2, { hunkId: fixtureHunks.receiptRoute, side: "new", startLine: 14, line: 17 }),
-        step(3, { hunkId: fixtureHunks.retryAndCache, side: "new", startLine: 29, line: 39 }),
-        step(4, { hunkId: fixtureHunks.receiptRoute, side: "new", startLine: 18, line: 21 }),
-        step(5, { hunkId: fixtureHunks.receiptFormatting, side: "new", startLine: 3, line: 13 }),
+        step(
+          2,
+          { hunkId: fixtureHunks.receiptRoute, side: "new", startLine: 14, line: 17 },
+          { hunkId: fixtureHunks.retryAndCache, side: "new", startLine: 29, line: 39 },
+        ),
+        step(3, { hunkId: fixtureHunks.receiptRoute, side: "new", startLine: 18, line: 21 }),
       ],
     });
-    expect(tour.boxes.map((box) => [box.label, box.steps])).toEqual([
-      ["src/services/", [1, 3, 5]],
-      ["src/routes/", [2, 4]],
+    expect(tour.steps.map((one) => [one.number, one.sentence, one.excerpts.length])).toEqual([
+      [1, "Step 1", 1],
+      [2, "Step 2", 2],
+      [3, "Step 3", 1],
     ]);
   });
 
-  it("numbers a step with lines in two directories in both, and once for two places in one", () => {
-    const tour = view({
-      steps: [
-        step(1, { hunkId: fixtureHunks.receiptRoute, side: "new", startLine: 14, line: 17 }),
-        step(
-          2,
-          { hunkId: fixtureHunks.receiptRoute, side: "new", startLine: 18, line: 21 },
-          { hunkId: fixtureHunks.retryAndCache, side: "new", startLine: 41, line: 50 },
-        ),
-        step(
-          3,
-          { hunkId: fixtureHunks.retryAndCache, side: "new", startLine: 29, line: 39 },
-          { hunkId: fixtureHunks.receiptFormatting, side: "new", startLine: 3, line: 13 },
-        ),
-      ],
-    });
-    expect(tour.steps[1]?.boxes).toHaveLength(2);
-    expect(tour.boxes.map((box) => [box.label, box.steps])).toEqual([
-      ["src/routes/", [1, 2]],
-      ["src/services/", [2, 3]],
+  it("lists a step written before titles by its sentence", () => {
+    const [first, ...rest] = analysis.steps ?? [];
+    if (first === undefined) throw new Error("no steps");
+    const tour = view({ steps: [{ ...first, title: null }, ...rest] });
+    expect(tour.steps.map((one) => one.title)).toEqual([
+      first.sentence,
+      ...rest.map((one) => one.title),
     ]);
   });
 
@@ -98,10 +79,8 @@ describe("tourOf", () => {
   });
 
   it("is no tour under three steps", () => {
-    expect(
-      tourOf({ ...analysis, steps: analysis.steps?.slice(0, 2) ?? [] }, overview, points),
-    ).toBeNull();
-    expect(tourOf({ ...analysis, steps: null }, overview, points)).toBeNull();
+    expect(tourOf({ ...analysis, steps: analysis.steps?.slice(0, 2) ?? [] }, points)).toBeNull();
+    expect(tourOf({ ...analysis, steps: null }, points)).toBeNull();
   });
 });
 

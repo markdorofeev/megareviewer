@@ -927,6 +927,39 @@ test("says on a finding which check could catch it, and adds it to the comment m
   );
 });
 
+test("leaves a finding's lines, its card and its hunk unmarked as the pager steps", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openReview(page, PR.receiptsTyped, `${SMALL_FEATURE_TITLE}, with a finding of each type`);
+  const bar = page.locator("[data-slot=review-bar]");
+  const card = page.getByRole("article", { name: "Any client can send ten times the requests" });
+  await expect(card).toBeVisible();
+  const marks = () =>
+    card.evaluate((article) => {
+      const last = article.closest("[role=row]")?.previousElementSibling;
+      const code = last?.querySelector("[data-slot=line-code]");
+      const hunk = article.closest("[data-slot=hunk-card]");
+      if (code == null || hunk === null) throw new Error("no line above the card");
+      const rails = [...document.querySelectorAll("[data-point-mark]")].length;
+      const ringed = (element: Element) => getComputedStyle(element).boxShadow.includes("inset");
+      return {
+        inset: Math.round(article.getBoundingClientRect().left - code.getBoundingClientRect().left),
+        rails,
+        card: ringed(article),
+        hunk: ringed(hunk),
+      };
+    });
+  const unmarked = { inset: 0, rails: 0, card: false, hunk: false };
+  await expect.poll(marks).toEqual(unmarked);
+  await bar.getByRole("button", { name: "Start" }).click();
+  await expect(card).toHaveAttribute("data-current", "true");
+  await expect.poll(marks).toEqual(unmarked);
+  await bar.getByRole("button", { name: "Next finding" }).click();
+  await expect(card).not.toHaveAttribute("data-current");
+  await expect.poll(marks).toEqual(unmarked);
+});
+
 test("ranks findings by severity, says each one's type and narrows the pager to one", async ({
   page,
 }) => {
@@ -941,7 +974,6 @@ test("ranks findings by severity, says each one's type and narrows the pager to 
   const card = page.getByRole("article", { name: "Any client can send ten times the requests" });
   await expect(card.locator("[data-slot=finding-type]")).toHaveText(/contract/);
   await expect(card.locator("[data-slot=severity]")).toHaveText(/blocking/);
-  await expect(page.locator("[data-point-mark=blocking]")).toHaveCount(1);
   await next.click();
   await expect(title).toHaveText(/Formats prices beside the code that already does$/);
   await next.click();

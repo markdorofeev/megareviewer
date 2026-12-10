@@ -1,5 +1,6 @@
 import {
   Fragment,
+  type MouseEvent,
   memo,
   type PointerEvent,
   type ReactNode,
@@ -17,7 +18,8 @@ import type {
   UnchangedCallers,
 } from "../../../../src/domain/diff/index.ts";
 import { parseBody, type RiskAssessment } from "../../../../src/domain/review/index.ts";
-import { type PointTone, RISK_STATUS } from "../../lib/status.ts";
+import { type DiffView, useDiffView } from "../../lib/diff-view.ts";
+import { RISK_STATUS } from "../../lib/status.ts";
 import { cn } from "../../lib/utils.ts";
 import { Button } from "../../ui/button.tsx";
 import { StatusBadge } from "../../ui/status-badge.tsx";
@@ -32,11 +34,18 @@ import {
   SuggestionDiff,
   ThreadBody,
 } from "../thread/index.ts";
-import { DiffLine, type LineMark, type LineMarkKind, type PointLanding } from "./diff-line.tsx";
+import {
+  DiffLine,
+  EmptyHalf,
+  type LineLayout,
+  type LineMark,
+  type LineMarkKind,
+  type PointLanding,
+} from "./diff-line.tsx";
 import { FilePath, FileStatusChip, UnchangedUses } from "./file-path.tsx";
 import { languageOf } from "./languages.ts";
 import { hunkLocation, lineCounts } from "./lines.ts";
-import { type ViewLine, viewLines } from "./rows.ts";
+import { pairLines, type ViewLine, viewLines } from "./rows.ts";
 import { useHunkTokens, useNearViewport } from "./syntax.ts";
 
 /**
@@ -77,8 +86,15 @@ const placeOf = (line: ViewLine): LinePlace | null =>
  */
 export const PINNED = "sticky left-0 w-[100cqw]";
 
-/** A comment or thread under a line starts where its code does, past both numbers and the marker. */
-const CODE_INSET = "pr-3 pl-29";
+/**
+ * A comment or thread under a line starts where its code does, past the numbers and the marker: two
+ * numbers unified, one side by side, which the card sets.
+ */
+export const CODE_INSET = "pr-3 pl-(--code-inset)";
+
+/** Whether a file's lines show side by side: an added or deleted file has no other side to show. */
+export const sideBySide = (view: DiffView, file: Pick<FileChange, "status">): boolean =>
+  view === "split" && file.status !== "added" && file.status !== "deleted";
 
 /** A hunk to show, with its file and risk; a mechanical one has proofs and shows collapsed. */
 export interface HunkItem {
@@ -87,6 +103,14 @@ export interface HunkItem {
   readonly risk: RiskAssessment;
   readonly proofs?: readonly MechanicalProof[];
 }
+
+/** Whether a line is in a range of lines on its side. */
+const within = (range: LinePlace | null, place: LinePlace | null): boolean =>
+  range !== null &&
+  place !== null &&
+  range.side === place.side &&
+  place.line >= (range.startLine ?? range.line) &&
+  place.line <= range.line;
 
 /** A line's place as its row and its points name it: "side:line". */
 const placeKey = (place: LinePlace) => `${place.side}:${place.line}`;
@@ -123,7 +147,6 @@ export interface HunkCardProps {
   readonly file: FileChange;
   readonly risk: RiskAssessment | null;
   readonly proofs?: readonly MechanicalProof[];
-  readonly highlighted?: boolean;
   /** Scrolls the card into view and focuses it. */
   readonly focused?: boolean;
   /** Shows this many lines at first, with a button for the rest. */
@@ -165,8 +188,6 @@ export interface HunkCardProps {
   readonly pointLines?: ReadonlyMap<string, PointLine>;
   /** Claude's findings under the last of their lines. */
   readonly pointsAt?: (place: LinePlace) => ReactNode;
-  /** Lines with a point's card under them, by "side:line": a bug in the number cell. */
-  readonly flags?: ReadonlyMap<string, PointTone>;
 }
 
 /** A line a point rests on: the tone that wins there, and how the line lands when it does. */
@@ -182,7 +203,6 @@ export const HunkCard = memo(function HunkCard({
   file,
   risk,
   proofs = [],
-  highlighted = false,
   focused = false,
   lineLimit,
   unchanged = [],
@@ -200,9 +220,9 @@ export const HunkCard = memo(function HunkCard({
   marks,
   pointLines,
   pointsAt,
-  flags,
 }: HunkCardProps) {
   const id = givenId ?? hunk.id;
+  const split = sideBySide(useDiffView(), file);
   const ref = useRef<HTMLElement>(null);
   const [showAll, setShowAll] = useState(false);
   // Far from the viewport a card isn't highlighted yet, so a long PR opens fast.
@@ -281,18 +301,148 @@ export const HunkCard = memo(function HunkCard({
     };
   }, [dragging]);
   const markedPlace = dragged ?? (onComment === undefined ? null : openComment);
+  const selectInHalf = (event: PointerEvent<HTMLElement>) => {
+    const half =
+      event.target instanceof Element ? event.target.closest("[data-slot=line-pair] > *") : null;
+    if (half === null) delete event.currentTarget.dataset.select;
+    else
+      event.currentTarget.dataset.select =
+        half === half.parentElement?.firstElementChild ? "old" : "new";
+  };
+  /**
+   * A line's code. Side by side, a context line is in both halves, and only the half its comment
+   * goes on takes the number button, the point's mark and the calls.
+   */
+  const lineRow = (line: ViewLine, layout: LineLayout) => {
+    const place = placeOf(line);
+    const holds =
+      layout === "unified" ||
+      (place !== null && (place.side === "old") === (layout === "split-old"));
+    const key = place === null ? null : placeKey(place);
+    const point = !holds || key === null ? undefined : pointLines?.get(key);
+    return (
+      <DiffLine
+        line={line}
+        cellRole="cell"
+        layout={layout}
+        wrap={layout !== "unified"}
+        pointKind={point?.kind ?? null}
+        rail={point?.kind === "step"}
+        {...(point?.landing === undefined ? {} : { pointLanding: point.landing })}
+        marks={
+          (!holds || line.kind === "del" || line.newNo === null
+            ? undefined
+            : marks?.get(line.newNo)) ?? NO_MARKS
+        }
+        marked={holds && within(markedPlace, place)}
+        selecting={holds && within(dragged, place)}
+        {...(place === null || key === null || !commentable
+          ? {}
+          : {
+              place: key,
+              ...(holds
+                ? {
+                    numberButton: {
+                      side: place.side,
+                      label: placeLabel(place),
+                      onClick: (event: MouseEvent<HTMLButtonElement>) =>
+                        toggleComment(place, event.shiftKey),
+                      onPointerDown: (event: PointerEvent<HTMLButtonElement>) =>
+                        startDrag(place, event),
+                    },
+                  }
+                : {}),
+            })}
+      />
+    );
+  };
+  /** What goes under a line: Claude's points, the reviewer's comment and the host's threads. */
+  const underLine = (line: ViewLine) => {
+    const place = placeOf(line);
+    if (place === null) return null;
+    const comment = comments.find((one) => samePlace(one, place));
+    const open = openComment !== null && samePlace(openComment, place);
+    const commentAt = open ? openComment : comment;
+    const threads = threadsAt?.(place) ?? null;
+    return (
+      <>
+        {pointsAt?.(place) ?? null}
+        {commentAt != null && (comment !== undefined || (open && onComment !== undefined)) && (
+          <CommentRow
+            place={commentAt}
+            comment={comment}
+            editing={open && onComment !== undefined}
+            shown={(start, end) => linesShown(hunk, start, end)}
+            language={languageOf(file)}
+            hostComments={hostComments}
+            fileName={file.path.split("/").at(-1) ?? file.path}
+            onChange={
+              onComment === undefined
+                ? undefined
+                : (next) =>
+                    onComment(id, {
+                      side: commentAt.side,
+                      line: commentAt.line,
+                      ...(commentAt.startLine === undefined
+                        ? {}
+                        : { startLine: commentAt.startLine }),
+                      ...next,
+                    })
+            }
+            onEdit={() =>
+              onOpenComment?.(id, {
+                side: commentAt.side,
+                line: commentAt.line,
+                ...(commentAt.startLine === undefined ? {} : { startLine: commentAt.startLine }),
+              })
+            }
+            onDone={() => onOpenComment?.(id, null)}
+            onCancel={() => onCancelComment?.(id, commentAt)}
+            {...(onCommentNow === undefined
+              ? {}
+              : {
+                  onPostNow: (draft: CommentDraft) =>
+                    onCommentNow(id, {
+                      side: commentAt.side,
+                      line: commentAt.line,
+                      ...(commentAt.startLine === undefined
+                        ? {}
+                        : { startLine: commentAt.startLine }),
+                      ...draft,
+                    }),
+                })}
+            pinned={inFile}
+            {...(draftNote === undefined || comment === undefined || onComment === undefined
+              ? {}
+              : {
+                  note: draftNote(comment, (body) => onComment(id, { ...comment, body })),
+                })}
+          />
+        )}
+        {threads !== null && (
+          <div
+            role="row"
+            data-slot="line-threads"
+            className={cn(CODE_INSET, "py-2 font-sans", inFile && PINNED)}
+          >
+            <div role="cell" className="flex max-w-3xl flex-col gap-2">
+              {threads}
+            </div>
+          </div>
+        )}
+      </>
+    );
+  };
   return (
     <section
       ref={ref}
       data-slot="hunk-card"
       data-part={id}
       data-risk={risk?.riskClass}
-      data-highlighted={highlighted || undefined}
       className={cn(
         "relative scroll-mt-24 bg-card -outline-offset-2",
+        split ? "[--code-inset:--spacing(17)]" : "[--code-inset:--spacing(29)]",
         !inFile && "overflow-hidden rounded-lg border",
-        // The code of a point the reviewer went to: a tint and an inset bar, not only a color.
-        highlighted && "bg-primary/5 shadow-[inset_0_0_0_2px_var(--ring)]",
       )}
       aria-label={`${file.path}, ${hunkLocation(hunk)}`}
       // biome-ignore lint/a11y/noNoninteractiveTabindex: a card is focused to select its hunk.
@@ -347,127 +497,38 @@ export const HunkCard = memo(function HunkCard({
         role="table"
         aria-label="Lines"
         // On a file's card the card scrolls its lines sideways, all of them together.
-        className={cn("[content-visibility:auto]", !inFile && "overflow-x-auto")}
         // Off screen, the lines are as tall as they will be, so the scrollbar doesn't jump.
         style={{ containIntrinsicSize: `auto ${shown.length * 20}px` }}
         onPointerOver={dragging ? dragOver : undefined}
+        // A selection side by side stays in the half it starts in, so copied code is one side's.
+        onPointerDown={split ? selectInHalf : undefined}
+        className={cn(
+          "[content-visibility:auto]",
+          !inFile && "overflow-x-auto",
+          "data-[select=old]:[&_[data-slot=line-pair]>:last-child]:select-none data-[select=new]:[&_[data-slot=line-pair]>:first-child]:select-none",
+        )}
       >
-        <div className="w-max min-w-full">
-          {shown.map((line) => {
-            const place = placeOf(line);
-            const comment =
-              place === null ? undefined : comments.find((one) => samePlace(one, place));
-            const open = place !== null && openComment !== null && samePlace(openComment, place);
-            const commentAt = open ? openComment : comment;
-            const threads = place === null ? null : (threadsAt?.(place) ?? null);
-            const points = place === null ? null : (pointsAt?.(place) ?? null);
-            const key = place === null ? null : placeKey(place);
-            const point = key === null ? undefined : pointLines?.get(key);
-            return (
-              <Fragment key={line.key}>
-                <DiffLine
-                  line={line}
-                  cellRole="cell"
-                  pointKind={point?.kind ?? null}
-                  flag={(key === null ? undefined : flags?.get(key)) ?? null}
-                  {...(point?.landing === undefined ? {} : { pointLanding: point.landing })}
-                  marks={
-                    (line.kind === "del" || line.newNo === null
-                      ? undefined
-                      : marks?.get(line.newNo)) ?? NO_MARKS
-                  }
-                  marked={
-                    place !== null &&
-                    markedPlace !== null &&
-                    markedPlace.side === place.side &&
-                    place.line >= (markedPlace.startLine ?? markedPlace.line) &&
-                    place.line <= markedPlace.line
-                  }
-                  {...(place === null || key === null || !commentable
-                    ? {}
-                    : {
-                        place: key,
-                        numberButton: {
-                          side: place.side,
-                          label: placeLabel(place),
-                          onClick: (event) => toggleComment(place, event.shiftKey),
-                          onPointerDown: (event) => startDrag(place, event),
-                        },
-                      })}
-                />
-                {points}
-                {place !== null &&
-                  commentAt != null &&
-                  (comment !== undefined || (open && onComment !== undefined)) && (
-                    <CommentRow
-                      place={commentAt}
-                      comment={comment}
-                      editing={open && onComment !== undefined}
-                      shown={(start, end) => linesShown(hunk, start, end)}
-                      language={languageOf(file)}
-                      hostComments={hostComments}
-                      fileName={file.path.split("/").at(-1) ?? file.path}
-                      onChange={
-                        onComment === undefined
-                          ? undefined
-                          : (next) =>
-                              onComment(id, {
-                                side: commentAt.side,
-                                line: commentAt.line,
-                                ...(commentAt.startLine === undefined
-                                  ? {}
-                                  : { startLine: commentAt.startLine }),
-                                ...next,
-                              })
-                      }
-                      onEdit={() =>
-                        onOpenComment?.(id, {
-                          side: commentAt.side,
-                          line: commentAt.line,
-                          ...(commentAt.startLine === undefined
-                            ? {}
-                            : { startLine: commentAt.startLine }),
-                        })
-                      }
-                      onDone={() => onOpenComment?.(id, null)}
-                      onCancel={() => onCancelComment?.(id, commentAt)}
-                      {...(onCommentNow === undefined
-                        ? {}
-                        : {
-                            onPostNow: (draft: CommentDraft) =>
-                              onCommentNow(id, {
-                                side: commentAt.side,
-                                line: commentAt.line,
-                                ...(commentAt.startLine === undefined
-                                  ? {}
-                                  : { startLine: commentAt.startLine }),
-                                ...draft,
-                              }),
-                          })}
-                      pinned={inFile}
-                      {...(draftNote === undefined ||
-                      comment === undefined ||
-                      onComment === undefined
-                        ? {}
-                        : {
-                            note: draftNote(comment, (body) => onComment(id, { ...comment, body })),
-                          })}
-                    />
-                  )}
-                {threads !== null && (
+        <div className={split ? "w-full" : "w-max min-w-full"}>
+          {split
+            ? pairLines(shown).map((row) => (
+                <Fragment key={row.key}>
                   <div
-                    role="row"
-                    data-slot="line-threads"
-                    className={cn(CODE_INSET, "py-2 font-sans", inFile && PINNED)}
+                    data-slot="line-pair"
+                    className="grid grid-cols-2 divide-x divide-border *:min-w-0"
                   >
-                    <div role="cell" className="flex max-w-3xl flex-col gap-2">
-                      {threads}
-                    </div>
+                    {row.old === null ? <EmptyHalf /> : lineRow(row.old, "split-old")}
+                    {row.new === null ? <EmptyHalf /> : lineRow(row.new, "split-new")}
                   </div>
-                )}
-              </Fragment>
-            );
-          })}
+                  {row.old !== null && underLine(row.old)}
+                  {row.new !== null && row.new !== row.old && underLine(row.new)}
+                </Fragment>
+              ))
+            : shown.map((line) => (
+                <Fragment key={line.key}>
+                  {lineRow(line, "unified")}
+                  {underLine(line)}
+                </Fragment>
+              ))}
         </div>
       </div>
       {shown.length < lines.length && (
@@ -630,12 +691,7 @@ const CommentRow = ({
           <>
             <header className="flex flex-wrap items-center gap-2">
               <span className="sr-only">{label}: </span>
-              <span
-                className={cn(
-                  CHIP,
-                  "border-review-pending/25 bg-review-pending-bg text-review-pending",
-                )}
-              >
+              <span className={cn(CHIP, "border-border bg-muted text-muted-foreground")}>
                 {onChange === undefined
                   ? "Posted with your review"
                   : "Draft · posts when you submit the review"}

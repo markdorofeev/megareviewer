@@ -27,7 +27,20 @@ test("asks Claude about a finding, watches the answer come, reloads mid-answer a
   // The answer stops a third of the way, until it's released.
   await server.request.post("/__fake/hold-answers");
   await card.getByRole("button", { name: `Ask Claude: ${title}` }).click();
-  await card.getByRole("textbox", { name: `Ask Claude about ${title}` }).fill(question);
+  const field = card.getByRole("textbox", { name: `Ask Claude about ${title}` });
+  await field.click();
+  // Under a line of code a field's focus is the foreground, not the primary.
+  expect(
+    await field.evaluate((element) => {
+      const probe = document.createElement("span");
+      probe.style.color = "var(--foreground)";
+      document.body.append(probe);
+      const foreground = getComputedStyle(probe).color;
+      probe.remove();
+      return getComputedStyle(element).outlineColor === foreground;
+    }),
+  ).toBe(true);
+  await field.fill(question);
   await card.getByRole("button", { name: "Send" }).click();
   await expect(card.getByText(question, { exact: true })).toBeVisible();
   await expect(card.getByText(soFar, { exact: true })).toBeVisible();

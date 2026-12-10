@@ -1,18 +1,16 @@
 import { CodeIcon, RouteIcon } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { Point, PointState } from "../../../../src/domain/review/index.ts";
+import type { Point, PointState, Severity } from "../../../../src/domain/review/index.ts";
 import { holdInPlace } from "../../lib/held-scroll.ts";
-import { FINDING_STATUS, POINT_TONE, pointTone } from "../../lib/status.ts";
+import { FINDING_STATUS, POINT_TONE, pointTone, SEVERITY_STATUS } from "../../lib/status.ts";
 import { cn } from "../../lib/utils.ts";
 import { Button } from "../../ui/button.tsx";
 import { ModelText } from "./IntentLine.tsx";
-import { listOf, type TourBox, type TourExcerpt, type TourStep, type TourView } from "./tour.ts";
-import { boxLabel, compactLabels } from "./tour-labels.ts";
+import type { TourExcerpt, TourStep, TourView } from "./tour.ts";
 
-// The Understand layout with a tour: a strip of the directories the steps' lines are in, the steps,
-// then Claude's findings on no step. The window scrolls. The strip scrolls away with it, and a
-// compact one takes its place under the bar: one strip that shrank when it stuck moved the steps
-// under the reader by the difference, 780 px on graal #15134.
+// The Understand layout with a tour: the steps' titles in a row, the steps, then Claude's findings
+// on no step. The window scrolls, and the titles stay under the bar: one row that keeps its size
+// as it sticks, so nothing under it moves.
 
 export const stepAnchor = (number: number): string => `tour-step-${number}`;
 
@@ -31,173 +29,103 @@ const StepNumber = ({
 }) => (
   <span
     className={cn(
-      "inline-flex size-5 shrink-0 items-center justify-center rounded-full border-[1.5px] border-primary font-semibold text-caption tabular-nums",
-      current ? "bg-primary text-primary-foreground" : "text-primary",
+      "inline-flex size-5 shrink-0 items-center justify-center rounded-full border-[1.5px] font-semibold text-caption tabular-nums",
+      current
+        ? "border-primary bg-primary text-primary-foreground"
+        : "border-input text-muted-foreground",
     )}
   >
     {number}
   </span>
 );
 
-/** A directory the tour has steps in, with their numbers; one line of it on the compact strip. */
-const PathBox = ({
-  box,
-  current,
-  compactName,
-  focusable,
-  onGo,
+const SEVERITIES: readonly Severity[] = ["blocking", "major", "minor"];
+
+/** The findings on a step that aren't dismissed: each severity's glyph and count. */
+const StepFindings = ({
+  points,
+  stateOf,
 }: {
-  readonly box: TourBox;
-  readonly current: number | null;
-  /** Its name on the compact strip; absent on the full one, which shows its parents too. */
-  readonly compactName?: string;
-  readonly focusable: boolean;
-  readonly onGo: () => void;
+  readonly points: readonly Point[];
+  readonly stateOf: (point: Point) => PointState;
 }) => {
-  const compact = compactName !== undefined;
-  const isCurrent = current !== null && box.steps.includes(current);
-  const { prefix, name } = boxLabel(box.label);
+  const counts = SEVERITIES.flatMap((severity) => {
+    const count = points.filter(
+      (point) => point.severity === severity && stateOf(point) !== "dismissed",
+    ).length;
+    return count === 0 ? [] : [{ severity, count }];
+  });
+  if (counts.length === 0) return null;
   return (
-    <button
-      type="button"
-      data-slot="tour-box"
-      aria-label={`${box.label}, ${box.steps.length === 1 ? "step" : "steps"} ${listOf(box.steps)}${isCurrent ? ", current step" : ""}`}
-      title={box.label}
-      {...(isCurrent ? { "aria-current": "step" as const } : {})}
-      {...(focusable ? {} : { tabIndex: -1 })}
-      onClick={onGo}
-      className={cn(
-        "relative flex min-w-0 shrink-0 cursor-pointer rounded-lg text-left",
-        compact
-          ? "max-w-md items-center gap-1.5 px-2 py-1"
-          : "max-w-60 min-w-36 flex-col items-stretch gap-0.5 px-2.5 py-2",
-        isCurrent ? "border-2 border-primary bg-background" : "border border-primary bg-ai-soft",
-      )}
+    <span
+      data-slot="step-findings"
+      className="flex shrink-0 gap-1.5 font-semibold text-caption tabular-nums"
     >
-      {!compact && prefix !== "" && (
-        <span className="truncate font-mono text-caption text-muted-foreground">{prefix}</span>
-      )}
-      <span className="flex min-w-0 items-center gap-2">
-        <span className="min-w-0 flex-1 truncate font-mono font-semibold text-ui">
-          {compactName ?? name}
+      {counts.map(({ severity, count }) => (
+        <span key={severity} className={POINT_TONE[severity].text}>
+          <span aria-hidden="true">
+            {SEVERITY_STATUS[severity].glyph}
+            {count}
+          </span>
+          <span className="sr-only">
+            , {count} {SEVERITY_STATUS[severity].label} {count === 1 ? "finding" : "findings"}
+          </span>
         </span>
-        <span className="flex shrink-0 gap-1">
-          {box.steps.map((number) => (
-            <StepNumber key={number} number={number} current={number === current} />
-          ))}
-        </span>
-      </span>
-      {isCurrent && (
-        <span
-          className={cn(
-            "shrink-0 rounded-full bg-primary px-1.5 font-semibold text-caption text-primary-foreground",
-            !compact && "absolute -bottom-2.5 left-2",
-          )}
-        >
-          Current step
-        </span>
-      )}
-    </button>
+      ))}
+    </span>
   );
 };
 
-/** The directories the steps' lines are in, each once, in the order the steps first reach them. */
-const PathBoxes = ({
+/** The steps' titles, the tour's table of contents, each a link to its step. */
+const StepList = ({
   tour,
   current,
-  compact,
-  focusable,
+  stateOf,
   onGoToStep,
 }: {
   readonly tour: TourView;
   readonly current: number | null;
-  readonly compact: boolean;
-  readonly focusable: boolean;
+  readonly stateOf: (point: Point) => PointState;
   readonly onGoToStep: (number: number) => void;
 }) => {
-  const names = compact ? compactLabels(tour.boxes.map((box) => box.label)) : null;
-  return tour.boxes.map((box, at) => {
-    const compactName = names?.[at];
-    return (
-      <PathBox
-        key={box.key}
-        box={box}
-        current={current}
-        {...(compactName === undefined ? {} : { compactName })}
-        focusable={focusable}
-        onGo={() => onGoToStep(Math.min(...box.steps))}
-      />
-    );
-  });
-};
-
-/** Where the tour's steps are. Part of the page: it scrolls away, so its height costs the steps nothing. */
-const TourStrip = ({
-  tour,
-  current,
-  onGoToStep,
-}: {
-  readonly tour: TourView;
-  readonly current: number | null;
-  readonly onGoToStep: (number: number) => void;
-}) => (
-  // biome-ignore lint/a11y/useSemanticElements: a group of buttons, not of form controls.
-  <div
-    data-slot="tour-strip"
-    role="group"
-    aria-label="Directories on the tour"
-    className="border-b pt-3 pb-4"
-  >
-    {/* A row apart from the next by more than the "Current step" label hangs under its box. */}
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-4">
-      <PathBoxes tour={tour} current={current} compact={false} focusable onGoToStep={onGoToStep} />
-    </div>
-  </div>
-);
-
-/**
- * The strip on one line, under the bar. Beside the full strip it's drawn over the page once that
- * one has scrolled away, taking no room, and only for the pointer: the full strip is the one a
- * keyboard and a screen reader find. Below 1180 px it's the only strip, and part of the page.
- */
-const CompactStrip = ({
-  tour,
-  current,
-  overlay,
-  shown,
-  onGoToStep,
-}: {
-  readonly tour: TourView;
-  readonly current: number | null;
-  readonly overlay: boolean;
-  readonly shown: boolean;
-  readonly onGoToStep: (number: number) => void;
-}) => (
-  <div
-    data-slot="tour-strip-compact"
-    {...(overlay ? { "aria-hidden": true } : {})}
-    className={cn("sticky top-(--review-bar-h) z-10", overlay && "h-0")}
-  >
-    {/* biome-ignore lint/a11y/useSemanticElements: a group of buttons, not of form controls. */}
-    <div
-      role="group"
-      aria-label="Directories on the tour"
-      className={cn(
-        "flex flex-wrap items-center gap-1.5 border-b bg-background px-1 py-2",
-        overlay ? "absolute -inset-x-1 top-0" : "-mx-1",
-        overlay && !shown && "invisible",
-      )}
+  return (
+    <nav
+      aria-label="Steps"
+      data-slot="tour-step-list"
+      className="sticky top-[var(--review-bar-h,0px)] z-10 border-b bg-background py-2"
     >
-      <PathBoxes
-        tour={tour}
-        current={current}
-        compact
-        focusable={!overlay}
-        onGoToStep={onGoToStep}
-      />
-    </div>
-  </div>
-);
+      <ol className="flex flex-wrap items-center gap-1.5">
+        {tour.steps.map((step) => {
+          const isCurrent = step.number === current;
+          return (
+            <li key={step.id} className="min-w-0">
+              <a
+                href={`#${stepAnchor(step.number)}`}
+                {...(isCurrent ? { "aria-current": "step" as const } : {})}
+                onClick={(event) => {
+                  event.preventDefault();
+                  onGoToStep(step.number);
+                }}
+                className={cn(
+                  "flex min-h-7 items-center gap-1.5 rounded-lg border px-2 py-0.5 text-foreground text-ui",
+                  isCurrent
+                    ? "border-primary bg-background"
+                    : "border-border bg-background hover:bg-surface-row",
+                )}
+              >
+                <StepNumber number={step.number} current={isCurrent} />
+                <span className="min-w-0 truncate">
+                  <ModelText text={step.title} />
+                </span>
+                <StepFindings points={step.points} stateOf={stateOf} />
+              </a>
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+};
 
 /** One of Claude's points as a chip: its icon and word, its title, a click to its card. */
 const PointChip = ({
@@ -226,7 +154,13 @@ const PointChip = ({
         POINT_TONE[pointTone(point)].chip,
       )}
     >
-      <Icon aria-hidden="true" className="mt-1 size-3.5 shrink-0" />
+      {point.severity === null ? (
+        <Icon aria-hidden="true" className="mt-1 size-3.5 shrink-0" />
+      ) : (
+        <span aria-hidden="true" className="w-3.5 shrink-0 text-center">
+          {SEVERITY_STATUS[point.severity].glyph}
+        </span>
+      )}
       <span className="font-semibold">{label}</span>
       <span className={cn("min-w-0", dismissed && "line-through")}>
         <ModelText text={point.title} />
@@ -276,7 +210,7 @@ const StepSection = ({
           <ModelText text={step.sentence} />
         </h2>
         {step.points.length > 0 && (
-          <div className="flex flex-col gap-1.5">
+          <div data-slot="tour-points" className="flex flex-col gap-1.5">
             {step.points.map((point) => (
               <PointChip
                 key={point.id}
@@ -360,23 +294,17 @@ const TourEnd = ({
   );
 };
 
-/** How tall the compact strip is, and where under the bar it sticks. */
-const stripGeometry = (sticky: HTMLElement | null) => ({
-  top: sticky === null ? 0 : Number.parseFloat(getComputedStyle(sticky).top) || 0,
-  height: sticky?.firstElementChild?.getBoundingClientRect().height ?? 0,
-});
+const barHeight = () =>
+  document.querySelector("[data-slot=review-bar]")?.getBoundingClientRect().height ?? 0;
 
-/**
- * The step whose top last passed under the compact strip, as the window scrolls, and whether that
- * strip has reached the bar, which is when the full one above it has scrolled away.
- */
-const useCurrentStep = (
-  container: React.RefObject<HTMLDivElement | null>,
-  sticky: () => HTMLElement | null,
-  count: number,
-) => {
+/** How far down the window the bar and the steps' list under it reach once stuck. */
+const stuckHeight = () =>
+  barHeight() +
+  (document.querySelector("[data-slot=tour-step-list]")?.getBoundingClientRect().height ?? 0);
+
+/** The step whose top last passed under the steps' list, as the window scrolls. */
+const useCurrentStep = (container: React.RefObject<HTMLDivElement | null>, count: number) => {
   const [current, setCurrent] = useState<number | null>(count > 0 ? 1 : null);
-  const [stuck, setStuck] = useState(false);
   // A step the page went to stays current until the reader moves, whatever the geometry says.
   const pinned = useRef<number | null>(null);
   const pin = useCallback((step: number) => {
@@ -398,19 +326,14 @@ const useCurrentStep = (
     const measure = () => {
       frame = 0;
       const root = container.current;
-      const bar = sticky();
-      if (root === null || bar === null) return;
-      const { top, height } = stripGeometry(bar);
-      const at = bar.getBoundingClientRect().top;
-      const line = at + height + 8;
+      if (root === null || pinned.current !== null) return;
+      const line = stuckHeight() + 8;
       const sections = [...root.querySelectorAll<HTMLElement>("[data-slot=tour-step]")];
       let passed = sections.length > 0 ? 1 : null;
       sections.forEach((section, index) => {
         if (section.getBoundingClientRect().top <= line) passed = index + 1;
       });
-      if (pinned.current === null) setCurrent(passed);
-      // At its place under the bar, not past it: where nothing holds it there it scrolls away.
-      setStuck(window.scrollY > 0 && Math.abs(at - top) <= 1);
+      setCurrent(passed);
     };
     const schedule = () => {
       if (frame === 0) frame = window.requestAnimationFrame(measure);
@@ -423,23 +346,14 @@ const useCurrentStep = (
       window.removeEventListener("resize", schedule);
       if (frame !== 0) window.cancelAnimationFrame(frame);
     };
-  }, [container, sticky]);
-  return { current, stuck, pin };
+  }, [container]);
+  return { current, pin };
 };
 
-const useNarrow = () => {
-  const query = "(max-width: 1179px)";
-  const [narrow, setNarrow] = useState(
-    () => typeof window.matchMedia === "function" && window.matchMedia(query).matches,
-  );
-  useEffect(() => {
-    if (typeof window.matchMedia !== "function") return;
-    const list = window.matchMedia(query);
-    const change = () => setNarrow(list.matches);
-    list.addEventListener("change", change);
-    return () => list.removeEventListener("change", change);
-  }, []);
-  return narrow;
+/** Scrolls `element` to just under the steps' list, instantly: nothing moves on its own. */
+const scrollUnderList = (element: HTMLElement) => {
+  const top = window.scrollY + element.getBoundingClientRect().top - stuckHeight() - 4;
+  window.scrollTo({ top: Math.max(0, top), behavior: "instant" });
 };
 
 export const Understand = ({
@@ -450,6 +364,7 @@ export const Understand = ({
   onOpenInCode,
   onCurrentStep,
   landOn = null,
+  byItself = false,
 }: {
   readonly tour: TourView;
   readonly stateOf: (point: Point) => PointState;
@@ -465,44 +380,31 @@ export const Understand = ({
     /** Back from the code, where the window is put back as the reader left it: focus only. */
     readonly inPlace?: boolean;
   } | null;
+  /** The page opened it, not the reviewer: it comes in with a transition of its own. */
+  readonly byItself?: boolean;
 }) => {
   const container = useRef<HTMLDivElement>(null);
-  const sticky = useCallback(
-    () => container.current?.querySelector<HTMLElement>("[data-slot=tour-strip-compact]") ?? null,
-    [],
-  );
-  const { current, stuck, pin } = useCurrentStep(container, sticky, tour.steps.length);
-  const narrow = useNarrow();
+  const { current, pin } = useCurrentStep(container, tour.steps.length);
 
   const reported = useRef(onCurrentStep);
   reported.current = onCurrentStep;
   useEffect(() => reported.current?.(current), [current]);
 
-  /** Scrolls `element` under the compact strip, instantly: nothing moves on its own. */
-  const scrollUnderStrip = useCallback(
-    (element: HTMLElement) => {
-      const { top: barTop, height } = stripGeometry(sticky());
-      const top = window.scrollY + element.getBoundingClientRect().top - barTop - height - 4;
-      window.scrollTo({ top: Math.max(0, top), behavior: "instant" });
-    },
-    [sticky],
-  );
-
   const [going, setGoing] = useState<{ readonly step: number; readonly n: number } | null>(null);
   const goToStep = useCallback((step: number) => {
     setGoing((previous) => ({ step, n: (previous?.n ?? 0) + 1 }));
   }, []);
-  // The step at the top under the compact strip, focused and current.
+  // The step at the top under the steps' list, focused and current.
   useLayoutEffect(() => {
     if (going === null) return;
     const section = document.getElementById(stepAnchor(going.step));
     if (section === null) return;
-    scrollUnderStrip(section);
+    scrollUnderList(section);
     section.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
     pin(going.step);
     // Steps above it take their size once near the window, and would push it down.
-    return holdInPlace("[data-slot=understand]", () => scrollUnderStrip(section));
-  }, [going, scrollUnderStrip, pin]);
+    return holdInPlace("[data-slot=understand]", () => scrollUnderList(section));
+  }, [going, pin]);
 
   const landed = useRef<number | null>(null);
   useEffect(() => {
@@ -519,23 +421,19 @@ export const Understand = ({
     if (landOn.step > 0) return goToStep(landOn.step);
     const root = container.current;
     if (root === null) return;
-    const bar =
-      document.querySelector("[data-slot=review-bar]")?.getBoundingClientRect().height ?? 0;
-    const top = window.scrollY + root.getBoundingClientRect().top - bar - 8;
+    const top = window.scrollY + root.getBoundingClientRect().top - barHeight() - 8;
     window.scrollTo({ top: Math.max(0, top), behavior: "instant" });
   }, [landOn, goToStep, pin]);
 
   return (
-    <div ref={container} data-slot="understand" className="flex min-w-0 flex-col">
-      {!narrow && <TourStrip tour={tour} current={current} onGoToStep={goToStep} />}
-      <CompactStrip
-        tour={tour}
-        current={current}
-        overlay={!narrow}
-        shown={stuck}
-        onGoToStep={goToStep}
-      />
-      <section className="max-w-[73.75rem]" aria-label="Tour steps">
+    <div
+      ref={container}
+      data-slot="understand"
+      data-opened={byItself ? "by-itself" : undefined}
+      className="flex min-w-0 flex-col"
+    >
+      <StepList tour={tour} current={current} stateOf={stateOf} onGoToStep={goToStep} />
+      <section className="min-w-0 max-w-[73.75rem]" aria-label="Tour steps">
         {tour.steps.map((step) => (
           <StepSection
             key={step.id}
@@ -567,7 +465,7 @@ export const TourLanding = ({
   <p
     id={TOUR_LANDING}
     data-slot="tour-landing"
-    className="scroll-mt-24 flex flex-wrap items-center gap-x-1.5 border-b bg-ai-soft px-3 py-1.5 text-ui text-primary"
+    className="scroll-mt-24 flex flex-wrap items-center gap-x-1.5 border-b bg-muted px-3 py-1.5 text-ui text-foreground"
   >
     <RouteIcon aria-hidden="true" className="size-3.5 shrink-0" />
     <span className="font-semibold">Tour step {step.number}</span>

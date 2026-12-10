@@ -7,7 +7,7 @@
  * Target: Tailwind CSS v4 + shadcn/ui (Base UI primitives).
  * Theme switches:
  *   <html class="dark">                      dark theme (shadcn / next-themes convention)
- *   <html data-diff-palette="cb">            color-blind-safe diff palette (blue / orange)
+ *   <html data-diff-palette="cb">            color-blind-safe diff palette (teal / orange)
  *   both can be combined.
  * All text pairs pass WCAG 2.x AA (>= 4.5:1), checked by `pnpm check:contrast`.
  */
@@ -112,11 +112,22 @@
   --landing-wash: 350ms;
   --landing-unfold: 250ms;
   --landing-total: 1100ms;
+  /* The tour arriving while the review runs: its button's sequence, each part's start and length,
+     the last ending under 5s (WCAG 2.2.2), and the layout opening by itself. */
+  --tour-arrive-icon: 300ms;
+  --tour-arrive-at-count: 150ms;
+  --tour-arrive-count: 300ms;
+  --tour-arrive-at-sweep: 300ms;
+  --tour-arrive-sweep: 700ms;
+  --tour-arrive-at-ring: 850ms;
+  --tour-arrive-ring: 1000ms;
+  --tour-open: 300ms;
 
   /* elevation */
   --elevation-sm: 0 1px 2px rgb(24 24 27 / 0.06);
   --elevation-md: 0 4px 12px rgb(24 24 27 / 0.08), 0 1px 2px rgb(24 24 27 / 0.06);
   --elevation-lg: 0 16px 40px rgb(24 24 27 / 0.14), 0 2px 6px rgb(24 24 27 / 0.06);
+  --elevation-ai: 0 2px 12px -2px color-mix(in srgb, var(--ai-accent) 45%, transparent);
 
   /* shadcn/ui core */
   --background: #FFFFFF;
@@ -145,13 +156,10 @@
   /* diff */
   --diff-add-bg: #EBF6E9;
   --diff-add-word: #C3E5BD;
-  --diff-add-gutter: #DDEFDA;
   --diff-add-fg: #15703A;
   --diff-del-bg: #FCEEED;
   --diff-del-word: #F4C9C6;
-  --diff-del-gutter: #F8E0DE;
   --diff-del-fg: #B42323;
-  --diff-mod-fg: #9A6700;
   --diff-hunk-bg: #EEF1FB;
   --diff-hunk-fg: #2B3FA8;
   --diff-gutter-bg: #FAFAFA;
@@ -160,7 +168,6 @@
   /* comments and suggestions */
   --thread-bg: #FFFFFF;
   --thread-border: #E4E4E7;
-  --thread-marker: #4F46E5;
   --thread-run: #C4C4CA;
   --suggestion-bg: #F7F7FE;
 
@@ -170,23 +177,19 @@
   --review-changes: #B42323;
   --review-changes-bg: #FDEEEE;
 
-  /* AI review: the primary as a tint, never solid, so AI reads apart from committing a review.
-     Over the background: the fill 8%, the quiet border 38%, the new-commits border 65% (3:1). */
+  /* The AI review's control and the Tour button: the primary as a tint, 8% over the background,
+     never solid, with the primary itself as the border, which carries the highlight. */
   --ai-soft-bg: #F1F0FD;
-  --ai-soft-bd: #BCB9F5;
-  --ai-soft-bd-strong: #8D87EE;
   /* Pressed: 12% of the primary. */
   --ai-soft-active: #EAE9FC;
-  --review-pending: #9A6700;
-  --review-pending-bg: #FDF6E3;
+  /* Request AI review's border runs from the primary to this, with a glow of it: 5.4:1. */
+  --ai-accent: #9333EA;
   --review-commented: #5B5B66;
   --review-commented-bg: #F4F4F6;
 
   /* CI status */
   --ci-success: #15703A;
   --ci-failure: #B42323;
-  --ci-running: #4F46E5;
-  --ci-running-bg: #EEF0FD;
   --ci-queued: #5B5B66;
   --ci-skipped: #71717A;
   /* hunk: review activity's squares, primary mixed into card at 22, 46 and 72%. */
@@ -211,20 +214,14 @@
   --avatar-8-bg: #FAE8FF;
   --avatar-8-fg: #86198F;
 
-  /* PR state */
-  --pr-merged: #6D28D9;
-  --pr-merged-bg: #F3EEFE;
-
-  /* severity */
-  --severity-blocker: #B42323;
-  --severity-major: #C2410C;
-  --severity-major-bg: #FFF1E8;
-  --severity-minor: #9A6700;
-  --severity-nit: #5B5B66;
-  --severity-info: #4F46E5;
+  /* A finding, whatever its severity: severity is its shape. The foreground is text on a filled
+     finding, as blocking's chip is. */
+  --finding: #9A6700;
+  --finding-bg: #FDF6E3;
+  --finding-foreground: #FFFFFF;
 
   /* syntax (map Shiki css-variables theme to these). hunk: IntelliJ's palette without the hues
-     that mean something here: no green, red or amber, which are added, removed and severity. Each is
+     that mean something here: no green, red or amber, which are added, removed and a finding. Each is
      4.5:1 on every line and word tint; the tightest is a removed word, at 4.6:1. */
   --syntax-keyword: #0033B3;
   --syntax-string: #0A655C;
@@ -246,6 +243,7 @@
   --elevation-sm: 0 1px 2px rgb(0 0 0 / 0.5);
   --elevation-md: 0 4px 12px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(255 255 255 / 0.04);
   --elevation-lg: 0 16px 40px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.06);
+  --elevation-ai: 0 2px 12px -2px color-mix(in srgb, var(--ai-accent) 45%, transparent);
 
   /* shadcn/ui core */
   --background: #1F1F1F;
@@ -274,13 +272,10 @@
   /* diff */
   --diff-add-bg: #1D3A28;
   --diff-add-word: #286142;
-  --diff-add-gutter: #235334;
   --diff-add-fg: #4ADE80;
   --diff-del-bg: #3F1E22;
   --diff-del-word: #6A282E;
-  --diff-del-gutter: #532328;
   --diff-del-fg: #F87171;
-  --diff-mod-fg: #FBBF24;
   --diff-hunk-bg: #26283F;
   --diff-hunk-fg: #AEB8FF;
   --diff-gutter-bg: #1F1F1F;
@@ -289,7 +284,6 @@
   /* comments and suggestions */
   --thread-bg: #1F1F1F;
   --thread-border: #434343;
-  --thread-marker: #8B8EF9;
   --thread-run: #5E5E66;
   --suggestion-bg: #252640;
 
@@ -301,20 +295,15 @@
 
   /* 8% as in light rather than the design's 14%: its hover, 6% nearer the primary, keeps 4.5:1. */
   --ai-soft-bg: #282830;
-  --ai-soft-bd: #505181;
-  --ai-soft-bd-strong: #6567AD;
   /* Pressed goes darker rather than nearer the primary, which would drop the label under 4.5:1. */
   --ai-soft-active: #222228;
-  --review-pending: #FBBF24;
-  --review-pending-bg: #3D3012;
+  --ai-accent: #C084FC;
   --review-commented: #A1A1AA;
   --review-commented-bg: #303030;
 
   /* CI status */
   --ci-success: #4ADE80;
   --ci-failure: #F87171;
-  --ci-running: #A5B4FC;
-  --ci-running-bg: #26283F;
   --ci-queued: #A1A1AA;
   --ci-skipped: #8D8D96;
   --activity-1: #37374F;
@@ -337,17 +326,10 @@
   --avatar-8-bg: #4A1D52;
   --avatar-8-fg: #F5D0FE;
 
-  /* PR state */
-  --pr-merged: #C4B5FD;
-  --pr-merged-bg: #2E2640;
-
-  /* severity */
-  --severity-blocker: #F87171;
-  --severity-major: #FB923C;
-  --severity-major-bg: #402414;
-  --severity-minor: #FBBF24;
-  --severity-nit: #A1A1AA;
-  --severity-info: #A5B4FC;
+  /* finding */
+  --finding: #FBBF24;
+  --finding-bg: #3D3012;
+  --finding-foreground: #1F1F1F;
 
   /* syntax (map Shiki css-variables theme to these). hunk: the design's hues, #A6ABFF, #62C1AE,
      #6EB6F8, #42C2CD and #D3A0CE, lifted in lightness to 4.5:1 on an added word's #286142, which
@@ -366,30 +348,35 @@
 }
 
 /* ------------------------------------------------------------------ */
-/* Color-blind-safe diff palette (blue = added, orange = removed)     */
+/* Color-blind-safe diff palette (teal = added, orange = removed)     */
 /* Opt-in user preference; markers (+ / −) stay in place.             */
 /* ------------------------------------------------------------------ */
 [data-diff-palette="cb"] {
-  --diff-add-bg: #EAF2FD;
-  --diff-add-word: #CFE2FA;
-  --diff-add-gutter: #DCEAFB;
-  --diff-add-fg: #0B5CAD;
+  /* Teal rather than blue, so added lines stand apart from the reviewer's indigo. */
+  --diff-add-bg: #E6F4F6;
+  --diff-add-word: #BFE3EA;
+  --diff-add-fg: #0E7490;
   --diff-del-bg: #FDF1E7;
   --diff-del-word: #F8DCC2;
-  --diff-del-gutter: #FAE6D3;
   --diff-del-fg: #A3510A;
+  /* No warm hue stays apart from the removed lines' orange, so a finding is ink: the foreground,
+     on muted, with the background on a filled one. */
+  --finding: #18181B;
+  --finding-bg: #F4F4F6;
+  --finding-foreground: #FFFFFF;
 }
 
 .dark[data-diff-palette="cb"],
 .dark [data-diff-palette="cb"] {
-  --diff-add-bg: #182B49;
-  --diff-add-word: #254B7C;
-  --diff-add-gutter: #1E3969;
-  --diff-add-fg: #61A6FA;
+  --diff-add-bg: #12333B;
+  --diff-add-word: #1B4F5C;
+  --diff-add-fg: #22D3EE;
   --diff-del-bg: #442A13;
   --diff-del-word: #683E17;
-  --diff-del-gutter: #563413;
   --diff-del-fg: #FDBA74;
+  --finding: #EDEDEF;
+  --finding-bg: #303030;
+  --finding-foreground: #1F1F1F;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -409,6 +396,14 @@
     --landing-wash: 0ms;
     --landing-unfold: 0ms;
     --landing-total: 0ms;
+    --tour-arrive-icon: 0ms;
+    --tour-arrive-at-count: 0ms;
+    --tour-arrive-count: 0ms;
+    --tour-arrive-at-sweep: 0ms;
+    --tour-arrive-sweep: 0ms;
+    --tour-arrive-at-ring: 0ms;
+    --tour-arrive-ring: 0ms;
+    --tour-open: 0ms;
   }
   /* hunk: also stop animations and transitions that don't read the duration tokens: popups'
      enter and exit, spinners, skeleton pulses. Unlayered, so it wins over every utility. */
@@ -447,11 +442,9 @@
   --color-surface-row: var(--surface-row);
   --color-diff-add-bg: var(--diff-add-bg);
   --color-diff-add-word: var(--diff-add-word);
-  --color-diff-add-gutter: var(--diff-add-gutter);
   --color-diff-add-fg: var(--diff-add-fg);
   --color-diff-del-bg: var(--diff-del-bg);
   --color-diff-del-word: var(--diff-del-word);
-  --color-diff-del-gutter: var(--diff-del-gutter);
   --color-diff-del-fg: var(--diff-del-fg);
   /* The file tree's tints: changed-line counts and a new or deleted file's extension, mixed toward
      muted so they sit back from the name. check:contrast reads these mixes. */
@@ -459,14 +452,12 @@
   --color-stat-del: color-mix(in srgb, var(--diff-del-fg) 72%, var(--muted-foreground));
   --color-file-ext-add: color-mix(in srgb, var(--diff-add-fg) 55%, var(--muted-foreground));
   --color-file-ext-del: color-mix(in srgb, var(--diff-del-fg) 55%, var(--muted-foreground));
-  --color-diff-mod-fg: var(--diff-mod-fg);
   --color-diff-hunk-bg: var(--diff-hunk-bg);
   --color-diff-hunk-fg: var(--diff-hunk-fg);
   --color-diff-gutter-bg: var(--diff-gutter-bg);
   --color-diff-gutter-fg: var(--diff-gutter-fg);
   --color-thread-bg: var(--thread-bg);
   --color-thread-border: var(--thread-border);
-  --color-thread-marker: var(--thread-marker);
   --color-thread-run: var(--thread-run);
   --color-suggestion-bg: var(--suggestion-bg);
   --color-review-approved: var(--review-approved);
@@ -476,20 +467,13 @@
   --color-review-approved-hover: color-mix(in srgb, var(--foreground) 10%, var(--review-approved));
   --color-review-approved-active: color-mix(in srgb, var(--foreground) 20%, var(--review-approved));
   --color-ai-soft: var(--ai-soft-bg);
-  --color-ai-soft-bd: var(--ai-soft-bd);
-  --color-ai-soft-bd-strong: var(--ai-soft-bd-strong);
   --color-ai-soft-hover: color-mix(in srgb, var(--primary) 6%, var(--ai-soft-bg));
   --color-ai-soft-active: var(--ai-soft-active);
-  --color-ai-quiet-hover: color-mix(in srgb, var(--primary) 6%, var(--card));
-  --color-ai-quiet-active: color-mix(in srgb, var(--primary) 12%, var(--card));
-  --color-review-pending: var(--review-pending);
-  --color-review-pending-bg: var(--review-pending-bg);
+  --color-ai-accent: var(--ai-accent);
   --color-review-commented: var(--review-commented);
   --color-review-commented-bg: var(--review-commented-bg);
   --color-ci-success: var(--ci-success);
   --color-ci-failure: var(--ci-failure);
-  --color-ci-running: var(--ci-running);
-  --color-ci-running-bg: var(--ci-running-bg);
   --color-ci-queued: var(--ci-queued);
   --color-ci-skipped: var(--ci-skipped);
   --color-activity-1: var(--activity-1);
@@ -511,14 +495,9 @@
   --color-avatar-7-fg: var(--avatar-7-fg);
   --color-avatar-8-bg: var(--avatar-8-bg);
   --color-avatar-8-fg: var(--avatar-8-fg);
-  --color-pr-merged: var(--pr-merged);
-  --color-pr-merged-bg: var(--pr-merged-bg);
-  --color-severity-blocker: var(--severity-blocker);
-  --color-severity-major: var(--severity-major);
-  --color-severity-major-bg: var(--severity-major-bg);
-  --color-severity-minor: var(--severity-minor);
-  --color-severity-nit: var(--severity-nit);
-  --color-severity-info: var(--severity-info);
+  --color-finding: var(--finding);
+  --color-finding-bg: var(--finding-bg);
+  --color-finding-foreground: var(--finding-foreground);
   --color-syntax-keyword: var(--syntax-keyword);
   --color-syntax-string: var(--syntax-string);
   --color-syntax-function: var(--syntax-function);
@@ -565,6 +544,7 @@
   --shadow-sm: var(--elevation-sm);
   --shadow-md: var(--elevation-md);
   --shadow-lg: var(--elevation-lg);
+  --shadow-ai: var(--elevation-ai);
 
   --ease-standard: var(--motion-ease);
 }
@@ -583,6 +563,13 @@
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
+  }
+  /* A text field shows its focus on a click too, so in the code and its threads, where indigo was
+     rejected as a border, a field's is the foreground: the comment box, a reply, Ask Claude and a
+     rule's form. At rest too, so a field that transitions its colors doesn't fade in from indigo. */
+  :is([data-slot="file-card"], [data-slot="hunk-card"], [data-slot="comment-card"])
+    :is(textarea, input:not([type="checkbox"], [type="radio"]), [contenteditable="true"]) {
+    outline-color: var(--foreground);
   }
 }
 
@@ -690,14 +677,84 @@
   animation: landing-fade-in var(--duration-slow) var(--motion-ease) var(--duration-base) both;
 }
 
-/* The tour arriving on the page: its tint pulses out from the Tour button once. Five times the
-   slow duration, so none under reduced motion. */
+/* The tour arriving on a page that saw it written, once: the spinner settles into the route, the
+   count of steps comes in, the AI's tint crosses the button, then pulses out from it. Each part ends
+   at rest, so under reduced motion, where the tokens are 0, the button is simply there. */
 [data-slot="layout-switch"] [data-arrived] {
-  animation: tour-arrive calc(var(--duration-slow) * 5) var(--motion-ease) 1;
+  position: relative;
+  overflow: hidden;
+  animation: tour-arrive var(--tour-arrive-ring) var(--motion-ease) var(--tour-arrive-at-ring) 1;
 }
+[data-slot="layout-switch"] [data-arrived] [data-slot="tour-icon"] {
+  animation: tour-arrive-icon var(--tour-arrive-icon) var(--motion-ease) both;
+}
+[data-slot="layout-switch"] [data-arrived] [data-slot="tour-count"] {
+  animation: tour-arrive-count var(--tour-arrive-count) var(--motion-ease) var(--tour-arrive-at-count)
+    both;
+}
+[data-slot="layout-switch"] [data-arrived]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    100deg,
+    transparent 15%,
+    color-mix(in oklab, var(--ai-accent) 30%, transparent) 50%,
+    transparent 85%
+  );
+  animation: tour-arrive-sweep var(--tour-arrive-sweep) ease-in-out var(--tour-arrive-at-sweep) both;
+}
+@keyframes tour-arrive-icon {
+  from { opacity: 0; scale: 0.5; rotate: -120deg; }
+}
+/* Its width grows from nothing, the toggle's 0.25rem gap with it, so the pager beside slides. */
+@keyframes tour-arrive-count {
+  from { grid-template-columns: 0fr; margin-inline-start: -0.25rem; opacity: 0; }
+}
+@keyframes tour-arrive-sweep {
+  from { translate: -100% 0; }
+  to { translate: 100% 0; }
+}
+
+/* The tour the page opened by itself comes in, so it's seen as the page's doing. */
+[data-slot="understand"][data-opened="by-itself"] {
+  animation: tour-open var(--tour-open) var(--motion-ease) both;
+}
+@keyframes tour-open {
+  from { opacity: 0; translate: 0 0.75rem; }
+}
+
+/* The review landing in the tour: the chips and the row's counts take no room in the unpainted
+   render, so the line being read is held where it is, a row wrapped by the counts included, then
+   rise onto their steps as the code's cards would unfold. */
+[data-landing="measure"] [data-slot="tour-points"],
+[data-landing="measure"] [data-slot="step-findings"] {
+  display: none;
+}
+[data-landing="landing"] [data-slot="tour-points"],
+[data-landing="landing"] [data-slot="tour-end"],
+[data-landing="landing"] [data-slot="step-findings"] {
+  animation: landing-rise var(--duration-slow) var(--motion-ease) var(--landing-at-code) both;
+}
+/* Request AI review when the page opens: the same pulse, from its border's accent end. */
+[data-slot="ai-invite"] {
+  animation: ai-invite calc(var(--duration-slow) * 5) var(--motion-ease) var(--duration-slow) 1;
+}
+@keyframes ai-invite {
+  from { box-shadow: var(--elevation-ai), 0 0 0 0 var(--ai-accent); }
+  to { box-shadow: var(--elevation-ai), 0 0 0 0.5rem transparent; }
+}
+/* Over the toggle's own shadows, Tailwind's, so a pressed Tour keeps its ring while it pulses. */
 @keyframes tour-arrive {
-  from { box-shadow: 0 0 0 0 var(--ai-soft-bd-strong); }
-  to { box-shadow: 0 0 0 0.5rem transparent; }
+  from {
+    box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000),
+      var(--tw-shadow, 0 0 #0000), 0 0 0 0 var(--primary);
+  }
+  to {
+    box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000),
+      var(--tw-shadow, 0 0 #0000), 0 0 0 0.5rem transparent;
+  }
 }
 
 /* The receipt: chips one by one, each rising as its count rolls up, then what follows them. */
@@ -722,23 +779,14 @@
   );
 }
 
-/* The code: for each point in view, its mark draws down its lines' numbers, a wash of its color
-   passes over them, then its card unfolds under them. Lines that don't land keep their mark at
-   rest. */
-[role="row"][data-point="blocking"] { --point-wash: color-mix(in oklab, var(--severity-blocker) 22%, transparent); }
-[role="row"][data-point="major"] { --point-wash: color-mix(in oklab, var(--severity-major) 22%, transparent); }
-[role="row"][data-point="minor"] { --point-wash: color-mix(in oklab, var(--severity-minor) 22%, transparent); }
+/* The code: for each point in view, a wash of its color passes over its lines, then its card
+   unfolds under them, and nothing stays on the lines. */
+[role="row"]:is([data-point="blocking"], [data-point="major"], [data-point="minor"]) {
+  --point-wash: color-mix(in oklab, var(--finding) 22%, transparent);
+}
 [role="row"][data-point="mismatch"] { --point-wash: color-mix(in oklab, var(--muted-foreground) 22%, transparent); }
 
-[data-landing="landing"] [role="row"][data-point-line] [data-point-mark]::before {
-  transform-origin: top;
-  animation: landing-bar calc(var(--landing-bar) / var(--point-lines, 1)) linear both;
-  animation-delay: calc(
-    var(--landing-at-code) + var(--landing-i, 0) * var(--landing-step-code) +
-      var(--point-line, 0) * var(--landing-bar) / var(--point-lines, 1)
-  );
-}
-[data-landing="landing"] [role="row"][data-point-line] {
+[data-landing="landing"] [role="row"][data-point-landing] {
   animation: landing-wash var(--landing-wash) ease-in-out both;
   animation-delay: calc(
     var(--landing-at-code) + var(--landing-i, 0) * var(--landing-step-code) + var(--landing-bar) / 2
@@ -782,9 +830,6 @@
 }
 @keyframes landing-count {
   from { --count-shown: 0; }
-}
-@keyframes landing-bar {
-  from { scale: 1 0; }
 }
 @keyframes landing-wash {
   35% { box-shadow: inset 0 0 0 100vmax var(--point-wash); }

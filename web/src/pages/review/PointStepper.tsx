@@ -14,6 +14,7 @@ import {
   type PointTone,
   pointTone,
   SEVERITY_STATUS,
+  SEVERITY_WORD,
 } from "../../lib/status.ts";
 import { cn, cssVars } from "../../lib/utils.ts";
 import { Button } from "../../ui/button.tsx";
@@ -255,23 +256,16 @@ export const Stepper = ({
 
 const SEVERITIES: readonly Severity[] = ["blocking", "major", "minor"];
 
-/** The pager before the first step, in its worst finding's color; grey when no step has one. */
+/** The pager before the first step, in the finding's amber; grey when no step has a finding. */
+const FINDING_TONE: StepperTone = {
+  border: "border-finding/50",
+  start: "bg-finding-bg text-finding hover:bg-finding-bg hover:text-finding",
+};
+
 const TONE: Readonly<Record<PointTone, StepperTone>> = {
-  blocking: {
-    border: "border-severity-blocker/50",
-    start:
-      "bg-review-changes-bg text-severity-blocker hover:bg-review-changes-bg hover:text-severity-blocker",
-  },
-  major: {
-    border: "border-severity-major/50",
-    start:
-      "bg-severity-major-bg text-severity-major hover:bg-severity-major-bg hover:text-severity-major",
-  },
-  minor: {
-    border: "border-severity-minor/50",
-    start:
-      "bg-review-pending-bg text-severity-minor hover:bg-review-pending-bg hover:text-severity-minor",
-  },
+  blocking: FINDING_TONE,
+  major: FINDING_TONE,
+  minor: FINDING_TONE,
   mismatch: { border: "border-border", start: "bg-muted" },
 };
 
@@ -355,7 +349,10 @@ export const PointStepper = ({
               >
                 {SEVERITY_STATUS[severity].glyph}
                 <span>
-                  {count} <span className="max-xl:hidden">{SEVERITY_STATUS[severity].label}</span>
+                  {count}{" "}
+                  <span className={cn("max-xl:hidden", SEVERITY_WORD[severity])}>
+                    {SEVERITY_STATUS[severity].label}
+                  </span>
                 </span>
               </span>
             ))}
