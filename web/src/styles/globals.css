@@ -564,6 +564,13 @@
     outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
+  /* A text field shows its focus on a click too, so in the code and its threads, where indigo was
+     rejected as a border, a field's is the foreground: the comment box, a reply, Ask Claude and a
+     rule's form. At rest too, so a field that transitions its colors doesn't fade in from indigo. */
+  :is([data-slot="file-card"], [data-slot="hunk-card"], [data-slot="comment-card"])
+    :is(textarea, input:not([type="checkbox"], [type="radio"]), [contenteditable="true"]) {
+    outline-color: var(--foreground);
+  }
 }
 
 /* hunk: links read as links in running text; components that style their own links override it. */

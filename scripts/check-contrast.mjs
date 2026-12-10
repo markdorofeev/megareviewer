@@ -221,6 +221,14 @@ const PAIRS = [
   ["Pressed filter in the tree", "foreground", "secondary", 4.5],
   ["Directory name on hover", "foreground", "accent", 4.5],
   // hunk: the focused diff line's 3px bar, over the gutter of each kind of line.
+  // hunk: a text field's focus outline in the code, in the foreground: on the field, and on the
+  // card or thread around it.
+  ...["background", "card", "thread-bg"].map((surface) => [
+    `Text field's focus in the code on ${surface} (non-text)`,
+    "foreground",
+    surface,
+    3,
+  ]),
   ["Focused line bar on diff-gutter-bg (non-text)", "ring", "diff-gutter-bg", 3],
   ["Focused line bar on diff-add-bg (non-text)", "ring", "diff-add-bg", 3],
   ["Focused line bar on diff-del-bg (non-text)", "ring", "diff-del-bg", 3],
