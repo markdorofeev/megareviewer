@@ -44,7 +44,6 @@ import { pointTone } from "../../lib/status.ts";
 import { cn } from "../../lib/utils.ts";
 import {
   CallPeek,
-  CODE_INSET,
   commentPlace,
   createCallPeekHandle,
   DANGER,
@@ -57,6 +56,7 @@ import {
   type LinePlace,
   languageOf,
   PINNED,
+  POINT_INSET,
   type PointLine,
   ReviewThreadView,
   SelectionComment,
@@ -1367,8 +1367,8 @@ const Review = ({
       {
         row: true,
         className: PINNED,
-        // Right under the line, so the card's bar runs on from the line's.
-        bodyClassName: cn("flex flex-col gap-2 pb-2 font-sans", CODE_INSET),
+        // The 8 px above a card is the length its bar reaches up to the line's (PointCard).
+        bodyClassName: cn("flex flex-col gap-2 py-2 font-sans", POINT_INSET),
       },
       here.map((point) => findingCard(point, id)),
     );

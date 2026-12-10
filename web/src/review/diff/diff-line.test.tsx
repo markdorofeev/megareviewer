@@ -99,6 +99,17 @@ describe("a point's mark", () => {
     expect(code?.dataset.slot).toBe("line-code");
   });
 
+  it("keeps the same room between a number and the bar, marked or not, for five digits", () => {
+    const of = (kind: LineMarkKind | null) =>
+      cells(render(<DiffLine line={line({ newNo: 12_345 })} pointKind={kind} />).container).slice(
+        0,
+        2,
+      );
+    for (const cell of [...of(null), ...of("major")]) {
+      expect(cell.className.split(" ")).toEqual(expect.arrayContaining(["w-12.5", "pr-3"]));
+    }
+  });
+
   it("leaves the row as wide as its numbers, marker and code, with nothing before the numbers", () => {
     const { container } = render(<DiffLine line={line()} pointKind="major" />);
     const row = container.querySelector("[role=row]");
@@ -201,11 +212,9 @@ describe("the comment button on a line's number", () => {
     }
   });
 
-  it("has no plus from 10,000, where the cell has no room for it", () => {
-    expect(numbered({ newNo: 10_000 }).classes.filter((one) => one.includes("content"))).toEqual(
-      [],
-    );
-    expect(numbered({ newNo: 9_999 }).classes).toContain(plusOnRow);
+  it("has no plus from 1,000, where the cell has no room for it beside the digits", () => {
+    expect(numbered({ newNo: 1_000 }).classes.filter((one) => one.includes("content"))).toEqual([]);
+    expect(numbered({ newNo: 999 }).classes).toContain(plusOnRow);
   });
 
   it("shows the plus on a marked line too, with the bar on the cell beside the button", () => {

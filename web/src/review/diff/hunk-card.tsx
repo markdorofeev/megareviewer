@@ -87,10 +87,13 @@ const placeOf = (line: ViewLine): LinePlace | null =>
 export const PINNED = "sticky left-0 w-[100cqw]";
 
 /**
- * A point's card, a comment or a thread under a line starts where the card's bar lines up with the
- * bar on the lines' numbers, which the card sets: side by side, in the half of the line's side.
+ * A point's card under its lines starts at the bar on their numbers, which is its left edge; the
+ * card sets where: side by side, in the half of the line's side.
  */
-export const CODE_INSET = "pr-3 pl-(--code-inset)";
+export const POINT_INSET = "pr-3 pl-(--code-inset)";
+
+/** A comment or thread under a line starts so its bar, 7 px inside its edge, is on the lines' bar. */
+export const CODE_INSET = "pr-3 pl-[calc(var(--code-inset)_-_7px)]";
 
 /** Whether a file's lines show side by side: an added or deleted file has no other side to show. */
 export const sideBySide = (view: DiffView, file: Pick<FileChange, "status">): boolean =>
@@ -450,11 +453,11 @@ export const HunkCard = memo(function HunkCard({
       data-highlighted={highlighted || undefined}
       className={cn(
         "relative scroll-mt-24 bg-card -outline-offset-2",
-        // The bar on a number's code side ends 48 px into its half side by side, 96 px unified;
-        // a card's bar is 7 px inside its edge, so the card starts 10 px before the bar's end.
+        // Where the 3 px bar on a number's code side starts: the number cells are 50 px, one to a
+        // half side by side and two unified.
         split
-          ? "[--code-inset:calc(--spacing(12)_-_10px)] [--code-inset-new:calc(50%_+_--spacing(12)_-_10px)]"
-          : "[--code-inset:calc(--spacing(24)_-_10px)]",
+          ? "[--code-inset:calc(--spacing(12.5)_-_3px)] [--code-inset-new:calc(50%_+_--spacing(12.5)_-_3px)]"
+          : "[--code-inset:calc(--spacing(25)_-_3px)]",
         !inFile && "overflow-hidden rounded-lg border",
         // The code of a point the reviewer went to: a ring, leaving the rows' background the diff's.
         highlighted && "shadow-[inset_0_0_0_2px_var(--ring)]",

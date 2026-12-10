@@ -221,10 +221,11 @@ export const DiffLine = memo(function DiffLine({
       onClick={onGutterClick === undefined ? undefined : (event) => onGutterClick(line, event)}
       data-point-mark={side === markSide ? (pointKind ?? undefined) : undefined}
       className={cn(
-        "tabular relative w-12 shrink-0 select-none text-right",
+        // Room for five digits and, beside the code, clear of a point's bar.
+        "tabular relative w-12.5 shrink-0 select-none text-right",
         GUTTER_SIZE[density],
         // The number button takes the padding, so its fill reaches the cell's edges.
-        numberButton?.side === side && value !== null ? "pr-0" : "pr-2",
+        numberButton?.side === side && value !== null ? "pr-0" : "pr-3",
         kind.gutter,
         onGutterClick !== undefined && "cursor-pointer hover:text-foreground",
         side === markSide &&
@@ -245,13 +246,13 @@ export const DiffLine = memo(function DiffLine({
           // Its number is at the top, beside a wrapped line's first row.
           data-inline-target
           className={cn(
-            "peer/number flex h-full w-full cursor-pointer items-start justify-end pr-2 hover:bg-primary hover:text-primary-foreground focus-visible:bg-primary focus-visible:text-primary-foreground focus-visible:-outline-offset-2",
-            // A plus beside the number says a click comments; the cell fits it only up to four
-            // digits, so from 10,000 the fill alone says it.
-            value < 10_000 &&
+            "peer/number flex h-full w-full cursor-pointer items-start justify-end pr-3 hover:bg-primary hover:text-primary-foreground focus-visible:bg-primary focus-visible:text-primary-foreground focus-visible:-outline-offset-2",
+            // A plus beside the number says a click comments; the cell fits it only up to three
+            // digits, so from 1,000 the fill alone says it.
+            value < 1_000 &&
               "before:mr-1 before:content-none before:text-muted-foreground hover:before:text-primary-foreground hover:before:content-['+'] focus-visible:before:text-primary-foreground focus-visible:before:content-['+']",
             // With the pointer elsewhere on the row, only the plus.
-            value < 10_000 && "group-hover/line:before:content-['+']",
+            value < 1_000 && "group-hover/line:before:content-['+']",
           )}
         >
           {value}
@@ -396,7 +397,7 @@ export const LineEnd = ({
     data-kind={kind}
     className={cn("flex min-w-full", KIND[kind].row, className)}
   >
-    <span className={cn("w-12 shrink-0", KIND[kind].gutter)} />
+    <span className={cn("w-12.5 shrink-0", KIND[kind].gutter)} />
   </div>
 );
 
@@ -406,7 +407,7 @@ export const EmptyHalf = ({ density = "default" }: { readonly density?: Density 
     aria-hidden="true"
     className={cn("flex min-w-full bg-surface-subtle font-code", DENSITY[density])}
   >
-    <span className="w-12 shrink-0 bg-diff-gutter-bg" />
+    <span className="w-12.5 shrink-0 bg-diff-gutter-bg" />
     <span className="flex-1">{" "}</span>
   </div>
 );

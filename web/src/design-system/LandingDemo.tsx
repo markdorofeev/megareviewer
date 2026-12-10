@@ -7,11 +7,11 @@ import { FindingCard, PointFold } from "../pages/review/PointCard.tsx";
 import { PointStepper } from "../pages/review/PointStepper.tsx";
 import { tokenMs, useLanding } from "../pages/review/useLanding.ts";
 import {
-  CODE_INSET,
   FileTree,
   HunkCard,
   type LinePlace,
   PINNED,
+  POINT_INSET,
   type PointLine,
 } from "../review/index.ts";
 import { Button } from "../ui/button.tsx";
@@ -93,7 +93,7 @@ export const LandingDemo = () => {
         {...(row
           ? {
               className: PINNED,
-              bodyClassName: `flex flex-col gap-2 pb-2 font-sans ${CODE_INSET}`,
+              bodyClassName: `flex flex-col gap-2 py-2 font-sans ${POINT_INSET}`,
             }
           : { bodyClassName: "flex flex-col gap-2 border-b bg-surface-subtle p-3" })}
       >

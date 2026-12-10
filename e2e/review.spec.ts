@@ -927,7 +927,7 @@ test("says on a finding which check could catch it, and adds it to the comment m
   );
 });
 
-test("runs a finding's bar down its lines and on into its card, unified and side by side", async ({
+test("runs a finding's bar down its lines and on as its card's edge, unified and side by side", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -942,13 +942,16 @@ test("runs a finding's bar down its lines and on into its card, unified and side
       const bar = getComputedStyle(mark, "::before");
       const width = Number.parseFloat(bar.width);
       const onCard = own.getBoundingClientRect();
+      const lines = number.right - Number.parseFloat(bar.right) - width;
       return {
-        left: Math.round(onCard.left - (number.right - Number.parseFloat(bar.right) - width)),
+        edge: Math.round(article.getBoundingClientRect().left - lines),
+        left: Math.round(onCard.left - lines),
         widths: [width, onCard.width],
         gap: Math.round(onCard.top - number.bottom),
       };
     });
-  const joined = { left: 0, widths: [3, 3], gap: 1 };
+  // The card's left edge is its bar, which starts where the lines' ends.
+  const joined = { edge: 0, left: 0, widths: [3, 3], gap: 0 };
   await expect.poll(bars).toEqual(joined);
   await page.getByRole("button", { name: "Side by side" }).click();
   await expect(page.locator("[data-slot=line-pair]").first()).toBeVisible();

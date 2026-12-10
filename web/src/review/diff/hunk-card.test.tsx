@@ -903,7 +903,7 @@ describe("HunkCard side by side", () => {
     expect(rows[at + 2]).toContain("unchanged line 14");
   });
 
-  it("starts what's under a line in the half of its side, where the card's bar meets the lines'", () => {
+  it("starts what's under a line in the half of its side, at the lines' bar", () => {
     const { container } = renderSplit(
       <Cards
         cards={[first]}
@@ -911,10 +911,13 @@ describe("HunkCard side by side", () => {
       />,
     );
     const card = container.querySelector<HTMLElement>("[data-slot=hunk-card]");
-    expect(card?.className).toContain("[--code-inset:calc(--spacing(12)_-_10px)]");
-    expect(card?.className).toContain("[--code-inset-new:calc(50%_+_--spacing(12)_-_10px)]");
+    // The bar starts 3 px before the end of a 50 px number cell.
+    expect(card?.className).toContain("[--code-inset:calc(--spacing(12.5)_-_3px)]");
+    expect(card?.className).toContain("[--code-inset-new:calc(50%_+_--spacing(12.5)_-_3px)]");
     const [old, fresh] = [...container.querySelectorAll<HTMLElement>("[data-slot=line-threads]")];
     expect(old?.textContent).toBe("A thread on old 13");
+    // A thread's bar is 7 px inside its edge, so it starts 7 px sooner.
+    expect(old?.className).toContain("pl-[calc(var(--code-inset)_-_7px)]");
     expect(old?.parentElement?.className).not.toContain("--code-inset");
     expect(fresh?.textContent).toBe("A thread on new 13");
     expect(fresh?.parentElement?.className).toContain("[--code-inset:var(--code-inset-new)]");

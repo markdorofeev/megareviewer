@@ -100,6 +100,48 @@ describe("a finding's card", () => {
   });
 });
 
+describe("a finding's card under its lines", () => {
+  const shape = (props: { linesAbove?: number; state?: "open" | "dismissed" | "raised" }) => {
+    const { container } = render(
+      <FindingCard
+        point={finding}
+        {...actions}
+        {...findingProps}
+        inReview={props.state === "raised"}
+        state={props.state ?? "open"}
+        linesAbove={props.linesAbove ?? 0}
+      />,
+    );
+    const card = container.querySelector<HTMLElement>("[data-slot=point]");
+    const bar = container.querySelector<HTMLElement>("[data-slot=point-bar]");
+    return { card: card?.className.split(" ") ?? [], bar: bar?.className.split(" ") ?? null };
+  };
+
+  it("hangs from their bar: its bar is its left edge, square, from the line above", () => {
+    const { card, bar } = shape({ linesAbove: 2 });
+    expect(card).toEqual(expect.arrayContaining(["rounded-lg", "rounded-l-none", "border-l-0"]));
+    expect(bar).toEqual(expect.arrayContaining(["left-0", "w-[3px]", "-top-[9px]", "bg-finding"]));
+    expect(bar?.some((one) => one.startsWith("rounded"))).toBe(false);
+  });
+
+  it("keeps its shape away from its lines, the bar inside its edge", () => {
+    const { card, bar } = shape({});
+    expect(card).not.toContain("rounded-l-none");
+    expect(card).not.toContain("border-l-0");
+    expect(bar).toEqual(expect.arrayContaining(["left-1.5", "top-2", "rounded-full"]));
+  });
+
+  it("hangs dismissed or raised too, and away from its lines a raised one has no bar", () => {
+    expect(shape({ linesAbove: 1, state: "dismissed" }).card).toContain("border-l-0");
+    expect(shape({ linesAbove: 1, state: "dismissed" }).bar).toContain("left-0");
+    expect(shape({ linesAbove: 1, state: "raised" }).bar).toEqual(
+      expect.arrayContaining(["left-0", "-top-2"]),
+    );
+    expect(shape({ state: "raised" }).bar).toBeNull();
+    expect(shape({ state: "dismissed" }).bar).toBeNull();
+  });
+});
+
 describe("a point's guidance", () => {
   it("says which preference raised it, as a link to its scope's preferences", () => {
     const { container } = render(

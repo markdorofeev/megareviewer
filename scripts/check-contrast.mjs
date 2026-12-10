@@ -271,10 +271,10 @@ const PAIRS = [
     [`${name} count in the review bar`, color, "background", 4.5],
     [`${name} Start in the review bar`, name === "Mismatch" ? "foreground" : color, tint, 4.5],
     [`${name} point's glyph in the list (non-text)`, color, "popover", 3],
-    // The bar on a point's lines, on their numbers' code side, and where it runs on beside the
-    // line a raised point folds to.
+    // The bar on a point's lines, on their numbers' code side, and where it runs on to the card
+    // it's the edge of: across the gap above it, and beside the line a raised point folds to.
     ...BAR_SURFACES.map((surface) => [`${name} bar on ${surface} (non-text)`, color, surface, 3]),
-    [`${name} bar beside a folded point (non-text)`, color, "card", 3],
+    [`${name} bar between a line and its card (non-text)`, color, "card", 3],
   ]),
   // A tour step's lines: a neutral bar.
   ...BAR_SURFACES.map((surface) => [
