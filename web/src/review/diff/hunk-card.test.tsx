@@ -557,7 +557,7 @@ describe("HunkCard", () => {
     );
     const marked = [...document.querySelectorAll<HTMLElement>("[data-marked]")];
     // The new side's number, the row's second cell.
-    expect(marked.map((row) => row.children[1]?.textContent)).toEqual(["41", "42"]);
+    expect(marked.map((row) => row.children[2]?.textContent)).toEqual(["41", "42"]);
   });
 
   it("shows the comment as it will read in its field, and adds it with ⌘↵", async () => {
@@ -879,8 +879,9 @@ describe("HunkCard side by side", () => {
         }
       />,
     );
+    // The lane is in the half the mark is on, beside that half's number.
     const marked = [...container.querySelectorAll<HTMLElement>("[data-point-mark]")].map(
-      (cell) => `${cell.textContent} ${cell.dataset.pointMark}`,
+      (lane) => `${lane.nextElementSibling?.textContent} ${lane.dataset.pointMark}`,
     );
     expect(marked).toEqual(["12 minor", "13 major"]);
     const [context, changed] = container.querySelectorAll("[data-slot=line-pair]");

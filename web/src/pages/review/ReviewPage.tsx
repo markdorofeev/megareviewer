@@ -1293,14 +1293,17 @@ const Review = ({
       const place = commentPlace(line);
       return place === null ? [] : [`${place.side}:${place.line}`];
     });
-    return { hunkId: fromStep.excerpt.hunkId, keys };
+    return { hunkId: fromStep.excerpt.hunkId, keys, step: fromStep.step.number };
   }, [fromStep, hunkFiles]);
   const pointLinesOf = useCallback(
     (id: PartId) => {
       const own = pointLines.get(id);
       if (stepLines === null || hunkIdOf(id) !== stepLines.hunkId) return own;
       const merged = new Map<string, PointLine>(own ?? []);
-      for (const key of stepLines.keys) if (!merged.has(key)) merged.set(key, { kind: "step" });
+      stepLines.keys.forEach((key, at) => {
+        if (!merged.has(key))
+          merged.set(key, at === 0 ? { kind: "step", step: stepLines.step } : { kind: "step" });
+      });
       return merged;
     },
     [pointLines, stepLines],

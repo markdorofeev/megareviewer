@@ -188,6 +188,8 @@ export interface HunkCardProps {
 /** A line a point rests on: the tone that wins there, and how the line lands when it does. */
 export interface PointLine {
   readonly kind: LineMarkKind;
+  /** On the first of a tour step's lines: the step's number. */
+  readonly step?: number;
   readonly landing?: PointLanding;
 }
 
@@ -324,6 +326,7 @@ export const HunkCard = memo(function HunkCard({
         layout={layout}
         wrap={layout !== "unified"}
         pointKind={point?.kind ?? null}
+        stepNumber={point?.step ?? null}
         flag={(!holds || key === null ? undefined : flags?.get(key)) ?? null}
         {...(point?.landing === undefined ? {} : { pointLanding: point.landing })}
         marks={
@@ -445,7 +448,7 @@ export const HunkCard = memo(function HunkCard({
       data-highlighted={highlighted || undefined}
       className={cn(
         "relative scroll-mt-24 bg-card -outline-offset-2",
-        split ? "[--code-inset:--spacing(17)]" : "[--code-inset:--spacing(29)]",
+        split ? "[--code-inset:--spacing(22)]" : "[--code-inset:--spacing(34)]",
         !inFile && "overflow-hidden rounded-lg border",
         // The code of a point the reviewer went to: a ring, leaving the rows' background the diff's.
         highlighted && "shadow-[inset_0_0_0_2px_var(--ring)]",

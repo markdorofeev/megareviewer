@@ -53,7 +53,7 @@ export class SuggestionView implements NodeView {
         ...READ_ONLY,
         "data-kind": "del",
       });
-      const mark = element("span", `${GUTTER} bg-diff-del-gutter text-diff-del-fg`, {
+      const mark = element("span", `${GUTTER} bg-diff-del-bg text-diff-del-fg`, {
         "aria-hidden": "true",
         "data-slot": "suggestion-gutter",
       });
@@ -66,7 +66,7 @@ export class SuggestionView implements NodeView {
       rows.append(row);
     }
     const added = element("div", "flex bg-diff-add-bg", { "data-kind": "add" });
-    this.gutter = element("div", `${GUTTER} whitespace-pre bg-diff-add-gutter text-diff-add-fg`, {
+    this.gutter = element("div", `${GUTTER} whitespace-pre bg-diff-add-bg text-diff-add-fg`, {
       ...READ_ONLY,
       "aria-hidden": "true",
       "data-slot": "suggestion-gutter",

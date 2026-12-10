@@ -1,6 +1,6 @@
 # Stage 97: A marks lane beside neutral line numbers
 
-**Status:** Not started
+**Status:** Done (branch `claude/color-meaning-482cf8`; screenshots and `pnpm e2e` once at the slice's end)
 **Depends on:** 94, 95
 **Owns:** a code row's gutter in `web/src/review/diff/diff-line.tsx` and what `hunk-card.tsx` passes it, the suggestion's gutter in `web/src/review/thread/suggestion-diff.tsx` and `web/src/review/editor/suggestion-view.ts`, the `diff-add-gutter` and `diff-del-gutter` tokens, with their tests, the gutter's contrast pairs and the design-system page; `docs/architecture/ui-points.md` (the mark), `ui-design-system.md` (the line's number) and `ui-layouts.md` (a step's lines)
 
@@ -30,12 +30,12 @@ This stage writes them into `docs/architecture/ui-points.md` and `ui-design-syst
 
 ## Definition of done
 
-- [ ] Unit tests: a marked line's number has no severity or primary class and no tint; the lane has the glyph on the flagged line and the bar on every line of the range; a step's first line has its number; line 1,000 and up shows the flag; in `split-old` the lane is on the old half. The class pins in `diff-line.test.tsx` are rewritten, not deleted.
-- [ ] `diff-add-gutter` and `diff-del-gutter` are deleted unless something outside a number cell still needs them; the contrast script has the neutral number on each row tint at 4.5:1 and the finding's glyph, the bar and the step's number on each row tint and on the plain gutter at 3:1, in all four themes.
+- [x] Unit tests: a marked line's number has no severity or primary class and no tint; the lane has the glyph on the flagged line and the bar on every line of the range; a step's first line has its number; line 1,000 and up shows the flag; in `split-old` the lane is on the old half. The class pins in `diff-line.test.tsx` are rewritten, not deleted.
+- [x] `diff-add-gutter` and `diff-del-gutter` are deleted unless something outside a number cell still needs them; the contrast script has the neutral number on each row tint at 4.5:1 and the finding's glyph, the bar and the step's number on each row tint and on the plain gutter at 3:1, in all four themes.
 - [ ] `e2e/review.spec.ts`, `tour.spec.ts` and `preferences.spec.ts` pass with their `data-point-mark` checks, and the add-a-comment checks are untouched.
-- [ ] No horizontal scroll appears at the widths the review page is tested at that wasn't there before.
+- [x] No horizontal scroll appears at the widths the review page is tested at that wasn't there before.
 - [ ] Design-system screenshots updated on macOS in the four combinations.
-- [ ] Seen in the browser against `pnpm dev:fake`: a blocking finding on a removed line, a tour step on an added line, and a draft on a marked line, in light, dark and both diffs, unified and split.
+- [x] Seen in the browser against `pnpm dev:fake`: a blocking finding on a removed line, a tour step on an added line, and a draft on a marked line, in light, dark and both diffs, unified and split.
 - [ ] The slice's closing checks in the plan README, if this is the slice's last stage to land.
 - [ ] `pnpm check` and `pnpm e2e` pass.
 
@@ -46,3 +46,10 @@ This stage writes them into `docs/architecture/ui-points.md` and `ui-design-syst
 - The file tree.
 
 ## Notes for later stages
+
+- The lane is the row's first child, `data-slot="marks-lane"`, 20 px (`w-5`), `aria-hidden`, on the row's tint (no background of its own). It carries `data-point-mark`, so the e2e and unit checks that count `[data-point-mark]` count lanes now; its `::before` is the 3 px bar, `right-0.5` so it stays off the row's left edge, which is the focus's and the open comment box's rail. `data-point` stays on the row. The flag (`data-slot="finding-flag"`) and the step's number (`data-slot="step-number"`) are inside the lane.
+- The step's bar and circle are `muted-foreground`, not `input`: `input` is 2.5 to 3.0:1 on the row tints. So a mismatch's bar and a step's are one grey; the mismatch has the bug on its last line, the step its number on its first.
+- The step's number reaches the lane through `PointLine.step`, set on the first of the step's lines by `ReviewPage.tsx`'s `pointLinesOf` and by the design-system's `TourDemo.tsx`: two small edits outside the files this stage owns, since that's where the step's lines are made.
+- `hunk-card.tsx`'s `--code-inset` is 5 spacing units wider (34 unified, 22 side by side), so the cards under lines still line up with the code. `LineEnd` and `EmptyHalf` have the lane's spacer.
+- The suggestion's `+` and `−` cells take the row tints (`diff-add-bg`, `diff-del-bg`) in place of the deleted gutter tints, in the diff's color.
+- Not checked yet: widths below the review page's tested ones; the page itself showed no horizontal scroll at 1440 px in either diff view.

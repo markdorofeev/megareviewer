@@ -60,6 +60,9 @@ const ratio = (a, b) => {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 };
 
+// What a code row's lane stands on: its row's tint, or the plain gutter beside a fold.
+const LANE_SURFACES = ["background", "diff-add-bg", "diff-del-bg", "diff-gutter-bg"];
+
 // [label, foreground token, background token, target]
 const PAIRS = [
   // hunk: the main page: its text on the page, the field's and squares' borders, the busiest
@@ -90,8 +93,11 @@ const PAIRS = [
   ["Code on added word", "foreground", "diff-add-word", 4.5],
   ["Code on removed line", "foreground", "diff-del-bg", 4.5],
   ["Code on removed word", "foreground", "diff-del-word", 4.5],
-  ["+ marker", "diff-add-fg", "diff-add-gutter", 4.5],
-  ["− marker", "diff-del-fg", "diff-del-gutter", 4.5],
+  ["+ marker", "diff-add-fg", "diff-add-bg", 4.5],
+  ["− marker", "diff-del-fg", "diff-del-bg", 4.5],
+  // hunk: a line's number is neutral on every line, on its row's own tint.
+  ["Number on an added line", "diff-gutter-fg", "diff-add-bg", 4.5],
+  ["Number on a removed line", "diff-gutter-fg", "diff-del-bg", 4.5],
   ["Line numbers", "diff-gutter-fg", "diff-gutter-bg", 4.5],
   ["Hunk header", "diff-hunk-fg", "diff-hunk-bg", 4.5],
   // hunk: every syntax color on every line and word tint, since a changed word can be any token.
@@ -215,17 +221,12 @@ const PAIRS = [
   ["Directory name on hover", "foreground", "accent", 4.5],
   // hunk: the focused diff line's 3px bar, over the gutter of each kind of line.
   ["Focused line bar on diff-gutter-bg (non-text)", "ring", "diff-gutter-bg", 3],
-  ["Focused line bar on diff-add-gutter (non-text)", "ring", "diff-add-gutter", 3],
-  ["Focused line bar on diff-del-gutter (non-text)", "ring", "diff-del-gutter", 3],
+  ["Focused line bar on diff-add-bg (non-text)", "ring", "diff-add-bg", 3],
+  ["Focused line bar on diff-del-bg (non-text)", "ring", "diff-del-bg", 3],
   // hunk: the plus a line's number shows while the pointer is on its row.
-  ...[
-    "diff-gutter-bg",
-    "diff-add-gutter",
-    "diff-del-gutter",
-    "finding-bg",
-    "muted",
-    "ai-soft-bg",
-  ].map((cell) => [`Comment plus on ${cell} (non-text)`, "muted-foreground", cell, 3]),
+  ...["diff-gutter-bg", "diff-add-bg", "diff-del-bg", "finding-bg", "muted", "ai-soft-bg"].map(
+    (cell) => [`Comment plus on ${cell} (non-text)`, "muted-foreground", cell, 3],
+  ),
   // hunk: a file's status chip: new, deleted or renamed, on its own tint.
   ["New file chip", "diff-add-fg", "diff-add-bg", 4.5],
   ["Deleted file chip", "diff-del-fg", "diff-del-bg", 4.5],
@@ -266,22 +267,19 @@ const PAIRS = [
     [`${name} count in the review bar`, color, "background", 4.5],
     [`${name} Start in the review bar`, name === "Mismatch" ? "foreground" : color, tint, 4.5],
     [`${name} point's glyph in the list (non-text)`, color, "popover", 3],
-    // A marked line's number on its tint, and its rail on the tint and on the row beside it.
-    [`${name} mark's number`, name === "Mismatch" ? "foreground" : color, tint, 4.5],
-    ...[tint, "diff-add-bg", "diff-del-bg", "background", "surface-subtle"].map((surface) => [
-      `${name} mark's rail on ${surface} (non-text)`,
-      color,
-      surface,
-      3,
-    ]),
-    // The bug at the end of a point's lines: on the mark's tint, or the gutter it stands in.
-    ...[tint, "diff-add-gutter", "diff-gutter-bg"].map((surface) => [
-      `${name} flag on ${surface} (non-text)`,
-      color,
-      surface,
-      3,
+    // The lane at a code row's edge, on the row's tint: the bar on a point's lines, and the
+    // severity's glyph or the mismatch's bug on the line its card is under.
+    ...LANE_SURFACES.flatMap((surface) => [
+      [`${name} bar in the lane on ${surface} (non-text)`, color, surface, 3],
+      [`${name} glyph in the lane on ${surface} (non-text)`, color, surface, 3],
     ]),
   ]),
+  // A tour step's lines: a neutral bar, and the step's number in a circle on the first.
+  ...LANE_SURFACES.flatMap((surface) => [
+    [`Step bar in the lane on ${surface} (non-text)`, "muted-foreground", surface, 3],
+    [`Step number's circle in the lane on ${surface} (non-text)`, "muted-foreground", surface, 3],
+  ]),
+  ["Step number in the lane", "foreground", "background", 4.5],
   ["Open thread bar (non-text)", "foreground", "thread-bg", 3],
   ["Resolved thread bar (non-text)", "review-approved", "thread-bg", 3],
   ["Outdated thread bar (non-text)", "muted-foreground", "thread-bg", 3],

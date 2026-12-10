@@ -45,14 +45,14 @@ const KIND: Readonly<
 > = {
   add: {
     row: "bg-diff-add-bg",
-    gutter: "bg-diff-add-gutter text-diff-add-fg",
+    gutter: "bg-diff-add-bg text-diff-gutter-fg",
     word: "bg-diff-add-word",
     marker: "+",
     label: "added",
   },
   del: {
     row: "bg-diff-del-bg",
-    gutter: "bg-diff-del-gutter text-diff-del-fg",
+    gutter: "bg-diff-del-bg text-diff-gutter-fg",
     word: "bg-diff-del-word",
     marker: "−",
     label: "removed",
@@ -129,25 +129,19 @@ export const segments = (
 
 export type LineLayout = "unified" | "split-old" | "split-new";
 
-// Spelled out because Tailwind only generates the classes it finds whole in the source. The mark
-// is a pseudo-element rather than the cell's background so the landing can draw it down the lines.
-/** What marks a line's number: one of Claude's points, or the tour's step the map was opened from. */
+/** What a line has attached in its lane: one of Claude's points, or the tour's step the map was opened from. */
 export type LineMarkKind = PointTone | "step";
 
-const FINDING_MARK =
-  "isolate font-medium text-finding before:absolute before:inset-0 before:-z-1 before:bg-finding-bg before:shadow-[inset_-3px_0_0_var(--finding)]";
-
-const POINT_MARK: Readonly<Record<LineMarkKind, string>> = {
-  blocking: FINDING_MARK,
-  major: FINDING_MARK,
-  minor: FINDING_MARK,
-  mismatch:
-    "isolate font-medium text-foreground before:absolute before:inset-0 before:-z-1 before:bg-muted before:shadow-[inset_-3px_0_0_var(--muted-foreground)]",
-  step: "isolate font-medium text-primary before:absolute before:inset-0 before:-z-1 before:bg-ai-soft before:shadow-[inset_-3px_0_0_var(--primary)]",
+// Spelled out because Tailwind only generates the classes it finds whole in the source. The bar is
+// a pseudo-element so the landing can draw it down the lines; it keeps off the row's edge, which is
+// the focus's.
+const LANE_BAR: Readonly<Record<LineMarkKind, string>> = {
+  blocking: "before:bg-finding",
+  major: "before:bg-finding",
+  minor: "before:bg-finding",
+  mismatch: "before:bg-muted-foreground",
+  step: "before:bg-muted-foreground",
 };
-
-const FLAG =
-  "pointer-events-none absolute top-1/2 left-1 -translate-y-1/2 peer-hover/number:hidden peer-focus-visible/number:hidden";
 
 export interface DiffLineProps {
   readonly line: ViewLine;
@@ -160,11 +154,10 @@ export interface DiffLineProps {
   readonly selected?: boolean;
   /** A line an open comment box is on, marked by a bar at its edge. */
   readonly marked?: boolean;
-  /**
-   * A line one of Claude's points rests on: the number beside the code takes the mark's tint
-   * and color, with a rail on its code side.
-   */
+  /** A line one of Claude's points or the tour's step rests on: a bar in the lane at its left edge. */
   readonly pointKind?: LineMarkKind | null;
+  /** The step's number, on the first of its lines: a circle in the lane. */
+  readonly stepNumber?: number | null;
   /**
    * The point is landing: its place among those in view, and this line's among its lines, so its
    * mark draws down them and its wash passes over (globals.css).
@@ -191,7 +184,7 @@ export interface DiffLineProps {
   readonly place?: string;
   /** Ranges of the code to wrap, e.g. calls; a new array each render re-renders the row. */
   readonly marks?: readonly LineMark[];
-  /** A point's card is under this line: its severity's glyph in the marked number's cell, or a mismatch's bug. */
+  /** A point's card is under this line: its severity's glyph in the lane, or a mismatch's bug. */
   readonly flag?: PointTone | null;
 }
 
@@ -212,6 +205,7 @@ export const DiffLine = memo(function DiffLine({
   selected = false,
   marked = false,
   pointKind = null,
+  stepNumber = null,
   pointLanding,
   onComment,
   onGutterClick,
@@ -223,23 +217,18 @@ export const DiffLine = memo(function DiffLine({
 }: DiffLineProps) {
   const kind = KIND[line.kind];
   const number = line.newNo ?? line.oldNo;
-  const markSide = layout === "split-old" ? "old" : "new";
-  const showsFlag = (value: number, side: "old" | "new") =>
-    side === markSide && flag !== null && value < 1000;
   const gutter = (value: number | null, side: "old" | "new") => (
     // biome-ignore lint/a11y/useKeyWithClickEvents: the grid's ↑ and ↓, with shift, do the same.
     // biome-ignore lint/a11y/noStaticElementInteractions: a cell of the grid; only the grid clicks it.
     <span
       role={cellRole}
       onClick={onGutterClick === undefined ? undefined : (event) => onGutterClick(line, event)}
-      data-point-mark={pointKind !== null && side === markSide ? pointKind : undefined}
       className={cn(
         "tabular relative w-12 shrink-0 select-none text-right",
         GUTTER_SIZE[density],
         // The number button takes the padding, so its fill reaches the cell's edges.
         numberButton?.side === side && value !== null ? "pr-0" : "pr-2",
         kind.gutter,
-        pointKind !== null && side === markSide && POINT_MARK[pointKind],
         onGutterClick !== undefined && "cursor-pointer hover:text-foreground",
       )}
     >
@@ -258,8 +247,8 @@ export const DiffLine = memo(function DiffLine({
             // digits, so from 10,000 the fill alone says it.
             value < 10_000 &&
               "before:mr-1 before:content-none before:text-muted-foreground hover:before:text-primary-foreground hover:before:content-['+'] focus-visible:before:text-primary-foreground focus-visible:before:content-['+']",
-            // With the pointer elsewhere on the row, only the plus; a finding's bug has its place.
-            value < 10_000 && !showsFlag(value, side) && "group-hover/line:before:content-['+']",
+            // With the pointer elsewhere on the row, only the plus.
+            value < 10_000 && "group-hover/line:before:content-['+']",
           )}
         >
           {value}
@@ -267,27 +256,6 @@ export const DiffLine = memo(function DiffLine({
       ) : (
         (value ?? "")
       )}
-      {flag !== null &&
-        value !== null &&
-        showsFlag(value, side) &&
-        // Gives way to the plus and the fill of the number under the mouse, where its color is lost.
-        // A finding's is its severity's glyph, the one thing that says it with a single hue.
-        (flag === "mismatch" ? (
-          <BugIcon
-            aria-hidden="true"
-            data-slot="finding-flag"
-            className={cn(FLAG, "size-3", POINT_TONE[flag].text)}
-          />
-        ) : (
-          <span
-            aria-hidden="true"
-            data-slot="finding-flag"
-            data-severity={flag}
-            className={cn(FLAG, "text-kbd leading-none", POINT_TONE[flag].text)}
-          >
-            {SEVERITY_STATUS[flag].glyph}
-          </span>
-        ))}
       {side === "new" && onComment !== undefined && numberButton === undefined && (
         <button
           type="button"
@@ -336,6 +304,44 @@ export const DiffLine = memo(function DiffLine({
           "after:pointer-events-none after:absolute after:inset-y-0 after:left-0 after:z-[1] after:w-[3px] after:bg-ring",
       )}
     >
+      <span
+        aria-hidden="true"
+        data-slot="marks-lane"
+        data-point-mark={pointKind ?? undefined}
+        className={cn(
+          "relative flex w-5 shrink-0 select-none items-start justify-center",
+          pointKind !== null &&
+            cn(
+              "before:absolute before:inset-y-0 before:right-0.5 before:w-[3px]",
+              LANE_BAR[pointKind],
+            ),
+        )}
+      >
+        {stepNumber !== null && (
+          <span
+            data-slot="step-number"
+            className="mt-[3px] mr-1 flex size-4 items-center justify-center rounded-full border border-muted-foreground bg-background font-sans text-kbd leading-none text-foreground tabular-nums"
+          >
+            {stepNumber}
+          </span>
+        )}
+        {flag !== null &&
+          // A finding's is its severity's glyph, the one thing that says it with a single hue.
+          (flag === "mismatch" ? (
+            <BugIcon
+              data-slot="finding-flag"
+              className={cn("mt-[5px] mr-1 size-3", POINT_TONE[flag].text)}
+            />
+          ) : (
+            <span
+              data-slot="finding-flag"
+              data-severity={flag}
+              className={cn("mt-[3px] mr-1 font-sans text-kbd", POINT_TONE[flag].text)}
+            >
+              {SEVERITY_STATUS[flag].glyph}
+            </span>
+          ))}
+      </span>
       {layout !== "split-new" && gutter(line.oldNo, "old")}
       {layout !== "split-old" && gutter(line.newNo, "new")}
       <span
@@ -425,6 +431,7 @@ export const LineEnd = ({
     data-kind={kind}
     className={cn("flex min-w-full", KIND[kind].row, className)}
   >
+    <span className="w-5 shrink-0" />
     <span className={cn("w-12 shrink-0", KIND[kind].gutter)} />
   </div>
 );
@@ -435,6 +442,7 @@ export const EmptyHalf = ({ density = "default" }: { readonly density?: Density 
     aria-hidden="true"
     className={cn("flex min-w-full bg-surface-subtle font-code", DENSITY[density])}
   >
+    <span className="w-5 shrink-0" />
     <span className="w-12 shrink-0 bg-diff-gutter-bg" />
     <span className="flex-1">{" "}</span>
   </div>

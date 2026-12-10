@@ -76,20 +76,25 @@ describe("a point's mark", () => {
   const cells = (container: HTMLElement) => [
     ...container.querySelectorAll<HTMLElement>("[role=gridcell]"),
   ];
-  const marked = (container: HTMLElement) =>
-    cells(container).filter((cell) => cell.dataset.pointMark !== undefined);
+  const lane = (container: HTMLElement) =>
+    container.querySelector<HTMLElement>("[data-slot=marks-lane]");
 
-  it("is on the number beside the code, and no other cell", () => {
+  it("is in the lane at the row's left edge, before the numbers, which it leaves neutral", () => {
     const { container } = render(
-      <DiffLine line={line({ kind: "context", oldNo: 6, newNo: 7 })} pointKind="step" />,
+      <DiffLine line={line({ kind: "add", oldNo: null, newNo: 7 })} pointKind="blocking" />,
     );
-    const [old, current] = cells(container);
-    expect(marked(container)).toEqual([current]);
-    expect(current?.dataset.pointMark).toBe("step");
-    expect(old?.dataset.pointMark).toBeUndefined();
+    const row = container.querySelector("[role=row]");
+    expect(row?.firstElementChild).toBe(lane(container));
+    expect(lane(container)?.dataset.pointMark).toBe("blocking");
+    for (const cell of cells(container).slice(0, 2)) {
+      expect(cell.dataset.pointMark).toBeUndefined();
+      expect(cell.className).not.toMatch(/finding|primary|ai-soft|before:/);
+      expect(cell.className).toContain("text-diff-gutter-fg");
+      expect(cell.className).toContain("bg-diff-add-bg");
+    }
   });
 
-  it("is on the old number in the old side of a split", () => {
+  it("is in the lane of the old half in the old side of a split", () => {
     const { container } = render(
       <DiffLine
         line={line({ kind: "del", oldNo: 6, newNo: null })}
@@ -97,18 +102,35 @@ describe("a point's mark", () => {
         pointKind="major"
       />,
     );
-    expect(marked(container).map((cell) => cell.textContent)).toEqual(["6"]);
+    expect(lane(container)?.dataset.pointMark).toBe("major");
+    expect(cells(container).map((cell) => cell.textContent)).toEqual(["6", expect.any(String)]);
   });
 
-  it("takes the finding's amber whatever its severity, and grey for a mismatch", () => {
+  it("has a bar in the finding's amber whatever its severity, grey for a mismatch or a step", () => {
     const of = (kind: LineMarkKind) =>
-      marked(render(<DiffLine line={line()} pointKind={kind} />).container)[0]?.className ?? "";
+      lane(render(<DiffLine line={line()} pointKind={kind} />).container)?.className ?? "";
     for (const severity of ["blocking", "major", "minor"] as const) {
-      expect(of(severity)).toContain("text-finding");
-      expect(of(severity)).toContain("before:bg-finding-bg");
+      expect(of(severity)).toContain("before:bg-finding");
     }
-    expect(of("mismatch")).not.toContain("finding");
-    expect(of("mismatch")).toContain("before:bg-muted");
+    expect(of("mismatch")).toContain("before:bg-muted-foreground");
+    expect(of("step")).toContain("before:bg-muted-foreground");
+    expect(lane(render(<DiffLine line={line()} />).container)?.className).not.toContain("before:");
+  });
+
+  it("holds a step's number on its first line", () => {
+    const number = (stepNumber: number | null) =>
+      render(
+        <DiffLine line={line()} pointKind="step" stepNumber={stepNumber} />,
+      ).container.querySelector("[data-slot=step-number]");
+    expect(number(2)?.textContent).toBe("2");
+    expect(number(null)).toBeNull();
+  });
+
+  it("shows the flag on any line, from 1,000 up too", () => {
+    const { container } = render(
+      <DiffLine line={line({ newNo: 1_234 })} pointKind="minor" flag="minor" />,
+    );
+    expect(lane(container)?.querySelector("[data-slot=finding-flag]")?.textContent).toBe("●");
   });
 
   it("flags the end of the lines with the severity's glyph, and a mismatch with the bug", () => {
@@ -184,13 +206,9 @@ describe("the comment button on a line's number", () => {
     expect(numbered({ newNo: 9_999 }).classes).toContain(plusOnRow);
   });
 
-  it("keeps a finding's bug on the row's hover, and gives way to the plus on the number's", () => {
+  it("shows the plus on the row's hover beside a flagged line too, the flag being in the lane", () => {
     const { classes, flag } = numbered({}, true);
-    expect(classes).not.toContain(plusOnRow);
-    expect(classes).toContain("hover:before:content-['+']");
-    expect(flag?.getAttribute("class")).toContain("peer-hover/number:hidden");
-    expect(flag?.getAttribute("class")).not.toContain("group-hover/line:hidden");
-    // Past three digits the bug isn't drawn, so the plus is.
-    expect(numbered({ newNo: 1_000 }, true).classes).toContain(plusOnRow);
+    expect(classes).toContain(plusOnRow);
+    expect(flag?.closest("[data-slot=marks-lane]")).not.toBeNull();
   });
 });

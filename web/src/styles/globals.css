@@ -156,11 +156,9 @@
   /* diff */
   --diff-add-bg: #EBF6E9;
   --diff-add-word: #C3E5BD;
-  --diff-add-gutter: #DDEFDA;
   --diff-add-fg: #15703A;
   --diff-del-bg: #FCEEED;
   --diff-del-word: #F4C9C6;
-  --diff-del-gutter: #F8E0DE;
   --diff-del-fg: #B42323;
   --diff-hunk-bg: #EEF1FB;
   --diff-hunk-fg: #2B3FA8;
@@ -274,11 +272,9 @@
   /* diff */
   --diff-add-bg: #1D3A28;
   --diff-add-word: #286142;
-  --diff-add-gutter: #235334;
   --diff-add-fg: #4ADE80;
   --diff-del-bg: #3F1E22;
   --diff-del-word: #6A282E;
-  --diff-del-gutter: #532328;
   --diff-del-fg: #F87171;
   --diff-hunk-bg: #26283F;
   --diff-hunk-fg: #AEB8FF;
@@ -358,11 +354,9 @@
 [data-diff-palette="cb"] {
   --diff-add-bg: #EAF2FD;
   --diff-add-word: #CFE2FA;
-  --diff-add-gutter: #DCEAFB;
   --diff-add-fg: #0B5CAD;
   --diff-del-bg: #FDF1E7;
   --diff-del-word: #F8DCC2;
-  --diff-del-gutter: #FAE6D3;
   --diff-del-fg: #A3510A;
   /* No warm hue stays apart from the removed lines' orange, so a finding is ink: the foreground,
      on muted, with the background on a filled one. */
@@ -375,11 +369,9 @@
 .dark [data-diff-palette="cb"] {
   --diff-add-bg: #182B49;
   --diff-add-word: #254B7C;
-  --diff-add-gutter: #1E3969;
   --diff-add-fg: #61A6FA;
   --diff-del-bg: #442A13;
   --diff-del-word: #683E17;
-  --diff-del-gutter: #563413;
   --diff-del-fg: #FDBA74;
   --finding: #EDEDEF;
   --finding-bg: #303030;
@@ -449,11 +441,9 @@
   --color-surface-row: var(--surface-row);
   --color-diff-add-bg: var(--diff-add-bg);
   --color-diff-add-word: var(--diff-add-word);
-  --color-diff-add-gutter: var(--diff-add-gutter);
   --color-diff-add-fg: var(--diff-add-fg);
   --color-diff-del-bg: var(--diff-del-bg);
   --color-diff-del-word: var(--diff-del-word);
-  --color-diff-del-gutter: var(--diff-del-gutter);
   --color-diff-del-fg: var(--diff-del-fg);
   /* The file tree's tints: changed-line counts and a new or deleted file's extension, mixed toward
      muted so they sit back from the name. check:contrast reads these mixes. */
@@ -781,7 +771,7 @@
   );
 }
 
-/* The code: for each point in view, its mark draws down its lines' numbers, a wash of its color
+/* The code: for each point in view, its bar draws down its lines' lanes, a wash of its color
    passes over them, then its card unfolds under them. Lines that don't land keep their mark at
    rest. */
 [role="row"]:is([data-point="blocking"], [data-point="major"], [data-point="minor"]) {

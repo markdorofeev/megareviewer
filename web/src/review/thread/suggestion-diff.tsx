@@ -21,9 +21,7 @@ const Row = ({
       aria-hidden="true"
       className={cn(
         "w-5 shrink-0 select-none text-center",
-        kind === "add"
-          ? "bg-diff-add-gutter text-diff-add-fg"
-          : "bg-diff-del-gutter text-diff-del-fg",
+        kind === "add" ? "bg-diff-add-bg text-diff-add-fg" : "bg-diff-del-bg text-diff-del-fg",
       )}
     >
       {kind === "add" ? "+" : "−"}
