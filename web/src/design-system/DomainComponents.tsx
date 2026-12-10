@@ -86,7 +86,7 @@ export const DomainComponents = () => {
             intent={
               <span>
                 Retries back off exponentially instead of waiting a fixed second.{" "}
-                <span className="text-severity-major">▲ AbortError is no longer retried</span>
+                <span className="text-muted-foreground">⚠ AbortError is no longer retried</span>
               </span>
             }
             tabs={[

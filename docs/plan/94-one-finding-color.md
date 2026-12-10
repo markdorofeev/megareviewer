@@ -1,6 +1,6 @@
 # Stage 94: One color for a finding
 
-**Status:** Not started
+**Status:** Done (branch `claude/color-meaning-482cf8`; screenshots and `pnpm e2e` once at the slice's end)
 **Depends on:** 93
 **Owns:** the finding's tokens in `web/src/styles/globals.css` (`severity-*` go, `finding`, `finding-bg` and `finding-foreground` come) and its `--point-wash`; `SEVERITY_STATUS` and `POINT_TONE` in `web/src/lib/status.ts`; every site that reads them: `web/src/review/diff/diff-line.tsx` (the mark and the flag), `web/src/review/tree/file-tree.tsx` (the dot), `web/src/pages/review/PointStepper.tsx`, `PointCard.tsx`, `PointList.tsx`, `ClaudeElement.tsx`, `Understand.tsx`; their tests, the point matrix in `scripts/check-contrast.mjs`, the design-system page; the severity sentences in `docs/design/findings.md`, `docs/architecture/ui-points.md`, `ui-review-page.md`, `ui-layouts.md`, `ui-design-system.md`, and the Severity row of `ENGINEERING.md`
 
@@ -31,11 +31,11 @@ This stage writes them into `docs/design/findings.md` and `docs/architecture/ui-
 
 ## Definition of done
 
-- [ ] No `severity-` token or class is left in `web/src`, `scripts/` or the docs' examples (`ENGINEERING.md`'s "Tokens only" names `text-severity-major`).
-- [ ] The point matrix in `scripts/check-contrast.mjs` is one finding row and the mismatch row, on the same surfaces as today, plus the filled chip's text on `finding`, in all four themes.
-- [ ] Unit tests: the three severities give the same color class and three glyphs; blocking's chip is filled; the flag on a line is its severity's glyph. The class pins in `diff-line.test.tsx` are rewritten, not deleted.
+- [x] No `severity-` token or class is left in `web/src`, `scripts/` or the docs' examples (`ENGINEERING.md`'s "Tokens only" names `text-severity-major`).
+- [x] The point matrix in `scripts/check-contrast.mjs` is one finding row and the mismatch row, on the same surfaces as today, plus the filled chip's text on `finding`, in all four themes.
+- [x] Unit tests: the three severities give the same color class and three glyphs; blocking's chip is filled; the flag on a line is its severity's glyph. The class pins in `diff-line.test.tsx` are rewritten, not deleted.
 - [ ] The design-system page shows the three severities on a card, in the pager, in the tree and on a line, in the four combinations; screenshots updated on macOS.
-- [ ] Seen in the browser against `pnpm dev:fake`: a blocking finding on a removed line, in light and dark with both diffs, and a greyscale screenshot in which the three severities still read.
+- [x] Seen in the browser against `pnpm dev:fake`: a blocking finding on a removed line, in light and dark with both diffs, and a greyscale screenshot in which the three severities still read.
 - [ ] `pnpm check` and `pnpm e2e` pass.
 
 ## Out of scope
@@ -44,3 +44,11 @@ This stage writes them into `docs/design/findings.md` and `docs/architecture/ui-
 - The finding types' glyphs and the mismatch's grey.
 
 ## Notes for later stages
+
+- `status.ts` has `SEVERITY_WORD` beside `SEVERITY_STATUS`: the class for a severity's word where it stands in a line of text (the card's quiet line, the pager's summary), blocking filled. `SEVERITY_STATUS[s].className` is the chip: filled for blocking, `text-finding border-transparent` for major and minor. `POINT_TONE` is one `FINDING_TONE` for the three severities; its `chip` (the tour's point boxes) is the tint, `border-finding/25 bg-finding-bg text-finding`, not the severity chip.
+- The flag on a line (`data-slot="finding-flag"`) is now a `<span>` holding ■ ▲ or ● in `text-kbd`, with `data-severity`; a mismatch's flag is still the bug `<svg>`. It still hides from line 1,000 and gives way to the number's hover and focus: stage 97 moves it into the lane.
+- `POINT_MARK` is one `FINDING_MARK` for the three severities, on `finding-bg` with a `--finding` rail; the mismatch and the tour step's marks are unchanged.
+- A row in the findings list and in the written-findings popover leads with the glyph (`data-slot="point-glyph"` in the list) where the bug was, and its `SeverityChip` takes `glyph={false}` so the glyph isn't said twice. A tour point's box leads with the glyph too.
+- The color-blind blocks set `--finding`, `--finding-bg` and `--finding-foreground` to the foreground, `muted` and the background as hex values.
+- The design-system page's two mock intent lines that used `text-severity-major` for a mismatch are `text-muted-foreground` with ⚠, the intent chips' glyph: a mismatch isn't a finding.
+- The contrast pair "Finding chip" (`review-changes` on `review-changes-bg`) in the tour's group is stale, the same pair as "Changes requested badge"; left as it is.

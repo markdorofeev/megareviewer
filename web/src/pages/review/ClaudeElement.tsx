@@ -1,5 +1,4 @@
 import {
-  BugIcon,
   ChevronDownIcon,
   InfoIcon,
   Loader2Icon,
@@ -286,11 +285,10 @@ export const WrittenList = ({
             key={index}
             className="flex min-h-7 items-center gap-2 px-2 py-1"
           >
-            <BugIcon
-              aria-hidden="true"
-              className={cn("size-3.5 shrink-0", SEVERITY_TEXT[finding.severity])}
-            />
-            <SeverityChip severity={finding.severity} />
+            <span aria-hidden="true" className="w-3.5 shrink-0 text-center text-finding">
+              {SEVERITY_STATUS[finding.severity].glyph}
+            </span>
+            <SeverityChip severity={finding.severity} glyph={false} />
             <span className="min-w-0 flex-1">{finding.title}</span>
           </li>
         ))}
@@ -298,12 +296,6 @@ export const WrittenList = ({
     </div>
   );
 };
-
-const SEVERITY_TEXT = {
-  blocking: "text-severity-blocker",
-  major: "text-severity-major",
-  minor: "text-severity-minor",
-} as const satisfies Record<WrittenFinding["severity"], string>;
 
 /** The passes whose results aren't in, and why, when a run ended early. */
 const missingNote = (analysis: ClaudeRun): string | null => {

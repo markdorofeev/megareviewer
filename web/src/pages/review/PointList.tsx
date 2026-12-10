@@ -4,7 +4,13 @@ import {
   type PointId,
   type PointState,
 } from "../../../../src/domain/review/index.ts";
-import { FINDING_STATUS, FINDING_TYPE_STATUS, POINT_TONE, pointTone } from "../../lib/status.ts";
+import {
+  FINDING_STATUS,
+  FINDING_TYPE_STATUS,
+  POINT_TONE,
+  pointTone,
+  SEVERITY_STATUS,
+} from "../../lib/status.ts";
 import { cn } from "../../lib/utils.ts";
 import { PopoverHeader, PopoverTitle } from "../../ui/popover.tsx";
 import { SeverityChip, TypeChip } from "./PointCard.tsx";
@@ -79,10 +85,20 @@ export const PointList = ({
                 )}
                 onClick={() => onGo(point.id)}
               >
-                <Icon
-                  aria-hidden="true"
-                  className={cn("size-3.5 shrink-0", POINT_TONE[pointTone(point)].text)}
-                />
+                {point.severity === null ? (
+                  <Icon
+                    aria-hidden="true"
+                    className={cn("size-3.5 shrink-0", POINT_TONE[pointTone(point)].text)}
+                  />
+                ) : (
+                  <span
+                    aria-hidden="true"
+                    data-slot="point-glyph"
+                    className={cn("w-3.5 shrink-0 text-center", POINT_TONE[point.severity].text)}
+                  >
+                    {SEVERITY_STATUS[point.severity].glyph}
+                  </span>
+                )}
                 <span className="sr-only">{label}: </span>
                 <span
                   className={cn("min-w-0 flex-1 truncate", state === "dismissed" && "line-through")}
@@ -90,7 +106,9 @@ export const PointList = ({
                   {point.title}
                 </span>
                 {point.type !== null && <TypeChip type={point.type} />}
-                {point.severity !== null && <SeverityChip severity={point.severity} />}
+                {point.severity !== null && (
+                  <SeverityChip severity={point.severity} glyph={false} />
+                )}
                 {state !== "open" && (
                   <span className="text-caption text-muted-foreground">
                     {state === "raised" ? "Raised" : "Dismissed"}

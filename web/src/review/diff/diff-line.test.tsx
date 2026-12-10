@@ -1,6 +1,7 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { HunkId } from "../../../../src/domain/diff/index.ts";
+import type { PointTone } from "../../lib/status.ts";
 import { DiffLine, type LineMark, type LineMarkKind, segments } from "./diff-line.tsx";
 import type { ViewLine } from "./rows.ts";
 
@@ -99,21 +100,28 @@ describe("a point's mark", () => {
     expect(marked(container).map((cell) => cell.textContent)).toEqual(["6"]);
   });
 
-  it("takes the color of what it marks", () => {
+  it("takes the finding's amber whatever its severity, and grey for a mismatch", () => {
     const of = (kind: LineMarkKind) =>
       marked(render(<DiffLine line={line()} pointKind={kind} />).container)[0]?.className ?? "";
-    expect(of("blocking")).toContain("text-severity-blocker");
-    expect(of("major")).toContain("text-severity-major");
-    expect(of("minor")).toContain("text-severity-minor");
-    expect(of("mismatch")).not.toContain("severity");
+    for (const severity of ["blocking", "major", "minor"] as const) {
+      expect(of(severity)).toContain("text-finding");
+      expect(of(severity)).toContain("before:bg-finding-bg");
+    }
+    expect(of("mismatch")).not.toContain("finding");
+    expect(of("mismatch")).toContain("before:bg-muted");
   });
 
-  it("has a bug at the end of the lines, in the card's color", () => {
-    const flag = (tone: "major" | null) =>
+  it("flags the end of the lines with the severity's glyph, and a mismatch with the bug", () => {
+    const flag = (tone: PointTone | null) =>
       render(<DiffLine line={line()} flag={tone} />).container.querySelector(
         "[data-slot=finding-flag]",
       );
-    expect(flag("major")?.getAttribute("class")).toContain("text-severity-major");
+    expect(flag("blocking")?.textContent).toBe("■");
+    expect(flag("major")?.textContent).toBe("▲");
+    expect(flag("minor")?.textContent).toBe("●");
+    expect(flag("major")?.getAttribute("class")).toContain("text-finding");
+    expect(flag("mismatch")?.tagName.toLowerCase()).toBe("svg");
+    expect(flag("mismatch")?.getAttribute("class")).toContain("text-muted-foreground");
     expect(flag(null)).toBeNull();
   });
 

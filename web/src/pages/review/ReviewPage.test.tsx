@@ -1417,19 +1417,20 @@ describe("points", () => {
     expect(position().textContent).toBe("1 of 3");
   });
 
-  it("are listed by severity, each with its type and its severity in words", async () => {
+  it("are listed by severity, each led by its severity's glyph, with its type and severity in words", async () => {
     renderReview();
     await loaded();
     const list = await openList();
     expect(
       rows(list).map((row) => [
+        row.querySelector("[data-slot=point-glyph]")?.textContent,
         row.querySelector("[data-slot=finding-type]")?.textContent,
         row.querySelector("[data-slot=severity]")?.textContent,
       ]),
     ).toEqual([
-      ["◆contract", "■blocking"],
-      ["ƒlogic", "▲major"],
-      ["ƒlogic", "●minor"],
+      ["■", "◆contract", "blocking"],
+      ["▲", "ƒlogic", "major"],
+      ["●", "ƒlogic", "minor"],
     ]);
   });
 

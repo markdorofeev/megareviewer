@@ -189,8 +189,6 @@
   --ai-soft-active: #EAE9FC;
   /* Request AI review's border runs from the primary to this, with a glow of it: 5.4:1. */
   --ai-accent: #9333EA;
-  --review-pending: #9A6700;
-  --review-pending-bg: #FDF6E3;
   --review-commented: #5B5B66;
   --review-commented-bg: #F4F4F6;
 
@@ -227,16 +225,14 @@
   --pr-merged: #6D28D9;
   --pr-merged-bg: #F3EEFE;
 
-  /* severity */
-  --severity-blocker: #B42323;
-  --severity-major: #C2410C;
-  --severity-major-bg: #FFF1E8;
-  --severity-minor: #9A6700;
-  --severity-nit: #5B5B66;
-  --severity-info: #4F46E5;
+  /* A finding, whatever its severity: severity is its shape. The foreground is text on a filled
+     finding, as blocking's chip is. */
+  --finding: #9A6700;
+  --finding-bg: #FDF6E3;
+  --finding-foreground: #FFFFFF;
 
   /* syntax (map Shiki css-variables theme to these). hunk: IntelliJ's palette without the hues
-     that mean something here: no green, red or amber, which are added, removed and severity. Each is
+     that mean something here: no green, red or amber, which are added, removed and a finding. Each is
      4.5:1 on every line and word tint; the tightest is a removed word, at 4.6:1. */
   --syntax-keyword: #0033B3;
   --syntax-string: #0A655C;
@@ -318,8 +314,6 @@
   /* Pressed goes darker rather than nearer the primary, which would drop the label under 4.5:1. */
   --ai-soft-active: #222228;
   --ai-accent: #C084FC;
-  --review-pending: #FBBF24;
-  --review-pending-bg: #3D3012;
   --review-commented: #A1A1AA;
   --review-commented-bg: #303030;
 
@@ -354,13 +348,10 @@
   --pr-merged: #C4B5FD;
   --pr-merged-bg: #2E2640;
 
-  /* severity */
-  --severity-blocker: #F87171;
-  --severity-major: #FB923C;
-  --severity-major-bg: #402414;
-  --severity-minor: #FBBF24;
-  --severity-nit: #A1A1AA;
-  --severity-info: #A5B4FC;
+  /* finding */
+  --finding: #FBBF24;
+  --finding-bg: #3D3012;
+  --finding-foreground: #1F1F1F;
 
   /* syntax (map Shiki css-variables theme to these). hunk: the design's hues, #A6ABFF, #62C1AE,
      #6EB6F8, #42C2CD and #D3A0CE, lifted in lightness to 4.5:1 on an added word's #286142, which
@@ -391,6 +382,11 @@
   --diff-del-word: #F8DCC2;
   --diff-del-gutter: #FAE6D3;
   --diff-del-fg: #A3510A;
+  /* No warm hue stays apart from the removed lines' orange, so a finding is ink: the foreground,
+     on muted, with the background on a filled one. */
+  --finding: #18181B;
+  --finding-bg: #F4F4F6;
+  --finding-foreground: #FFFFFF;
 }
 
 .dark[data-diff-palette="cb"],
@@ -403,6 +399,9 @@
   --diff-del-word: #683E17;
   --diff-del-gutter: #563413;
   --diff-del-fg: #FDBA74;
+  --finding: #EDEDEF;
+  --finding-bg: #303030;
+  --finding-foreground: #1F1F1F;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -503,8 +502,6 @@
   --color-ai-quiet-hover: color-mix(in srgb, var(--primary) 6%, var(--card));
   --color-ai-quiet-active: color-mix(in srgb, var(--primary) 12%, var(--card));
   --color-ai-accent: var(--ai-accent);
-  --color-review-pending: var(--review-pending);
-  --color-review-pending-bg: var(--review-pending-bg);
   --color-review-commented: var(--review-commented);
   --color-review-commented-bg: var(--review-commented-bg);
   --color-ci-success: var(--ci-success);
@@ -534,12 +531,9 @@
   --color-avatar-8-fg: var(--avatar-8-fg);
   --color-pr-merged: var(--pr-merged);
   --color-pr-merged-bg: var(--pr-merged-bg);
-  --color-severity-blocker: var(--severity-blocker);
-  --color-severity-major: var(--severity-major);
-  --color-severity-major-bg: var(--severity-major-bg);
-  --color-severity-minor: var(--severity-minor);
-  --color-severity-nit: var(--severity-nit);
-  --color-severity-info: var(--severity-info);
+  --color-finding: var(--finding);
+  --color-finding-bg: var(--finding-bg);
+  --color-finding-foreground: var(--finding-foreground);
   --color-syntax-keyword: var(--syntax-keyword);
   --color-syntax-string: var(--syntax-string);
   --color-syntax-function: var(--syntax-function);
@@ -817,9 +811,9 @@
 /* The code: for each point in view, its mark draws down its lines' numbers, a wash of its color
    passes over them, then its card unfolds under them. Lines that don't land keep their mark at
    rest. */
-[role="row"][data-point="blocking"] { --point-wash: color-mix(in oklab, var(--severity-blocker) 22%, transparent); }
-[role="row"][data-point="major"] { --point-wash: color-mix(in oklab, var(--severity-major) 22%, transparent); }
-[role="row"][data-point="minor"] { --point-wash: color-mix(in oklab, var(--severity-minor) 22%, transparent); }
+[role="row"]:is([data-point="blocking"], [data-point="major"], [data-point="minor"]) {
+  --point-wash: color-mix(in oklab, var(--finding) 22%, transparent);
+}
 [role="row"][data-point="mismatch"] { --point-wash: color-mix(in oklab, var(--muted-foreground) 22%, transparent); }
 
 [data-landing="landing"] [role="row"][data-point-line] [data-point-mark]::before {

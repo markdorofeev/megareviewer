@@ -63,7 +63,7 @@ Code, UI and docs use these names, and only these names, for these concepts. A n
 | Reviewer | Someone asked to review a PR or who has, with the verdict of their latest review on the host, or none yet |
 | Review status | What a PR's reviews add up to on its host: *approved*, *changes requested*, or neither |
 | Check | One CI result on a commit: *passed*, *failed*, *running* or *skipped* |
-| Severity | How much Claude thinks a finding matters: *minor*, *major* or *blocking*. It ranks the findings and colors their marks. Comments carry none |
+| Severity | How much Claude thinks a finding matters: *minor*, *major* or *blocking*. It ranks the findings and shapes their marks, ● ▲ ■. Comments carry none |
 | Suggestion | The lines a comment proposes in place of the ones it's on |
 | Connection | A service megareviewer reads from, GitHub, Bitbucket, Claude or Jira, and whether it works |
 | Review activity | The reviews and comments the reviewer posted from megareviewer on this machine, by day |
@@ -142,7 +142,7 @@ Don't over-apply it. An interface exists only at an I/O boundary or when there's
 
 ### UI
 
-- **Tokens only.** Colors, type, radius, shadows and durations come from `web/src/styles/globals.css` through Tailwind's utilities (`bg-diff-add-bg`, `text-severity-major`, `text-ui`). No hex, `rgb()`, palette colors such as `bg-zinc-100`, or inline colors. A color that isn't there is added to the tokens, with its pairs in `pnpm check:contrast`, not to a component.
+- **Tokens only.** Colors, type, radius, shadows and durations come from `web/src/styles/globals.css` through Tailwind's utilities (`bg-diff-add-bg`, `text-finding`, `text-ui`). No hex, `rgb()`, palette colors such as `bg-zinc-100`, or inline colors. A color that isn't there is added to the tokens, with its pairs in `pnpm check:contrast`, not to a component.
 - **One owner per hue.** Each hue means one thing, as the table in [ui-design-system.md](docs/architecture/ui-design-system.md#what-each-color-means) says: a state that isn't its owner is grey with its glyph and word.
 - **Primitives from `web/src/ui`.** shadcn/ui on Base UI, owned here; a change from upstream is marked `// hunk:`. No other component library.
 - **Classes with `cn()`,** from `web/src/lib/utils.ts`, and `cva` for a component with more than two variants. Tailwind generates only the classes it finds whole, so a class chosen by a value is spelled out in a map.

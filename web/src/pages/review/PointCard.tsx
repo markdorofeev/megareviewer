@@ -38,6 +38,7 @@ import {
   POINT_TONE,
   pointTone,
   SEVERITY_STATUS,
+  SEVERITY_WORD,
 } from "../../lib/status.ts";
 import { cn, cssVars } from "../../lib/utils.ts";
 import { CHIP, lineRef, RefChip, SuggestionDiff, ThreadBody } from "../../review/thread/index.ts";
@@ -106,7 +107,7 @@ const Meta = ({ point, underLines }: { readonly point: Point; readonly underLine
       <span
         key="severity"
         data-slot="severity"
-        className={cn("inline-flex items-center gap-1 font-medium", POINT_TONE[severity].text)}
+        className={cn("inline-flex items-center gap-1 font-medium", SEVERITY_WORD[severity])}
       >
         <span aria-hidden="true">{SEVERITY_STATUS[severity].glyph}</span>
         <span className="capitalize">{SEVERITY_STATUS[severity].label}</span>
@@ -402,10 +403,19 @@ export const TypeChip = ({ type }: { readonly type: FindingType }) => (
   </span>
 );
 
-/** How much Claude thinks a finding matters, while it's Claude's. */
-export const SeverityChip = ({ severity }: { readonly severity: Severity }) => (
+/**
+ * How much Claude thinks a finding matters, while it's Claude's. A row that leads with the glyph
+ * gives the chip its word alone.
+ */
+export const SeverityChip = ({
+  severity,
+  glyph = true,
+}: {
+  readonly severity: Severity;
+  readonly glyph?: boolean;
+}) => (
   <span data-slot="severity" className={cn(CHIP, SEVERITY_STATUS[severity].className)}>
-    <span aria-hidden="true">{SEVERITY_STATUS[severity].glyph}</span>
+    {glyph && <span aria-hidden="true">{SEVERITY_STATUS[severity].glyph}</span>}
     {SEVERITY_STATUS[severity].label}
   </span>
 );

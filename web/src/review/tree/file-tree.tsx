@@ -546,7 +546,7 @@ const FileRow = ({
             style={cssVars({ "--landing-i": landing?.at ?? 0, "--landing-n": landing?.of ?? 1 })}
             className="inline-flex items-center gap-[2.5px]"
           >
-            <i className="size-1.5 rounded-full bg-severity-minor" />
+            <i className="size-1.5 rounded-full bg-finding" />
             {findings > 1 && findings}
           </span>
         )}

@@ -1,6 +1,6 @@
 import { BugIcon } from "lucide-react";
 import { Fragment, type MouseEvent, memo, type PointerEvent, type ReactNode } from "react";
-import { POINT_TONE, type PointTone } from "../../lib/status.ts";
+import { POINT_TONE, type PointTone, SEVERITY_STATUS } from "../../lib/status.ts";
 import { cn, cssVars } from "../../lib/utils.ts";
 import type { CharRange } from "./intra-line.ts";
 import type { LineKind, ViewLine } from "./rows.ts";
@@ -134,17 +134,20 @@ export type LineLayout = "unified" | "split-old" | "split-new";
 /** What marks a line's number: one of Claude's points, or the tour's step the map was opened from. */
 export type LineMarkKind = PointTone | "step";
 
+const FINDING_MARK =
+  "isolate font-medium text-finding before:absolute before:inset-0 before:-z-1 before:bg-finding-bg before:shadow-[inset_-3px_0_0_var(--finding)]";
+
 const POINT_MARK: Readonly<Record<LineMarkKind, string>> = {
-  blocking:
-    "isolate font-medium text-severity-blocker before:absolute before:inset-0 before:-z-1 before:bg-review-changes-bg before:shadow-[inset_-3px_0_0_var(--severity-blocker)]",
-  major:
-    "isolate font-medium text-severity-major before:absolute before:inset-0 before:-z-1 before:bg-severity-major-bg before:shadow-[inset_-3px_0_0_var(--severity-major)]",
-  minor:
-    "isolate font-medium text-severity-minor before:absolute before:inset-0 before:-z-1 before:bg-review-pending-bg before:shadow-[inset_-3px_0_0_var(--severity-minor)]",
+  blocking: FINDING_MARK,
+  major: FINDING_MARK,
+  minor: FINDING_MARK,
   mismatch:
     "isolate font-medium text-foreground before:absolute before:inset-0 before:-z-1 before:bg-muted before:shadow-[inset_-3px_0_0_var(--muted-foreground)]",
   step: "isolate font-medium text-primary before:absolute before:inset-0 before:-z-1 before:bg-ai-soft before:shadow-[inset_-3px_0_0_var(--primary)]",
 };
+
+const FLAG =
+  "pointer-events-none absolute top-1/2 left-1 -translate-y-1/2 peer-hover/number:hidden peer-focus-visible/number:hidden";
 
 export interface DiffLineProps {
   readonly line: ViewLine;
@@ -188,7 +191,7 @@ export interface DiffLineProps {
   readonly place?: string;
   /** Ranges of the code to wrap, e.g. calls; a new array each render re-renders the row. */
   readonly marks?: readonly LineMark[];
-  /** A point's card is under this line: a bug in the marked number's cell, in its color. */
+  /** A point's card is under this line: its severity's glyph in the marked number's cell, or a mismatch's bug. */
   readonly flag?: PointTone | null;
 }
 
@@ -264,17 +267,27 @@ export const DiffLine = memo(function DiffLine({
       ) : (
         (value ?? "")
       )}
-      {flag !== null && value !== null && showsFlag(value, side) && (
+      {flag !== null &&
+        value !== null &&
+        showsFlag(value, side) &&
         // Gives way to the plus and the fill of the number under the mouse, where its color is lost.
-        <BugIcon
-          aria-hidden="true"
-          data-slot="finding-flag"
-          className={cn(
-            "pointer-events-none absolute top-1/2 left-1 size-3 -translate-y-1/2 peer-hover/number:hidden peer-focus-visible/number:hidden",
-            POINT_TONE[flag].text,
-          )}
-        />
-      )}
+        // A finding's is its severity's glyph, the one thing that says it with a single hue.
+        (flag === "mismatch" ? (
+          <BugIcon
+            aria-hidden="true"
+            data-slot="finding-flag"
+            className={cn(FLAG, "size-3", POINT_TONE[flag].text)}
+          />
+        ) : (
+          <span
+            aria-hidden="true"
+            data-slot="finding-flag"
+            data-severity={flag}
+            className={cn(FLAG, "text-kbd leading-none", POINT_TONE[flag].text)}
+          >
+            {SEVERITY_STATUS[flag].glyph}
+          </span>
+        ))}
       {side === "new" && onComment !== undefined && numberButton === undefined && (
         <button
           type="button"

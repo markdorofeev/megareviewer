@@ -152,7 +152,13 @@ const PointChip = ({
         POINT_TONE[pointTone(point)].chip,
       )}
     >
-      <Icon aria-hidden="true" className="mt-1 size-3.5 shrink-0" />
+      {point.severity === null ? (
+        <Icon aria-hidden="true" className="mt-1 size-3.5 shrink-0" />
+      ) : (
+        <span aria-hidden="true" className="w-3.5 shrink-0 text-center">
+          {SEVERITY_STATUS[point.severity].glyph}
+        </span>
+      )}
       <span className="font-semibold">{label}</span>
       <span className={cn("min-w-0", dismissed && "line-through")}>
         <ModelText text={point.title} />

@@ -170,7 +170,6 @@ const PAIRS = [
   ["Approved mark (non-text)", "review-approved", "background", 3],
   ["Changes mark (non-text)", "review-changes", "background", 3],
   ["Commented mark (non-text)", "review-commented", "background", 3],
-  ["Severity major", "severity-major", "severity-major-bg", 4.5],
   ["Input border (non-text)", "input", "background", 3],
   ["Focus ring (non-text)", "ring", "background", 3],
   // hunk: what the review components put where: counts and headings on the page, cards
@@ -205,7 +204,7 @@ const PAIRS = [
     [`Extension, folder path and counts on ${row} row`, "muted-foreground", fill, 4.5],
     [`+ lines on ${row} row`, "stat-add", fill, 4.5],
     [`− lines on ${row} row`, "stat-del", fill, 4.5],
-    [`Finding dot on ${row} row (non-text)`, "severity-minor", fill, 3],
+    [`Finding dot on ${row} row (non-text)`, "finding", fill, 3],
     [`Focus outline on ${row} row (non-text)`, "ring", fill, 3],
   ]),
   ["Current row bar (non-text)", "primary", "diff-hunk-bg", 3],
@@ -220,9 +219,7 @@ const PAIRS = [
     "diff-gutter-bg",
     "diff-add-gutter",
     "diff-del-gutter",
-    "review-changes-bg",
-    "severity-major-bg",
-    "review-pending-bg",
+    "finding-bg",
     "muted",
     "ai-soft-bg",
   ].map((cell) => [`Comment plus on ${cell} (non-text)`, "muted-foreground", cell, 3]),
@@ -253,11 +250,10 @@ const PAIRS = [
   ["Draft chip", "muted-foreground", "muted", 4.5],
   ["Draft comment border in the publish dialog (non-text)", "muted-foreground", "popover", 3],
   ["Draft comment border in the submit panel (non-text)", "muted-foreground", "surface-subtle", 3],
-  // hunk: Claude's points on the lines, each in its severity's color, a mismatch's in grey.
+  // hunk: Claude's points on the lines, a finding in its amber whatever its severity, a mismatch's
+  // in grey.
   ...[
-    ["Blocking", "severity-blocker", "review-changes-bg"],
-    ["Major", "severity-major", "severity-major-bg"],
-    ["Minor", "severity-minor", "review-pending-bg"],
+    ["Finding", "finding", "finding-bg"],
     ["Mismatch", "muted-foreground", "muted"],
   ].flatMap(([name, color, tint]) => [
     [`${name} point's label on its card`, color, "thread-bg", 4.5],
@@ -286,8 +282,9 @@ const PAIRS = [
   ["Open thread bar (non-text)", "thread-marker", "thread-bg", 3],
   ["Resolved thread bar (non-text)", "review-approved", "thread-bg", 3],
   ["Outdated thread bar (non-text)", "muted-foreground", "thread-bg", 3],
-  ["Severity minor chip", "severity-minor", "review-pending-bg", 4.5],
-  ["Severity blocking chip", "severity-blocker", "review-changes-bg", 4.5],
+  // Major and minor are their glyph and word in amber on the card; blocking is a filled chip.
+  ["Blocking chip", "finding-foreground", "finding", 4.5],
+  ["Finding chip in the tour", "finding", "finding-bg", 4.5],
   // hunk: the preferences page: the current scope's row, the proposals' AI tint, the kind's
   // segment and chip, the form over its limit, and the repository's tooltip.
   ["Current scope's name", "foreground", "secondary", 4.5],
