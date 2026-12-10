@@ -170,7 +170,6 @@
   /* comments and suggestions */
   --thread-bg: #FFFFFF;
   --thread-border: #E4E4E7;
-  --thread-marker: #4F46E5;
   --thread-run: #C4C4CA;
   --suggestion-bg: #F7F7FE;
 
@@ -195,8 +194,6 @@
   /* CI status */
   --ci-success: #15703A;
   --ci-failure: #B42323;
-  --ci-running: #4F46E5;
-  --ci-running-bg: #EEF0FD;
   --ci-queued: #5B5B66;
   --ci-skipped: #71717A;
   /* hunk: review activity's squares, primary mixed into card at 22, 46 and 72%. */
@@ -220,10 +217,6 @@
   --avatar-7-fg: #166534;
   --avatar-8-bg: #FAE8FF;
   --avatar-8-fg: #86198F;
-
-  /* PR state */
-  --pr-merged: #6D28D9;
-  --pr-merged-bg: #F3EEFE;
 
   /* A finding, whatever its severity: severity is its shape. The foreground is text on a filled
      finding, as blocking's chip is. */
@@ -297,7 +290,6 @@
   /* comments and suggestions */
   --thread-bg: #1F1F1F;
   --thread-border: #434343;
-  --thread-marker: #8B8EF9;
   --thread-run: #5E5E66;
   --suggestion-bg: #252640;
 
@@ -320,8 +312,6 @@
   /* CI status */
   --ci-success: #4ADE80;
   --ci-failure: #F87171;
-  --ci-running: #A5B4FC;
-  --ci-running-bg: #26283F;
   --ci-queued: #A1A1AA;
   --ci-skipped: #8D8D96;
   --activity-1: #37374F;
@@ -343,10 +333,6 @@
   --avatar-7-fg: #BBF7D0;
   --avatar-8-bg: #4A1D52;
   --avatar-8-fg: #F5D0FE;
-
-  /* PR state */
-  --pr-merged: #C4B5FD;
-  --pr-merged-bg: #2E2640;
 
   /* finding */
   --finding: #FBBF24;
@@ -485,7 +471,6 @@
   --color-diff-gutter-fg: var(--diff-gutter-fg);
   --color-thread-bg: var(--thread-bg);
   --color-thread-border: var(--thread-border);
-  --color-thread-marker: var(--thread-marker);
   --color-thread-run: var(--thread-run);
   --color-suggestion-bg: var(--suggestion-bg);
   --color-review-approved: var(--review-approved);
@@ -506,8 +491,6 @@
   --color-review-commented-bg: var(--review-commented-bg);
   --color-ci-success: var(--ci-success);
   --color-ci-failure: var(--ci-failure);
-  --color-ci-running: var(--ci-running);
-  --color-ci-running-bg: var(--ci-running-bg);
   --color-ci-queued: var(--ci-queued);
   --color-ci-skipped: var(--ci-skipped);
   --color-activity-1: var(--activity-1);
@@ -529,8 +512,6 @@
   --color-avatar-7-fg: var(--avatar-7-fg);
   --color-avatar-8-bg: var(--avatar-8-bg);
   --color-avatar-8-fg: var(--avatar-8-fg);
-  --color-pr-merged: var(--pr-merged);
-  --color-pr-merged-bg: var(--pr-merged-bg);
   --color-finding: var(--finding);
   --color-finding-bg: var(--finding-bg);
   --color-finding-foreground: var(--finding-foreground);

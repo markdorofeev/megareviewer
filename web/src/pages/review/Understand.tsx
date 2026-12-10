@@ -29,8 +29,10 @@ const StepNumber = ({
 }) => (
   <span
     className={cn(
-      "inline-flex size-5 shrink-0 items-center justify-center rounded-full border-[1.5px] border-primary font-semibold text-caption tabular-nums",
-      current ? "bg-primary text-primary-foreground" : "text-primary",
+      "inline-flex size-5 shrink-0 items-center justify-center rounded-full border-[1.5px] font-semibold text-caption tabular-nums",
+      current
+        ? "border-primary bg-primary text-primary-foreground"
+        : "border-input text-muted-foreground",
     )}
   >
     {number}
@@ -108,7 +110,7 @@ const StepList = ({
                   "flex min-h-7 items-center gap-1.5 rounded-lg border px-2 py-0.5 text-foreground text-ui",
                   isCurrent
                     ? "border-primary bg-background"
-                    : "border-ai-soft-bd bg-ai-soft hover:bg-ai-soft-hover",
+                    : "border-border bg-background hover:bg-surface-row",
                 )}
               >
                 <StepNumber number={step.number} current={isCurrent} />
@@ -463,7 +465,7 @@ export const TourLanding = ({
   <p
     id={TOUR_LANDING}
     data-slot="tour-landing"
-    className="scroll-mt-24 flex flex-wrap items-center gap-x-1.5 border-b bg-ai-soft px-3 py-1.5 text-ui text-primary"
+    className="scroll-mt-24 flex flex-wrap items-center gap-x-1.5 border-b bg-muted px-3 py-1.5 text-ui text-foreground"
   >
     <RouteIcon aria-hidden="true" className="size-3.5 shrink-0" />
     <span className="font-semibold">Tour step {step.number}</span>

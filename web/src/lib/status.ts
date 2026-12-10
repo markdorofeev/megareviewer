@@ -176,7 +176,7 @@ export const PR_STATE_STATUS: Readonly<
 > = {
   open: { label: "Open", className: "text-foreground bg-secondary border-transparent" },
   draft: { label: "Draft", className: "text-muted-foreground bg-muted border-border" },
-  merged: { label: "Merged", className: "text-pr-merged bg-pr-merged-bg border-pr-merged/25" },
+  merged: { label: "Merged", className: "text-foreground bg-secondary border-border" },
   closed: {
     label: "Closed",
     className: "text-review-changes bg-review-changes-bg border-review-changes/25",
@@ -203,7 +203,7 @@ export const CHECK_STATUS: Readonly<
 > = {
   passed: { label: "Passed", glyph: "✓", tone: "text-ci-success" },
   failed: { label: "Failed", glyph: "✕", tone: "text-ci-failure" },
-  running: { label: "Running", glyph: "◌", tone: "text-ci-running" },
+  running: { label: "Running", glyph: "◌", tone: "text-foreground" },
   skipped: { label: "Skipped", glyph: "–", tone: "text-ci-skipped" },
 };
 

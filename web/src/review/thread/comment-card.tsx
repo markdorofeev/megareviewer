@@ -6,7 +6,7 @@ export type CommentState = "draft" | "open" | "resolved" | "outdated";
 
 const BAR: Readonly<Record<CommentState, string>> = {
   draft: "bg-muted-foreground",
-  open: "bg-thread-marker",
+  open: "bg-foreground",
   resolved: "bg-review-approved",
   outdated: "bg-muted-foreground",
 };

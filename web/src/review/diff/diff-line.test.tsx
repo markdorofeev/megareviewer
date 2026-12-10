@@ -125,14 +125,22 @@ describe("a point's mark", () => {
     expect(flag(null)).toBeNull();
   });
 
-  it("leaves the edge bar to the focus and the open comment box", () => {
-    const row = (props: { focused?: boolean; marked?: boolean }) =>
+  it("leaves the edge bar to the focus, the open comment box and selected lines", () => {
+    const row = (props: { focused?: boolean; marked?: boolean; selected?: boolean }) =>
       render(<DiffLine line={line()} pointKind="major" {...props} />).container.querySelector(
         "[role=row]",
       )?.className ?? "";
     expect(row({})).not.toMatch(/after:w-\[3px\]/);
     expect(row({ focused: true })).toMatch(/after:bg-ring/);
     expect(row({ marked: true })).toMatch(/after:bg-ring/);
+    expect(row({ selected: true })).toMatch(/after:bg-ring/);
+  });
+
+  it("leaves a selected line's background the diff's: a rail, no wash", () => {
+    const row = render(<DiffLine line={line()} selected />).container.querySelector("[role=row]");
+    expect(row?.getAttribute("aria-selected")).toBe("true");
+    expect(row?.className).toContain("bg-diff-add-bg");
+    expect(row?.className).not.toMatch(/before:bg-primary/);
   });
 });
 

@@ -64,11 +64,11 @@ const COLOR_GROUPS: readonly { readonly title: string; readonly tokens: readonly
   },
   {
     title: "Comments",
-    tokens: ["thread-bg", "thread-border", "thread-marker", "suggestion-bg"],
+    tokens: ["thread-bg", "thread-border", "suggestion-bg"],
   },
   {
     title: "CI",
-    tokens: ["ci-success", "ci-failure", "ci-running", "ci-running-bg", "ci-queued", "ci-skipped"],
+    tokens: ["ci-success", "ci-failure", "ci-queued", "ci-skipped"],
   },
   {
     title: "A finding, whatever its severity (ink in the color-blind diff)",

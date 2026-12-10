@@ -511,14 +511,14 @@ const Conversation = ({
       id={id}
       aria-label={`Questions to ${family}`}
       data-slot="conversation"
-      className="flex flex-col gap-3 rounded-md border border-ai-soft-bd bg-ai-soft px-3 py-2.5"
+      className="flex flex-col gap-3 rounded-md border bg-surface-subtle px-3 py-2.5"
     >
       {conversation.exchanges.length > 0 && (
         <ol className="flex flex-col gap-3" aria-live="polite">
           {conversation.exchanges.map((exchange) => (
             <li
               key={exchange.id}
-              className="flex flex-col gap-1.5 border-t border-ai-soft-bd pt-3 first:border-t-0 first:pt-0"
+              className="flex flex-col gap-1.5 border-t pt-3 first:border-t-0 first:pt-0"
             >
               <div
                 data-slot="question"
@@ -534,7 +534,10 @@ const Conversation = ({
                 ))}
               </div>
               <div>
-                <span className="sr-only">{family} answered: </span>
+                <span className="text-caption font-medium text-muted-foreground">
+                  {family}
+                  <span className="sr-only"> answered:</span>
+                </span>
                 <Answer exchange={exchange} />
               </div>
             </li>

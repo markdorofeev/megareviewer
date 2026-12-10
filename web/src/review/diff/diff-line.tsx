@@ -330,11 +330,9 @@ export const DiffLine = memo(function DiffLine({
         "group/line relative flex min-w-full font-code",
         DENSITY[density],
         kind.row,
-        // A tint over the row's own, so a selected added line still reads as added.
-        // Above the gutters, which are positioned and would paint over them otherwise.
-        selected &&
-          "before:pointer-events-none before:absolute before:inset-0 before:z-[1] before:bg-primary/15",
-        (focused || marked) &&
+        // A rail, not a wash, so a selected line's background stays the diff's. Above the gutters,
+        // which are positioned and would paint over it otherwise.
+        (focused || marked || selected) &&
           "after:pointer-events-none after:absolute after:inset-y-0 after:left-0 after:z-[1] after:w-[3px] after:bg-ring",
       )}
     >

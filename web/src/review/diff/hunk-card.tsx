@@ -447,8 +447,8 @@ export const HunkCard = memo(function HunkCard({
         "relative scroll-mt-24 bg-card -outline-offset-2",
         split ? "[--code-inset:--spacing(17)]" : "[--code-inset:--spacing(29)]",
         !inFile && "overflow-hidden rounded-lg border",
-        // The code of a point the reviewer went to: a tint and an inset bar, not only a color.
-        highlighted && "bg-primary/5 shadow-[inset_0_0_0_2px_var(--ring)]",
+        // The code of a point the reviewer went to: a ring, leaving the rows' background the diff's.
+        highlighted && "shadow-[inset_0_0_0_2px_var(--ring)]",
       )}
       aria-label={`${file.path}, ${hunkLocation(hunk)}`}
       // biome-ignore lint/a11y/noNoninteractiveTabindex: a card is focused to select its hunk.

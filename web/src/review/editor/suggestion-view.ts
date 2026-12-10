@@ -37,7 +37,7 @@ export class SuggestionView implements NodeView {
     });
     const title = element(
       "p",
-      "border-b px-2 py-1 font-sans text-caption font-medium text-primary",
+      "border-b px-2 py-1 font-sans text-caption font-medium text-muted-foreground",
       { ...READ_ONLY, "data-slot": "suggestion-title" },
     );
     title.textContent = "Suggested change";
