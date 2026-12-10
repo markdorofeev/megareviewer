@@ -1,6 +1,6 @@
 # Stage 94: One color for a finding
 
-**Status:** Done (branch `claude/color-meaning-482cf8`; screenshots and `pnpm e2e` once at the slice's end)
+**Status:** Done (branch `claude/color-meaning-482cf8`; screenshots and `pnpm e2e` once at the slice's end, passing)
 **Depends on:** 93
 **Owns:** the finding's tokens in `web/src/styles/globals.css` (`severity-*` go, `finding`, `finding-bg` and `finding-foreground` come) and its `--point-wash`; `SEVERITY_STATUS` and `POINT_TONE` in `web/src/lib/status.ts`; every site that reads them: `web/src/review/diff/diff-line.tsx` (the mark and the flag), `web/src/review/tree/file-tree.tsx` (the dot), `web/src/pages/review/PointStepper.tsx`, `PointCard.tsx`, `PointList.tsx`, `ClaudeElement.tsx`, `Understand.tsx`; their tests, the point matrix in `scripts/check-contrast.mjs`, the design-system page; the severity sentences in `docs/design/findings.md`, `docs/architecture/ui-points.md`, `ui-review-page.md`, `ui-layouts.md`, `ui-design-system.md`, and the Severity row of `ENGINEERING.md`
 
@@ -34,9 +34,9 @@ This stage writes them into `docs/design/findings.md` and `docs/architecture/ui-
 - [x] No `severity-` token or class is left in `web/src`, `scripts/` or the docs' examples (`ENGINEERING.md`'s "Tokens only" names `text-severity-major`).
 - [x] The point matrix in `scripts/check-contrast.mjs` is one finding row and the mismatch row, on the same surfaces as today, plus the filled chip's text on `finding`, in all four themes.
 - [x] Unit tests: the three severities give the same color class and three glyphs; blocking's chip is filled; the flag on a line is its severity's glyph. The class pins in `diff-line.test.tsx` are rewritten, not deleted.
-- [ ] The design-system page shows the three severities on a card, in the pager, in the tree and on a line, in the four combinations; screenshots updated on macOS.
+- [x] The design-system page shows the three severities on a card, in the pager, in the tree and on a line, in the four combinations; screenshots updated on macOS.
 - [x] Seen in the browser against `pnpm dev:fake`: a blocking finding on a removed line, in light and dark with both diffs, and a greyscale screenshot in which the three severities still read.
-- [ ] `pnpm check` and `pnpm e2e` pass.
+- [x] `pnpm check` and `pnpm e2e` pass.
 
 ## Out of scope
 

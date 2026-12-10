@@ -1,6 +1,6 @@
 # Stage 95: Indigo is the reviewer
 
-**Status:** Done (branch `claude/color-meaning-482cf8`; screenshots and `pnpm e2e` once at the slice's end)
+**Status:** Done (branch `claude/color-meaning-482cf8`; screenshots and `pnpm e2e` once at the slice's end, passing)
 **Depends on:** 87, 92
 **Owns:** the indigo and the AI tint outside the AI review's control and the Tour button: the clarification panel in `web/src/pages/review/PointCard.tsx`, `web/src/pages/preferences/Suggested.tsx`, `ModelAction.tsx`, `PreferenceList.tsx` and `ScopeNav.tsx` (the AI entries' icons and counts), the title in `web/src/review/thread/suggestion-diff.tsx` and `web/src/review/editor/suggestion-view.ts`, the tour's own marks in `web/src/pages/review/Understand.tsx` (step numbers, file boxes, the "Tour step N" strip), `ProgressStrip.tsx`, the running check and the merged state in `web/src/lib/status.ts`, the open thread's bar in `web/src/review/thread/comment-card.tsx`, the selection wash in `web/src/review/diff/diff-line.tsx` and the hunk highlight's fill in `hunk-card.tsx`; the `thread-marker`, `ci-running`, `ci-running-bg`, `pr-merged` and `pr-merged-bg` tokens; their tests, contrast pairs and design-system swatches; the sentences on the AI's tint in `docs/architecture/ui-review-page.md`, `ui-points.md`, `ui-layouts.md`, `ui-threads.md` and `docs/design/tour.md`
 
@@ -33,8 +33,8 @@ This stage writes them into the architecture file of each part, with the alterna
 - [x] The deleted tokens are gone from `globals.css`, the `@theme` block, the contrast script and the design-system page; the new neutral pairs are in the script in all four themes.
 - [x] Tests: the clarification panel names Claude and has no tint class (`ReviewPage.test.tsx` pins `border-ai-soft-bd` today); a selected line has the rail and no wash; the running and merged statuses keep their glyph and word. `e2e/review.spec.ts` still finds a row's tint clear at rest.
 - [x] After "Start" lands on a finding, in the browser against `pnpm dev:fake`: the only indigo outline or bar in the tree and the code is the current place. Light and dark.
-- [ ] Design-system screenshots updated on macOS in the four combinations.
-- [ ] `pnpm check` and `pnpm e2e` pass.
+- [x] Design-system screenshots updated on macOS in the four combinations.
+- [x] `pnpm check` and `pnpm e2e` pass.
 
 ## Out of scope
 

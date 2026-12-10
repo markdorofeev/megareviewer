@@ -1,6 +1,6 @@
 # Stage 97: A marks lane beside neutral line numbers
 
-**Status:** Done (branch `claude/color-meaning-482cf8`; screenshots and `pnpm e2e` once at the slice's end)
+**Status:** Done (branch `claude/color-meaning-482cf8`; screenshots and `pnpm e2e` once at the slice's end, passing)
 **Depends on:** 94, 95
 **Owns:** a code row's gutter in `web/src/review/diff/diff-line.tsx` and what `hunk-card.tsx` passes it, the suggestion's gutter in `web/src/review/thread/suggestion-diff.tsx` and `web/src/review/editor/suggestion-view.ts`, the `diff-add-gutter` and `diff-del-gutter` tokens, with their tests, the gutter's contrast pairs and the design-system page; `docs/architecture/ui-points.md` (the mark), `ui-design-system.md` (the line's number) and `ui-layouts.md` (a step's lines)
 
@@ -32,12 +32,12 @@ This stage writes them into `docs/architecture/ui-points.md` and `ui-design-syst
 
 - [x] Unit tests: a marked line's number has no severity or primary class and no tint; the lane has the glyph on the flagged line and the bar on every line of the range; a step's first line has its number; line 1,000 and up shows the flag; in `split-old` the lane is on the old half. The class pins in `diff-line.test.tsx` are rewritten, not deleted.
 - [x] `diff-add-gutter` and `diff-del-gutter` are deleted unless something outside a number cell still needs them; the contrast script has the neutral number on each row tint at 4.5:1 and the finding's glyph, the bar and the step's number on each row tint and on the plain gutter at 3:1, in all four themes.
-- [ ] `e2e/review.spec.ts`, `tour.spec.ts` and `preferences.spec.ts` pass with their `data-point-mark` checks, and the add-a-comment checks are untouched.
+- [x] `e2e/review.spec.ts`, `tour.spec.ts` and `preferences.spec.ts` pass with their `data-point-mark` checks, and the add-a-comment checks are untouched.
 - [x] No horizontal scroll appears at the widths the review page is tested at that wasn't there before.
-- [ ] Design-system screenshots updated on macOS in the four combinations.
+- [x] Design-system screenshots updated on macOS in the four combinations.
 - [x] Seen in the browser against `pnpm dev:fake`: a blocking finding on a removed line, a tour step on an added line, and a draft on a marked line, in light, dark and both diffs, unified and split.
-- [ ] The slice's closing checks in the plan README, if this is the slice's last stage to land.
-- [ ] `pnpm check` and `pnpm e2e` pass.
+- [x] The slice's closing checks in the plan README, if this is the slice's last stage to land: stage 98 landed last, and its notes have them.
+- [x] `pnpm check` and `pnpm e2e` pass.
 
 ## Out of scope
 

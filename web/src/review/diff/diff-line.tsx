@@ -320,7 +320,7 @@ export const DiffLine = memo(function DiffLine({
         {stepNumber !== null && (
           <span
             data-slot="step-number"
-            className="mt-[3px] mr-1 flex size-4 items-center justify-center rounded-full border border-muted-foreground bg-background font-sans text-kbd leading-none text-foreground tabular-nums"
+            className="absolute top-1 left-px flex size-3.5 items-center justify-center rounded-full border border-muted-foreground bg-background font-sans text-kbd leading-none text-foreground tabular-nums"
           >
             {stepNumber}
           </span>

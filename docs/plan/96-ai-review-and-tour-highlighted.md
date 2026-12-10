@@ -1,6 +1,6 @@
 # Stage 96: The AI review and the Tour are always highlighted
 
-**Status:** Done (branch `claude/color-meaning-482cf8`; screenshots and `pnpm e2e` once at the slice's end)
+**Status:** Done (branch `claude/color-meaning-482cf8`; screenshots and `pnpm e2e` once at the slice's end, passing)
 **Depends on:** 92, 95
 **Owns:** the AI review's control in every state (`web/src/pages/review/ClaudeElement.tsx`, `ModelMenu.tsx`, `RerunModel.tsx`), the Tour button (`LayoutSwitch.tsx`), the `ai` button variants in `web/src/ui/button.tsx`, the `ai-soft*` and `ai-quiet*` tokens and the tour's arrival in `web/src/styles/globals.css`, with their tests, contrast pairs and the design-system page's bar demos (`web/src/design-system/ReviewBarDemo.tsx`); the sentences on these controls in `docs/architecture/ui-review-page.md` and `docs/design/tour.md`
 
@@ -33,7 +33,7 @@ This stage writes them into `docs/architecture/ui-review-page.md` and `docs/desi
 - [x] `scripts/check-contrast.mjs` has the border against the bar's and the header's backgrounds at 3:1 and the label on the tint at 4.5:1, in all four themes.
 - [x] The design-system page's bar demos show every state; the tour's arrival still plays once, under 5 seconds, and not under reduced motion.
 - [x] Seen in the browser against `pnpm dev:fake`, light and dark: before a run, during it with the tour being written, and after it.
-- [ ] `pnpm check` and `pnpm e2e` pass.
+- [x] `pnpm check` and `pnpm e2e` pass.
 
 ## Out of scope
 

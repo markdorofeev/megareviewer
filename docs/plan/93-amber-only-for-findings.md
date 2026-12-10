@@ -1,6 +1,6 @@
 # Stage 93: Nothing but a finding is amber
 
-**Status:** Done (branch `claude/color-meaning-482cf8`; screenshots and `pnpm e2e` once at the slice's end)
+**Status:** Done (branch `claude/color-meaning-482cf8`; screenshots and `pnpm e2e` once at the slice's end, passing)
 **Depends on:** 61, 87, 88
 **Owns:** the amber that isn't a finding's: the draft comment's bar, chip and borders (`web/src/review/thread/comment-card.tsx`, `web/src/review/diff/hunk-card.tsx`, `web/src/review/pr/comment-composer.tsx`, `review-submit-panel.tsx`, `web/src/pages/review/PublishDialog.tsx`), the warning strip (`web/src/review/shell/banners.ts`), the pending verdict in `web/src/lib/status.ts`, the intent panel's *missing* and *unrequested* chips (`web/src/pages/review/IntentPanel.tsx`), the Connections button's issue state (`web/src/app/ConnectionsButton.tsx`), the `diff-mod-fg` token, with their tests, contrast pairs and design-system swatches; the color table in `docs/architecture/ui-design-system.md`
 
@@ -31,10 +31,10 @@ This stage writes them into `docs/architecture/ui-design-system.md` and the file
 - [x] No class or variable with `review-pending` is left outside the minor finding's sites (`diff-line.tsx`, `status.ts` `SEVERITY_STATUS.minor`, `PointStepper.tsx`), and `diff-mod-fg` is gone from the tokens, the `@theme` block and the design-system page.
 - [x] Every changed pair is in `scripts/check-contrast.mjs` in all four themes: the draft bar and the neutral strip's border at 3:1, each chip's text at 4.5:1. Pairs that no longer exist are removed.
 - [x] A component test for the draft card, the warning strip, the pending verdict and the two intent chips: none has an amber class, each still says its state in words.
-- [ ] The design-system page shows them; its screenshots are updated on macOS in the four combinations.
+- [x] The design-system page shows them; its screenshots are updated on macOS in the four combinations.
 - [x] The table is in `ui-design-system.md`, and each changed sentence in the architecture and design files says what it was and why it changed.
 - [x] Seen in the browser against `pnpm dev:fake`, light, dark and the color-blind diff: a draft beside a minor finding, a warning strip, the intent panel.
-- [ ] `pnpm check` and `pnpm e2e` pass.
+- [x] `pnpm check` and `pnpm e2e` pass.
 
 ## Out of scope
 
