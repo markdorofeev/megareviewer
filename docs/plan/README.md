@@ -410,6 +410,8 @@ A target that differs from everything around it in one feature, a hue, a shape o
 
 One after the other, for one agent, in this order: all six change `globals.css`, the contrast script and the design-system screenshots. 93 comes before 94 so amber is free before every finding takes it, and 95 before 96 so the tint is off everything else before the two controls keep it. 97 is the one stage that changes a layout, the code row's width, and the others stand without it.
 
+`pnpm e2e` and the design-system screenshots run once, after the last stage, and not per stage as each stage's definition of done says: every stage moves the same screenshots, and one agent lands them together. A stage is done when `pnpm check` passes and it was seen in the browser; the end-to-end specs each stage names are rewritten in that stage and first run at the end.
+
 The distances the stage docs quote are between two token values, as OKLab ΔE × 100, for normal vision and under the Machado 2009 simulation of deuteranopia and protanopia. They compare pairs of colors, not whole screens. The visual-search results the rule rests on were measured on abstract displays, not on code review pages.
 
 When the last stage lands, on a PR with findings, a draft and a tour:
