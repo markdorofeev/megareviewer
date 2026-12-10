@@ -409,8 +409,9 @@ A target that differs from everything around it in one feature, a hue, a shape o
 | 98 | [Teal for added lines in the color-blind diff](98-teal-added-in-color-blind-diff.md) | 62 | The color-blind palette's added values |
 | 99 | [A point's bar beside the code, joined to its card](99-bar-joins-card.md) | 97 | A code row's gutter, `CODE_INSET`, the bar of a finding's card |
 | 100 | [A point's lines show their rail only while it's current](100-current-point-rail.md) | 99 | A code row's gutter, `PointLine`, a finding's card under its lines |
+| 101 | [No amber rail or indigo outline in the code](101-no-marks-in-the-code.md) | 100 | A code row's gutter and edge, the current card's and hunk's rings, the comment box's lines |
 
-One after the other, for one agent, in this order: all six change `globals.css`, the contrast script and the design-system screenshots. 93 comes before 94 so amber is free before every finding takes it, and 95 before 96 so the tint is off everything else before the two controls keep it. 97 is the one stage that changes a layout, the code row's width, and the others stand without it. 99 came after the slice landed: the user rejected 97's lane in the real app, and 99 takes it back. 100 takes back 99's bar on every point's lines and its join to the card, also after the user saw it.
+One after the other, for one agent, in this order: all six change `globals.css`, the contrast script and the design-system screenshots. 93 comes before 94 so amber is free before every finding takes it, and 95 before 96 so the tint is off everything else before the two controls keep it. 97 is the one stage that changes a layout, the code row's width, and the others stand without it. 99 came after the slice landed: the user rejected 97's lane in the real app, and 99 takes it back. 100 takes back 99's bar on every point's lines and its join to the card, also after the user saw it, and 101 takes away 100's rail and every indigo outline in the code.
 
 `pnpm e2e` and the design-system screenshots run once, after the last stage, and not per stage as each stage's definition of done says: every stage moves the same screenshots, and one agent lands them together. A stage is done when `pnpm check` passes and it was seen in the browser; the end-to-end specs each stage names are rewritten in that stage and first run at the end.
 
@@ -420,7 +421,7 @@ When the last stage lands, on a PR with findings, a draft and a tour:
 
 - For each signal the reviewer searches for, a finding, the current place, a changed line, one feature finds it.
 - In a greyscale screenshot, severity, the diff's sign and every state still read.
-- After "Start" lands on a finding, the only indigo outline or bar in the tree and the code is the current place.
+- After "Start" lands on a finding, the only indigo outline or bar in the tree is the current place, and in the code there's none but the keyboard's focus and a selection being dragged.
 - A review screen has five hue families: the diff's pair, the finding, indigo, and syntax counted as one.
 
 ## How to pick up a stage

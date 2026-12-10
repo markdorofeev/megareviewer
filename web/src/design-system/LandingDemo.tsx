@@ -56,9 +56,7 @@ export const LandingDemo = () => {
       if (pointLines.has(`${side}:${line}`)) continue;
       pointLines.set(`${side}:${line}`, {
         kind: pointTone(point),
-        ...(at === undefined
-          ? {}
-          : { landing: { at, line: line - startLine, lines: last - startLine + 1 } }),
+        ...(at === undefined ? {} : { landing: { at } }),
       });
     }
   }

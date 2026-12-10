@@ -906,9 +906,7 @@ describe("intent", () => {
       within(intent).getByRole("button", { name: /Caches receipts forever\./ }),
     );
     expect(scrolledTo().at(-1)).toBe("point-m2");
-    expect(cardOf(p.retry).dataset.highlighted === "true").toBe(true);
-    await userEvent.keyboard("{Escape}");
-    expect(cardOf(p.retry).dataset.highlighted === "true").toBe(false);
+    expect(pointCard(/Caches receipts forever/).dataset.current).toBe("true");
   });
 
   it("shows stated and inferred intent side by side in the details when they disagree", async () => {
@@ -1136,29 +1134,29 @@ describe("points", () => {
     await userEvent.click(back);
     expect(scrolledTo().at(-1)).toBe("point-m2");
     expect(pointCard(/Adds dayjs/).dataset.current).toBe("true");
-    expect(cardOf(h.dependency).dataset.highlighted === "true").toBe(true);
   });
 
-  it("rail a finding's lines on their numbers' code side only while it's the current one", async () => {
+  it("leave a finding's lines and card unmarked, current or not", async () => {
     renderReview();
     await loaded();
     const card = cardOf(h.receiptRoute);
-    expect(document.querySelector("[data-point-mark]")).toBeNull();
-    await step("Start");
-    expect(pointCard(FINDING).dataset.current).toBe("true");
-    const marked = [...card.querySelectorAll("[data-point-mark]")];
-    expect(marked.map((cell) => cell.getAttribute("data-point-mark"))).toEqual(["blocking"]);
-    // The rail is on the number beside the code, not on the row's edge.
     const row = lineRow(card, "added line 15");
-    expect(row.className).not.toMatch(/after:/);
-    expect(marked[0]?.nextElementSibling?.textContent).toBe("+");
-    expect(marked[0]?.className).toContain("before:bg-finding");
-    expect(marked[0]?.className).not.toMatch(/(^| )(bg|text)-finding/);
-    // Stepping on takes it to the next point's lines and off these.
+    const unmarked = () => {
+      expect(document.querySelector("[data-point-mark]")).toBeNull();
+      expect(row.className).not.toMatch(/after:|finding/);
+      expect(pointCard(FINDING).className).not.toMatch(/var\(--ring\)/);
+      expect(card.className).not.toMatch(/var\(--ring\)/);
+    };
+    unmarked();
+    await step("Start");
+    // The pager's title says which one is current; the card only carries it for the page.
+    expect(pointCard(FINDING).dataset.current).toBe("true");
+    unmarked();
     await step("Next finding");
-    expect(card.querySelector("[data-point-mark]")).toBeNull();
+    expect(pointCard(FINDING).dataset.current).toBeUndefined();
+    unmarked();
+    // Its lines keep the point for the landing's wash.
     expect(row.getAttribute("data-point")).toBe("blocking");
-    expect(document.querySelectorAll("[data-point-mark]").length).toBeGreaterThan(0);
   });
 
   it("add a finding to the review as a draft with its suggestion", async () => {

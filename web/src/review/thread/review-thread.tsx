@@ -59,8 +59,6 @@ export interface ReviewThreadProps {
   readonly className?: string;
 }
 
-const RING = "shadow-[inset_0_0_0_2px_var(--ring)]";
-
 const Initials = ({
   person,
 }: {
@@ -316,7 +314,6 @@ export const ReviewThreadView = ({
       className={cn(
         "flex scroll-mt-[calc(6rem+var(--lines-above)*var(--text-code--line-height))] flex-col gap-3 -outline-offset-2",
         !open && "py-1.5",
-        current && RING,
         className,
       )}
     >

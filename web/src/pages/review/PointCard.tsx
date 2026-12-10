@@ -170,7 +170,6 @@ const Folded = ({
     className={cn(
       "flex scroll-mt-24 flex-wrap items-center gap-x-2 gap-y-0.5 text-muted-foreground",
       className,
-      current && RING,
     )}
   >
     <FindingIcon aria-hidden="true" className="size-3.5 shrink-0" />
@@ -633,7 +632,6 @@ const AskToggle = ({
   );
 };
 
-const RING = "shadow-[inset_0_0_0_2px_var(--ring)]";
 /** A finding's card, in the code's column. */
 const SHELL = "relative max-w-3xl rounded-lg border bg-thread-bg";
 /** Going to a card keeps the lines it rests on, above it, in view. */
@@ -743,12 +741,7 @@ export const FindingCard = memo(function FindingCard({
       aria-labelledby={`${id}-title`}
       tabIndex={-1}
       style={cssVars({ "--lines-above": linesAbove })}
-      className={cn(
-        SHELL,
-        SCROLL_UNDER_LINES,
-        "flex flex-col gap-2 py-2.5 pr-4 pl-5",
-        current && RING,
-      )}
+      className={cn(SHELL, SCROLL_UNDER_LINES, "flex flex-col gap-2 py-2.5 pr-4 pl-5")}
     >
       {/* Inside the card's left edge. */}
       <span

@@ -117,11 +117,11 @@ describe("HunkCard", () => {
     expect(screen.getByRole("region", { name: firstName }).querySelector("header")).toBeNull();
   });
 
-  it("marks each card's risk class and the highlighted ones", () => {
-    renderWith(<Cards highlighted />);
+  it("marks each card's risk class, with no outline of its own", () => {
+    renderWith(<Cards />);
     const one = screen.getByRole("region", { name: firstName });
     expect(one.dataset.risk).toBe("contract");
-    expect(one.dataset.highlighted).toBe("true");
+    expect(one.className).not.toMatch(/var\(--ring\)/);
   });
 
   it("focuses and scrolls to the focused hunk", () => {
@@ -191,7 +191,7 @@ describe("HunkCard", () => {
     const marked = () =>
       [...document.querySelectorAll<HTMLElement>("[data-marked]")].map((row) => row.dataset.place);
 
-    it("marks the lines it covers and opens the box on them when it ends", async () => {
+    it("marks the lines it covers with the selection's rail and opens the box on them when it ends", async () => {
       const user = userEvent.setup();
       const onOpenComment = vi.fn();
       renderWith(<Cards cards={[second]} onOpenComment={onOpenComment} onComment={vi.fn()} />);
@@ -201,6 +201,9 @@ describe("HunkCard", () => {
         { target: number("line 42") },
       ]);
       expect(marked()).toEqual(["new:40", "new:41", "new:42"]);
+      for (const row of document.querySelectorAll("[data-marked]")) {
+        expect(row.className).toContain("after:bg-ring");
+      }
       expect(onOpenComment).not.toHaveBeenCalled();
       await user.pointer({ keys: "[/MouseLeft]" });
       expect(onOpenComment).toHaveBeenCalledTimes(1);
@@ -542,7 +545,7 @@ describe("HunkCard", () => {
     });
   });
 
-  it("heads the comment box with its file and lines, and marks the lines it's on", () => {
+  it("heads the comment box with its file and lines, leaving the lines it's on as they are", () => {
     const comment = { side: "new" as const, line: 42, startLine: 41 };
     renderWith(
       <Cards cards={[second]} openComment={comment} onOpenComment={vi.fn()} onComment={vi.fn()} />,
@@ -558,6 +561,8 @@ describe("HunkCard", () => {
     const marked = [...document.querySelectorAll<HTMLElement>("[data-marked]")];
     // The new side's number, the row's second cell.
     expect(marked.map((row) => row.children[1]?.textContent)).toEqual(["41", "42"]);
+    for (const row of marked) expect(row.className).not.toMatch(/after:/);
+    expect(box.innerHTML).not.toMatch(/border-primary|ring-primary|var\(--ring\)/);
   });
 
   it("shows the comment as it will read in its field, and adds it with ⌘↵", async () => {
@@ -867,14 +872,14 @@ describe("HunkCard side by side", () => {
     ]);
   });
 
-  it("rails the current point's line on the half it rests on", () => {
+  it("rails a tour step's line on the half it rests on", () => {
     const { container } = renderSplit(
       <Cards
         cards={[first]}
         pointLines={
           new Map([
-            ["old:13", { kind: "major", current: true }],
-            ["new:12", { kind: "minor", current: true }],
+            ["old:13", { kind: "step" }],
+            ["new:12", { kind: "step" }],
           ])
         }
       />,
@@ -883,10 +888,10 @@ describe("HunkCard side by side", () => {
     const marked = [...container.querySelectorAll<HTMLElement>("[data-point-mark]")].map(
       (number) => `${number.textContent} ${number.dataset.pointMark}`,
     );
-    expect(marked).toEqual(["12 minor", "13 major"]);
+    expect(marked).toEqual(["12 step", "13 step"]);
     const [context, changed] = container.querySelectorAll("[data-slot=line-pair]");
-    expect(context?.lastElementChild?.getAttribute("data-point")).toBe("minor");
-    expect(changed?.firstElementChild?.getAttribute("data-point")).toBe("major");
+    expect(context?.lastElementChild?.getAttribute("data-point")).toBe("step");
+    expect(changed?.firstElementChild?.getAttribute("data-point")).toBe("step");
   });
 
   it("puts what's on both lines of a pair under it, the old line's first", () => {
@@ -903,7 +908,7 @@ describe("HunkCard side by side", () => {
     expect(rows[at + 2]).toContain("unchanged line 14");
   });
 
-  it("rails only the current point's lines and a tour step's, keeping every point's for the landing", () => {
+  it("rails only a tour step's lines, keeping every point's for the landing", () => {
     const { container } = renderSplit(
       <Cards
         cards={[first]}

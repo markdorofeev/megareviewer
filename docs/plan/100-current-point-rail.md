@@ -1,6 +1,7 @@
 # Stage 100: A point's lines show their rail only while it's current
 
 **Status:** Done (branch `claude/bar-joins-card-3d9a56`; screenshots and `pnpm e2e` once at the end, passing)
+**Reversed in part by:** [stage 101](101-no-marks-in-the-code.md)
 **Depends on:** 99
 **Owns:** a code row's gutter in `web/src/review/diff/diff-line.tsx`, `PointLine` and `CODE_INSET` in `hunk-card.tsx`, a finding's card and its folded lines in `web/src/pages/review/PointCard.tsx`, `pointLines` and the step's lines in `ReviewPage.tsx`, the landing's comment in `globals.css`, the rail's contrast pairs, their tests and the design-system screenshots; `docs/architecture/ui-points.md`, `ui-layouts.md` and `ui-design-system.md`
 
@@ -36,3 +37,4 @@ This stage writes them into `docs/architecture/ui-points.md`, `ui-layouts.md` an
 ## Notes for later stages
 
 - The design-system page's marked lines (`DomainComponents.tsx`) are all `current`, so it still shows the rail in each tone.
+- [Stage 101](101-no-marks-in-the-code.md) takes away the current point's rail and the current card's ring. The card's place and shape, the 48 px number cell and the tour step's rail stay.

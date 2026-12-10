@@ -104,6 +104,14 @@ export interface HunkItem {
   readonly proofs?: readonly MechanicalProof[];
 }
 
+/** Whether a line is in a range of lines on its side. */
+const within = (range: LinePlace | null, place: LinePlace | null): boolean =>
+  range !== null &&
+  place !== null &&
+  range.side === place.side &&
+  place.line >= (range.startLine ?? range.line) &&
+  place.line <= range.line;
+
 /** A line's place as its row and its points name it: "side:line". */
 const placeKey = (place: LinePlace) => `${place.side}:${place.line}`;
 
@@ -139,7 +147,6 @@ export interface HunkCardProps {
   readonly file: FileChange;
   readonly risk: RiskAssessment | null;
   readonly proofs?: readonly MechanicalProof[];
-  readonly highlighted?: boolean;
   /** Scrolls the card into view and focuses it. */
   readonly focused?: boolean;
   /** Shows this many lines at first, with a button for the rest. */
@@ -186,8 +193,6 @@ export interface HunkCardProps {
 /** A line a point rests on: the tone that wins there, and how the line lands when it does. */
 export interface PointLine {
   readonly kind: LineMarkKind;
-  /** The point is the current one, so its lines show their rail. A tour step's always do. */
-  readonly current?: boolean;
   readonly landing?: PointLanding;
 }
 
@@ -198,7 +203,6 @@ export const HunkCard = memo(function HunkCard({
   file,
   risk,
   proofs = [],
-  highlighted = false,
   focused = false,
   lineLimit,
   unchanged = [],
@@ -323,21 +327,15 @@ export const HunkCard = memo(function HunkCard({
         layout={layout}
         wrap={layout !== "unified"}
         pointKind={point?.kind ?? null}
-        rail={point !== undefined && (point.kind === "step" || point.current === true)}
+        rail={point?.kind === "step"}
         {...(point?.landing === undefined ? {} : { pointLanding: point.landing })}
         marks={
           (!holds || line.kind === "del" || line.newNo === null
             ? undefined
             : marks?.get(line.newNo)) ?? NO_MARKS
         }
-        marked={
-          holds &&
-          place !== null &&
-          markedPlace !== null &&
-          markedPlace.side === place.side &&
-          place.line >= (markedPlace.startLine ?? markedPlace.line) &&
-          place.line <= markedPlace.line
-        }
+        marked={holds && within(markedPlace, place)}
+        selecting={holds && within(dragged, place)}
         {...(place === null || key === null || !commentable
           ? {}
           : {
@@ -441,13 +439,10 @@ export const HunkCard = memo(function HunkCard({
       data-slot="hunk-card"
       data-part={id}
       data-risk={risk?.riskClass}
-      data-highlighted={highlighted || undefined}
       className={cn(
         "relative scroll-mt-24 bg-card -outline-offset-2",
         split ? "[--code-inset:--spacing(17)]" : "[--code-inset:--spacing(29)]",
         !inFile && "overflow-hidden rounded-lg border",
-        // The code of a point the reviewer went to: a ring, leaving the rows' background the diff's.
-        highlighted && "shadow-[inset_0_0_0_2px_var(--ring)]",
       )}
       aria-label={`${file.path}, ${hunkLocation(hunk)}`}
       // biome-ignore lint/a11y/noNoninteractiveTabindex: a card is focused to select its hunk.

@@ -16,7 +16,6 @@ export interface HunkDeps {
   readonly index: PartIndex;
   /** Uses outside the pull request of what a part changes, read from a local checkout. */
   readonly unchangedOf: (id: PartId) => readonly UnchangedCallers[];
-  readonly highlighted: ReadonlySet<PartId>;
   readonly commentsOf: (id: PartId) => readonly LineComment[];
   readonly openComment: { readonly partId: PartId; readonly place: LinePlace } | null;
   readonly onOpenComment: (id: PartId, place: LinePlace | null) => void;
@@ -71,7 +70,6 @@ export const HunkView = ({ id, deps }: { readonly id: PartId; readonly deps: Hun
       hunk={hunk}
       file={file}
       risk={risk}
-      highlighted={deps.highlighted.has(id)}
       unchanged={deps.unchangedOf(id)}
       inFile
       comments={deps.commentsOf(id)}

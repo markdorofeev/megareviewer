@@ -773,22 +773,13 @@
 }
 
 /* The code: for each point in view, a wash of its color passes over its lines, then its card
-   unfolds under them, and nothing stays on the lines. Only the current point's have a rail, which
-   draws down them if that point lands. */
+   unfolds under them, and nothing stays on the lines. */
 [role="row"]:is([data-point="blocking"], [data-point="major"], [data-point="minor"]) {
   --point-wash: color-mix(in oklab, var(--finding) 22%, transparent);
 }
 [role="row"][data-point="mismatch"] { --point-wash: color-mix(in oklab, var(--muted-foreground) 22%, transparent); }
 
-[data-landing="landing"] [role="row"][data-point-line] [data-point-mark]::before {
-  transform-origin: top;
-  animation: landing-bar calc(var(--landing-bar) / var(--point-lines, 1)) linear both;
-  animation-delay: calc(
-    var(--landing-at-code) + var(--landing-i, 0) * var(--landing-step-code) +
-      var(--point-line, 0) * var(--landing-bar) / var(--point-lines, 1)
-  );
-}
-[data-landing="landing"] [role="row"][data-point-line] {
+[data-landing="landing"] [role="row"][data-point-landing] {
   animation: landing-wash var(--landing-wash) ease-in-out both;
   animation-delay: calc(
     var(--landing-at-code) + var(--landing-i, 0) * var(--landing-step-code) + var(--landing-bar) / 2
@@ -832,9 +823,6 @@
 }
 @keyframes landing-count {
   from { --count-shown: 0; }
-}
-@keyframes landing-bar {
-  from { scale: 1 0; }
 }
 @keyframes landing-wash {
   35% { box-shadow: inset 0 0 0 100vmax var(--point-wash); }

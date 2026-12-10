@@ -131,16 +131,6 @@ export type LineLayout = "unified" | "split-old" | "split-new";
 /** What marks a line: one of Claude's points, or the tour's step the map was opened from. */
 export type LineMarkKind = PointTone | "step";
 
-// Spelled out because Tailwind only generates the classes it finds whole in the source. The rail
-// is a pseudo-element so the landing can draw it down the lines.
-const POINT_BAR: Readonly<Record<LineMarkKind, string>> = {
-  blocking: "before:bg-finding",
-  major: "before:bg-finding",
-  minor: "before:bg-finding",
-  mismatch: "before:bg-muted-foreground",
-  step: "before:bg-muted-foreground",
-};
-
 export interface DiffLineProps {
   readonly line: ViewLine;
   /** The row's id, for the grid's aria-activedescendant. */
@@ -150,19 +140,15 @@ export interface DiffLineProps {
   readonly wrap?: boolean;
   readonly focused?: boolean;
   readonly selected?: boolean;
-  /** A line an open comment box is on, marked by a bar at its edge. */
+  /** A line an open comment box is on, which shows nothing: the box under it says so. */
   readonly marked?: boolean;
+  /** A line a drag down the numbers is over: the selection's rail at its edge. */
+  readonly selecting?: boolean;
   /** A line one of Claude's points or the tour's step rests on, which the landing washes. */
   readonly pointKind?: LineMarkKind | null;
-  /**
-   * The point's rail on the number's code side: on the current point's lines and the tour step's
-   * the map was opened from, and nowhere else, since a card already says where a point is.
-   */
+  /** A tour step's line, with the map open from that step: a grey rail on the number's code side. */
   readonly rail?: boolean;
-  /**
-   * The point is landing: its place among those in view, and this line's among its lines, so its
-   * mark draws down them and its wash passes over (globals.css).
-   */
+  /** The point is landing: its place among those in view, so its wash passes over (globals.css). */
   readonly pointLanding?: PointLanding;
   /** Shows a comment button in the gutter on hover and focus. */
   readonly onComment?: (line: ViewLine) => void;
@@ -189,8 +175,6 @@ export interface DiffLineProps {
 
 export interface PointLanding {
   readonly at: number;
-  readonly line: number;
-  readonly lines: number;
 }
 
 /** One line of a diff: the old and new numbers, the + / − marker, and the code. */
@@ -203,6 +187,7 @@ export const DiffLine = memo(function DiffLine({
   focused = false,
   selected = false,
   marked = false,
+  selecting = false,
   pointKind = null,
   rail = false,
   pointLanding,
@@ -222,7 +207,7 @@ export const DiffLine = memo(function DiffLine({
     <span
       role={cellRole}
       onClick={onGutterClick === undefined ? undefined : (event) => onGutterClick(line, event)}
-      data-point-mark={rail && side === markSide ? (pointKind ?? undefined) : undefined}
+      data-point-mark={rail && side === markSide ? "step" : undefined}
       className={cn(
         "tabular relative w-12 shrink-0 select-none text-right",
         GUTTER_SIZE[density],
@@ -232,11 +217,7 @@ export const DiffLine = memo(function DiffLine({
         onGutterClick !== undefined && "cursor-pointer hover:text-foreground",
         rail &&
           side === markSide &&
-          pointKind !== null &&
-          cn(
-            "before:absolute before:inset-y-0 before:right-0 before:w-[3px]",
-            POINT_BAR[pointKind],
-          ),
+          "before:absolute before:inset-y-0 before:right-0 before:w-[3px] before:bg-muted-foreground",
       )}
     >
       {numberButton?.side === side && value !== null ? (
@@ -291,23 +272,15 @@ export const DiffLine = memo(function DiffLine({
       data-focused={focused || undefined}
       data-marked={marked || undefined}
       data-point={pointKind ?? undefined}
-      data-point-line={pointLanding === undefined ? undefined : pointLanding.line}
-      style={
-        pointLanding === undefined
-          ? undefined
-          : cssVars({
-              "--landing-i": pointLanding.at,
-              "--point-line": pointLanding.line,
-              "--point-lines": pointLanding.lines,
-            })
-      }
+      data-point-landing={pointLanding === undefined ? undefined : true}
+      style={pointLanding === undefined ? undefined : cssVars({ "--landing-i": pointLanding.at })}
       className={cn(
         "group/line relative flex min-w-full font-code",
         DENSITY[density],
         kind.row,
         // A rail, not a wash, so a selected line's background stays the diff's. Above the gutters,
         // which are positioned and would paint over it otherwise.
-        (focused || marked || selected) &&
+        (focused || selected || selecting) &&
           "after:pointer-events-none after:absolute after:inset-y-0 after:left-0 after:z-[1] after:w-[3px] after:bg-ring",
       )}
     >

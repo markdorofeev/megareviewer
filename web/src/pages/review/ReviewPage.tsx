@@ -612,8 +612,6 @@ const Review = ({
     narrowed !== "thread" && walked.some((point) => point.type === narrowed) ? narrowed : null;
   // When this page saw Claude's run start, for the time since.
   const [rerunning, setRerunning] = useState(false);
-  // The hunks of a point the reviewer went to.
-  const [highlight, setHighlight] = useState<ReadonlySet<PartId>>(new Set());
   const [scrollRequest, setScrollRequest] = useState<ScrollRequest | null>(null);
   // The verdict the dialog opens on, while it's open.
   const [submitting, setSubmitting] = useState<PublicationVerdict | null>(null);
@@ -798,7 +796,6 @@ const Review = ({
     if (folded.has(id)) showLeftOut(id);
     // The stepper stays on what was gone to.
     setNarrowed((narrowing) => (narrowing === point?.type ? narrowing : null));
-    setHighlight(new Set((point?.hunkIds ?? []).flatMap(index.partsOf)));
     if (layout === "overview") {
       if (cardPart !== undefined) showHunk(cardPart);
     } else {
@@ -870,7 +867,6 @@ const Review = ({
     }
     setReturnTo(null);
     setFromStep(null);
-    setHighlight(new Set());
   }, [layout]);
   /** The tour on step `step`, or at its top for 0; `chosen` unless the page opens it by itself. */
   const enterTour = (step: number, chosen = true) => {
@@ -923,7 +919,6 @@ const Review = ({
   const goToThread = (id: ThreadId) => {
     setNarrowed("thread");
     setCurrentThread(id);
-    setHighlight(new Set());
     toCode();
     scrollTo(threadAnchor(id));
   };
@@ -1098,7 +1093,6 @@ const Review = ({
     scrollTo(hunkAnchor(partId));
   };
   const onEscape = () => {
-    if (highlight.size > 0) return setHighlight(new Set());
     if (layout === "map") backFromCode();
   };
   // The verdict is the reviewer's own, so a complete analysis can always be published.
@@ -1249,9 +1243,8 @@ const Review = ({
       />
     );
   };
-  // The lines each part's points rest on, for the landing's wash; where points overlap, the first's,
-  // but the current point's, whose lines show its rail. A point landing in view gives its lines
-  // their place in the timeline.
+  // The lines each part's points rest on, for the landing's wash; where points overlap, the first's.
+  // A point landing in view gives its lines their place in the timeline.
   const pointLines = useMemo(() => {
     const byPart = new Map<PartId, Map<string, PointLine>>();
     for (const [partId, placed] of places.cards) {
@@ -1261,23 +1254,19 @@ const Review = ({
         if (point.lines === null || folded.has(point.id)) continue;
         const { side, startLine, line: last } = point.lines;
         const at = landingAt(point.id);
-        const current = point.id === activePoint;
         for (let line = startLine; line <= last; line += 1) {
           const key = `${side}:${line}`;
-          if (lines.has(key) && !current) continue;
+          if (lines.has(key)) continue;
           lines.set(key, {
             kind: pointTone(point),
-            ...(current ? { current } : {}),
-            ...(at === undefined
-              ? {}
-              : { landing: { at, line: line - startLine, lines: last - startLine + 1 } }),
+            ...(at === undefined ? {} : { landing: { at } }),
           });
         }
       }
       if (lines.size > 0) byPart.set(partId, lines);
     }
     return byPart;
-  }, [places, landingAt, folded, activePoint]);
+  }, [places, landingAt, folded]);
   const hunkFiles = useMemo(
     () =>
       new Map(
@@ -1303,11 +1292,8 @@ const Review = ({
       const own = pointLines.get(id);
       if (stepLines === null || hunkIdOf(id) !== stepLines.hunkId) return own;
       const merged = new Map<string, PointLine>(own ?? []);
-      // The step's rail shows on all its lines but the current point's, which show that point's.
-      for (const key of stepLines.keys) {
-        const own = merged.get(key);
-        if (own?.current !== true) merged.set(key, { ...own, kind: "step" });
-      }
+      // The step's rail shows on all its lines, a point's too.
+      for (const key of stepLines.keys) merged.set(key, { ...merged.get(key), kind: "step" });
       return merged;
     },
     [pointLines, stepLines],
@@ -1414,7 +1400,6 @@ const Review = ({
     const parts: unknown[] = [
       epochOf(analysis),
       readOnly,
-      highlight.has(id),
       openComment?.partId === id ? JSON.stringify(openComment.place) : "",
       ...commentsOf(id).map((comment) => JSON.stringify(comment)),
     ];
@@ -1472,7 +1457,6 @@ const Review = ({
   const deps: HunkDeps = {
     index,
     unchangedOf,
-    highlighted: highlight,
     commentsOf,
     openComment,
     onOpenComment: openCommentOn,

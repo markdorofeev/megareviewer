@@ -71,7 +71,7 @@ describe("DiffLine marks", () => {
   });
 });
 
-describe("a point's rail", () => {
+describe("a tour step's rail", () => {
   const cells = (container: HTMLElement) => [
     ...container.querySelectorAll<HTMLElement>("[role=gridcell]"),
   ];
@@ -80,11 +80,11 @@ describe("a point's rail", () => {
 
   it("is a bar on the code side of the number beside the code, which it leaves neutral", () => {
     const { container } = render(
-      <DiffLine line={line({ kind: "add", oldNo: null, newNo: 7 })} pointKind="blocking" rail />,
+      <DiffLine line={line({ kind: "add", oldNo: null, newNo: 7 })} pointKind="step" rail />,
     );
     const [old, number, code] = cells(container);
     expect(railed(container)).toBe(number);
-    expect(number?.dataset.pointMark).toBe("blocking");
+    expect(number?.dataset.pointMark).toBe("step");
     expect(number?.nextElementSibling?.textContent).toBe("+");
     expect(number?.className).toContain("before:right-0");
     expect(number?.className).toContain("before:w-[3px]");
@@ -99,15 +99,17 @@ describe("a point's rail", () => {
     expect(code?.dataset.slot).toBe("line-code");
   });
 
-  it("isn't drawn on a point's line unless asked for, which keeps the point for the landing", () => {
-    const { container } = render(<DiffLine line={line()} pointKind="major" />);
-    expect(railed(container)).toBeNull();
-    for (const cell of cells(container)) expect(cell.className).not.toContain("before:");
-    expect(container.querySelector("[role=row]")?.getAttribute("data-point")).toBe("major");
+  it("isn't drawn on a point's line, which keeps the point for the landing's wash", () => {
+    for (const kind of ["blocking", "major", "minor", "mismatch"] as const) {
+      const { container } = render(<DiffLine line={line()} pointKind={kind} />);
+      expect(railed(container)).toBeNull();
+      for (const cell of cells(container)) expect(cell.className).not.toContain("before:");
+      expect(container.querySelector("[role=row]")?.getAttribute("data-point")).toBe(kind);
+    }
   });
 
   it("leaves the row as wide as its numbers, marker and code, with nothing before the numbers", () => {
-    const { container } = render(<DiffLine line={line()} pointKind="major" rail />);
+    const { container } = render(<DiffLine line={line()} pointKind="step" rail />);
     const row = container.querySelector("[role=row]");
     expect(row?.firstElementChild).toBe(cells(container)[0]);
     expect(container.querySelector("[data-slot=marks-lane]")).toBeNull();
@@ -118,7 +120,7 @@ describe("a point's rail", () => {
       <DiffLine
         line={line({ kind: "del", oldNo: 6, newNo: null })}
         layout="split-old"
-        pointKind="major"
+        pointKind="step"
         rail
       />,
     );
@@ -129,21 +131,16 @@ describe("a point's rail", () => {
 
   it("is on the new number only, unified, on a removed line too", () => {
     const { container } = render(
-      <DiffLine line={line({ kind: "del", oldNo: 6, newNo: null })} pointKind="minor" rail />,
+      <DiffLine line={line({ kind: "del", oldNo: 6, newNo: null })} pointKind="step" rail />,
     );
     expect(cells(container).indexOf(railed(container) ?? container)).toBe(1);
     expect(container.querySelectorAll("[data-point-mark]")).toHaveLength(1);
   });
 
-  it("is in the finding's amber whatever its severity, grey for a mismatch or a step", () => {
-    const of = (kind: LineMarkKind) =>
-      railed(render(<DiffLine line={line()} pointKind={kind} rail />).container)?.className ?? "";
-    for (const severity of ["blocking", "major", "minor"] as const) {
-      expect(of(severity)).toContain("before:bg-finding");
-    }
-    expect(of("mismatch")).toContain("before:bg-muted-foreground");
-    expect(of("step")).toContain("before:bg-muted-foreground");
-    expect(railed(render(<DiffLine line={line()} rail />).container)).toBeNull();
+  it("is grey, never a finding's amber", () => {
+    const { container } = render(<DiffLine line={line()} pointKind="step" rail />);
+    expect(railed(container)?.className).toContain("before:bg-muted-foreground");
+    expect(container.innerHTML).not.toMatch(/bg-finding/);
   });
 
   it("draws no glyph, bug or step number on the row", () => {
@@ -156,15 +153,23 @@ describe("a point's rail", () => {
     }
   });
 
-  it("leaves the edge bar to the focus, the open comment box and selected lines", () => {
-    const row = (props: { focused?: boolean; marked?: boolean; selected?: boolean }) =>
+  it("leaves the edge bar to the focus and a selection, not the open comment box", () => {
+    const row = (props: {
+      focused?: boolean;
+      marked?: boolean;
+      selected?: boolean;
+      selecting?: boolean;
+    }) =>
       render(<DiffLine line={line()} pointKind="major" {...props} />).container.querySelector(
         "[role=row]",
-      )?.className ?? "";
-    expect(row({})).not.toMatch(/after:w-\[3px\]/);
-    expect(row({ focused: true })).toMatch(/after:bg-ring/);
-    expect(row({ marked: true })).toMatch(/after:bg-ring/);
-    expect(row({ selected: true })).toMatch(/after:bg-ring/);
+      );
+    expect(row({})?.className).not.toMatch(/after:w-\[3px\]/);
+    expect(row({ focused: true })?.className).toMatch(/after:bg-ring/);
+    expect(row({ selected: true })?.className).toMatch(/after:bg-ring/);
+    expect(row({ selecting: true })?.className).toMatch(/after:bg-ring/);
+    const marked = row({ marked: true });
+    expect(marked?.className).not.toMatch(/after:/);
+    expect(marked?.getAttribute("data-marked")).toBe("true");
   });
 
   it("leaves a selected line's background the diff's: a rail, no wash", () => {
@@ -216,7 +221,7 @@ describe("the comment button on a line's number", () => {
   });
 
   it("shows the plus on a marked line too, with the bar on the cell beside the button", () => {
-    const { classes, row } = numbered({}, "major");
+    const { classes, row } = numbered({}, "step");
     expect(classes).toContain(plusOnRow);
     expect(classes.filter((one) => one.startsWith("before:bg-"))).toEqual([]);
     expect(row?.querySelector("[data-point-mark] > button")).not.toBeNull();

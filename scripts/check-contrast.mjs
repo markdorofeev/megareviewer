@@ -60,8 +60,8 @@ const ratio = (a, b) => {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 };
 
-// What the rail on the current point's lines stands between: the number cell, on its row's tint or
-// the plain gutter, and the marker column, on the row's tint.
+// What the rail on a tour step's lines stands between: the number cell, on its row's tint or the
+// plain gutter, and the marker column, on the row's tint.
 const RAIL_SURFACES = ["diff-add-bg", "diff-del-bg", "diff-gutter-bg", "background"];
 
 // [label, foreground token, background token, target]
@@ -271,8 +271,6 @@ const PAIRS = [
     [`${name} count in the review bar`, color, "background", 4.5],
     [`${name} Start in the review bar`, name === "Mismatch" ? "foreground" : color, tint, 4.5],
     [`${name} point's glyph in the list (non-text)`, color, "popover", 3],
-    // The rail on the current point's lines, on their numbers' code side.
-    ...RAIL_SURFACES.map((surface) => [`${name} rail on ${surface} (non-text)`, color, surface, 3]),
   ]),
   // A tour step's lines: a neutral rail.
   ...RAIL_SURFACES.map((surface) => [
