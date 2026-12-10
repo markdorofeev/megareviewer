@@ -377,6 +377,8 @@ describe("HunkCard", () => {
     if (saved === null) throw new Error("no draft");
     expect(within(saved).queryByRole("textbox")).toBeNull();
     expect(within(saved).getByText("Draft · posts when you submit the review")).toBeTruthy();
+    // A draft is told by its word: amber is a finding's.
+    expect(saved.outerHTML).not.toMatch(/-(review-pending|severity-|finding)/);
     expect(saved.querySelector("[data-slot=thread-body]")?.textContent).toBe("Name it count.");
     expect(saved.querySelector("[data-kind=del]")?.textContent).toContain("b");
     expect(saved.querySelector("[data-kind=add]")?.textContent).toContain("count");

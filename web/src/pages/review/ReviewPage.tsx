@@ -1739,7 +1739,7 @@ const Review = ({
       {threads.error !== null && (
         <div role="status" className={cn(WARNING, "flex flex-wrap items-center gap-3")}>
           <span>
-            <span aria-hidden="true">⚠ </span>
+            <span aria-hidden="true">ⓘ </span>
             Couldn't read the comments on the pull request. {errorMessage(threads.error)}
           </span>
           <Button variant="outline" size="sm" onClick={threads.reload}>

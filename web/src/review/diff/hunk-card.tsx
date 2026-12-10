@@ -697,12 +697,7 @@ const CommentRow = ({
           <>
             <header className="flex flex-wrap items-center gap-2">
               <span className="sr-only">{label}: </span>
-              <span
-                className={cn(
-                  CHIP,
-                  "border-review-pending/25 bg-review-pending-bg text-review-pending",
-                )}
-              >
+              <span className={cn(CHIP, "border-border bg-muted text-muted-foreground")}>
                 {onChange === undefined
                   ? "Posted with your review"
                   : "Draft · posts when you submit the review"}

@@ -143,6 +143,7 @@ Don't over-apply it. An interface exists only at an I/O boundary or when there's
 ### UI
 
 - **Tokens only.** Colors, type, radius, shadows and durations come from `web/src/styles/globals.css` through Tailwind's utilities (`bg-diff-add-bg`, `text-severity-major`, `text-ui`). No hex, `rgb()`, palette colors such as `bg-zinc-100`, or inline colors. A color that isn't there is added to the tokens, with its pairs in `pnpm check:contrast`, not to a component.
+- **One owner per hue.** Each hue means one thing, as the table in [ui-design-system.md](docs/architecture/ui-design-system.md#what-each-color-means) says: a state that isn't its owner is grey with its glyph and word.
 - **Primitives from `web/src/ui`.** shadcn/ui on Base UI, owned here; a change from upstream is marked `// hunk:`. No other component library.
 - **Classes with `cn()`,** from `web/src/lib/utils.ts`, and `cva` for a component with more than two variants. Tailwind generates only the classes it finds whole, so a class chosen by a value is spelled out in a map.
 - **Never color alone.** A severity, verdict, status or changed line also has a glyph or a word.

@@ -4,5 +4,6 @@
 export const DANGER =
   "rounded-lg border border-review-changes/25 bg-review-changes-bg px-3 py-2 text-review-changes";
 
+// Neutral: amber is a finding's, and a warning is read where it stands rather than searched for.
 export const WARNING =
-  "rounded-lg border border-review-pending/25 bg-review-pending-bg px-3 py-2 text-review-pending";
+  "rounded-lg border border-muted-foreground bg-muted px-3 py-2 text-foreground";

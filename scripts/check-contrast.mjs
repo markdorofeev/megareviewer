@@ -69,7 +69,10 @@ const PAIRS = [
   ["Input border on card (non-text)", "input", "card", 3],
   ["Primary border on card (non-text)", "primary", "card", 3],
   ["Busiest day's dot (non-text)", "primary-foreground", "primary", 3],
-  ["Connections with an issue", "review-pending", "review-pending-bg", 4.5],
+  // A connection with an issue is a neutral chip: amber is a finding's.
+  ["Connections with an issue", "foreground", "muted", 4.5],
+  ["Connections with an issue, its border and bar (non-text)", "muted-foreground", "muted", 3],
+  ["Connections button with an issue, its border (non-text)", "muted-foreground", "background", 3],
   ["Connections failing", "destructive", "review-changes-bg", 4.5],
   ["Connected check", "ci-success", "background", 3],
   ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => [
@@ -146,7 +149,16 @@ const PAIRS = [
   ]),
   ["Approve fill on background (non-text)", "review-approved", "background", 3],
   ["Changes requested badge", "review-changes", "review-changes-bg", 4.5],
-  ["Pending badge", "review-pending", "review-pending-bg", 4.5],
+  ["Pending badge", "muted-foreground", "muted", 4.5],
+  // A warning: a neutral strip, its border set apart from the page, a card or a dialog.
+  ["Warning strip text", "foreground", "muted", 4.5],
+  ...["background", "card", "popover"].map((surface) => [
+    `Warning strip border on ${surface} (non-text)`,
+    "muted-foreground",
+    surface,
+    3,
+  ]),
+  ["Intent mismatch chip", "foreground", "muted", 4.5],
   ["CI running badge", "ci-running", "ci-running-bg", 4.5],
   ["Open PR badge", "foreground", "secondary", 4.5],
   ["Merged PR badge", "pr-merged", "pr-merged-bg", 4.5],
@@ -237,7 +249,10 @@ const PAIRS = [
   ["Thread error", "destructive", "thread-bg", 4.5],
   ["Resolved label on thread", "review-approved", "thread-bg", 4.5],
   ["Suggested change title", "primary", "thread-bg", 4.5],
-  ["Draft comment bar (non-text)", "review-pending", "thread-bg", 3],
+  ["Draft comment bar (non-text)", "muted-foreground", "thread-bg", 3],
+  ["Draft chip", "muted-foreground", "muted", 4.5],
+  ["Draft comment border in the publish dialog (non-text)", "muted-foreground", "popover", 3],
+  ["Draft comment border in the submit panel (non-text)", "muted-foreground", "surface-subtle", 3],
   // hunk: Claude's points on the lines, each in its severity's color, a mismatch's in grey.
   ...[
     ["Blocking", "severity-blocker", "review-changes-bg"],

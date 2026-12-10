@@ -115,7 +115,7 @@ export const VERDICT_STATUS: Readonly<Record<ReviewMark, StatusStyle>> = {
   pending: {
     label: "Pending",
     glyph: "○",
-    className: "text-review-pending bg-review-pending-bg border-review-pending/25",
+    className: "text-muted-foreground bg-muted border-border",
   },
 };
 

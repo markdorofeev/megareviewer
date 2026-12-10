@@ -1,5 +1,6 @@
 import {
   CheckIcon,
+  CircleAlertIcon,
   CircleDashedIcon,
   GitPullRequestIcon,
   LoaderCircleIcon,
@@ -27,7 +28,7 @@ const BUTTON_TONE: Readonly<Record<ButtonTone, string>> = {
   checking: "text-muted-foreground",
   ok: "",
   warning:
-    "border-review-pending bg-review-pending-bg text-review-pending hover:bg-review-pending-bg hover:text-review-pending aria-expanded:bg-review-pending-bg aria-expanded:text-review-pending",
+    "border-muted-foreground bg-muted text-foreground hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground",
   danger:
     "border-destructive bg-review-changes-bg text-destructive hover:bg-review-changes-bg hover:text-destructive aria-expanded:bg-review-changes-bg aria-expanded:text-destructive",
 };
@@ -62,8 +63,8 @@ const STATE: Readonly<
   "not-connected": {
     label: "Not connected",
     icon: CircleDashedIcon,
-    tone: "text-review-pending",
-    row: "border-l-3 border-l-review-pending bg-review-pending-bg",
+    tone: "text-foreground",
+    row: "border-l-3 border-l-muted-foreground bg-muted",
   },
   optional: {
     label: "Not connected · Optional",
@@ -94,6 +95,9 @@ const ButtonGlyph = ({ tone }: { readonly tone: ButtonTone }) =>
     <Spinner />
   ) : tone === "ok" ? (
     <CheckIcon aria-hidden="true" className="text-ci-success" />
+  ) : tone === "warning" ? (
+    // Not a triangle: ▲ is a major finding's.
+    <CircleAlertIcon aria-hidden="true" />
   ) : (
     <TriangleAlertIcon aria-hidden="true" />
   );

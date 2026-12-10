@@ -43,7 +43,6 @@ const COLOR_GROUPS: readonly { readonly title: string; readonly tokens: readonly
       "diff-del-word",
       "diff-del-gutter",
       "diff-del-fg",
-      "diff-mod-fg",
       "diff-hunk-bg",
       "diff-hunk-fg",
       "diff-gutter-bg",

@@ -162,7 +162,6 @@
   --diff-del-word: #F4C9C6;
   --diff-del-gutter: #F8E0DE;
   --diff-del-fg: #B42323;
-  --diff-mod-fg: #9A6700;
   --diff-hunk-bg: #EEF1FB;
   --diff-hunk-fg: #2B3FA8;
   --diff-gutter-bg: #FAFAFA;
@@ -294,7 +293,6 @@
   --diff-del-word: #6A282E;
   --diff-del-gutter: #532328;
   --diff-del-fg: #F87171;
-  --diff-mod-fg: #FBBF24;
   --diff-hunk-bg: #26283F;
   --diff-hunk-fg: #AEB8FF;
   --diff-gutter-bg: #1F1F1F;
@@ -482,7 +480,6 @@
   --color-stat-del: color-mix(in srgb, var(--diff-del-fg) 72%, var(--muted-foreground));
   --color-file-ext-add: color-mix(in srgb, var(--diff-add-fg) 55%, var(--muted-foreground));
   --color-file-ext-del: color-mix(in srgb, var(--diff-del-fg) 55%, var(--muted-foreground));
-  --color-diff-mod-fg: var(--diff-mod-fg);
   --color-diff-hunk-bg: var(--diff-hunk-bg);
   --color-diff-hunk-fg: var(--diff-hunk-fg);
   --color-diff-gutter-bg: var(--diff-gutter-bg);
