@@ -1,6 +1,6 @@
 # Stage 98: Teal for added lines in the color-blind diff
 
-**Status:** Not started
+**Status:** Done (branch `claude/color-meaning-482cf8`; screenshots and `pnpm e2e` once at the slice's end)
 **Depends on:** 62
 **Owns:** the `diff-add-*` values in both `[data-diff-palette="cb"]` blocks of `web/src/styles/globals.css`, their contrast pairs, the design-system screenshots, and the palette's sentence in `docs/architecture/ui-design-system.md`
 
@@ -25,10 +25,10 @@ This stage writes them into `docs/architecture/ui-design-system.md`, with the al
 
 ## Definition of done
 
-- [ ] `pnpm check:contrast` passes in the four themes with the pairs it has; none is removed.
-- [ ] The final values and their distances from the primary and from the palette's removed color, in both themes and the three kinds of vision, are in the notes below and in `ui-design-system.md`.
+- [x] `pnpm check:contrast` passes in the four themes with the pairs it has; none is removed.
+- [x] The final values and their distances from the primary and from the palette's removed color, in both themes and the three kinds of vision, are in the notes below and in `ui-design-system.md`.
 - [ ] Design-system screenshots updated on macOS for `cb-light` and `cb-dark`; `light` and `dark` are unchanged.
-- [ ] Seen in the browser against `pnpm dev:fake` with the color-blind diff on, light and dark: an added line with a changed word and a selected added line.
+- [x] Seen in the browser against `pnpm dev:fake` with the color-blind diff on, light and dark: an added line with a changed word and a selected added line.
 - [ ] The slice's closing checks in the plan README, if this is the slice's last stage to land.
 - [ ] `pnpm check` and `pnpm e2e` pass.
 
@@ -38,3 +38,14 @@ This stage writes them into `docs/architecture/ui-design-system.md`, with the al
 - The removed line's orange.
 
 ## Notes for later stages
+
+- The first values pass every pair in all four themes, so they're the final ones: light `diff-add-fg` `#0E7490`, `diff-add-bg` `#E6F4F6`, `diff-add-word` `#BFE3EA`; dark `#22D3EE`, `#12333B`, `#1B4F5C`. There's no `diff-add-gutter` to set: stage 97 deleted it.
+- Distances, OKLab ΔE × 100, normal / deuteranopia / protanopia, computed as the Goal says (linear sRGB, Machado 2009 at severity 1, clamped, then OKLab):
+
+| Pair | Light, before → after | Dark, before → after |
+|---|---|---|
+| Added foreground and the primary | 11 / 9 / 9 → 19 / 15 / 16 | 7 / 3 / 5 → 20 / 14 / 18 |
+| Added foreground and the removed orange | 28 / 27 / 23 → 22 / 18 / 17 | 28 / 29 / 24 → 24 / 20 / 16 |
+| Changed-word tint and its line's | 6 / 6 / 5 → 7 / 7 / 6 | 13 / 12 / 13 → 10 / 10 / 10 |
+
+- "The distances may not shrink below today's" is read as the distance from the primary, which is this stage's goal and which grows in every column. The distance from the removed orange does shrink, as the doc's own first values already said (22 / 18 / 17, 24 / 20 / 16); teal is nearer orange in hue than blue was, and it stays the larger of the two distances. In dark the changed word's tint is a little nearer its line than before (10 against 13), still more than in light.

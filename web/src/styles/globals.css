@@ -7,7 +7,7 @@
  * Target: Tailwind CSS v4 + shadcn/ui (Base UI primitives).
  * Theme switches:
  *   <html class="dark">                      dark theme (shadcn / next-themes convention)
- *   <html data-diff-palette="cb">            color-blind-safe diff palette (blue / orange)
+ *   <html data-diff-palette="cb">            color-blind-safe diff palette (teal / orange)
  *   both can be combined.
  * All text pairs pass WCAG 2.x AA (>= 4.5:1), checked by `pnpm check:contrast`.
  */
@@ -348,13 +348,14 @@
 }
 
 /* ------------------------------------------------------------------ */
-/* Color-blind-safe diff palette (blue = added, orange = removed)     */
+/* Color-blind-safe diff palette (teal = added, orange = removed)     */
 /* Opt-in user preference; markers (+ / −) stay in place.             */
 /* ------------------------------------------------------------------ */
 [data-diff-palette="cb"] {
-  --diff-add-bg: #EAF2FD;
-  --diff-add-word: #CFE2FA;
-  --diff-add-fg: #0B5CAD;
+  /* Teal rather than blue, so added lines stand apart from the reviewer's indigo. */
+  --diff-add-bg: #E6F4F6;
+  --diff-add-word: #BFE3EA;
+  --diff-add-fg: #0E7490;
   --diff-del-bg: #FDF1E7;
   --diff-del-word: #F8DCC2;
   --diff-del-fg: #A3510A;
@@ -367,9 +368,9 @@
 
 .dark[data-diff-palette="cb"],
 .dark [data-diff-palette="cb"] {
-  --diff-add-bg: #182B49;
-  --diff-add-word: #254B7C;
-  --diff-add-fg: #61A6FA;
+  --diff-add-bg: #12333B;
+  --diff-add-word: #1B4F5C;
+  --diff-add-fg: #22D3EE;
   --diff-del-bg: #442A13;
   --diff-del-word: #683E17;
   --diff-del-fg: #FDBA74;
