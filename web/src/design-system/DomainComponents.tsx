@@ -683,17 +683,17 @@ const PointStates = () => {
   );
 };
 
-/** Points' lines on the retry file's first hunk, by "side:line", in each severity's color. */
+/** The rail on a current point's lines, on the retry file's first hunk, by "side:line", in each tone. */
 const MARKED_LINES: ReadonlyMap<string, PointLine> = new Map([
-  ["old:14", { kind: "blocking" }],
-  ["new:14", { kind: "blocking" }],
-  ["new:15", { kind: "major" }],
-  ["new:16", { kind: "major" }],
-  ["new:18", { kind: "mismatch" }],
-  ["old:21", { kind: "minor" }],
-  ["new:21", { kind: "minor" }],
-  ["new:22", { kind: "minor" }],
-  ["new:23", { kind: "mismatch" }],
+  ["old:14", { kind: "blocking", current: true }],
+  ["new:14", { kind: "blocking", current: true }],
+  ["new:15", { kind: "major", current: true }],
+  ["new:16", { kind: "major", current: true }],
+  ["new:18", { kind: "mismatch", current: true }],
+  ["old:21", { kind: "minor", current: true }],
+  ["new:21", { kind: "minor", current: true }],
+  ["new:22", { kind: "minor", current: true }],
+  ["new:23", { kind: "mismatch", current: true }],
 ]);
 
 const HEAD = "9e8d7c6b5a49382716051f2e3d4c5b6a79881726";

@@ -21,7 +21,6 @@ export {
   type LineComment,
   type LinePlace,
   PINNED,
-  POINT_INSET,
   type PointLine,
   sideBySide,
 } from "./diff/hunk-card.tsx";

@@ -772,9 +772,9 @@
   );
 }
 
-/* The code: for each point in view, its bar draws down its lines' lanes, a wash of its color
-   passes over them, then its card unfolds under them. Lines that don't land keep their mark at
-   rest. */
+/* The code: for each point in view, a wash of its color passes over its lines, then its card
+   unfolds under them, and nothing stays on the lines. Only the current point's have a rail, which
+   draws down them if that point lands. */
 [role="row"]:is([data-point="blocking"], [data-point="major"], [data-point="minor"]) {
   --point-wash: color-mix(in oklab, var(--finding) 22%, transparent);
 }

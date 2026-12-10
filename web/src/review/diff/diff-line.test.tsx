@@ -71,19 +71,19 @@ describe("DiffLine marks", () => {
   });
 });
 
-describe("a point's mark", () => {
+describe("a point's rail", () => {
   const cells = (container: HTMLElement) => [
     ...container.querySelectorAll<HTMLElement>("[role=gridcell]"),
   ];
-  const marked = (container: HTMLElement) =>
+  const railed = (container: HTMLElement) =>
     container.querySelector<HTMLElement>("[data-point-mark]");
 
   it("is a bar on the code side of the number beside the code, which it leaves neutral", () => {
     const { container } = render(
-      <DiffLine line={line({ kind: "add", oldNo: null, newNo: 7 })} pointKind="blocking" />,
+      <DiffLine line={line({ kind: "add", oldNo: null, newNo: 7 })} pointKind="blocking" rail />,
     );
     const [old, number, code] = cells(container);
-    expect(marked(container)).toBe(number);
+    expect(railed(container)).toBe(number);
     expect(number?.dataset.pointMark).toBe("blocking");
     expect(number?.nextElementSibling?.textContent).toBe("+");
     expect(number?.className).toContain("before:right-0");
@@ -99,19 +99,15 @@ describe("a point's mark", () => {
     expect(code?.dataset.slot).toBe("line-code");
   });
 
-  it("keeps the same room between a number and the bar, marked or not, for five digits", () => {
-    const of = (kind: LineMarkKind | null) =>
-      cells(render(<DiffLine line={line({ newNo: 12_345 })} pointKind={kind} />).container).slice(
-        0,
-        2,
-      );
-    for (const cell of [...of(null), ...of("major")]) {
-      expect(cell.className.split(" ")).toEqual(expect.arrayContaining(["w-12.5", "pr-3"]));
-    }
+  it("isn't drawn on a point's line unless asked for, which keeps the point for the landing", () => {
+    const { container } = render(<DiffLine line={line()} pointKind="major" />);
+    expect(railed(container)).toBeNull();
+    for (const cell of cells(container)) expect(cell.className).not.toContain("before:");
+    expect(container.querySelector("[role=row]")?.getAttribute("data-point")).toBe("major");
   });
 
   it("leaves the row as wide as its numbers, marker and code, with nothing before the numbers", () => {
-    const { container } = render(<DiffLine line={line()} pointKind="major" />);
+    const { container } = render(<DiffLine line={line()} pointKind="major" rail />);
     const row = container.querySelector("[role=row]");
     expect(row?.firstElementChild).toBe(cells(container)[0]);
     expect(container.querySelector("[data-slot=marks-lane]")).toBeNull();
@@ -123,37 +119,36 @@ describe("a point's mark", () => {
         line={line({ kind: "del", oldNo: 6, newNo: null })}
         layout="split-old"
         pointKind="major"
+        rail
       />,
     );
     expect(cells(container).map((cell) => cell.textContent)).toEqual(["6", expect.any(String)]);
-    expect(marked(container)).toBe(cells(container)[0]);
-    expect(marked(container)?.className).toContain("bg-diff-del-bg");
+    expect(railed(container)).toBe(cells(container)[0]);
+    expect(railed(container)?.className).toContain("bg-diff-del-bg");
   });
 
   it("is on the new number only, unified, on a removed line too", () => {
     const { container } = render(
-      <DiffLine line={line({ kind: "del", oldNo: 6, newNo: null })} pointKind="minor" />,
+      <DiffLine line={line({ kind: "del", oldNo: 6, newNo: null })} pointKind="minor" rail />,
     );
-    expect(cells(container).indexOf(marked(container) ?? container)).toBe(1);
+    expect(cells(container).indexOf(railed(container) ?? container)).toBe(1);
     expect(container.querySelectorAll("[data-point-mark]")).toHaveLength(1);
   });
 
-  it("has a bar in the finding's amber whatever its severity, grey for a mismatch or a step", () => {
+  it("is in the finding's amber whatever its severity, grey for a mismatch or a step", () => {
     const of = (kind: LineMarkKind) =>
-      marked(render(<DiffLine line={line()} pointKind={kind} />).container)?.className ?? "";
+      railed(render(<DiffLine line={line()} pointKind={kind} rail />).container)?.className ?? "";
     for (const severity of ["blocking", "major", "minor"] as const) {
       expect(of(severity)).toContain("before:bg-finding");
     }
     expect(of("mismatch")).toContain("before:bg-muted-foreground");
     expect(of("step")).toContain("before:bg-muted-foreground");
-    const plain = render(<DiffLine line={line()} />).container;
-    expect(marked(plain)).toBeNull();
-    for (const cell of cells(plain)) expect(cell.className).not.toContain("before:");
+    expect(railed(render(<DiffLine line={line()} rail />).container)).toBeNull();
   });
 
   it("draws no glyph, bug or step number on the row", () => {
     for (const kind of ["blocking", "mismatch", "step"] as const) {
-      const { container } = render(<DiffLine line={line()} pointKind={kind} />);
+      const { container } = render(<DiffLine line={line()} pointKind={kind} rail />);
       expect(
         container.querySelector("[data-slot=finding-flag], [data-slot=step-number], svg"),
       ).toBeNull();
@@ -186,6 +181,7 @@ describe("the comment button on a line's number", () => {
       <DiffLine
         line={line(overrides)}
         pointKind={pointKind}
+        rail={pointKind !== null}
         numberButton={{ side: "new", label: "Comment on line 7", onClick: () => {} }}
       />,
     );
@@ -212,9 +208,11 @@ describe("the comment button on a line's number", () => {
     }
   });
 
-  it("has no plus from 1,000, where the cell has no room for it beside the digits", () => {
-    expect(numbered({ newNo: 1_000 }).classes.filter((one) => one.includes("content"))).toEqual([]);
-    expect(numbered({ newNo: 999 }).classes).toContain(plusOnRow);
+  it("has no plus from 10,000, where the cell has no room for it", () => {
+    expect(numbered({ newNo: 10_000 }).classes.filter((one) => one.includes("content"))).toEqual(
+      [],
+    );
+    expect(numbered({ newNo: 9_999 }).classes).toContain(plusOnRow);
   });
 
   it("shows the plus on a marked line too, with the bar on the cell beside the button", () => {

@@ -151,7 +151,6 @@ const Folded = ({
   action,
   className,
   leftOut = false,
-  bar,
 }: {
   readonly point: Point;
   readonly state: PointState;
@@ -160,8 +159,6 @@ const Folded = ({
   readonly action: ReactNode;
   readonly className?: string;
   readonly leftOut?: boolean;
-  /** The bar it hangs from its lines by, as a card under them does: the bar's classes. */
-  readonly bar?: string;
 }) => (
   <article
     id={pointAnchor(point.id)}
@@ -176,7 +173,6 @@ const Folded = ({
       current && RING,
     )}
   >
-    {bar !== undefined && <span aria-hidden="true" data-slot="point-bar" className={bar} />}
     <FindingIcon aria-hidden="true" className="size-3.5 shrink-0" />
     <span className="sr-only">{FINDING_STATUS.label}: </span>
     <span
@@ -645,16 +641,6 @@ const SCROLL_UNDER_LINES =
   "scroll-mt-[calc(6rem+var(--lines-above)*var(--text-code--line-height))] -outline-offset-2";
 /** A card folded to one line. */
 const FOLDED = cn(SHELL, "px-3 py-1.5");
-/**
- * Under its lines a card hangs from the bar on their numbers, which is its left edge: square and
- * borderless on that side, with its rounded corners on the other.
- */
-const HANGING = "rounded-l-none border-l-0";
-/**
- * The edge a card hangs by: up through the 8 px between it and its last line (the fold's padding)
- * and its top border to the line's bar, and over its bottom border.
- */
-const HANGING_BAR = "absolute -top-[9px] -bottom-px left-0 w-[3px]";
 
 /**
  * A finding: what looks wrong, as a draft comment under the line it rests on, with its type, its
@@ -702,8 +688,6 @@ export const FindingCard = memo(function FindingCard({
   const ask = useRef<HTMLButtonElement>(null);
   // Opened from Ask with nothing asked yet, so the field takes the focus; a card drawn again doesn't.
   const [asking, setAsking] = useState(false);
-  const hanging = linesAbove > 0;
-  const tone = POINT_TONE[pointTone(point)].bar;
   if (state === "dismissed") {
     return (
       <Folded
@@ -711,8 +695,7 @@ export const FindingCard = memo(function FindingCard({
         state={state}
         current={current}
         note={dismissedNote(rule.saved)}
-        className={cn(FOLDED, hanging && HANGING)}
-        {...(hanging ? { bar: cn(HANGING_BAR, tone) } : {})}
+        className={FOLDED}
         action={
           <Button
             variant="ghost"
@@ -733,8 +716,7 @@ export const FindingCard = memo(function FindingCard({
         state={state}
         current={current}
         note={inReview ? "In your review, below" : "Commented, below"}
-        className={cn("relative max-w-3xl pr-1", hanging ? "pl-5" : "pl-1")}
-        {...(hanging ? { bar: cn("absolute -top-2 bottom-0 left-0 w-[3px]", tone) } : {})}
+        className="max-w-3xl px-1"
         action={<span aria-hidden="true">✓</span>}
       />
     );
@@ -765,17 +747,15 @@ export const FindingCard = memo(function FindingCard({
         SHELL,
         SCROLL_UNDER_LINES,
         "flex flex-col gap-2 py-2.5 pr-4 pl-5",
-        hanging && HANGING,
         current && RING,
       )}
     >
-      {/* Away from its lines, inside the card's left edge. */}
+      {/* Inside the card's left edge. */}
       <span
         aria-hidden="true"
-        data-slot="point-bar"
         className={cn(
-          hanging ? HANGING_BAR : "absolute top-2 bottom-2 left-1.5 w-[3px] rounded-full",
-          tone,
+          "absolute top-2 bottom-2 left-1.5 w-[3px] rounded-full",
+          POINT_TONE[pointTone(point)].bar,
         )}
       />
       <header className="flex flex-col gap-0.5">

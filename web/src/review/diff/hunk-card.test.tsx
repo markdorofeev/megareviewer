@@ -867,19 +867,19 @@ describe("HunkCard side by side", () => {
     ]);
   });
 
-  it("marks a point's line on the half it rests on", () => {
+  it("rails the current point's line on the half it rests on", () => {
     const { container } = renderSplit(
       <Cards
         cards={[first]}
         pointLines={
           new Map([
-            ["old:13", { kind: "major" }],
-            ["new:12", { kind: "minor" }],
+            ["old:13", { kind: "major", current: true }],
+            ["new:12", { kind: "minor", current: true }],
           ])
         }
       />,
     );
-    // The bar is on the number of the half the mark is on.
+    // The rail is on the number of the half the point is on.
     const marked = [...container.querySelectorAll<HTMLElement>("[data-point-mark]")].map(
       (number) => `${number.textContent} ${number.dataset.pointMark}`,
     );
@@ -903,23 +903,40 @@ describe("HunkCard side by side", () => {
     expect(rows[at + 2]).toContain("unchanged line 14");
   });
 
-  it("starts what's under a line in the half of its side, at the lines' bar", () => {
+  it("rails only the current point's lines and a tour step's, keeping every point's for the landing", () => {
+    const { container } = renderSplit(
+      <Cards
+        cards={[first]}
+        pointLines={
+          new Map([
+            ["old:13", { kind: "major" }],
+            ["new:12", { kind: "step" }],
+            ["new:14", { kind: "minor" }],
+          ])
+        }
+      />,
+    );
+    const railed = [...container.querySelectorAll<HTMLElement>("[data-point-mark]")];
+    expect(railed.map((number) => `${number.textContent} ${number.dataset.pointMark}`)).toEqual([
+      "12 step",
+    ]);
+    expect(
+      [...container.querySelectorAll("[data-point]")].map((row) => row.getAttribute("data-point")),
+    ).toEqual(["step", "major", "minor"]);
+  });
+
+  it("starts what's under a line where its code does, on either side", () => {
     const { container } = renderSplit(
       <Cards
         cards={[first]}
         threadsAt={(place) => (place.line === 13 ? <p>{`A thread on ${place.side} 13`}</p> : null)}
       />,
     );
-    const card = container.querySelector<HTMLElement>("[data-slot=hunk-card]");
-    // The bar starts 3 px before the end of a 50 px number cell.
-    expect(card?.className).toContain("[--code-inset:calc(--spacing(12.5)_-_3px)]");
-    expect(card?.className).toContain("[--code-inset-new:calc(50%_+_--spacing(12.5)_-_3px)]");
-    const [old, fresh] = [...container.querySelectorAll<HTMLElement>("[data-slot=line-threads]")];
-    expect(old?.textContent).toBe("A thread on old 13");
-    // A thread's bar is 7 px inside its edge, so it starts 7 px sooner.
-    expect(old?.className).toContain("pl-[calc(var(--code-inset)_-_7px)]");
-    expect(old?.parentElement?.className).not.toContain("--code-inset");
-    expect(fresh?.textContent).toBe("A thread on new 13");
-    expect(fresh?.parentElement?.className).toContain("[--code-inset:var(--code-inset-new)]");
+    expect(container.querySelector("[data-slot=hunk-card]")?.className).toContain(
+      "[--code-inset:--spacing(17)]",
+    );
+    for (const thread of container.querySelectorAll<HTMLElement>("[data-slot=line-threads]")) {
+      expect(thread.className).toContain("pl-(--code-inset)");
+    }
   });
 });

@@ -927,35 +927,36 @@ test("says on a finding which check could catch it, and adds it to the comment m
   );
 });
 
-test("runs a finding's bar down its lines and on as its card's edge, unified and side by side", async ({
+test("rails a finding's lines only while it's current, its card where the code starts", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openReview(page, PR.receiptsTyped, `${SMALL_FEATURE_TITLE}, with a finding of each type`);
+  const bar = page.locator("[data-slot=review-bar]");
   const card = page.getByRole("article", { name: "Any client can send ten times the requests" });
-  const bars = () =>
+  const railed = page.locator("[data-point-mark]");
+  await expect(card).toBeVisible();
+  await expect(railed).toHaveCount(0);
+  const shape = () =>
     card.evaluate((article) => {
-      const mark = document.querySelector("[data-point-mark=blocking]");
-      const own = article.querySelector("[data-slot=point-bar]");
-      if (mark === null || own === null) throw new Error("no bar");
-      const number = mark.getBoundingClientRect();
-      const bar = getComputedStyle(mark, "::before");
-      const width = Number.parseFloat(bar.width);
-      const onCard = own.getBoundingClientRect();
-      const lines = number.right - Number.parseFloat(bar.right) - width;
+      const last = article.closest("[role=row]")?.previousElementSibling;
+      const code = last?.querySelector("[data-slot=line-code]");
+      if (code == null) throw new Error("no line above the card");
+      const ring = getComputedStyle(article).boxShadow;
       return {
-        edge: Math.round(article.getBoundingClientRect().left - lines),
-        left: Math.round(onCard.left - lines),
-        widths: [width, onCard.width],
-        gap: Math.round(onCard.top - number.bottom),
+        inset: Math.round(article.getBoundingClientRect().left - code.getBoundingClientRect().left),
+        ring: /inset/.test(ring) && /0px 0px 0px 2px/.test(ring),
+        railed: last?.querySelector("[data-point-mark]") !== null,
       };
     });
-  // The card's left edge is its bar, which starts where the lines' ends.
-  const joined = { edge: 0, left: 0, widths: [3, 3], gap: 0 };
-  await expect.poll(bars).toEqual(joined);
-  await page.getByRole("button", { name: "Side by side" }).click();
-  await expect(page.locator("[data-slot=line-pair]").first()).toBeVisible();
-  await expect.poll(bars).toEqual(joined);
+  await expect.poll(shape).toEqual({ inset: 0, ring: false, railed: false });
+  await bar.getByRole("button", { name: "Start" }).click();
+  await expect(card).toHaveAttribute("data-current", "true");
+  await expect.poll(shape).toEqual({ inset: 0, ring: true, railed: true });
+  await bar.getByRole("button", { name: "Next finding" }).click();
+  await expect(card).not.toHaveAttribute("data-current");
+  await expect.poll(shape).toEqual({ inset: 0, ring: false, railed: false });
+  await expect(railed.first()).toBeVisible();
 });
 
 test("ranks findings by severity, says each one's type and narrows the pager to one", async ({

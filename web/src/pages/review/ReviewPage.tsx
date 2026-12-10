@@ -44,6 +44,7 @@ import { pointTone } from "../../lib/status.ts";
 import { cn } from "../../lib/utils.ts";
 import {
   CallPeek,
+  CODE_INSET,
   commentPlace,
   createCallPeekHandle,
   DANGER,
@@ -56,7 +57,6 @@ import {
   type LinePlace,
   languageOf,
   PINNED,
-  POINT_INSET,
   type PointLine,
   ReviewThreadView,
   SelectionComment,
@@ -1249,8 +1249,9 @@ const Review = ({
       />
     );
   };
-  // The lines each part's points rest on, so they take the mark; where points overlap, the first's.
-  // A point landing in view gives its lines their place in the timeline.
+  // The lines each part's points rest on, for the landing's wash; where points overlap, the first's,
+  // but the current point's, whose lines show its rail. A point landing in view gives its lines
+  // their place in the timeline.
   const pointLines = useMemo(() => {
     const byPart = new Map<PartId, Map<string, PointLine>>();
     for (const [partId, placed] of places.cards) {
@@ -1260,11 +1261,13 @@ const Review = ({
         if (point.lines === null || folded.has(point.id)) continue;
         const { side, startLine, line: last } = point.lines;
         const at = landingAt(point.id);
+        const current = point.id === activePoint;
         for (let line = startLine; line <= last; line += 1) {
           const key = `${side}:${line}`;
-          if (lines.has(key)) continue;
+          if (lines.has(key) && !current) continue;
           lines.set(key, {
             kind: pointTone(point),
+            ...(current ? { current } : {}),
             ...(at === undefined
               ? {}
               : { landing: { at, line: line - startLine, lines: last - startLine + 1 } }),
@@ -1274,7 +1277,7 @@ const Review = ({
       if (lines.size > 0) byPart.set(partId, lines);
     }
     return byPart;
-  }, [places, landingAt, folded]);
+  }, [places, landingAt, folded, activePoint]);
   const hunkFiles = useMemo(
     () =>
       new Map(
@@ -1284,7 +1287,7 @@ const Review = ({
       ),
     [analysis.files],
   );
-  // The lines of the step the map was opened from, marked on their numbers where no point is.
+  // The lines of the step the map was opened from, which show its rail.
   const stepLines = useMemo(() => {
     if (fromStep === null) return null;
     const hunk = hunkFiles.get(fromStep.excerpt.hunkId)?.hunk;
@@ -1300,7 +1303,11 @@ const Review = ({
       const own = pointLines.get(id);
       if (stepLines === null || hunkIdOf(id) !== stepLines.hunkId) return own;
       const merged = new Map<string, PointLine>(own ?? []);
-      for (const key of stepLines.keys) if (!merged.has(key)) merged.set(key, { kind: "step" });
+      // The step's rail shows on all its lines but the current point's, which show that point's.
+      for (const key of stepLines.keys) {
+        const own = merged.get(key);
+        if (own?.current !== true) merged.set(key, { ...own, kind: "step" });
+      }
       return merged;
     },
     [pointLines, stepLines],
@@ -1367,8 +1374,7 @@ const Review = ({
       {
         row: true,
         className: PINNED,
-        // The 8 px above a card is the length its bar reaches up to the line's (PointCard).
-        bodyClassName: cn("flex flex-col gap-2 py-2 font-sans", POINT_INSET),
+        bodyClassName: cn("flex max-w-3xl flex-col gap-2 py-2 font-sans", CODE_INSET),
       },
       here.map((point) => findingCard(point, id)),
     );

@@ -87,13 +87,10 @@ const placeOf = (line: ViewLine): LinePlace | null =>
 export const PINNED = "sticky left-0 w-[100cqw]";
 
 /**
- * A point's card under its lines starts at the bar on their numbers, which is its left edge; the
- * card sets where: side by side, in the half of the line's side.
+ * A comment or thread under a line starts where its code does, past the numbers and the marker: two
+ * numbers unified, one side by side, which the card sets.
  */
-export const POINT_INSET = "pr-3 pl-(--code-inset)";
-
-/** A comment or thread under a line starts so its bar, 7 px inside its edge, is on the lines' bar. */
-export const CODE_INSET = "pr-3 pl-[calc(var(--code-inset)_-_7px)]";
+export const CODE_INSET = "pr-3 pl-(--code-inset)";
 
 /** Whether a file's lines show side by side: an added or deleted file has no other side to show. */
 export const sideBySide = (view: DiffView, file: Pick<FileChange, "status">): boolean =>
@@ -189,6 +186,8 @@ export interface HunkCardProps {
 /** A line a point rests on: the tone that wins there, and how the line lands when it does. */
 export interface PointLine {
   readonly kind: LineMarkKind;
+  /** The point is the current one, so its lines show their rail. A tour step's always do. */
+  readonly current?: boolean;
   readonly landing?: PointLanding;
 }
 
@@ -324,6 +323,7 @@ export const HunkCard = memo(function HunkCard({
         layout={layout}
         wrap={layout !== "unified"}
         pointKind={point?.kind ?? null}
+        rail={point !== undefined && (point.kind === "step" || point.current === true)}
         {...(point?.landing === undefined ? {} : { pointLanding: point.landing })}
         marks={
           (!holds || line.kind === "del" || line.newNo === null
@@ -366,14 +366,10 @@ export const HunkCard = memo(function HunkCard({
     const open = openComment !== null && samePlace(openComment, place);
     const commentAt = open ? openComment : comment;
     const threads = threadsAt?.(place) ?? null;
-    const points = pointsAt?.(place) ?? null;
-    const commenting =
-      commentAt != null && (comment !== undefined || (open && onComment !== undefined));
-    if (points === null && !commenting && threads === null) return null;
-    const under = (
+    return (
       <>
-        {points}
-        {commenting && (
+        {pointsAt?.(place) ?? null}
+        {commentAt != null && (comment !== undefined || (open && onComment !== undefined)) && (
           <CommentRow
             place={commentAt}
             comment={comment}
@@ -438,11 +434,6 @@ export const HunkCard = memo(function HunkCard({
         )}
       </>
     );
-    return split && place.side === "new" ? (
-      <div className="contents [--code-inset:var(--code-inset-new)]">{under}</div>
-    ) : (
-      under
-    );
   };
   return (
     <section
@@ -453,11 +444,7 @@ export const HunkCard = memo(function HunkCard({
       data-highlighted={highlighted || undefined}
       className={cn(
         "relative scroll-mt-24 bg-card -outline-offset-2",
-        // Where the 3 px bar on a number's code side starts: the number cells are 50 px, one to a
-        // half side by side and two unified.
-        split
-          ? "[--code-inset:calc(--spacing(12.5)_-_3px)] [--code-inset-new:calc(50%_+_--spacing(12.5)_-_3px)]"
-          : "[--code-inset:calc(--spacing(25)_-_3px)]",
+        split ? "[--code-inset:--spacing(17)]" : "[--code-inset:--spacing(29)]",
         !inFile && "overflow-hidden rounded-lg border",
         // The code of a point the reviewer went to: a ring, leaving the rows' background the diff's.
         highlighted && "shadow-[inset_0_0_0_2px_var(--ring)]",

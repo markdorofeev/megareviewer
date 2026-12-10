@@ -1,6 +1,7 @@
 # Stage 99: A point's bar beside the code, joined to its card
 
 **Status:** Done (branch `claude/bar-joins-card-3d9a56`; screenshots and `pnpm e2e` once at the end, passing)
+**Reversed in part by:** [stage 100](100-current-point-rail.md)
 **Depends on:** 97
 **Owns:** a code row's gutter in `web/src/review/diff/diff-line.tsx`, what `hunk-card.tsx` passes it, `CODE_INSET` and `POINT_INSET`, the bar of a finding's card and of its folded line in `web/src/pages/review/PointCard.tsx`, the step's and the flag's plumbing in `ReviewPage.tsx`, `HunkView.tsx` and the design-system demos, the bar's contrast pairs, their tests and the design-system screenshots; `docs/architecture/ui-points.md` (the mark), `ui-layouts.md` (a step's lines) and `ui-design-system.md` (the line's number)
 
@@ -45,3 +46,4 @@ This stage writes them into `docs/architecture/ui-points.md`, `ui-layouts.md` an
 
 - No point on a removed line in the `web-mock` fixture, so the old half side by side was checked by the unit test and the inset's arithmetic, not by eye.
 - A thread on a line inside a finding's range has its bar on the same x as the finding's, in its own color, so the amber stroke changes color there.
+- [Stage 100](100-current-point-rail.md) reverses the bar on every point's lines, the card hung from it, the shared inset at the bar, the new half's own inset and the 50 px number cell with the plus up to 999. The lane, the glyph and the step's number stay gone, and numbers stay neutral.

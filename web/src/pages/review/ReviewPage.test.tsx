@@ -1095,17 +1095,16 @@ describe("points", () => {
   const rows = (list: HTMLElement) =>
     within(within(list).getByRole("list", { name: "Findings" })).getAllByRole("button");
 
-  it("sit under the last of their lines, which their bar runs down, with the mismatch they show", async () => {
+  it("sit under the last of their lines, with the mismatch they show", async () => {
     renderReview();
     await loaded();
     const card = cardOf(h.receiptRoute);
     const finding = within(card).getByRole("article", { name: FINDING });
     expect(comesBefore(lineRow(card, "added line 15"), finding)).toBe(true);
     expect(comesBefore(finding, lineRow(card, "added line 16"))).toBe(true);
-    expect(
-      lineRow(card, "added line 15").querySelector("[data-point-mark=blocking]"),
-    ).not.toBeNull();
-    expect(lineRow(card, "added line 21").querySelector("[data-point-mark]")).toBeNull();
+    // The card says where the point is; its lines keep the point for the landing, with no rail.
+    expect(lineRow(card, "added line 15").getAttribute("data-point")).toBe("blocking");
+    expect(card.querySelector("[data-point-mark]")).toBeNull();
     // The card under the line names the severity, so the line carries no glyph of its own.
     expect(card.querySelector("[data-slot=finding-flag]")).toBeNull();
     expect(lineRow(card, "added line 15").textContent).not.toMatch(/[■▲●]/);
@@ -1140,19 +1139,26 @@ describe("points", () => {
     expect(cardOf(h.dependency).dataset.highlighted === "true").toBe(true);
   });
 
-  it("mark a finding's lines with a bar on their numbers' code side, in the finding's color", async () => {
+  it("rail a finding's lines on their numbers' code side only while it's the current one", async () => {
     renderReview();
     await loaded();
     const card = cardOf(h.receiptRoute);
+    expect(document.querySelector("[data-point-mark]")).toBeNull();
+    await step("Start");
+    expect(pointCard(FINDING).dataset.current).toBe("true");
     const marked = [...card.querySelectorAll("[data-point-mark]")];
     expect(marked.map((cell) => cell.getAttribute("data-point-mark"))).toEqual(["blocking"]);
-    // The mark is on the number beside the code, not on the row's edge.
+    // The rail is on the number beside the code, not on the row's edge.
     const row = lineRow(card, "added line 15");
-    expect(row.getAttribute("data-point")).toBe("blocking");
     expect(row.className).not.toMatch(/after:/);
     expect(marked[0]?.nextElementSibling?.textContent).toBe("+");
     expect(marked[0]?.className).toContain("before:bg-finding");
     expect(marked[0]?.className).not.toMatch(/(^| )(bg|text)-finding/);
+    // Stepping on takes it to the next point's lines and off these.
+    await step("Next finding");
+    expect(card.querySelector("[data-point-mark]")).toBeNull();
+    expect(row.getAttribute("data-point")).toBe("blocking");
+    expect(document.querySelectorAll("[data-point-mark]").length).toBeGreaterThan(0);
   });
 
   it("add a finding to the review as a draft with its suggestion", async () => {
@@ -1870,7 +1876,8 @@ describe("the tour", () => {
     expect(label?.textContent).toContain("Tour step 2");
     // The label is what the map scrolls to, not the top of the part it's in.
     expect(scrolledTo().at(-1)).toBe(label?.id);
-    expect(document.querySelectorAll("[data-point-mark=step]").length).toBeGreaterThan(0);
+    // Every line of the step shows its rail, those the cache finding rests on too.
+    expect(document.querySelectorAll("[data-point-mark=step]")).toHaveLength(10);
     // The "Tour step 2" label names the step, so its lines carry no number.
     expect(document.querySelector("[data-slot=step-number]")).toBeNull();
 
