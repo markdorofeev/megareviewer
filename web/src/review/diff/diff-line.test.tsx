@@ -1,7 +1,6 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { HunkId } from "../../../../src/domain/diff/index.ts";
-import type { PointTone } from "../../lib/status.ts";
 import { DiffLine, type LineMark, type LineMarkKind, segments } from "./diff-line.tsx";
 import type { ViewLine } from "./rows.ts";
 
@@ -76,25 +75,38 @@ describe("a point's mark", () => {
   const cells = (container: HTMLElement) => [
     ...container.querySelectorAll<HTMLElement>("[role=gridcell]"),
   ];
-  const lane = (container: HTMLElement) =>
-    container.querySelector<HTMLElement>("[data-slot=marks-lane]");
+  const marked = (container: HTMLElement) =>
+    container.querySelector<HTMLElement>("[data-point-mark]");
 
-  it("is in the lane at the row's left edge, before the numbers, which it leaves neutral", () => {
+  it("is a bar on the code side of the number beside the code, which it leaves neutral", () => {
     const { container } = render(
       <DiffLine line={line({ kind: "add", oldNo: null, newNo: 7 })} pointKind="blocking" />,
     );
-    const row = container.querySelector("[role=row]");
-    expect(row?.firstElementChild).toBe(lane(container));
-    expect(lane(container)?.dataset.pointMark).toBe("blocking");
-    for (const cell of cells(container).slice(0, 2)) {
-      expect(cell.dataset.pointMark).toBeUndefined();
-      expect(cell.className).not.toMatch(/finding|primary|ai-soft|before:/);
-      expect(cell.className).toContain("text-diff-gutter-fg");
-      expect(cell.className).toContain("bg-diff-add-bg");
+    const [old, number, code] = cells(container);
+    expect(marked(container)).toBe(number);
+    expect(number?.dataset.pointMark).toBe("blocking");
+    expect(number?.nextElementSibling?.textContent).toBe("+");
+    expect(number?.className).toContain("before:right-0");
+    expect(number?.className).toContain("before:w-[3px]");
+    expect(old?.dataset.pointMark).toBeUndefined();
+    for (const cell of [old, number]) {
+      expect(cell?.className).not.toMatch(
+        /(^| )(bg|text)-(finding|primary|ai-soft|muted)|font-medium|before:inset-0|isolate/,
+      );
+      expect(cell?.className).toContain("text-diff-gutter-fg");
+      expect(cell?.className).toContain("bg-diff-add-bg");
     }
+    expect(code?.dataset.slot).toBe("line-code");
   });
 
-  it("is in the lane of the old half in the old side of a split", () => {
+  it("leaves the row as wide as its numbers, marker and code, with nothing before the numbers", () => {
+    const { container } = render(<DiffLine line={line()} pointKind="major" />);
+    const row = container.querySelector("[role=row]");
+    expect(row?.firstElementChild).toBe(cells(container)[0]);
+    expect(container.querySelector("[data-slot=marks-lane]")).toBeNull();
+  });
+
+  it("is on the number of the old half in the old side of a split", () => {
     const { container } = render(
       <DiffLine
         line={line({ kind: "del", oldNo: 6, newNo: null })}
@@ -102,49 +114,40 @@ describe("a point's mark", () => {
         pointKind="major"
       />,
     );
-    expect(lane(container)?.dataset.pointMark).toBe("major");
     expect(cells(container).map((cell) => cell.textContent)).toEqual(["6", expect.any(String)]);
+    expect(marked(container)).toBe(cells(container)[0]);
+    expect(marked(container)?.className).toContain("bg-diff-del-bg");
+  });
+
+  it("is on the new number only, unified, on a removed line too", () => {
+    const { container } = render(
+      <DiffLine line={line({ kind: "del", oldNo: 6, newNo: null })} pointKind="minor" />,
+    );
+    expect(cells(container).indexOf(marked(container) ?? container)).toBe(1);
+    expect(container.querySelectorAll("[data-point-mark]")).toHaveLength(1);
   });
 
   it("has a bar in the finding's amber whatever its severity, grey for a mismatch or a step", () => {
     const of = (kind: LineMarkKind) =>
-      lane(render(<DiffLine line={line()} pointKind={kind} />).container)?.className ?? "";
+      marked(render(<DiffLine line={line()} pointKind={kind} />).container)?.className ?? "";
     for (const severity of ["blocking", "major", "minor"] as const) {
       expect(of(severity)).toContain("before:bg-finding");
     }
     expect(of("mismatch")).toContain("before:bg-muted-foreground");
     expect(of("step")).toContain("before:bg-muted-foreground");
-    expect(lane(render(<DiffLine line={line()} />).container)?.className).not.toContain("before:");
+    const plain = render(<DiffLine line={line()} />).container;
+    expect(marked(plain)).toBeNull();
+    for (const cell of cells(plain)) expect(cell.className).not.toContain("before:");
   });
 
-  it("holds a step's number on its first line", () => {
-    const number = (stepNumber: number | null) =>
-      render(
-        <DiffLine line={line()} pointKind="step" stepNumber={stepNumber} />,
-      ).container.querySelector("[data-slot=step-number]");
-    expect(number(2)?.textContent).toBe("2");
-    expect(number(null)).toBeNull();
-  });
-
-  it("shows the flag on any line, from 1,000 up too", () => {
-    const { container } = render(
-      <DiffLine line={line({ newNo: 1_234 })} pointKind="minor" flag="minor" />,
-    );
-    expect(lane(container)?.querySelector("[data-slot=finding-flag]")?.textContent).toBe("●");
-  });
-
-  it("flags the end of the lines with the severity's glyph, and a mismatch with the bug", () => {
-    const flag = (tone: PointTone | null) =>
-      render(<DiffLine line={line()} flag={tone} />).container.querySelector(
-        "[data-slot=finding-flag]",
-      );
-    expect(flag("blocking")?.textContent).toBe("■");
-    expect(flag("major")?.textContent).toBe("▲");
-    expect(flag("minor")?.textContent).toBe("●");
-    expect(flag("major")?.getAttribute("class")).toContain("text-finding");
-    expect(flag("mismatch")?.tagName.toLowerCase()).toBe("svg");
-    expect(flag("mismatch")?.getAttribute("class")).toContain("text-muted-foreground");
-    expect(flag(null)).toBeNull();
+  it("draws no glyph, bug or step number on the row", () => {
+    for (const kind of ["blocking", "mismatch", "step"] as const) {
+      const { container } = render(<DiffLine line={line()} pointKind={kind} />);
+      expect(
+        container.querySelector("[data-slot=finding-flag], [data-slot=step-number], svg"),
+      ).toBeNull();
+      expect(container.textContent).not.toMatch(/[■▲●]/);
+    }
   });
 
   it("leaves the edge bar to the focus, the open comment box and selected lines", () => {
@@ -167,11 +170,11 @@ describe("a point's mark", () => {
 });
 
 describe("the comment button on a line's number", () => {
-  const numbered = (overrides: Partial<ViewLine> = {}, flagged = false) => {
+  const numbered = (overrides: Partial<ViewLine> = {}, pointKind: LineMarkKind | null = null) => {
     const { container } = render(
       <DiffLine
         line={line(overrides)}
-        flag={flagged ? "major" : null}
+        pointKind={pointKind}
         numberButton={{ side: "new", label: "Comment on line 7", onClick: () => {} }}
       />,
     );
@@ -180,7 +183,6 @@ describe("the comment button on a line's number", () => {
     return {
       row: container.querySelector("[role=row]"),
       classes: button.className.split(" "),
-      flag: container.querySelector("[data-slot=finding-flag]"),
     };
   };
   const plusOnRow = "group-hover/line:before:content-['+']";
@@ -206,9 +208,10 @@ describe("the comment button on a line's number", () => {
     expect(numbered({ newNo: 9_999 }).classes).toContain(plusOnRow);
   });
 
-  it("shows the plus on the row's hover beside a flagged line too, the flag being in the lane", () => {
-    const { classes, flag } = numbered({}, true);
+  it("shows the plus on a marked line too, with the bar on the cell beside the button", () => {
+    const { classes, row } = numbered({}, "major");
     expect(classes).toContain(plusOnRow);
-    expect(flag?.closest("[data-slot=marks-lane]")).not.toBeNull();
+    expect(classes.filter((one) => one.startsWith("before:bg-"))).toEqual([]);
+    expect(row?.querySelector("[data-point-mark] > button")).not.toBeNull();
   });
 });

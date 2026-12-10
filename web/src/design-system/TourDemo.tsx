@@ -35,17 +35,8 @@ export const TourDemo = () => {
       ? []
       : landed.hunk.lines
           .slice(excerpt.start, excerpt.end)
-          .flatMap((line, at) =>
-            line.newLine === null
-              ? []
-              : [
-                  [
-                    `new:${line.newLine}`,
-                    at === 0 && step !== undefined
-                      ? { kind: "step" as const, step: step.number }
-                      : { kind: "step" as const },
-                  ],
-                ],
+          .flatMap((line) =>
+            line.newLine === null ? [] : [[`new:${line.newLine}`, { kind: "step" as const }]],
           ),
   );
   return (

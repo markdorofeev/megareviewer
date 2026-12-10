@@ -1095,15 +1095,20 @@ describe("points", () => {
   const rows = (list: HTMLElement) =>
     within(within(list).getByRole("list", { name: "Findings" })).getAllByRole("button");
 
-  it("sit under the last of their lines, with a bug on it and the mismatch they show", async () => {
+  it("sit under the last of their lines, which their bar runs down, with the mismatch they show", async () => {
     renderReview();
     await loaded();
     const card = cardOf(h.receiptRoute);
     const finding = within(card).getByRole("article", { name: FINDING });
     expect(comesBefore(lineRow(card, "added line 15"), finding)).toBe(true);
     expect(comesBefore(finding, lineRow(card, "added line 16"))).toBe(true);
-    expect(lineRow(card, "added line 15").querySelector("[data-slot=finding-flag]")).not.toBeNull();
-    expect(lineRow(card, "added line 21").querySelector("[data-slot=finding-flag]")).toBeNull();
+    expect(
+      lineRow(card, "added line 15").querySelector("[data-point-mark=blocking]"),
+    ).not.toBeNull();
+    expect(lineRow(card, "added line 21").querySelector("[data-point-mark]")).toBeNull();
+    // The card under the line names the severity, so the line carries no glyph of its own.
+    expect(card.querySelector("[data-slot=finding-flag]")).toBeNull();
+    expect(lineRow(card, "added line 15").textContent).not.toMatch(/[■▲●]/);
     // The SHOP-142 mismatch is a line of the finding that shows it, not a card of its own.
     expect(finding.textContent).toContain("Contradicts what was asked:");
     expect(screen.queryByRole("article", { name: /^SHOP-142 says/ })).toBeNull();
@@ -1135,15 +1140,19 @@ describe("points", () => {
     expect(cardOf(h.dependency).dataset.highlighted === "true").toBe(true);
   });
 
-  it("mark a finding's lines on their numbers, in its severity's color", async () => {
+  it("mark a finding's lines with a bar on their numbers' code side, in the finding's color", async () => {
     renderReview();
     await loaded();
     const card = cardOf(h.receiptRoute);
     const marked = [...card.querySelectorAll("[data-point-mark]")];
     expect(marked.map((cell) => cell.getAttribute("data-point-mark"))).toEqual(["blocking"]);
     // The mark is on the number beside the code, not on the row's edge.
-    expect(lineRow(card, "added line 15").getAttribute("data-point")).toBe("blocking");
-    expect(lineRow(card, "added line 15").className).not.toMatch(/after:/);
+    const row = lineRow(card, "added line 15");
+    expect(row.getAttribute("data-point")).toBe("blocking");
+    expect(row.className).not.toMatch(/after:/);
+    expect(marked[0]?.nextElementSibling?.textContent).toBe("+");
+    expect(marked[0]?.className).toContain("before:bg-finding");
+    expect(marked[0]?.className).not.toMatch(/(^| )(bg|text)-finding/);
   });
 
   it("add a finding to the review as a draft with its suggestion", async () => {
@@ -1862,6 +1871,8 @@ describe("the tour", () => {
     // The label is what the map scrolls to, not the top of the part it's in.
     expect(scrolledTo().at(-1)).toBe(label?.id);
     expect(document.querySelectorAll("[data-point-mark=step]").length).toBeGreaterThan(0);
+    // The "Tour step 2" label names the step, so its lines carry no number.
+    expect(document.querySelector("[data-slot=step-number]")).toBeNull();
 
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(layoutIs("tour")).toBe(true));

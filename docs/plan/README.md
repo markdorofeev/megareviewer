@@ -407,8 +407,9 @@ A target that differs from everything around it in one feature, a hue, a shape o
 | 96 | [The AI review and the Tour are always highlighted](96-ai-review-and-tour-highlighted.md) | 92, 95 | The AI review's control in every state, the Tour button, the `ai` button variants and their tokens |
 | 97 | [A marks lane beside neutral line numbers](97-marks-lane.md) | 94, 95 | A code row's gutter, the gutter tint tokens |
 | 98 | [Teal for added lines in the color-blind diff](98-teal-added-in-color-blind-diff.md) | 62 | The color-blind palette's added values |
+| 99 | [A point's bar beside the code, joined to its card](99-bar-joins-card.md) | 97 | A code row's gutter, `CODE_INSET`, the bar of a finding's card |
 
-One after the other, for one agent, in this order: all six change `globals.css`, the contrast script and the design-system screenshots. 93 comes before 94 so amber is free before every finding takes it, and 95 before 96 so the tint is off everything else before the two controls keep it. 97 is the one stage that changes a layout, the code row's width, and the others stand without it.
+One after the other, for one agent, in this order: all six change `globals.css`, the contrast script and the design-system screenshots. 93 comes before 94 so amber is free before every finding takes it, and 95 before 96 so the tint is off everything else before the two controls keep it. 97 is the one stage that changes a layout, the code row's width, and the others stand without it. 99 came after the slice landed: the user rejected 97's lane in the real app, and 99 takes it back.
 
 `pnpm e2e` and the design-system screenshots run once, after the last stage, and not per stage as each stage's definition of done says: every stage moves the same screenshots, and one agent lands them together. A stage is done when `pnpm check` passes and it was seen in the browser; the end-to-end specs each stage names are rewritten in that stage and first run at the end.
 

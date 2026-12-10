@@ -1,6 +1,7 @@
 # Stage 97: A marks lane beside neutral line numbers
 
 **Status:** Done (branch `claude/color-meaning-482cf8`; screenshots and `pnpm e2e` once at the slice's end, passing)
+**Reversed in part by:** [stage 99](99-bar-joins-card.md)
 **Depends on:** 94, 95
 **Owns:** a code row's gutter in `web/src/review/diff/diff-line.tsx` and what `hunk-card.tsx` passes it, the suggestion's gutter in `web/src/review/thread/suggestion-diff.tsx` and `web/src/review/editor/suggestion-view.ts`, the `diff-add-gutter` and `diff-del-gutter` tokens, with their tests, the gutter's contrast pairs and the design-system page; `docs/architecture/ui-points.md` (the mark), `ui-design-system.md` (the line's number) and `ui-layouts.md` (a step's lines)
 
@@ -53,3 +54,4 @@ This stage writes them into `docs/architecture/ui-points.md` and `ui-design-syst
 - `hunk-card.tsx`'s `--code-inset` is 5 spacing units wider (34 unified, 22 side by side), so the cards under lines still line up with the code. `LineEnd` and `EmptyHalf` have the lane's spacer.
 - The suggestion's `+` and `−` cells take the row tints (`diff-add-bg`, `diff-del-bg`) in place of the deleted gutter tints, in the diff's color.
 - Not checked yet: widths below the review page's tested ones; the page itself showed no horizontal scroll at 1440 px in either diff view.
+- [Stage 99](99-bar-joins-card.md) reverses the lane, the finding's glyph and the mismatch's bug on the line, the step's number in its circle and the 20 px wider row, with `--code-inset`'s 5 units; the point's bar is on the number's code side again, alone, and the card's bar continues it. Neutral numbers on the row's tint, the deleted gutter tints and add-a-comment on the number stay.

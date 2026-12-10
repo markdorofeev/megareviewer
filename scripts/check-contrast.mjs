@@ -60,8 +60,9 @@ const ratio = (a, b) => {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 };
 
-// What a code row's lane stands on: its row's tint, or the plain gutter beside a fold.
-const LANE_SURFACES = ["background", "diff-add-bg", "diff-del-bg", "diff-gutter-bg"];
+// What the bar on a point's lines stands between: the number cell, on its row's tint or the plain
+// gutter, and the marker column, on the row's tint.
+const BAR_SURFACES = ["diff-add-bg", "diff-del-bg", "diff-gutter-bg", "background"];
 
 // [label, foreground token, background token, target]
 const PAIRS = [
@@ -224,9 +225,12 @@ const PAIRS = [
   ["Focused line bar on diff-add-bg (non-text)", "ring", "diff-add-bg", 3],
   ["Focused line bar on diff-del-bg (non-text)", "ring", "diff-del-bg", 3],
   // hunk: the plus a line's number shows while the pointer is on its row.
-  ...["diff-gutter-bg", "diff-add-bg", "diff-del-bg", "finding-bg", "muted", "ai-soft-bg"].map(
-    (cell) => [`Comment plus on ${cell} (non-text)`, "muted-foreground", cell, 3],
-  ),
+  ...["diff-gutter-bg", "diff-add-bg", "diff-del-bg"].map((cell) => [
+    `Comment plus on ${cell} (non-text)`,
+    "muted-foreground",
+    cell,
+    3,
+  ]),
   // hunk: a file's status chip: new, deleted or renamed, on its own tint.
   ["New file chip", "diff-add-fg", "diff-add-bg", 4.5],
   ["Deleted file chip", "diff-del-fg", "diff-del-bg", 4.5],
@@ -267,19 +271,18 @@ const PAIRS = [
     [`${name} count in the review bar`, color, "background", 4.5],
     [`${name} Start in the review bar`, name === "Mismatch" ? "foreground" : color, tint, 4.5],
     [`${name} point's glyph in the list (non-text)`, color, "popover", 3],
-    // The lane at a code row's edge, on the row's tint: the bar on a point's lines, and the
-    // severity's glyph or the mismatch's bug on the line its card is under.
-    ...LANE_SURFACES.flatMap((surface) => [
-      [`${name} bar in the lane on ${surface} (non-text)`, color, surface, 3],
-      [`${name} glyph in the lane on ${surface} (non-text)`, color, surface, 3],
-    ]),
+    // The bar on a point's lines, on their numbers' code side, and where it runs on beside the
+    // line a raised point folds to.
+    ...BAR_SURFACES.map((surface) => [`${name} bar on ${surface} (non-text)`, color, surface, 3]),
+    [`${name} bar beside a folded point (non-text)`, color, "card", 3],
   ]),
-  // A tour step's lines: a neutral bar, and the step's number in a circle on the first.
-  ...LANE_SURFACES.flatMap((surface) => [
-    [`Step bar in the lane on ${surface} (non-text)`, "muted-foreground", surface, 3],
-    [`Step number's circle in the lane on ${surface} (non-text)`, "muted-foreground", surface, 3],
+  // A tour step's lines: a neutral bar.
+  ...BAR_SURFACES.map((surface) => [
+    `Step bar on ${surface} (non-text)`,
+    "muted-foreground",
+    surface,
+    3,
   ]),
-  ["Step number in the lane", "foreground", "background", 4.5],
   ["Open thread bar (non-text)", "foreground", "thread-bg", 3],
   ["Resolved thread bar (non-text)", "review-approved", "thread-bg", 3],
   ["Outdated thread bar (non-text)", "muted-foreground", "thread-bg", 3],

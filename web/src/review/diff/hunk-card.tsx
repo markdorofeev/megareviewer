@@ -19,7 +19,7 @@ import type {
 } from "../../../../src/domain/diff/index.ts";
 import { parseBody, type RiskAssessment } from "../../../../src/domain/review/index.ts";
 import { type DiffView, useDiffView } from "../../lib/diff-view.ts";
-import { type PointTone, RISK_STATUS } from "../../lib/status.ts";
+import { RISK_STATUS } from "../../lib/status.ts";
 import { cn } from "../../lib/utils.ts";
 import { Button } from "../../ui/button.tsx";
 import { StatusBadge } from "../../ui/status-badge.tsx";
@@ -87,8 +87,8 @@ const placeOf = (line: ViewLine): LinePlace | null =>
 export const PINNED = "sticky left-0 w-[100cqw]";
 
 /**
- * A comment or thread under a line starts where its code does, past the numbers and the marker: two
- * numbers unified, one side by side, which the card sets.
+ * A point's card, a comment or a thread under a line starts where the card's bar lines up with the
+ * bar on the lines' numbers, which the card sets: side by side, in the half of the line's side.
  */
 export const CODE_INSET = "pr-3 pl-(--code-inset)";
 
@@ -181,15 +181,11 @@ export interface HunkCardProps {
   readonly pointLines?: ReadonlyMap<string, PointLine>;
   /** Claude's findings under the last of their lines. */
   readonly pointsAt?: (place: LinePlace) => ReactNode;
-  /** Lines with a point's card under them, by "side:line": a bug in the number cell. */
-  readonly flags?: ReadonlyMap<string, PointTone>;
 }
 
 /** A line a point rests on: the tone that wins there, and how the line lands when it does. */
 export interface PointLine {
   readonly kind: LineMarkKind;
-  /** On the first of a tour step's lines: the step's number. */
-  readonly step?: number;
   readonly landing?: PointLanding;
 }
 
@@ -218,7 +214,6 @@ export const HunkCard = memo(function HunkCard({
   marks,
   pointLines,
   pointsAt,
-  flags,
 }: HunkCardProps) {
   const id = givenId ?? hunk.id;
   const split = sideBySide(useDiffView(), file);
@@ -326,8 +321,6 @@ export const HunkCard = memo(function HunkCard({
         layout={layout}
         wrap={layout !== "unified"}
         pointKind={point?.kind ?? null}
-        stepNumber={point?.step ?? null}
-        flag={(!holds || key === null ? undefined : flags?.get(key)) ?? null}
         {...(point?.landing === undefined ? {} : { pointLanding: point.landing })}
         marks={
           (!holds || line.kind === "del" || line.newNo === null
@@ -370,10 +363,14 @@ export const HunkCard = memo(function HunkCard({
     const open = openComment !== null && samePlace(openComment, place);
     const commentAt = open ? openComment : comment;
     const threads = threadsAt?.(place) ?? null;
-    return (
+    const points = pointsAt?.(place) ?? null;
+    const commenting =
+      commentAt != null && (comment !== undefined || (open && onComment !== undefined));
+    if (points === null && !commenting && threads === null) return null;
+    const under = (
       <>
-        {pointsAt?.(place) ?? null}
-        {commentAt != null && (comment !== undefined || (open && onComment !== undefined)) && (
+        {points}
+        {commenting && (
           <CommentRow
             place={commentAt}
             comment={comment}
@@ -438,6 +435,11 @@ export const HunkCard = memo(function HunkCard({
         )}
       </>
     );
+    return split && place.side === "new" ? (
+      <div className="contents [--code-inset:var(--code-inset-new)]">{under}</div>
+    ) : (
+      under
+    );
   };
   return (
     <section
@@ -448,7 +450,11 @@ export const HunkCard = memo(function HunkCard({
       data-highlighted={highlighted || undefined}
       className={cn(
         "relative scroll-mt-24 bg-card -outline-offset-2",
-        split ? "[--code-inset:--spacing(22)]" : "[--code-inset:--spacing(34)]",
+        // The bar on a number's code side ends 48 px into its half side by side, 96 px unified;
+        // a card's bar is 7 px inside its edge, so the card starts 10 px before the bar's end.
+        split
+          ? "[--code-inset:calc(--spacing(12)_-_10px)] [--code-inset-new:calc(50%_+_--spacing(12)_-_10px)]"
+          : "[--code-inset:calc(--spacing(24)_-_10px)]",
         !inFile && "overflow-hidden rounded-lg border",
         // The code of a point the reviewer went to: a ring, leaving the rows' background the diff's.
         highlighted && "shadow-[inset_0_0_0_2px_var(--ring)]",

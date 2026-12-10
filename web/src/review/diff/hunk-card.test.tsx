@@ -557,7 +557,7 @@ describe("HunkCard", () => {
     );
     const marked = [...document.querySelectorAll<HTMLElement>("[data-marked]")];
     // The new side's number, the row's second cell.
-    expect(marked.map((row) => row.children[2]?.textContent)).toEqual(["41", "42"]);
+    expect(marked.map((row) => row.children[1]?.textContent)).toEqual(["41", "42"]);
   });
 
   it("shows the comment as it will read in its field, and adds it with ⌘↵", async () => {
@@ -879,9 +879,9 @@ describe("HunkCard side by side", () => {
         }
       />,
     );
-    // The lane is in the half the mark is on, beside that half's number.
+    // The bar is on the number of the half the mark is on.
     const marked = [...container.querySelectorAll<HTMLElement>("[data-point-mark]")].map(
-      (lane) => `${lane.nextElementSibling?.textContent} ${lane.dataset.pointMark}`,
+      (number) => `${number.textContent} ${number.dataset.pointMark}`,
     );
     expect(marked).toEqual(["12 minor", "13 major"]);
     const [context, changed] = container.querySelectorAll("[data-slot=line-pair]");
@@ -901,5 +901,22 @@ describe("HunkCard side by side", () => {
     expect(rows[at - 1]).toContain("added line 13");
     expect(rows[at + 1]).toBe("A thread on new 13");
     expect(rows[at + 2]).toContain("unchanged line 14");
+  });
+
+  it("starts what's under a line in the half of its side, where the card's bar meets the lines'", () => {
+    const { container } = renderSplit(
+      <Cards
+        cards={[first]}
+        threadsAt={(place) => (place.line === 13 ? <p>{`A thread on ${place.side} 13`}</p> : null)}
+      />,
+    );
+    const card = container.querySelector<HTMLElement>("[data-slot=hunk-card]");
+    expect(card?.className).toContain("[--code-inset:calc(--spacing(12)_-_10px)]");
+    expect(card?.className).toContain("[--code-inset-new:calc(50%_+_--spacing(12)_-_10px)]");
+    const [old, fresh] = [...container.querySelectorAll<HTMLElement>("[data-slot=line-threads]")];
+    expect(old?.textContent).toBe("A thread on old 13");
+    expect(old?.parentElement?.className).not.toContain("--code-inset");
+    expect(fresh?.textContent).toBe("A thread on new 13");
+    expect(fresh?.parentElement?.className).toContain("[--code-inset:var(--code-inset-new)]");
   });
 });

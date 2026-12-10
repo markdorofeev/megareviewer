@@ -75,6 +75,7 @@ export const LandingDemo = () => {
     <FindingCard
       key={point.id}
       point={point}
+      linesAbove={point.lines === null ? 0 : point.lines.line - point.lines.startLine + 1}
       {...actions}
       inReview={false}
       removed={null}
@@ -92,7 +93,7 @@ export const LandingDemo = () => {
         {...(row
           ? {
               className: PINNED,
-              bodyClassName: `flex max-w-3xl flex-col gap-2 py-2 font-sans ${CODE_INSET}`,
+              bodyClassName: `flex flex-col gap-2 pb-2 font-sans ${CODE_INSET}`,
             }
           : { bodyClassName: "flex flex-col gap-2 border-b bg-surface-subtle p-3" })}
       >
@@ -107,13 +108,6 @@ export const LandingDemo = () => {
     );
     return fold(here, true, here.map(card));
   };
-  const flags = new Map(
-    points.flatMap((point) =>
-      point.lines === null
-        ? []
-        : [[`${point.lines.side}:${point.lines.line}`, pointTone(point)] as const],
-    ),
-  );
   const unlined = points.filter((point) => point.lines === null);
   const tree = run === "after" ? TREE_FILES : TREE_FILES.map(({ findings: _, ...file }) => file);
   const ran = { ...DESIGN_RUN, stages: mapModelStages(DESIGN_RUN.stages, () => "done" as const) };
@@ -170,7 +164,6 @@ export const LandingDemo = () => {
             afterHeader={fold(unlined, false, unlined.map(card))}
             pointLines={pointLines}
             pointsAt={pointsAt}
-            flags={flags}
           />
         )}
       </div>

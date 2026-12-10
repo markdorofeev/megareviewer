@@ -40,7 +40,7 @@ import { DiffViewProvider, useDiffViewChoice } from "../../lib/diff-view.ts";
 import { holdInView } from "../../lib/held-scroll.ts";
 import { useShortcuts } from "../../lib/keymap.ts";
 import { usePageFlags } from "../../lib/page-flags.tsx";
-import { type PointTone, pointTone } from "../../lib/status.ts";
+import { pointTone } from "../../lib/status.ts";
 import { cn } from "../../lib/utils.ts";
 import {
   CallPeek,
@@ -1293,17 +1293,14 @@ const Review = ({
       const place = commentPlace(line);
       return place === null ? [] : [`${place.side}:${place.line}`];
     });
-    return { hunkId: fromStep.excerpt.hunkId, keys, step: fromStep.step.number };
+    return { hunkId: fromStep.excerpt.hunkId, keys };
   }, [fromStep, hunkFiles]);
   const pointLinesOf = useCallback(
     (id: PartId) => {
       const own = pointLines.get(id);
       if (stepLines === null || hunkIdOf(id) !== stepLines.hunkId) return own;
       const merged = new Map<string, PointLine>(own ?? []);
-      stepLines.keys.forEach((key, at) => {
-        if (!merged.has(key))
-          merged.set(key, at === 0 ? { kind: "step", step: stepLines.step } : { kind: "step" });
-      });
+      for (const key of stepLines.keys) if (!merged.has(key)) merged.set(key, { kind: "step" });
       return merged;
     },
     [pointLines, stepLines],
@@ -1370,24 +1367,12 @@ const Review = ({
       {
         row: true,
         className: PINNED,
-        bodyClassName: cn("flex max-w-3xl flex-col gap-2 py-2 font-sans", CODE_INSET),
+        // Right under the line, so the card's bar runs on from the line's.
+        bodyClassName: cn("flex flex-col gap-2 pb-2 font-sans", CODE_INSET),
       },
       here.map((point) => findingCard(point, id)),
     );
   };
-  const flagsOf = useCallback(
-    (id: PartId): ReadonlyMap<string, PointTone> | undefined => {
-      const lines = cardPlaces.underLine.get(id);
-      if (lines === undefined) return undefined;
-      return new Map(
-        [...lines].flatMap(([key, here]) => {
-          const first = here.find((point) => !folded.has(point.id));
-          return first === undefined ? [] : [[key, pointTone(first)] as const];
-        }),
-      );
-    },
-    [cardPlaces, folded],
-  );
   // Map cards render again only when their signature changes, so their handlers call the latest.
   const latest = useRef({ goToPoint, raisePoint, saveRule });
   latest.current = { goToPoint, raisePoint, saveRule };
@@ -1504,7 +1489,6 @@ const Review = ({
     marksOf,
     pointsOn,
     pointsAt,
-    flagsOf,
     pointLinesOf,
     threadsAt,
     earlierThreads,

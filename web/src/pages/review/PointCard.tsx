@@ -151,6 +151,7 @@ const Folded = ({
   action,
   className,
   leftOut = false,
+  bar,
 }: {
   readonly point: Point;
   readonly state: PointState;
@@ -159,6 +160,8 @@ const Folded = ({
   readonly action: ReactNode;
   readonly className?: string;
   readonly leftOut?: boolean;
+  /** Where the bar on its lines runs on, as on a card: its tone's class. */
+  readonly bar?: string;
 }) => (
   <article
     id={pointAnchor(point.id)}
@@ -173,6 +176,13 @@ const Folded = ({
       current && RING,
     )}
   >
+    {bar !== undefined && (
+      <span
+        aria-hidden="true"
+        data-slot="point-bar"
+        className={cn("absolute inset-y-0 left-[7px] w-[3px] rounded-b-full", bar)}
+      />
+    )}
     <FindingIcon aria-hidden="true" className="size-3.5 shrink-0" />
     <span className="sr-only">{FINDING_STATUS.label}: </span>
     <span
@@ -716,7 +726,8 @@ export const FindingCard = memo(function FindingCard({
         state={state}
         current={current}
         note={inReview ? "In your review, below" : "Commented, below"}
-        className="max-w-3xl px-1"
+        className="relative max-w-3xl pr-1 pl-5"
+        bar={POINT_TONE[pointTone(point)].bar}
         action={<span aria-hidden="true">✓</span>}
       />
     );
@@ -750,11 +761,14 @@ export const FindingCard = memo(function FindingCard({
         current && RING,
       )}
     >
-      {/* Inside the card's left edge. */}
+      {/* Inside the card's left edge; under its lines, from the top, where the bar on their
+          numbers runs on (CODE_INSET). */}
       <span
         aria-hidden="true"
+        data-slot="point-bar"
         className={cn(
-          "absolute top-2 bottom-2 left-1.5 w-[3px] rounded-full",
+          "absolute bottom-2 left-1.5 w-[3px]",
+          linesAbove > 0 ? "top-0 rounded-b-full" : "top-2 rounded-full",
           POINT_TONE[pointTone(point)].bar,
         )}
       />

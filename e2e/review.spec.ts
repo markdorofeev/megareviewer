@@ -927,6 +927,34 @@ test("says on a finding which check could catch it, and adds it to the comment m
   );
 });
 
+test("runs a finding's bar down its lines and on into its card, unified and side by side", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openReview(page, PR.receiptsTyped, `${SMALL_FEATURE_TITLE}, with a finding of each type`);
+  const card = page.getByRole("article", { name: "Any client can send ten times the requests" });
+  const bars = () =>
+    card.evaluate((article) => {
+      const mark = document.querySelector("[data-point-mark=blocking]");
+      const own = article.querySelector("[data-slot=point-bar]");
+      if (mark === null || own === null) throw new Error("no bar");
+      const number = mark.getBoundingClientRect();
+      const bar = getComputedStyle(mark, "::before");
+      const width = Number.parseFloat(bar.width);
+      const onCard = own.getBoundingClientRect();
+      return {
+        left: Math.round(onCard.left - (number.right - Number.parseFloat(bar.right) - width)),
+        widths: [width, onCard.width],
+        gap: Math.round(onCard.top - number.bottom),
+      };
+    });
+  const joined = { left: 0, widths: [3, 3], gap: 1 };
+  await expect.poll(bars).toEqual(joined);
+  await page.getByRole("button", { name: "Side by side" }).click();
+  await expect(page.locator("[data-slot=line-pair]").first()).toBeVisible();
+  await expect.poll(bars).toEqual(joined);
+});
+
 test("ranks findings by severity, says each one's type and narrows the pager to one", async ({
   page,
 }) => {
