@@ -1,6 +1,6 @@
 # Stage 96: The AI review and the Tour are always highlighted
 
-**Status:** Not started
+**Status:** Done (branch `claude/color-meaning-482cf8`; screenshots and `pnpm e2e` once at the slice's end)
 **Depends on:** 92, 95
 **Owns:** the AI review's control in every state (`web/src/pages/review/ClaudeElement.tsx`, `ModelMenu.tsx`, `RerunModel.tsx`), the Tour button (`LayoutSwitch.tsx`), the `ai` button variants in `web/src/ui/button.tsx`, the `ai-soft*` and `ai-quiet*` tokens and the tour's arrival in `web/src/styles/globals.css`, with their tests, contrast pairs and the design-system page's bar demos (`web/src/design-system/ReviewBarDemo.tsx`); the sentences on these controls in `docs/architecture/ui-review-page.md` and `docs/design/tour.md`
 
@@ -28,11 +28,11 @@ This stage writes them into `docs/architecture/ui-review-page.md` and `docs/desi
 
 ## Definition of done
 
-- [ ] A test for each state of the AI review's control, running, failed, new commits and done, and for the Tour button ready, pressed and being written: each has the tint and the primary border. The class pins in `ReviewPage.test.tsx` are rewritten.
-- [ ] `ai-strong`, `ai-quiet` and their tokens are gone from `web/src`, the contrast script and the docs.
-- [ ] `scripts/check-contrast.mjs` has the border against the bar's and the header's backgrounds at 3:1 and the label on the tint at 4.5:1, in all four themes.
-- [ ] The design-system page's bar demos show every state; the tour's arrival still plays once, under 5 seconds, and not under reduced motion.
-- [ ] Seen in the browser against `pnpm dev:fake`, light and dark: before a run, during it with the tour being written, and after it.
+- [x] A test for each state of the AI review's control, running, failed, new commits and done, and for the Tour button ready, pressed and being written: each has the tint and the primary border. The class pins in `ReviewPage.test.tsx` are rewritten.
+- [x] `ai-strong`, `ai-quiet` and their tokens are gone from `web/src`, the contrast script and the docs.
+- [x] `scripts/check-contrast.mjs` has the border against the bar's and the header's backgrounds at 3:1 and the label on the tint at 4.5:1, in all four themes.
+- [x] The design-system page's bar demos show every state; the tour's arrival still plays once, under 5 seconds, and not under reduced motion.
+- [x] Seen in the browser against `pnpm dev:fake`, light and dark: before a run, during it with the tour being written, and after it.
 - [ ] `pnpm check` and `pnpm e2e` pass.
 
 ## Out of scope
@@ -41,3 +41,10 @@ This stage writes them into `docs/architecture/ui-review-page.md` and `docs/desi
 - The accent on Request AI review.
 
 ## Notes for later stages
+
+- The `ai` variant already had `border-primary`, so the change is which variant each state takes: Reviewing, Try again, Re-analyze, Re-run and a locked Request AI review are all `ai`; before a run it's `ai-invite`, as it was. `AiVariant` and `ModelMenu`'s `variant` are `"ai" | "ai-invite"` (plus `default` and `outline` for the menu).
+- Tour's `AI_TINT` in `LayoutSwitch.tsx` adds `border border-primary`; the button that stands for it while the tour is written keeps full strength with `aria-disabled:opacity-100`. The pressed Tour is still told by the toggle's `ring-muted-foreground` ring outside the border.
+- Deleted: `--ai-soft-bd`, `--ai-soft-bd-strong` and the `ai-quiet-hover`/`ai-quiet-active` mixes. The tour's arrival pulse (`@keyframes tour-arrive`) now rings out in `--primary` instead of `--ai-soft-bd-strong`; its timing tokens are unchanged, and `LayoutSwitch.test.tsx` still checks it ends under 5 s and is 0 under reduced motion.
+- The sparkle beside "No AI review yet" lost its primary and takes the line's `muted-foreground`, as stage 95 decided for sparkles: the tint and border are the control's alone. Request AI review's own sparkle keeps the accent.
+- `ai-soft-bg`, `ai-soft-hover` and `ai-soft-active` remain, read by the two controls and by the tour step's mark on a line number (`POINT_MARK.step`), which stage 97 moves.
+- The fake run finishes in about a second, so "during a run" was seen on the design-system page's bar demos (Reviewing, the tour being written and its arrival), and before and after a run on `pnpm dev:fake`.

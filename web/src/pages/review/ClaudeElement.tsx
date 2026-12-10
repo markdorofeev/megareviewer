@@ -110,7 +110,7 @@ const ThreadChip = ({
   );
 };
 
-type AiVariant = "ai" | "ai-strong" | "ai-quiet" | "ai-invite";
+type AiVariant = "ai" | "ai-invite";
 
 /**
  * The AI review's split button: its action, and beside it the arrow that opens the model choice.
@@ -392,7 +392,7 @@ export const ClaudeElement = ({
   const split = running ? (
     <AiSplit
       choice={choice}
-      variant="ai-quiet"
+      variant="ai"
       compact
       icon={Loader2Icon}
       label={
@@ -416,7 +416,7 @@ export const ClaudeElement = ({
   ) : reanalyze !== null ? (
     <AiSplit
       choice={choice}
-      variant="ai-strong"
+      variant="ai"
       compact={ran}
       icon={RefreshCwIcon}
       label={reanalyze.starting ? "Starting…" : "Re-analyze · new commits"}
@@ -428,7 +428,7 @@ export const ClaudeElement = ({
   ) : runnable ? (
     <AiSplit
       choice={choice}
-      variant={failed !== null ? "ai-quiet" : locked !== null ? "ai" : "ai-invite"}
+      variant={failed !== null || locked !== null ? "ai" : "ai-invite"}
       compact={points.length > 0}
       icon={locked !== null ? LockIcon : failed === null ? SparklesIcon : RefreshCwIcon}
       label={
@@ -458,7 +458,7 @@ export const ClaudeElement = ({
   // Before any run: what one would do, beside the button.
   const prompt = !running && reanalyze === null && !ran && (
     <span className="flex min-w-0 items-center gap-2 whitespace-nowrap text-muted-foreground max-lg:hidden">
-      <SparklesIcon aria-hidden="true" className="size-3.5 shrink-0 text-primary" />
+      <SparklesIcon aria-hidden="true" className="size-3.5 shrink-0" />
       <span className="font-semibold text-foreground">No AI review yet</span>
       {filesChanged !== null && filesChanged > 0 && (
         <span className="truncate max-xl:hidden">
@@ -575,7 +575,7 @@ export const RerunButton = ({
   return (
     <AiSplit
       choice={choice}
-      variant="ai-quiet"
+      variant="ai"
       compact
       size="xs"
       icon={RefreshCwIcon}

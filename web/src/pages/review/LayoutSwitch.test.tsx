@@ -15,6 +15,26 @@ const token = (name: string, from = 0): number => {
   return Number(found[1]);
 };
 
+describe("the Tour button", () => {
+  it("has the AI's tint and the primary border ready, pressed and while it's written", () => {
+    const highlighted = (element: HTMLElement) => {
+      expect(element.className).toMatch(/\bbg-ai-soft\b/);
+      expect(element.className).toMatch(/\bborder-primary\b/);
+    };
+    const { rerender } = render(draw("writing"));
+    highlighted(tourButton());
+    expect(tourButton().getAttribute("aria-disabled")).toBe("true");
+    expect(tourButton().className).toContain("aria-disabled:opacity-100");
+    rerender(draw("ready"));
+    highlighted(tourButton());
+    rerender(
+      <LayoutSwitch layout="tour" overview={false} tour="ready" steps={3} onChange={() => {}} />,
+    );
+    expect(tourButton().getAttribute("aria-pressed")).toBe("true");
+    highlighted(tourButton());
+  });
+});
+
 describe("the tour's arrival", () => {
   it("plays on a page that saw the tour written, with its count", () => {
     const { rerender } = render(draw("writing"));

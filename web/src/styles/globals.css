@@ -179,11 +179,9 @@
   --review-changes: #B42323;
   --review-changes-bg: #FDEEEE;
 
-  /* AI review: the primary as a tint, never solid, so AI reads apart from committing a review.
-     Over the background: the fill 8%, the quiet border 38%, the new-commits border 65% (3:1). */
+  /* The AI review's control and the Tour button: the primary as a tint, 8% over the background,
+     never solid, with the primary itself as the border, which carries the highlight. */
   --ai-soft-bg: #F1F0FD;
-  --ai-soft-bd: #BCB9F5;
-  --ai-soft-bd-strong: #8D87EE;
   /* Pressed: 12% of the primary. */
   --ai-soft-active: #EAE9FC;
   /* Request AI review's border runs from the primary to this, with a glow of it: 5.4:1. */
@@ -301,8 +299,6 @@
 
   /* 8% as in light rather than the design's 14%: its hover, 6% nearer the primary, keeps 4.5:1. */
   --ai-soft-bg: #282830;
-  --ai-soft-bd: #505181;
-  --ai-soft-bd-strong: #6567AD;
   /* Pressed goes darker rather than nearer the primary, which would drop the label under 4.5:1. */
   --ai-soft-active: #222228;
   --ai-accent: #C084FC;
@@ -480,12 +476,8 @@
   --color-review-approved-hover: color-mix(in srgb, var(--foreground) 10%, var(--review-approved));
   --color-review-approved-active: color-mix(in srgb, var(--foreground) 20%, var(--review-approved));
   --color-ai-soft: var(--ai-soft-bg);
-  --color-ai-soft-bd: var(--ai-soft-bd);
-  --color-ai-soft-bd-strong: var(--ai-soft-bd-strong);
   --color-ai-soft-hover: color-mix(in srgb, var(--primary) 6%, var(--ai-soft-bg));
   --color-ai-soft-active: var(--ai-soft-active);
-  --color-ai-quiet-hover: color-mix(in srgb, var(--primary) 6%, var(--card));
-  --color-ai-quiet-active: color-mix(in srgb, var(--primary) 12%, var(--card));
   --color-ai-accent: var(--ai-accent);
   --color-review-commented: var(--review-commented);
   --color-review-commented-bg: var(--review-commented-bg);
@@ -759,7 +751,7 @@
 @keyframes tour-arrive {
   from {
     box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000),
-      var(--tw-shadow, 0 0 #0000), 0 0 0 0 var(--ai-soft-bd-strong);
+      var(--tw-shadow, 0 0 #0000), 0 0 0 0 var(--primary);
   }
   to {
     box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000),

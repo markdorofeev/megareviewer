@@ -116,10 +116,10 @@ const PAIRS = [
     surface,
     4.5,
   ]),
-  ["AI label on quiet hover", "primary", "ai-quiet-hover", 4.5],
-  ["AI label on quiet press", "primary", "ai-quiet-active", 4.5],
   ["AI label on card", "primary", "card", 4.5],
-  ["New-commits border (non-text)", "ai-soft-bd-strong", "background", 3],
+  // Its border carries the highlight in every state: the primary against the bar and the header.
+  ["AI control's border on the bar (non-text)", "primary", "background", 3],
+  ["AI control's border on its tint (non-text)", "primary", "ai-soft-bg", 3],
   // Request AI review before a run: its gradient border's accent end and its sparkle.
   ["AI invite border's accent end (non-text)", "ai-accent", "background", 3],
   ["AI invite sparkle (non-text)", "ai-accent", "ai-soft-bg", 3],

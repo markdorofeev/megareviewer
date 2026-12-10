@@ -314,7 +314,7 @@ export const ReviewBarStates = (): ReactNode => (
       models={opencodeModelOptions}
     />
     <BarDemo
-      label="Claude couldn't finish: Try again, in outline beside Approve"
+      label="Claude couldn't finish: Try again, in the tint with its primary border, beside Approve"
       run={{
         ...DESIGN_RUN,
         stages: { ...DESIGN_RUN.stages, intent: "failed" },
@@ -349,7 +349,7 @@ export const ReviewBarStates = (): ReactNode => (
         <WrittenList findings={WRITTEN} family="Claude" />
       </div>
     </div>
-    <BarDemo label="Before the first step: the count, how many of each severity, and Start, in the worst one's color; Approve in outline until every finding is gone to" />
+    <BarDemo label="Before the first step: the count, how many of each severity, and Start, in the finding's amber; Approve in outline until every finding is gone to" />
     <BarDemo
       label="Findings of one severity: it's said in the count"
       points={MORE_POINTS.flatMap((point) =>
@@ -431,7 +431,7 @@ export const ReviewBarStates = (): ReactNode => (
       start={PointId.parse("f1")}
     />
     <BarDemo
-      label="The tour is still being written, from the run's start: its button keeps its place, disabled, and says why on hover or focus, as Re-run does"
+      label="The tour is still being written, from the run's start: its button keeps its place, in the tint with its primary border, disabled, and says why on hover or focus, as Re-run does"
       run={{ ...RAN, stages: { ...RAN.stages, steps: "running" } }}
       tour="writing"
       start={PointId.parse("f1")}

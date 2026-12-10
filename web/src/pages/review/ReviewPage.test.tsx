@@ -163,6 +163,9 @@ const _storedReviewed = (): unknown =>
   JSON.parse(window.localStorage.getItem("megareviewer:reviewed-hunks") ?? "[]");
 const rail = () => screen.getByRole("complementary", { name: "Files" });
 /** The row under the header that stays at the top of the window. */
+/** The AI review's control and the Tour button, in every state: the AI's tint and a primary border. */
+const AI_HIGHLIGHT = /(?=.*\bbg-ai-soft\b)(?=.*\bborder-primary\b)/;
+
 const reviewBar = () => {
   const bar = document.querySelector<HTMLElement>("[data-slot=review-bar]");
   if (bar === null) throw new Error("no review bar");
@@ -273,7 +276,9 @@ describe("ReviewPage states", () => {
       view: { ...fixture, analysis: analysisInProgress(analysis, 3) },
     });
     await loaded();
-    expect(within(reviewBar()).getByRole("button", { name: /^Reviewing · 1 of 2$/ })).toBeTruthy();
+    expect(
+      within(reviewBar()).getByRole("button", { name: /^Reviewing · 1 of 2$/ }).className,
+    ).toMatch(AI_HIGHLIGHT);
     const written = [
       {
         title: "Any signed-in user can read every customer's receipt",
@@ -541,10 +546,10 @@ describe("ReviewPage states", () => {
       view: { ...fixture, analysis: analysisFailed(analysis, "intent", "Overloaded") },
     });
     await loaded();
-    // Quiet, in the AI's outline rather than its tint: the run has had its go.
+    // Highlighted as the AI review is in every state: the tint and the primary border.
     const again = within(reviewBar()).getByRole("button", { name: "Try again" });
     expect(again.getAttribute("data-slot")).toBe("request-review");
-    expect(again.className).toContain("border-ai-soft-bd");
+    expect(again.className).toMatch(AI_HIGHLIGHT);
     expect(within(reviewBar()).getByRole("alert").textContent).toBe(
       "Claude couldn't finish: Overloaded",
     );
@@ -840,9 +845,9 @@ describe("header", () => {
           : undefined,
     });
     await loaded();
-    await userEvent.click(
-      within(reviewBar()).getByRole("button", { name: "Re-analyze · new commits" }),
-    );
+    const reanalyze = within(reviewBar()).getByRole("button", { name: "Re-analyze · new commits" });
+    expect(reanalyze.className).toMatch(AI_HIGHLIGHT);
+    await userEvent.click(reanalyze);
     expect(requests.find((request) => request.url === "/api/analyses")?.body).toEqual({
       url: "https://github.com/acme/shop/pull/128",
     });
@@ -1935,7 +1940,9 @@ describe("the tour", () => {
     const tour = layoutSwitch().getByRole("button", { name: "Tour" });
     expect(tour.getAttribute("aria-disabled")).toBe("true");
     expect(description(tour)).toBe("Claude is still writing the tour");
+    expect(tour.className).toMatch(AI_HIGHLIGHT);
     const rerun = screen.getByRole("button", { name: "Re-run" });
+    expect(rerun.className).toMatch(AI_HIGHLIGHT);
     expect(rerun.getAttribute("aria-disabled")).toBe("true");
     expect(description(rerun)).toBe("Claude is still writing the tour");
     const remove = screen.getByRole("button", { name: "Remove AI review…" });

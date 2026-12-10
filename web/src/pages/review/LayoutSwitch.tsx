@@ -12,9 +12,12 @@ import type { Layout } from "./model.ts";
  */
 export type TourSwitch = "ready" | "writing" | null;
 
-/** The AI's tint, pressed or not: a pressed Tour is told by the toggle's ring. */
+/**
+ * The AI's tint with the primary as its border, pressed or not and while the tour is written: a
+ * pressed Tour is told by the toggle's ring.
+ */
 const AI_TINT =
-  "bg-ai-soft text-primary hover:bg-ai-soft-hover hover:text-primary aria-pressed:bg-ai-soft aria-pressed:text-primary";
+  "border border-primary bg-ai-soft text-primary hover:bg-ai-soft-hover hover:text-primary aria-pressed:bg-ai-soft aria-pressed:text-primary";
 
 /**
  * The code, the overview while it's on, or the tour once there's one, at the start of the bar so
@@ -85,7 +88,10 @@ export const LayoutSwitch = ({
                     disabled
                     focusableWhenDisabled
                     aria-describedby={writingId}
-                    className={cn("h-6 aria-disabled:cursor-progress", AI_TINT)}
+                    className={cn(
+                      "h-6 aria-disabled:cursor-progress aria-disabled:opacity-100",
+                      AI_TINT,
+                    )}
                   />
                 ) : (
                   <Toggle
