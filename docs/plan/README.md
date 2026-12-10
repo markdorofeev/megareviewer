@@ -386,6 +386,39 @@ A rename that's consistent inside its own repository shows nothing wrong in its 
 
 One stage for one agent, in the PRs its doc orders. Three spikes are behind it, `evals/spikes/delphi-ask-in-answer/`, `delphi-search-before/` and `delphi-mcp-search/`: on one PR made for it, today's findings pass named the broken consumer in 0 of 5 runs and each way of searching in 5 of 5. The pass asking in its answer was taken because it costs nothing on a PR that needs no search, needs no tool, and runs on every transport.
 
+## Twenty-sixth slice: one meaning per color
+
+A target that differs from everything around it in one feature, a hue, a shape or a place, is found at a glance however busy the screen; one told by a combination is found by checking items one by one. The review page spends its hues several times over: indigo is the reviewer's place, everything the model wrote, the tour, a running check and an open thread; one amber is a minor finding, the reviewer's draft, a pending review and a warning; a blocking finding on a removed line is red on red. This slice gives each hue one owner.
+
+| Hue | Owner after the slice |
+|---|---|
+| Green and red | The diff, and the PR's state in the header |
+| Amber | A finding, with its severity as its shape; ink in the color-blind diff |
+| Indigo, as a line or a solid fill | The reviewer: where they are, what they chose, what they'll press |
+| Indigo, as a tinted box | The AI review's control and the Tour button |
+| Cool hues | Syntax |
+| Grey | Everything else |
+
+| # | Stage | Depends on | Owns |
+|---|---|---|---|
+| 93 | [Nothing but a finding is amber](93-amber-only-for-findings.md) | 61, 87, 88 | The draft's, the warning's, the pending verdict's, the intent chips' and the Connections button's amber; `diff-mod-fg`; the color table in `ui-design-system.md` |
+| 94 | [One color for a finding](94-one-finding-color.md) | 93 | The finding's tokens, `SEVERITY_STATUS` and `POINT_TONE`, and every site that reads them |
+| 95 | [Indigo is the reviewer](95-indigo-is-the-reviewer.md) | 87, 92 | The indigo and the AI tint outside the AI review's control and the Tour button; the selection wash and the hunk highlight's fill; the running, merged and thread-marker tokens |
+| 96 | [The AI review and the Tour are always highlighted](96-ai-review-and-tour-highlighted.md) | 92, 95 | The AI review's control in every state, the Tour button, the `ai` button variants and their tokens |
+| 97 | [A marks lane beside neutral line numbers](97-marks-lane.md) | 94, 95 | A code row's gutter, the gutter tint tokens |
+| 98 | [Teal for added lines in the color-blind diff](98-teal-added-in-color-blind-diff.md) | 62 | The color-blind palette's added values |
+
+One after the other, for one agent, in this order: all six change `globals.css`, the contrast script and the design-system screenshots. 93 comes before 94 so amber is free before every finding takes it, and 95 before 96 so the tint is off everything else before the two controls keep it. 97 is the one stage that changes a layout, the code row's width, and the others stand without it.
+
+The distances the stage docs quote are between two token values, as OKLab ΔE × 100, for normal vision and under the Machado 2009 simulation of deuteranopia and protanopia. They compare pairs of colors, not whole screens. The visual-search results the rule rests on were measured on abstract displays, not on code review pages.
+
+When the last stage lands, on a PR with findings, a draft and a tour:
+
+- For each signal the reviewer searches for, a finding, the current place, a changed line, one feature finds it.
+- In a greyscale screenshot, severity, the diff's sign and every state still read.
+- After "Start" lands on a finding, the only indigo outline or bar in the tree and the code is the current place.
+- A review screen has five hue families: the diff's pair, the finding, indigo, and syntax counted as one.
+
 ## How to pick up a stage
 
 1. Check the stage doc's **Status** line. Only start a stage that says *Not started* and whose dependencies say *Done*.

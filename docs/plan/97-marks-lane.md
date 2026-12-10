@@ -1,0 +1,48 @@
+# Stage 97: A marks lane beside neutral line numbers
+
+**Status:** Not started
+**Depends on:** 94, 95
+**Owns:** a code row's gutter in `web/src/review/diff/diff-line.tsx` and what `hunk-card.tsx` passes it, the suggestion's gutter in `web/src/review/thread/suggestion-diff.tsx` and `web/src/review/editor/suggestion-view.ts`, the `diff-add-gutter` and `diff-del-gutter` tokens, with their tests, the gutter's contrast pairs and the design-system page; `docs/architecture/ui-points.md` (the mark), `ui-design-system.md` (the line's number) and `ui-layouts.md` (a step's lines)
+
+## Read first
+
+- [The slice in the plan README](README.md#twenty-sixth-slice-one-meaning-per-color).
+- `docs/architecture/ui-points.md`: "The lines a point rests on are marked on their number", and why a tint under the code was rejected.
+- `docs/architecture/ui-design-system.md`: "A line's number keeps its line's green or red, where the design has grey: grey is 3.3:1 on our dark added gutter."
+- `docs/architecture/ui-publishing.md`: why the add-a-comment plus is on the number and not in the marker column.
+- `web/src/review/diff/diff-line.tsx`: `KIND`, `POINT_MARK`, `gutter`, `showsFlag`.
+
+## Goal
+
+A line's number cell carries five things today: the number, the diff's tint and digit color, a point's mark, a tour step's mark and the add-a-comment fill. This stage gives a code row three zones with one owner each. The background says what changed, a lane says what's attached to the line, and the text is syntax.
+
+## Decisions
+
+This stage writes them into `docs/architecture/ui-points.md` and `ui-design-system.md`, with the alternatives.
+
+- **Line numbers are neutral on every line.** They're `diff-gutter-fg` on the row's own tint: the number cells take `diff-add-bg` and `diff-del-bg`, and the darker gutter tints go. On the row tints the neutral number is 4.6:1 or more in all four themes; on the dark added gutter it was 3.3:1, which is why the number was colored. Keeping the gutter tint and lightening the number was the alternative: one more grey, for a strip that says nothing the row doesn't. `+` and `−` in the marker column keep the diff's color: they're its second cue.
+- **A lane at the row's left edge holds what's attached.** It's 20 px, before the numbers, on the row's tint. On every line a point rests on it has a 3 px bar; on the line the flag is on today it has the finding's glyph, ■ ▲ or ●, in the finding's color, or the mismatch's mark in grey. A tour step's lines have a neutral bar and, on the first, the step's number in a neutral circle. Where marks overlap, the first point's shows, as today.
+- **The number cell is the number's.** A point no longer tints it, colors its digits or puts a rail on its edge, and the flag no longer hides from line 1,000.
+- **The row is 20 px wider.** Taking the lane out of the number cells was the alternative: four digits and a mark don't fit in 48 px, which is why the flag hides today.
+- **In split view the lane is on the half the mark is on today.**
+- **Add a comment stays on the number,** with its fill on hover and focus. It shows only under the pointer, it's the reviewer's action, and a plus in a column beside the marker column would read as an added line's, the reason the docs record.
+- **What a mark says to a screen reader, and `data-point-mark` and `data-point` for the tests and the landing, stay** on the elements that carry them or move to the lane with the mark.
+
+## Definition of done
+
+- [ ] Unit tests: a marked line's number has no severity or primary class and no tint; the lane has the glyph on the flagged line and the bar on every line of the range; a step's first line has its number; line 1,000 and up shows the flag; in `split-old` the lane is on the old half. The class pins in `diff-line.test.tsx` are rewritten, not deleted.
+- [ ] `diff-add-gutter` and `diff-del-gutter` are deleted unless something outside a number cell still needs them; the contrast script has the neutral number on each row tint at 4.5:1 and the finding's glyph, the bar and the step's number on each row tint and on the plain gutter at 3:1, in all four themes.
+- [ ] `e2e/review.spec.ts`, `tour.spec.ts` and `preferences.spec.ts` pass with their `data-point-mark` checks, and the add-a-comment checks are untouched.
+- [ ] No horizontal scroll appears at the widths the review page is tested at that wasn't there before.
+- [ ] Design-system screenshots updated on macOS in the four combinations.
+- [ ] Seen in the browser against `pnpm dev:fake`: a blocking finding on a removed line, a tour step on an added line, and a draft on a marked line, in light, dark and both diffs, unified and split.
+- [ ] The slice's closing checks in the plan README, if this is the slice's last stage to land.
+- [ ] `pnpm check` and `pnpm e2e` pass.
+
+## Out of scope
+
+- The landing's wash, which passes and is gone.
+- Where a finding's card sits.
+- The file tree.
+
+## Notes for later stages
