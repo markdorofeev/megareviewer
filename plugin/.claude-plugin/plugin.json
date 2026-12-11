@@ -1,0 +1,11 @@
+{
+  "name": "megareviewer",
+  "description": "Review a GitHub or Bitbucket Cloud pull request in the order that matters, in megareviewer: a local review UI in your browser that puts what the change does first and sets aside what's provably mechanical, on your own Claude Code, Codex or opencode.",
+  "author": {
+    "name": "Mark Dorofeev"
+  },
+  "homepage": "https://github.com/markdorofeev/megareviewer#readme",
+  "repository": "https://github.com/markdorofeev/megareviewer",
+  "license": "MIT",
+  "keywords": ["code-review", "pull-request", "tour", "local-first", "github", "bitbucket"]
+}

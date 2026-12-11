@@ -47,6 +47,8 @@ flowchart LR
 
 It ships as one npm package. The server is bundled into a single file with no runtime dependencies, and the UI is prebuilt and served as static files. A tiny launcher runs first and checks the Node version, so Node older than 22.13, the first with `node:sqlite` unflagged, gets a clear message instead of a failed import of `node:sqlite`.
 
+The repository also holds a skill for coding agents, in `plugin/skills/megareviewer`: it opens a pull request in megareviewer, the current branch's, found with `gh`, or one whose link the user gives. megareviewer takes that link as its argument and opens the UI on the PR's address (see [the main pages](docs/architecture/ui-main-pages.md)). The `plugin` folder is a Claude Code plugin, listed by the marketplace file in `.claude-plugin` at the repository's root, so it installs from the repository with no catalog listing, and `skills.sh.json` tells `npx skills add` where the skill is. The plugin has no version, so an install follows the repository's commits. The skill is explicit opt-in: it opens a browser and leaves a server running, and megareviewer is where a human reviews, so an agent starts it only when the user names it. A skill that runs on any request to review was the alternative. The plugin at the repository's root was the other: Claude Code copies a plugin's folder into its cache, and the root is the whole repository with the evals' cases.
+
 ## Why TypeScript everywhere
 
 - **The UI is TypeScript anyway.** Using it for the server too means one language, one toolchain, and one set of Zod schemas shared by the model calls, the server and the UI.
