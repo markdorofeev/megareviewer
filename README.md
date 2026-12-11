@@ -1,12 +1,8 @@
 # megareviewer
 
-Review a GitHub or Bitbucket Cloud pull request in the order that matters: what the change does first, on the lines that show it, with the changes megareviewer can prove are mechanical set aside. The AI orders and explains, and never decides what you skip. It runs on your machine and opens in your browser, on the Claude Code, Codex or opencode you already pay for. The review stays yours: you read, comment and pick the verdict, and megareviewer posts it to the PR.
+megareviewer is a code review tool for GitHub and Bitbucket Cloud pull requests. It adds an AI review and a tour of the PR, runs on your machine, and uses the Claude Code, Codex or opencode you already have.
 
-![The tour of honojs/hono #2813 in megareviewer: the six steps' titles in a row under the bar, then the second and third steps, each a sentence above its findings and the lines that show it](docs/images/hono-2813-tour.png)
-
-[honojs/hono #2813](https://github.com/honojs/hono/pull/2813) adds 477 lines in 6 files, and its tour says what they do in 6 steps, the most important first. The AI review that wrote it took 33 seconds on Sonnet 5.5 through Claude Code, out of a Claude plan's usage; the same run is about $0.29 at API prices.
-
-## Run
+## Try it
 
 Needs Node 22.13 or later.
 
@@ -14,13 +10,60 @@ Needs Node 22.13 or later.
 npx megareviewer https://github.com/honojs/hono/pull/2813
 ```
 
-It starts a server on `127.0.0.1` and opens the review of that pull request in your browser, where Request AI review writes the tour. Without a link, it opens on the pull requests waiting for you. `--port <n>` picks the port, and `--no-open` skips the browser. The code outside the PR is read from a clone on your machine that has the PR's head commit. megareviewer looks in the folder it's started in, or the one given with `--checkout <dir>`, then in the clones it read before, then through your home folder. `--no-search` turns the last off. Clones are only read, never changed. When none has the commit, megareviewer downloads that one commit with your GitHub or Bitbucket credentials into `~/.megareviewer/repos`, and the callers appear on the open review when it's done. It needs git 2.32 or newer, and `--no-download` turns it off.
+The PR opens in your browser. Press **Request AI review** to get the review and the tour. Without a link, megareviewer lists the PRs waiting for your review.
 
-```bash
-npx megareviewer doctor
-```
+## AI review
 
-`doctor` checks every credential megareviewer can use and exits 1 if something required is missing.
+![A finding in megareviewer, under the line it is about: its title, its severity, three sentences on the bug, and buttons to ask Claude, dismiss, edit or add it to the review](docs/images/hono-2813-finding.png)
+
+The model reads the PR and leaves findings on the lines they're about. Each finding is a draft comment: add it to your review, edit it, dismiss it, or ask the model about it. The model also compares what the PR's description says with what the code does.
+
+The review is still yours. You write your own comments, pick the verdict, and megareviewer posts it all to the PR.
+
+On the Preferences page you tell the model what to look for and what not to flag, for one repository or for all of them. It can also follow the repository's own guideline files, such as `REVIEW.md`.
+
+## Tour
+
+![The tour of a pull request in megareviewer: six step titles in a row, then two steps, each a sentence above the lines that show it](docs/images/hono-2813-tour.png)
+
+The tour explains the PR in a few steps, the most important first. Each step is one sentence about what the change does, with the lines that show it. You can comment on those lines as anywhere else.
+
+Both screenshots are [honojs/hono #2813](https://github.com/honojs/hono/pull/2813), which adds 477 lines. Its review and tour took 33 seconds on Claude Sonnet 5.5, and would cost about $0.29 at API prices.
+
+## Your subscription
+
+megareviewer has no model of its own and no account. It uses what you already have:
+
+| You have | It's paid by |
+|---|---|
+| Claude Code, signed in | Your Claude plan |
+| `ANTHROPIC_API_KEY`, or a profile from `ant auth login` | Your Anthropic API account |
+| Codex, signed in | Your ChatGPT plan, or your OpenAI account if Codex uses an API key |
+| opencode 2.3.0 or later, with a provider connected | That provider. A local model is free |
+
+By default it runs Claude Sonnet 5.5 on the first of these that works. The Request AI review button's menu has the other models. megareviewer runs your `claude`, `codex` or `opencode` command and never reads its sign-in.
+
+megareviewer's evals haven't run on the models opencode adds, so they may fail more often, small local ones most of all.
+
+## Privacy
+
+- megareviewer is a server on `127.0.0.1`. Nothing is sent to us, and there is no telemetry.
+- Until you press Request AI review, your code goes nowhere but your machine and your git host.
+- An AI review sends the PR's code to the provider of the model you picked, under your own account there. Your preferences and the guideline files you switched on go with it. A local model keeps it all on your machine.
+- Asking megareviewer to suggest preferences sends that provider your past review comments and what you did with earlier findings.
+- Credentials stay in the server process and never reach the browser. Reviews and preferences are stored in `~/.megareviewer` (`MEGAREVIEWER_HOME` moves it).
+
+## Code outside the PR
+
+megareviewer also shows the code outside the PR that calls what the PR changes. It reads it from a clone on your machine: the folder it's started in, then clones it read before, then your home folder. Clones are only read, never changed. When no clone has the PR's head commit, it downloads that one commit into `~/.megareviewer/repos`, which needs git 2.32 or newer.
+
+| Option | |
+|---|---|
+| `--checkout <dir>` | Read the code from this clone |
+| `--no-search` | Don't look through the home folder |
+| `--no-download` | Don't download the commit |
+| `--port <n>` | Pick the server's port |
+| `--no-open` | Don't open the browser |
 
 ## From a coding agent
 
@@ -36,31 +79,6 @@ In Claude Code it's also a plugin:
 /plugin install megareviewer --marketplace markdorofeev/megareviewer
 ```
 
-## What you read, and in what order
-
-Before any model runs, megareviewer checks each change for a proof that it's mechanical: a generated file, a rename, a move, whitespace or formatting. Those are collapsed, each with its proof, and nothing else is ever set aside. It also shows the code outside the PR that calls what the PR changes.
-
-![The end of a review of encode/httpx #662 in megareviewer: the last changed file, then the five renamed files listed under Mechanical changes](docs/images/httpx-662.png)
-
-[encode/httpx #662](https://github.com/encode/httpx/pull/662) changes 15 files. megareviewer leaves 10 to read: the other five are renames whose content it checked is unchanged.
-
-Then the Request AI review button asks your model for three things. A tour: a few steps, each one sentence of something the change makes true and the lines that show it, which you comment on as anywhere else. What the PR was asked to do next to what the code actually does. And its findings on the code: what looks wrong, as a draft comment under its line you can add to your review as it is. Saying nothing means it's fine.
-
-An AI review follows your preferences, kept on your machine: rules you write on the Preferences page, “Look for” or “Don't flag”, for every repository or for one, and a repository's guideline files such as `REVIEW.md` that you switch on, with the files they link. On request, megareviewer also proposes rules for a repository from the points you dismissed and raised there and your own review comments on its host; none is used until you accept it. A point says which preference shaped it, and one a “Don't flag” rule covers is folded to a line, not hidden.
-
-## Your own subscription
-
-megareviewer has no model of its own and sells none: the tour and the AI review run on a command or an account you already have. The Request AI review button's menu lists every model megareviewer offers, on each command or account that can run it; the ones your machine can't run are disabled, with the fix. Without a choice it runs Claude Sonnet 5.5 on the first of these that can:
-
-- **Claude Code,** when it's installed and signed in: the analysis comes out of your Claude plan's usage. megareviewer runs the `claude` on your PATH, which uses its own sign-in, and never sees your Claude credentials.
-- **The Anthropic API,** with `ANTHROPIC_API_KEY` or a profile from `ant auth login`, billed to your account.
-- **Codex,** when it's installed and signed in (`codex login`): OpenAI's GPT-6 Luna, GPT-6 Sol, GPT-6.1 Sol and GPT-6 Astra, on your ChatGPT plan's usage, or billed to your OpenAI account if Codex is signed in with an API key. megareviewer runs your Codex, the `codex` on your PATH, and never reads its credentials. Each pass runs in Codex's read-only sandbox, without your Codex config, and is stopped if the model uses a tool.
-- **opencode,** 2.3.0 or later, when it's installed and has a provider connected (`opencode auth login`, an API key in your environment, or a provider in your opencode config, local ones included): every model those providers offer, billed by each provider at its own prices, or free on a local one. megareviewer starts its own `opencode serve` on 127.0.0.1 and never reads opencode's credentials. It reads your opencode config, since that's where your providers are, but not the project's, and leaves out opencode's own free models. Each pass runs as an agent that's denied every tool, and its answer is discarded if the model used one anyway. megareviewer's evals haven't run on these models, so how often their findings are wrong isn't known, and small or local models may fail a pass more often.
-
-## On your machine
-
-There's no account to create and nothing to install on the repository or the organisation: megareviewer is a process on your machine that reads the PR with your own git-host credentials. Until you press Request AI review, your code goes nowhere but your machine and your git host. Then the PR's code also goes to the model's maker for the analysis: to Anthropic through your Claude Code, under your own Claude plan and its privacy settings, or through the Anthropic API under your API account's; or, with Codex, to OpenAI under your own ChatGPT plan or OpenAI account and its settings; or, with opencode, to whichever provider the chosen model is on, under your account there, or nowhere off your machine for a local model. Your preferences go with it, and the guideline files you switched on with the files they link: the ones they import always, and the others when the model opens them. Suggesting preferences sends the same maker what it reads instead of code: the points you dismissed and raised and the comments you posted, or your past comments on one repository. Nothing is sent to us, and there is no telemetry. Credentials stay in the local server process and never reach the browser. Analyses, your preferences and what you did with each point are stored in `~/.megareviewer` (`MEGAREVIEWER_HOME` to move it).
-
 ## Install
 
 To have `megareviewer` as a command instead of `npx megareviewer`:
@@ -71,7 +89,7 @@ npm install -g megareviewer
 
 Running it again updates it.
 
-**With the script.** It checks your Node first, and installs into `~/.local` when npm's global folder needs root:
+There is also a script. It checks your Node first, and installs into `~/.local` when npm's global folder needs root:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/markdorofeev/megareviewer/main/install.sh | sh
@@ -79,17 +97,17 @@ curl -fsSL https://raw.githubusercontent.com/markdorofeev/megareviewer/main/inst
 
 `MEGAREVIEWER_VERSION=0.2.9` before `sh` pins a version.
 
-**Without npm.** Where npm is blocked or holds new versions back, install the same package from its GitHub release:
+Where npm is blocked, the same script installs the package from its GitHub release:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/markdorofeev/megareviewer/main/install.sh | MEGAREVIEWER_SOURCE=github sh
 ```
 
-It goes into `~/.local/share/megareviewer`, linked as `~/.local/bin/megareviewer`, and running it again updates it. With the GitHub CLI signed in, the script checks that the file was built from this repository by its release workflow, and installs nothing if not. Releases from 0.2.10 on have the package.
+It goes into `~/.local/share/megareviewer`, linked as `~/.local/bin/megareviewer`. With the GitHub CLI signed in, the script checks that the file was built by this repository's release workflow, and installs nothing if not.
 
 ## Credentials
 
-Set them as environment variables, then restart megareviewer. Without a git host it still starts, and Connections says how to set each one up.
+Set them as environment variables, then restart megareviewer. `npx megareviewer doctor` checks them. Without a git host megareviewer still starts, and its Connections page says how to set each one up.
 
 **GitHub.** The first one found is used:
 

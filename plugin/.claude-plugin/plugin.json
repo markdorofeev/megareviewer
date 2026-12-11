@@ -1,6 +1,6 @@
 {
   "name": "megareviewer",
-  "description": "Review a GitHub or Bitbucket Cloud pull request in the order that matters, in megareviewer: a local review UI in your browser that puts what the change does first and sets aside what's provably mechanical, on your own Claude Code, Codex or opencode.",
+  "description": "An AI review and a tour of a GitHub or Bitbucket Cloud pull request, in megareviewer: a local review UI in your browser that runs on your own Claude Code, Codex or opencode.",
   "author": {
     "name": "Mark Dorofeev"
   },
