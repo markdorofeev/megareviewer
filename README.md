@@ -4,7 +4,7 @@ megareviewer is a code review tool for GitHub and Bitbucket Cloud pull requests.
 
 ## Try it
 
-Needs Node 22.13 or later.
+Needs Node 22.13 or later, and the GitHub CLI signed in or a `GITHUB_TOKEN`.
 
 ```bash
 npx megareviewer https://github.com/honojs/hono/pull/2813
