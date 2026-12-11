@@ -31,6 +31,7 @@ export {
   PublishRequest,
   PullRequestListResponse,
   PutPointStateRequest,
+  pullRequestPath,
   RemovedModelRun,
   ReplyRequest,
   RepositoryGuidelineFile,

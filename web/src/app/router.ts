@@ -8,6 +8,8 @@ import {
 } from "../../../src/domain/review/index.ts";
 import { saveScroll } from "./scroll-memory.ts";
 
+export { pullRequestPath } from "../../../contracts/index.ts";
+
 export type Route =
   | { readonly page: "picker" }
   | { readonly page: "review"; readonly analysisId: AnalysisId }
@@ -68,10 +70,6 @@ export const matchRoute = (pathname: string): Route => {
   }
   return NOT_FOUND;
 };
-
-/** Where a PR opens: it starts the analysis, then goes on to the review. */
-export const pullRequestPath = ({ repo, number }: PullRequestRef): string =>
-  `/pr/${repo.host}/${[repo.owner, repo.repo].map(encodeURIComponent).join("/")}/${number}`;
 
 export const reviewPath = (analysisId: AnalysisId): string =>
   `/review/${encodeURIComponent(analysisId)}`;

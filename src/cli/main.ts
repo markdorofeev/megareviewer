@@ -7,6 +7,7 @@ import packageJson from "../../package.json" with { type: "json" };
 import { findDelphiCode } from "../adapters/delphi/index.ts";
 import { type CloneSearch, createCloneSearch, inspectCheckout } from "../adapters/git/index.ts";
 import type { Logger } from "../application/ports/index.ts";
+import type { PullRequestRef } from "../domain/review/index.ts";
 import { EXIT, parseCliArgs, USAGE } from "./args.ts";
 import { compose, copiesFolder, systemClock } from "./compose.ts";
 import { loadConfig } from "./config.ts";
@@ -15,6 +16,7 @@ import { createLogger } from "./logger.ts";
 import { openBrowser } from "./open-browser.ts";
 import { serve } from "./serve.ts";
 import { startSummary } from "./summary.ts";
+import { uiUrl } from "./ui-url.ts";
 
 const { version } = packageJson;
 
@@ -93,6 +95,7 @@ const stopOnSignal = (stop: () => Promise<void>, logger: Logger): void => {
 
 /** Resolves to an exit code, or null while the server runs. */
 const start = async (options: {
+  pullRequest: PullRequestRef | null;
   port: number;
   open: boolean;
   checkout: string | null;
@@ -135,7 +138,11 @@ const start = async (options: {
     await composition.close();
   }, logger);
 
-  const url = `http://127.0.0.1:${server.port}/?token=${composition.sessionToken}`;
+  const url = uiUrl({
+    port: server.port,
+    token: composition.sessionToken,
+    pullRequest: options.pullRequest,
+  });
   const [model, checkout, walk] = await Promise.all([
     composition.modelOptions(),
     inspectCheckout(dir),

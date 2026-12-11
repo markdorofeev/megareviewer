@@ -1,14 +1,17 @@
 import { parseArgs } from "node:util";
+import { type PullRequestRef, parsePullRequestUrl } from "../domain/review/index.ts";
 import { err, ok, type Result } from "../domain/shared/index.ts";
 
 /**
  * `checkout`: the directory given with --checkout, or null for the one megareviewer runs in.
  * `search`: whether the home folder is searched for clones. `download`: whether a commit no clone
- * has is downloaded.
+ * has is downloaded. `pullRequest`: the PR whose link was given, which the UI opens on; null for
+ * the picker.
  */
 export type Command =
   | {
       readonly kind: "serve";
+      readonly pullRequest: PullRequestRef | null;
       readonly port: number;
       readonly open: boolean;
       readonly checkout: string | null;
@@ -27,8 +30,10 @@ export type Command =
 export const EXIT = { ok: 0, config: 1, usage: 2 } as const;
 
 export const USAGE = `Usage:
-  megareviewer [--port <n>] [--no-open] [--checkout <dir>] [--no-search] [--no-download]
-      Start the review UI, on any free port by default. Code outside the PR that calls what it
+  megareviewer [<pull request link>] [--port <n>] [--no-open] [--checkout <dir>] [--no-search]
+      [--no-download]
+      Start the review UI, on any free port by default, on the GitHub or Bitbucket Cloud pull
+      request the link is for, or on your pull requests. Code outside the PR that calls what it
       changes is read from a clone that has the PR's head commit: in <dir>, or else the current
       directory, then a clone read before, then one found in your home folder. --no-search turns
       off looking through your home folder. Clones are only read, never changed. When no clone has
@@ -75,7 +80,18 @@ export const parseCliArgs = (argv: readonly string[]): Result<Command, string> =
     }
     return ok({ kind: "doctor", checkout, search, download });
   }
-  if (command !== undefined) return err(`Unknown command: ${command}`);
+  let pullRequest: PullRequestRef | null = null;
+  if (command !== undefined) {
+    const parsed = parsePullRequestUrl(command);
+    if (!parsed.ok) {
+      return err(
+        command.includes("/")
+          ? `Not a GitHub or Bitbucket Cloud pull request link: ${command}`
+          : `Unknown command: ${command}`,
+      );
+    }
+    pullRequest = parsed.value;
+  }
 
   let port = 0;
   if (values.port !== undefined) {
@@ -86,6 +102,7 @@ export const parseCliArgs = (argv: readonly string[]): Result<Command, string> =
   }
   return ok({
     kind: "serve",
+    pullRequest,
     port,
     open: values["no-open"] !== true,
     checkout,

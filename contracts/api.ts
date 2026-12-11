@@ -31,6 +31,7 @@ import {
   PublicationId,
   PublicationReceipt,
   PublicationVerdict,
+  type PullRequestRef,
   PullRequestStatus,
   PullRequestSummary,
   RepoRef,
@@ -48,6 +49,13 @@ import {
 export const TOKEN_HEADER = "x-megareviewer-token";
 /** The events endpoint takes the token in this query parameter: EventSource can't set headers. */
 export const TOKEN_QUERY_PARAM = "token";
+
+/**
+ * The UI's address for a PR before its analysis exists: opened, it starts the analysis and goes on
+ * to the review. The CLI opens it for a PR link given on the command line.
+ */
+export const pullRequestPath = ({ repo, number }: PullRequestRef): string =>
+  `/pr/${repo.host}/${[repo.owner, repo.repo].map(encodeURIComponent).join("/")}/${number}`;
 
 export const HostStatus = z
   .object({
