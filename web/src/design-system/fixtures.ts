@@ -566,7 +566,10 @@ export const POINTS: readonly Point[] = [
     type: null,
     severity: null,
     suggestion: null,
-    mismatch: null,
+    mismatch: {
+      kind: "unrequested",
+      description: "Raises the default attempts from 3 to 5 for every caller",
+    },
   },
 ];
 

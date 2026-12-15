@@ -37,6 +37,27 @@ describe("the findings outside the steps", () => {
   });
 });
 
+describe("a step's chips", () => {
+  const unnamed = {
+    ...analysis,
+    findings: analysis.findings.map((finding) => ({ ...finding, mismatch: null })),
+  };
+  const points = pointsOf(unnamed);
+
+  it("say what a mismatch no finding names is, and Finding on a finding", () => {
+    const steps = draw({ ...tourOf(unnamed, points) });
+    const chipOf = (id: string) => {
+      const point = points.find((one) => one.id === id);
+      if (point === undefined) throw new Error(`no ${id}`);
+      const text = point.title.replaceAll("`", "");
+      return steps.getAllByRole("button").find((button) => button.textContent?.includes(text));
+    };
+    expect(chipOf("m1")?.textContent).toMatch(/^Contradicts what was asked/);
+    expect(chipOf("f1")?.textContent).toMatch(/^■Finding/);
+    expect(chipOf("f1")?.className).toContain("text-finding");
+  });
+});
+
 describe("the steps' sentences", () => {
   it("mark each step's findings by severity, leaving dismissed ones out", () => {
     draw();

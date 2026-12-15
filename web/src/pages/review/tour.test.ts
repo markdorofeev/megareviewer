@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { HunkId } from "../../../../src/domain/diff/index.ts";
 import {
   type Analysis,
   type PointLines,
@@ -76,6 +77,55 @@ describe("tourOf", () => {
   it("lists the findings outside the steps", () => {
     const tour = view({ steps: (analysis.steps ?? []).slice(1) });
     expect(tour.outside.map((point) => point.id)).toEqual(["f1"]);
+  });
+
+  describe("in a hunk several steps show", () => {
+    const { retryAndCache, dependency } = fixtureHunks;
+    const inHunk = (startLine: number, line: number): PointLines => ({
+      hunkId: retryAndCache,
+      side: "new",
+      startLine,
+      line,
+    });
+    const steps = [
+      step(1, { hunkId: fixtureHunks.receiptRoute, side: "new", startLine: 14, line: 17 }),
+      step(2, inHunk(29, 39)),
+      step(3, inHunk(35, 45)),
+      step(4, inHunk(41, 50)),
+    ];
+    const chips = (changes: Partial<Analysis>) => {
+      const shown = { ...analysis, steps, ...changes };
+      const tour = tourOf(shown, pointsOf(shown));
+      return {
+        steps: tour?.steps.map((one) => one.points.map((point) => point.id)),
+        outside: tour?.outside.map((point) => point.id),
+      };
+    };
+    const mismatchOn = (hunkId: HunkId): Partial<Analysis> => ({
+      findings: [],
+      intent: analysis.intent && {
+        ...analysis.intent,
+        mismatches: [{ kind: "contradicts", description: "Retries once.", hunkIds: [hunkId] }],
+      },
+    });
+
+    it("chips a mismatch on the first of them only", () => {
+      expect(chips(mismatchOn(retryAndCache))).toEqual({
+        steps: [[], ["m1"], [], []],
+        outside: [],
+      });
+    });
+
+    it("lists a mismatch no step touches after them", () => {
+      expect(chips(mismatchOn(dependency))).toEqual({ steps: [[], [], [], []], outside: ["m1"] });
+    });
+
+    it("chips a finding on every step that shows its lines", () => {
+      const [first] = analysis.findings;
+      if (first === undefined) throw new Error("no finding");
+      const finding = { ...first, mismatch: null, lines: inHunk(36, 38) };
+      expect(chips({ findings: [finding], intent: null }).steps).toEqual([[], ["f1"], ["f1"], []]);
+    });
   });
 
   it("is no tour under three steps", () => {

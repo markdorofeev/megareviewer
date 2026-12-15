@@ -22,7 +22,6 @@ import {
 } from "react";
 import {
   type FindingType,
-  type IntentMismatchKind,
   MAX_QUESTION_LENGTH,
   type Point,
   type PointId,
@@ -35,6 +34,7 @@ import { Link } from "../../app/Link.tsx";
 import {
   FINDING_STATUS,
   FINDING_TYPE_STATUS,
+  MISMATCH_LABEL,
   POINT_TONE,
   pointTone,
   SEVERITY_STATUS,
@@ -58,12 +58,6 @@ import { CitedLines } from "./LineHistory.tsx";
 import type { ShownClarification } from "./useClarifications.ts";
 
 export const pointAnchor = (id: PointId): string => `point-${id}`;
-
-const MISMATCH_LABEL: Readonly<Record<IntentMismatchKind, string>> = {
-  contradicts: "Contradicts what was asked",
-  missing: "Asked for, not done",
-  unrequested: "Done, not asked for",
-};
 
 /** What every point's actions need. */
 export interface PointActions {
@@ -761,7 +755,7 @@ export const FindingCard = memo(function FindingCard({
       {point.explanation !== "" && (
         <ThreadBody blocks={parseBody(point.explanation).blocks} suggestion={() => null} />
       )}
-      {point.mismatch !== null && (
+      {point.severity !== null && point.mismatch !== null && (
         <p className="text-caption text-muted-foreground">
           <span className="font-medium text-foreground">
             {MISMATCH_LABEL[point.mismatch.kind]}:

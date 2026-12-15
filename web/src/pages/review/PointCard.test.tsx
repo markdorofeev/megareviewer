@@ -88,15 +88,25 @@ describe("a finding's card", () => {
     }
   });
 
-  it("says neither of a mismatch no finding names", () => {
+  it("says neither of a mismatch no finding names, and the mismatch once", () => {
     const { container } = render(
       <FindingCard
-        point={{ ...finding, id: PointId.parse("m1"), type: null, severity: null }}
+        point={{
+          ...finding,
+          id: PointId.parse("m1"),
+          title: "Renames the receipt",
+          explanation: "Done, not asked for.",
+          type: null,
+          severity: null,
+          mismatch: { kind: "unrequested", description: "Renames the receipt" },
+        }}
         {...actions}
         {...findingProps}
       />,
     );
     expect(chips(container)).toEqual([]);
+    expect(container.textContent?.match(/Done, not asked for/g)).toHaveLength(1);
+    expect(container.textContent?.match(/Renames the receipt/g)).toHaveLength(1);
   });
 });
 

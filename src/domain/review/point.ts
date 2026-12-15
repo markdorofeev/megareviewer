@@ -138,7 +138,7 @@ export const Point = z
     severity: Severity.nullable(),
     /** A finding's suggested lines, in place of `lines`. */
     suggestion: z.array(z.string()).readonly().nullable(),
-    /** The intent mismatch a finding shows. */
+    /** The intent mismatch a finding shows, or the one the point is. */
     mismatch: z.object({ kind: IntentMismatchKind, description: z.string() }).readonly().nullable(),
     /**
      * The preference or guideline file that shaped a finding, by its text or its path; left-out is
@@ -267,7 +267,7 @@ export const pointsOf = (analysis: PointsInput): Point[] => {
         type: null,
         severity: null,
         suggestion: null,
-        mismatch: null,
+        mismatch: { kind: mismatch.kind, description: mismatch.description },
       },
     ];
   });

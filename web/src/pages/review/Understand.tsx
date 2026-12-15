@@ -2,7 +2,13 @@ import { CodeIcon, RouteIcon } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Point, PointState, Severity } from "../../../../src/domain/review/index.ts";
 import { holdInPlace } from "../../lib/held-scroll.ts";
-import { FINDING_STATUS, POINT_TONE, pointTone, SEVERITY_STATUS } from "../../lib/status.ts";
+import {
+  FINDING_STATUS,
+  MISMATCH_LABEL,
+  POINT_TONE,
+  pointTone,
+  SEVERITY_STATUS,
+} from "../../lib/status.ts";
 import { cn } from "../../lib/utils.ts";
 import { Button } from "../../ui/button.tsx";
 import { ModelText } from "./IntentLine.tsx";
@@ -141,7 +147,11 @@ const PointChip = ({
   readonly wide?: boolean;
   readonly after?: ReactNode;
 }) => {
-  const { icon: Icon, label } = FINDING_STATUS;
+  const { icon: Icon } = FINDING_STATUS;
+  const label =
+    point.severity === null && point.mismatch !== null
+      ? MISMATCH_LABEL[point.mismatch.kind]
+      : FINDING_STATUS.label;
   const dismissed = state === "dismissed";
   return (
     <button
@@ -161,7 +171,7 @@ const PointChip = ({
           {SEVERITY_STATUS[point.severity].glyph}
         </span>
       )}
-      <span className="font-semibold">{label}</span>
+      <span className="shrink-0 font-semibold">{label}</span>
       <span className={cn("min-w-0", dismissed && "line-through")}>
         <ModelText text={point.title} />
         {dismissed && <span className="sr-only">, dismissed</span>}

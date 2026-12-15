@@ -9,6 +9,7 @@ import {
   hasModelRun,
   MIN_STEPS,
   type Point,
+  type PointId,
   type PointLines,
   type StepId,
 } from "../../../../src/domain/review/index.ts";
@@ -36,7 +37,7 @@ export interface TourStep {
   readonly title: string;
   readonly sentence: string;
   readonly excerpts: readonly TourExcerpt[];
-  /** Claude's points on its lines. */
+  /** Claude's points on its lines, a mismatch only on the first step it touches. */
   readonly points: readonly Point[];
 }
 
@@ -81,6 +82,7 @@ export const tourOf = (
   );
   const byHunk = partsByHunk(analysis.parts);
 
+  const placedMismatches = new Set<PointId>();
   const steps = analysis.steps.map((step, at): TourStep => {
     const excerpts = step.excerpts.flatMap((lines, n): TourExcerpt[] => {
       const hunk = hunks.get(lines.hunkId);
@@ -103,6 +105,7 @@ export const tourOf = (
     });
     const onIt = points.filter((point) => {
       if (point.guidance?.effect === "left-out" || point.lines === null) return false;
+      if (placedMismatches.has(point.id)) return false;
       const { lines } = point;
       const hunk = hunks.get(lines.hunkId);
       const rows = hunk === undefined ? null : rowsOf(hunk, lines);
@@ -111,6 +114,8 @@ export const tourOf = (
         excerpts.some((excerpt) => excerpt.hunkId === lines.hunkId && overlaps(excerpt, rows))
       );
     });
+    // A mismatch's lines are its whole hunk, so they don't say which of the hunk's steps shows it.
+    for (const point of onIt) if (point.severity === null) placedMismatches.add(point.id);
     return {
       id: step.id,
       number: at + 1,

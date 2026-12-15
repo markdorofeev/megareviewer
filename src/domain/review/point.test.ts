@@ -175,7 +175,7 @@ describe("pointsOf", () => {
         type: null,
         severity: null,
         suggestion: null,
-        mismatch: null,
+        mismatch: { kind: "missing", description: "The lifetime isn't configurable." },
       },
       {
         id: "m2",
@@ -187,7 +187,7 @@ describe("pointsOf", () => {
         type: null,
         severity: null,
         suggestion: null,
-        mismatch: null,
+        mismatch: { kind: "contradicts", description: "Hard-codes the lifetime." },
       },
     ]);
   });

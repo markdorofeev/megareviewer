@@ -3,6 +3,7 @@ import type { FileStatus } from "../../../src/domain/diff/index.ts";
 import type {
   CheckState,
   FindingType,
+  IntentMismatchKind,
   Point,
   PullRequestState,
   ReviewerVerdict,
@@ -25,6 +26,12 @@ export interface StatusStyle {
 export const FINDING_STATUS: { readonly label: string; readonly icon: LucideIcon } = {
   label: "Finding",
   icon: BugIcon,
+};
+
+export const MISMATCH_LABEL: Readonly<Record<IntentMismatchKind, string>> = {
+  contradicts: "Contradicts what was asked",
+  missing: "Asked for, not done",
+  unrequested: "Done, not asked for",
 };
 
 /** A finding's type: grey, since its severity has the color. */
