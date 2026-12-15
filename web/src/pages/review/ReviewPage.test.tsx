@@ -276,9 +276,9 @@ describe("ReviewPage states", () => {
       view: { ...fixture, analysis: analysisInProgress(analysis, 3) },
     });
     await loaded();
-    expect(
-      within(reviewBar()).getByRole("button", { name: /^Reviewing · 1 of 2$/ }).className,
-    ).toMatch(AI_HIGHLIGHT);
+    expect(within(reviewBar()).getByRole("button", { name: "Reviewing…" }).className).toMatch(
+      AI_HIGHLIGHT,
+    );
     const written = [
       {
         title: "Any signed-in user can read every customer's receipt",
@@ -291,13 +291,13 @@ describe("ReviewPage states", () => {
     const label = await within(reviewBar()).findByRole("button", {
       name: "Reviewing · 2 findings so far, show them",
     });
-    // Nothing is announced per finding: the run's status says the passes, as before.
+    // Nothing is announced per finding: the run's status says what it did.
     expect(
       within(reviewBar())
         .getAllByRole("status")
         .map((status) => status.textContent)
         .filter((text) => text !== ""),
-    ).toEqual(["Claude is reading this PR, 1 of 2 passes done"]);
+    ).toEqual(["Claude is reading this PR"]);
     await userEvent.click(label);
     const list = await screen.findByRole("list", { name: "Findings written so far" });
     expect(
@@ -312,11 +312,9 @@ describe("ReviewPage states", () => {
     expect(screen.getByText(/not checked yet/)).toBeTruthy();
     await userEvent.keyboard("{Escape}");
 
-    // A retry starts the list again: the label is the passes' count.
+    // A retry starts the list again: the label is the first one.
     act(() => emit(id, { type: "progress", findings: [] }));
-    expect(
-      await within(reviewBar()).findByRole("button", { name: /^Reviewing · 1 of 2$/ }),
-    ).toBeTruthy();
+    expect(await within(reviewBar()).findByRole("button", { name: "Reviewing…" })).toBeTruthy();
     // The code doesn't change until the run ends, and then lands.
     expect(screen.queryByRole("article", { name: FINDING })).toBeNull();
     setView(fixture);
@@ -331,12 +329,9 @@ describe("ReviewPage states", () => {
     await loaded();
     // The code's stages are done, so the strip is gone; Claude's run says so in the bar.
     expect(screen.queryByRole("list", { name: "Analysis progress" })).toBeNull();
-    // The AI split is busy and says how far the run got.
-    const reviewing = within(reviewBar()).getByRole("button", { name: /^Reviewing · \d of 2$/ });
+    const reviewing = within(reviewBar()).getByRole("button", { name: "Reviewing…" });
     expect(reviewing.getAttribute("aria-disabled")).toBe("true");
-    expect(within(reviewBar()).getByRole("status").textContent).toMatch(
-      /^Claude is reading this PR, \d of 2 passes done$/,
-    );
+    expect(within(reviewBar()).getByRole("status").textContent).toBe("Claude is reading this PR");
     expect(
       reviewBar().querySelector("[data-slot=model-hairline]")?.getAttribute("data-state"),
     ).toBe("running");
@@ -433,7 +428,7 @@ describe("ReviewPage states", () => {
     expect(screen.getByRole("heading", { level: 1 })).toBeTruthy();
 
     setView({ ...fixture, analysis: analysisInProgress(analysis, 2) });
-    expect(await screen.findByRole("button", { name: /^Reviewing · / })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Reviewing…" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Request AI review" })).toBeNull();
   });
 
@@ -1931,8 +1926,7 @@ describe("the tour", () => {
       view: { ...fixture, analysis: writing(analysisInProgress(ran, 2)) },
     });
     await loaded();
-    // The bar counts the review's passes, with the tour or without.
-    expect(within(reviewBar()).getByRole("button", { name: /^Reviewing · 0 of 2$/ })).toBeTruthy();
+    expect(within(reviewBar()).getByRole("button", { name: "Reviewing…" })).toBeTruthy();
     // The tour's button has its place from the run's start.
     expect(layoutSwitch().getByRole("button", { name: "Tour" }).getAttribute("aria-disabled")).toBe(
       "true",
@@ -2092,7 +2086,7 @@ describe("the tour while the findings are written", () => {
     await waitFor(() => expect(button.getAttribute("aria-disabled")).not.toBe("true"));
     await userEvent.click(button);
     page.setView(reviewing("running"));
-    await within(reviewBar()).findByRole("button", { name: /^Reviewing · / });
+    await within(reviewBar()).findByRole("button", { name: "Reviewing…" });
     return page;
   };
 
@@ -2122,7 +2116,7 @@ describe("the tour while the findings are written", () => {
     expect(description(tourButton())).toBe("4 steps");
     expect(tourButton().textContent).toContain("4");
     // The review is still running, and the code is as it was, with its points.
-    expect(within(reviewBar()).getByRole("button", { name: /^Reviewing · / })).toBeTruthy();
+    expect(within(reviewBar()).getByRole("button", { name: "Reviewing…" })).toBeTruthy();
     expect(pointCard(FINDING)).toBeTruthy();
 
     await userEvent.click(tourButton());
@@ -2246,7 +2240,7 @@ describe("the tour while the findings are written", () => {
     const dialog = await screen.findByRole("dialog", { name: "Re-run AI review" });
     await userEvent.click(within(dialog).getByRole("button", { name: "Re-run" }));
     // The old run is gone at once, its tour with it: the page starts afresh on the new one.
-    await within(reviewBar()).findByRole("button", { name: /^Reviewing · / });
+    await within(reviewBar()).findByRole("button", { name: "Reviewing…" });
     expect(tourButton().getAttribute("aria-disabled")).toBe("true");
     return {
       setView: (next: AnalysisView) => {
@@ -2280,7 +2274,7 @@ describe("the tour while the findings are written", () => {
     await loaded();
     await userEvent.click(within(reviewBar()).getByRole("button", { name: "Try again" }));
     setView(reviewing("running"));
-    await within(reviewBar()).findByRole("button", { name: /^Reviewing · / });
+    await within(reviewBar()).findByRole("button", { name: "Reviewing…" });
     setView(reviewing("done"));
     await waitFor(() => expect(layoutIs("tour")).toBe(true));
   });
@@ -3224,7 +3218,7 @@ describe("the bar's verdicts", () => {
     expect(dialog.textContent).toContain("Sonnet 5.5 through Claude Code, on your Pro plan");
     await userEvent.click(within(dialog).getByRole("button", { name: "Re-run" }));
 
-    expect(await within(reviewBar()).findByRole("button", { name: /^Reviewing · / })).toBeTruthy();
+    expect(await within(reviewBar()).findByRole("button", { name: "Reviewing…" })).toBeTruthy();
     const model = requests.filter((request) => request.url === `${viewPath}/model`);
     expect(model.map((request) => request.method)).toEqual(["DELETE", "POST"]);
     expect(model[1]?.body).toEqual({

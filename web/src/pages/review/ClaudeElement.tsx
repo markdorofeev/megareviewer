@@ -385,9 +385,6 @@ export const ClaudeElement = ({
   const after = (at: number) =>
     receipt ? { "data-land": "rise", style: cssVars({ "--landing-i": chips + at }) } : {};
 
-  // The review's passes: the tour lands after them, so it isn't counted.
-  const passes = MODEL_STAGES;
-  const done = passes.filter((stage) => analysis.stages[stage] === "done").length;
   const count = written.length;
   const split = running ? (
     <AiSplit
@@ -397,7 +394,7 @@ export const ClaudeElement = ({
       icon={Loader2Icon}
       label={
         count === 0 ? (
-          `Reviewing · ${done} of ${passes.length}`
+          "Reviewing…"
         ) : (
           // Below 640px the count alone; a screen reader hears it all.
           <>
@@ -409,7 +406,7 @@ export const ClaudeElement = ({
       }
       name={`Reviewing · ${count} ${count === 1 ? "finding" : "findings"} so far`}
       note={null}
-      busy={`${family} is reading this PR, ${done} of ${passes.length} passes done`}
+      busy={`${family} is reading this PR`}
       written={count === 0 ? null : <WrittenList findings={written} family={family} />}
       slot="claude-running"
     />
