@@ -7,14 +7,14 @@ megareviewer is a code review tool for GitHub and Bitbucket Cloud pull requests.
 Needs Node 22.13 or later, and the GitHub CLI signed in or a `GITHUB_TOKEN`.
 
 ```bash
-npx megareviewer https://github.com/honojs/hono/pull/2813
+npx megareviewer https://github.com/pingdotgg/t3code/pull/174
 ```
 
 The PR opens in your browser. Press **Request AI review** to get the review and the tour. Without a link, megareviewer lists the PRs waiting for your review.
 
 ## AI review
 
-![A finding in megareviewer, under the line it is about: its title, its severity, three sentences on the bug, and buttons to ask Claude, dismiss, edit or add it to the review](docs/images/hono-2813-finding.png)
+![A finding in megareviewer, under the line it is about: its title, its severity, three sentences on the bug, and buttons to ask Claude, dismiss, edit or add it to the review](docs/images/t3code-174-finding.png)
 
 The model reads the PR and leaves findings on the lines they're about. Each finding is a draft comment: add it to your review, edit it, dismiss it, or ask the model about it. The model also compares what the PR's description says with what the code does.
 
@@ -24,11 +24,11 @@ On the Preferences page you tell the model what to look for and what not to flag
 
 ## Tour
 
-![The tour of a pull request in megareviewer: six step titles in a row, then two steps, each a sentence above the lines that show it](docs/images/hono-2813-tour.png)
+![The tour of a pull request in megareviewer: six step titles in a row, then the fourth step, a sentence and a finding above the lines that show it](docs/images/t3code-174-tour.png)
 
 The tour explains the PR in a few steps, the most important first. Each step is one sentence about what the change does, with the lines that show it. You can comment on those lines as anywhere else.
 
-Both screenshots are [honojs/hono #2813](https://github.com/honojs/hono/pull/2813), which adds 477 lines. Its review and tour took 33 seconds on Claude Sonnet 5.5, and would cost about $0.29 at API prices.
+Both screenshots are [pingdotgg/t3code #174](https://github.com/pingdotgg/t3code/pull/174), which adds 525 lines. A review and tour of it took 41 seconds on Claude Sonnet 5.5, and would cost about $0.63 at API prices. T3 Code has since [stopped sending the account ID](https://github.com/pingdotgg/t3code/pull/42299).
 
 ## Your subscription
 
