@@ -7,7 +7,7 @@ megareviewer is a code review tool for GitHub and Bitbucket Cloud pull requests.
 Needs Node 22.13 or later, and the GitHub CLI signed in or a `GITHUB_TOKEN`.
 
 ```bash
-npx megareviewer https://github.com/pingdotgg/t3code/pull/174
+npx megareviewer https://github.com/owner/repo/pull/123
 ```
 
 The PR opens in your browser. Press **Request AI review** to get the review and the tour. Without a link, megareviewer lists the PRs waiting for your review.
@@ -28,7 +28,7 @@ On the Preferences page you tell the model what to look for and what not to flag
 
 The tour explains the PR in a few steps, the most important first. Each step is one sentence about what the change does, with the lines that show it. You can comment on those lines as anywhere else.
 
-Both screenshots are [pingdotgg/t3code #174](https://github.com/pingdotgg/t3code/pull/174), which adds 525 lines. A review and tour of it took 41 seconds on Claude Sonnet 5.5, and would cost about $0.63 at API prices. T3 Code has since [stopped sending the account ID](https://github.com/pingdotgg/t3code/pull/42299).
+The PR in the screenshots adds 525 lines. A review and tour of it took 41 seconds on Claude Sonnet 5.5, and would cost about $0.63 at API prices.
 
 ## Your subscription
 
