@@ -14,7 +14,9 @@ const useStuck = () => {
     const target = bar.current;
     if (target === null || typeof IntersectionObserver === "undefined") return;
     const observer = new IntersectionObserver(
-      ([entry]) => {
+      (entries) => {
+        // Oldest first: a busy page can get the bar's leaving and coming back in one call.
+        const entry = entries.at(-1);
         if (entry !== undefined) {
           setStuck(entry.intersectionRatio < 1 && entry.boundingClientRect.top <= 0);
         }

@@ -232,10 +232,13 @@ test("opens a tour written after the review, asked for from further down the cod
   await page.mouse.move(640, 400);
   await page.mouse.wheel(0, 600);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
-  await page.getByRole("button", { name: "Request AI review" }).click();
   const asked = await page.evaluate(() => window.scrollY);
+  // Clicked where it is: a click that scrolls to the sticky bar moves the window to the bar's own
+  // place. The fake model can answer before a read after the click returns, so it's read before.
+  await page.getByRole("button", { name: "Request AI review" }).dispatchEvent("click");
 
   // The review lands in the code, and the window moves to keep the code read where it was.
+  await expect(page.locator("[data-slot=point]").first()).toBeAttached();
   await expect(page.locator("[data-slot=model-hairline]")).toHaveCount(0);
   await expect(layout(page)).toHaveAttribute("data-landing", "done");
   await expect(layout(page)).toHaveAttribute("data-layout", "map");
