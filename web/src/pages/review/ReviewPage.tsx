@@ -879,24 +879,27 @@ const Review = ({
   const [byItself, setByItself] = useState<"opening" | "open" | null>(null);
   if (byItself === "opening" && understand) setByItself("open");
   if (byItself === "open" && !understand) setByItself(null);
-  // The tour arriving while the review runs, on the page it was asked from and left untouched
-  // since, opens by itself: the reviewer asked for Claude's reading and is waiting for it.
-  const arrival = useRef({ tour: tourSwitch, running: modelRunning });
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the tour or the run changes.
+  // When the run has ended, its tour too, on the page it was asked from and left untouched since,
+  // the tour opens by itself: the reviewer asked for Claude's reading and is waiting for it.
+  const runBusy = modelRunning || tourSwitch === "writing";
+  const wasBusy = useRef(runBusy);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the run ends.
   useEffect(() => {
-    const before = arrival.current;
-    arrival.current = { tour: tourSwitch, running: modelRunning };
-    if (before.running && !modelRunning) asked.forget();
-    if (before.tour !== "writing" || tourSwitch !== "ready" || !modelRunning) return;
+    const ended = wasBusy.current && !runBusy;
+    wasBusy.current = runBusy;
+    if (!ended) return;
+    const failed =
+      live.modelError !== null || MODEL_STAGES.some((stage) => live.stages[stage] === "failed");
     // A comment box open since before the request would be taken from under its writer: the line
     // comment's is the page's, a thread's reply keeps its own, so it's looked for.
     const writing =
       openComment !== null || document.querySelector("[data-slot=comment-field]") !== null;
-    if (!asked.untouched() || writing) return;
+    const open = tourSwitch === "ready" && !failed && !writing && asked.untouched();
     asked.forget();
+    if (!open) return;
     setByItself("opening");
     enterTour(0, false);
-  }, [tourSwitch, modelRunning, asked]);
+  }, [runBusy, asked]);
   /** The map on an excerpt's lines, marked, under a label naming its step. */
   const openInCode = (step: TourStep, excerpt: TourExcerpt) => {
     toCode({ kind: "tour", step: step.number });

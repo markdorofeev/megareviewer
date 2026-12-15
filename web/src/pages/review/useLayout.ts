@@ -82,12 +82,40 @@ export interface Untouched {
   readonly stop: () => void;
 }
 
+/** Whether `element` stays put in the window as it scrolls, as the bar and a file's header do. */
+const pinned = (target: Window, element: Element): boolean => {
+  for (let at: Element | null = element; at !== null; at = at.parentElement) {
+    const { position } = target.getComputedStyle(at);
+    if (position === "sticky" || position === "fixed") return true;
+  }
+  return false;
+};
+
+/** The first thing whole in the window from its top that scrolls with the page. */
+const topOfWindow = (target: Window): Element | null => {
+  const { document } = target;
+  if (typeof document.elementFromPoint !== "function") return null;
+  const x = target.innerWidth / 2;
+  for (let y = 1; y < target.innerHeight; y += 6) {
+    const found = document.elementFromPoint(x, y);
+    if (found !== null && found.getBoundingClientRect().top >= 0 && !pinned(target, found)) {
+      return found;
+    }
+  }
+  return null;
+};
+
 /**
- * Watches the page from now for a press, a key, a scroll or a touch. A scroll that no event
- * here saw, such as a drag of the scrollbar, still shows as the window not being where it was.
+ * Watches the page from now for a press, a key, a scroll or a touch. A scroll that no event here
+ * saw, such as a drag of the scrollbar, still shows: the window isn't where it was, and what was
+ * at its top has moved. The page moves the window itself, as the browser's scroll anchoring and
+ * the landing's hold keep what's at the top in place while findings come in above it, so that
+ * alone isn't touching.
  */
 export const watchUntouched = (target: Window = window): Untouched => {
   const at = target.scrollY;
+  const top = topOfWindow(target);
+  const topAt = top?.getBoundingClientRect().top;
   let touched = false;
   const stop = () => {
     for (const touch of TOUCHES) target.removeEventListener(touch, onTouch, true);
@@ -99,5 +127,10 @@ export const watchUntouched = (target: Window = window): Untouched => {
   for (const touch of TOUCHES) {
     target.addEventListener(touch, onTouch, { capture: true, passive: true });
   }
-  return { untouched: () => !touched && target.scrollY === at, stop };
+  const inPlace = () =>
+    top !== null &&
+    topAt !== undefined &&
+    top.isConnected &&
+    Math.abs(top.getBoundingClientRect().top - topAt) < 1;
+  return { untouched: () => !touched && (target.scrollY === at || inPlace()), stop };
 };

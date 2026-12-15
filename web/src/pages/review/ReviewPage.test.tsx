@@ -2134,33 +2134,41 @@ describe("the tour while the findings are written", () => {
     expect(dataFlowRegion()).toBeTruthy();
   });
 
-  it("opens the tour by itself on the page the review was asked from, left untouched since", async () => {
+  /** The review lands: the run is over, the tour's pass too. */
+  const end = async (setView: (view: AnalysisView) => void) => {
+    setView(tourAnalysisView);
+    await waitFor(() => expect(addToReview(FINDING).hasAttribute("disabled")).toBe(false));
+  };
+  const chipsOnSteps = () => within(tourRegion()).getAllByRole("button", { name: /^Finding/ });
+
+  it("opens the tour by itself once the review has ended, on the page it was asked from, left untouched since", async () => {
     window.localStorage.setItem("megareviewer:review-layout", '"map"');
     const { setView } = await askHere();
     const writing = tourButton();
     setView(reviewing("done"));
-    await waitFor(() => expect(layoutIs("tour")).toBe(true));
-    expect(window.location.search).toBe("?view=tour");
-    expect(tourButton().getAttribute("aria-pressed")).toBe("true");
+    await ready();
     expect(tourButton()).not.toBe(writing);
     expect(tourButton().getAttribute("data-arrived")).toBe("true");
     expect(screen.getByText("The tour is ready").closest("[role=status]")).not.toBeNull();
+    // While the findings are written, the page stays where it is.
+    expect(layoutIs("map")).toBe(true);
+    expect(tourButton().getAttribute("aria-pressed")).toBe("false");
+
+    const arrived = tourButton();
+    setView(tourAnalysisView);
+    await waitFor(() => expect(layoutIs("tour")).toBe(true));
+    expect(window.location.search).toBe("?view=tour");
+    expect(tourButton().getAttribute("aria-pressed")).toBe("true");
+    expect(tourButton()).toBe(arrived);
     // It comes in as the page's doing, and isn't the reviewer's choice of layout.
     expect(document.querySelector("[data-slot=understand]")?.getAttribute("data-opened")).toBe(
       "by-itself",
     );
     expect(window.localStorage.getItem("megareviewer:review-layout")).toBe('"map"');
-
-    // The review lands in it: the chips come onto the steps, and the layout and its button stay.
-    const arrived = tourButton();
-    setView(tourAnalysisView);
-    await waitFor(() =>
-      expect(within(tourRegion()).getAllByRole("button", { name: /^Finding/ }).length).toBe(
-        tourOf(ran, pointsOf(ran))?.steps.flatMap((step) => step.points).length,
-      ),
+    // With the review in it: the chips on the steps.
+    expect(chipsOnSteps().length).toBe(
+      tourOf(ran, pointsOf(ran))?.steps.flatMap((step) => step.points).length,
     );
-    expect(layoutIs("tour")).toBe(true);
-    expect(tourButton()).toBe(arrived);
 
     // Back is the code, at rest with its points.
     act(() => window.history.back());
@@ -2182,7 +2190,84 @@ describe("the tour while the findings are written", () => {
     setView(reviewing("done"));
     await ready();
     expect(screen.getByText("The tour is ready")).toBeTruthy();
+    await end(setView);
     expect(layoutIs("map")).toBe(true);
+  });
+
+  it("opens the tour when it arrives in the same render as the review", async () => {
+    const { setView } = await askHere();
+    setView(tourAnalysisView);
+    await waitFor(() => expect(layoutIs("tour")).toBe(true));
+    expect(chipsOnSteps().length).toBeGreaterThan(0);
+  });
+
+  it("opens the tour when it arrives after the review has landed", async () => {
+    const { setView } = await askHere();
+    setView({
+      ...tourAnalysisView,
+      analysis: { ...ran, stages: { ...ran.stages, steps: "running" }, steps: null },
+    });
+    await waitFor(() => expect(pointCard(FINDING)).toBeTruthy());
+    expect(layoutIs("map")).toBe(true);
+    setView(tourAnalysisView);
+    await waitFor(() => expect(layoutIs("tour")).toBe(true));
+    expect(chipsOnSteps().length).toBeGreaterThan(0);
+  });
+
+  it("stays where the reviewer can see what failed when the findings pass fails", async () => {
+    const { setView } = await askHere();
+    setView(reviewing("done"));
+    await ready();
+    const failed = analysisFailed(ran, "findings", "Overloaded");
+    setView({
+      ...tourAnalysisView,
+      analysis: {
+        ...failed,
+        stages: { ...failed.stages, steps: "done" },
+        steps: ran.steps,
+        dataFlow: ran.dataFlow,
+      },
+    });
+    await within(reviewBar()).findByRole("button", { name: "Try again" });
+    expect(tourButton().hasAttribute("aria-disabled")).toBe(false);
+    expect(layoutIs("map")).toBe(true);
+  });
+
+  it("opens the tour after a review that landed above the line being read, moving the window", async () => {
+    // The reviewer asked from further down the code: the cards landing above the line at the top
+    // of the window push it down 40px, and the landing scrolls 40px to put it back.
+    let y = 400;
+    vi.spyOn(window, "scrollY", "get").mockImplementation(() => y);
+    const scrollBy = vi.fn((options?: ScrollToOptions | number, _y?: number) => {
+      if (typeof options === "object") y += options.top ?? 0;
+    });
+    const { scrollBy: original } = window;
+    window.scrollBy = scrollBy;
+    const { setView } = await askHere(async () => {
+      const changes = screen.getByRole("region", { name: "Changes" });
+      vi.spyOn(changes, "getBoundingClientRect").mockReturnValue(
+        DOMRect.fromRect({ y: -400, width: 800, height: 4000 }),
+      );
+      const row = changes.querySelector("[role=row][data-line]");
+      if (row === null) throw new Error("no line");
+      vi.spyOn(row, "getBoundingClientRect").mockImplementation(() => {
+        const phase = document.querySelector("[data-landing]")?.getAttribute("data-landing");
+        return DOMRect.fromRect({ y: phase === "measure" ? 80 : 120, height: 20 });
+      });
+      document.elementFromPoint = () => row;
+    });
+
+    setView({
+      ...tourAnalysisView,
+      analysis: { ...ran, stages: { ...ran.stages, steps: "running" }, steps: null },
+    });
+    await waitFor(() => expect(pointCard(FINDING)).toBeTruthy());
+    expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ top: 40, behavior: "instant" });
+    expect(layoutIs("map")).toBe(true);
+    setView(tourAnalysisView);
+    await waitFor(() => expect(layoutIs("tour")).toBe(true));
+    Reflect.deleteProperty(document, "elementFromPoint");
+    window.scrollBy = original;
   });
 
   /** Clicks the first of the buttons named `name`, once there's one. */
@@ -2206,6 +2291,7 @@ describe("the tour while the findings are written", () => {
     expect(document.querySelector("[data-slot=comment-field]")).not.toBeNull();
     setView(reviewing("done"));
     await ready();
+    await end(setView);
     expect(layoutIs("map")).toBe(true);
     expect(screen.getByRole("textbox", { name: /^(Comment on|Reply to)/ }).textContent).toContain(
       "Half",
@@ -2217,6 +2303,7 @@ describe("the tour while the findings are written", () => {
     vi.spyOn(window, "scrollY", "get").mockReturnValue(320);
     setView(reviewing("done"));
     await ready();
+    await end(setView);
     expect(layoutIs("map")).toBe(true);
   });
 
@@ -2253,6 +2340,9 @@ describe("the tour while the findings are written", () => {
   it("opens a Re-run's tour by itself on a page left untouched since the dialog's Re-run", async () => {
     const { setView } = await rerunHere();
     setView(reviewing("done"));
+    await ready();
+    expect(layoutIs("map")).toBe(true);
+    setView(tourAnalysisView);
     await waitFor(() => expect(layoutIs("tour")).toBe(true));
   });
 
@@ -2261,6 +2351,7 @@ describe("the tour while the findings are written", () => {
     fireEvent.keyDown(document.body, { key: "Shift" });
     setView(reviewing("done"));
     await ready();
+    await end(setView);
     expect(layoutIs("map")).toBe(true);
   });
 
@@ -2276,6 +2367,9 @@ describe("the tour while the findings are written", () => {
     setView(reviewing("running"));
     await within(reviewBar()).findByRole("button", { name: "Reviewing…" });
     setView(reviewing("done"));
+    await ready();
+    expect(layoutIs("map")).toBe(true);
+    setView(tourAnalysisView);
     await waitFor(() => expect(layoutIs("tour")).toBe(true));
   });
 
@@ -2284,19 +2378,21 @@ describe("the tour while the findings are written", () => {
     await loaded();
     setView(reviewing("done"));
     await ready();
+    await end(setView);
     expect(layoutIs("map")).toBe(true);
   });
 
-  it("doesn't open a tour that arrives after the review has landed", async () => {
+  it("leaves a tour the reviewer took mid-run as it is when the review lands in it", async () => {
     const { setView } = await askHere();
-    setView({
-      ...tourAnalysisView,
-      analysis: { ...ran, stages: { ...ran.stages, steps: "running" }, steps: null },
-    });
-    await waitFor(() => expect(pointCard(FINDING)).toBeTruthy());
-    setView(tourAnalysisView);
+    setView(reviewing("done"));
     await ready();
-    expect(layoutIs("map")).toBe(true);
+    await userEvent.click(tourButton());
+    await waitFor(() => expect(layoutIs("tour")).toBe(true));
+    setView(tourAnalysisView);
+    await waitFor(() => expect(chipsOnSteps().length).toBeGreaterThan(0));
+    expect(document.querySelector("[data-slot=understand]")?.hasAttribute("data-opened")).toBe(
+      false,
+    );
   });
 
   it.each([
