@@ -59,6 +59,7 @@ const notFound = (what: string): HostError => ({
 
 export class FakeGitHost implements GitHost {
   readonly host: HostKind;
+  readonly commentsOn: GitHost["commentsOn"];
   /** Every publish call that got past scripted failures, including partial ones. */
   readonly publishAttempts: PublishAttempt[] = [];
   private readonly user: HostUser;
@@ -85,6 +86,7 @@ export class FakeGitHost implements GitHost {
     clock?: Clock;
   }) {
     this.host = options.host;
+    this.commentsOn = options.host === "github" ? "commit" : "current-diff";
     this.user = options.user ?? fixtureReviewers[options.host];
     this.clock = options.clock ?? new FixedClock();
     for (const fixture of options.fixtures ?? []) {
@@ -127,6 +129,19 @@ export class FakeGitHost implements GitHost {
     const headFiles = this.commits.get(commitKey(ref.repo, pullRequest.headSha));
     this.commits.set(commitKey(ref.repo, sha), new Map(headFiles));
     this.pullRequests.set(prKey(ref), { ...pullRequest, headSha: sha });
+  }
+
+  /** Simulates a push, or a force-push when `commits` leaves out the ones before it. */
+  push(
+    ref: PullRequestRef,
+    changes: Pick<PullRequest, "headSha" | "commits" | "diff"> &
+      Pick<PullRequestFixture, "headFiles">,
+  ): void {
+    const { headFiles, ...pushed } = changes;
+    this.setHeadSha(ref, pushed.headSha);
+    this.setFiles(ref.repo, pushed.headSha, headFiles);
+    const pullRequest = this.pullRequests.get(prKey(ref));
+    if (pullRequest !== undefined) this.pullRequests.set(prKey(ref), { ...pullRequest, ...pushed });
   }
 
   close(ref: PullRequestRef): void {
@@ -214,6 +229,18 @@ export class FakeGitHost implements GitHost {
     if (failure !== null) return failure;
     const pullRequest = this.pullRequests.get(prKey(ref));
     if (pullRequest === undefined) return err(notFound(`pull request ${prKey(ref)}`));
+
+    if (
+      this.commentsOn === "current-diff" &&
+      publication.comments.length > 0 &&
+      options.headSha !== pullRequest.headSha
+    ) {
+      return err({
+        kind: "rejected",
+        message: "The comments aren't on the current diff",
+        retryAfterSeconds: null,
+      });
+    }
 
     const keys = [CommentKey.parse("summary"), ...publication.comments.map((c) => c.key)];
     const toPost = keys.filter((key) => !options.alreadyPosted.has(key));

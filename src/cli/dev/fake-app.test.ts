@@ -13,6 +13,7 @@ import {
   smallFeature,
   smallFeatureInput,
   smallFeaturePublication,
+  smallFeaturePushed,
 } from "../../application/testing/index.ts";
 import { loadHarness } from "../../application/use-cases/index.ts";
 import { CommentKey, harnessPlan, SignalKey } from "../../domain/review/index.ts";
@@ -150,6 +151,23 @@ describe("createFakeApp", () => {
     expect(pullRequest.ok && pullRequest.value.headSha).toBe(NEW_HEAD);
   });
 
+  it("pushes to a PR, or rewrites its commits", async () => {
+    const { fake, call } = await setup();
+    const { url, ref, headSha } = smallFeature.pullRequest;
+    for (const [force, kept] of [
+      [false, true],
+      [true, false],
+    ] as const) {
+      const response = await call("/__fake/push", { method: "POST", body: { url, force } });
+      expect(response.status).toBe(200);
+      const pushed = await fake.github.getPullRequest(ref);
+      if (!pushed.ok) throw new Error(pushed.error.message);
+      expect(pushed.value.headSha).toBe(smallFeaturePushed.headSha);
+      expect(pushed.value.diff).toBe(smallFeaturePushed.diff);
+      expect(pushed.value.commits.some((commit) => commit.sha === headSha)).toBe(kept);
+    }
+  });
+
   it("has a PR whose guideline files import, link and mention others", async () => {
     const { fake } = await setup();
     const { url, ref, baseSha } = receiptsHarness.pullRequest;
@@ -194,6 +212,9 @@ describe("createFakeApp", () => {
   it.each([
     ["/__fake/fail-publish-comment", { n: 0 }],
     ["/__fake/fail-publish-comment", "not json"],
+    ["/__fake/push", {}],
+    ["/__fake/push", { url: "https://example.com/pr/1" }],
+    ["/__fake/push", { url: "https://github.com/acme/none/pull/1" }],
     ["/__fake/set-head", { url: smallFeature.pullRequest.url, headSha: "abc" }],
     ["/__fake/set-head", { url: "https://example.com/pr/1", headSha: NEW_HEAD }],
     ["/__fake/set-head", { url: "https://github.com/acme/none/pull/1", headSha: NEW_HEAD }],

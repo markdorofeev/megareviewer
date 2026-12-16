@@ -3,6 +3,7 @@ import {
   type AddPreferenceRequest,
   type AskAboutPointRequest,
   attachmentRoute,
+  type CarryDraftsRequest,
   type DecideProposalRequest,
   ErrorResponse,
   type GuidelineSwitchRequest,
@@ -100,6 +101,8 @@ export const createApiClient = (options: ApiClientOptions) => {
       send(routes.askAboutPoint, { id, pointId }, body),
     previewPublication: (id: AnalysisId, body: PublicationPreviewRequest) =>
       send(routes.previewPublication, { id }, body),
+    carryDrafts: (id: AnalysisId, body: CarryDraftsRequest) =>
+      send(routes.carryDrafts, { id }, body),
     publish: (id: AnalysisId, body: PublishRequest) => send(routes.publish, { id }, body),
     revokeApproval: (id: AnalysisId) => send(routes.revokeApproval, { id }),
     getThreads: (id: AnalysisId) => send(routes.getThreads, { id }),

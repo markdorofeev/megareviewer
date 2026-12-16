@@ -24,6 +24,7 @@ import {
   RecordingLogger,
   smallFeature,
   smallFeatureAnalysis,
+  smallFeaturePushed,
   smallFeatureThreadList,
 } from "../testing/index.ts";
 import { createUseCases } from "./create-use-cases.ts";
@@ -236,8 +237,8 @@ describe("postComment", () => {
     });
   });
 
-  it("refuses a line the diff doesn't show, a comment with no text and a stale analysis", async () => {
-    const { useCases, github, id } = await setup();
+  it("refuses a line the diff doesn't show and a comment with no text", async () => {
+    const { useCases, id } = await setup();
     expect(await useCases.postComment(id, { ...comment, line: 9_999 })).toMatchObject({
       ok: false,
       error: { code: "bad-request" },
@@ -246,13 +247,50 @@ describe("postComment", () => {
       ok: false,
       error: { code: "bad-request" },
     });
-    github.setHeadSha(ref, "2".repeat(40));
-    expect(await useCases.postComment(id, comment)).toMatchObject({
-      ok: false,
-      error: { code: "stale-analysis" },
-    });
     const list = await useCases.getThreads(id);
     expect(list.ok && list.value.threads.length).toBe(smallFeatureThreadList.threads.length);
+  });
+
+  describe("on a PR with new commits", () => {
+    const receipts = smallFeatureAnalysis.files
+      .flatMap((file) => file.hunks)
+      .find((hunk) => hunk.path === "src/services/receipts.ts");
+    if (receipts === undefined) throw new Error("small-feature adds receipts.ts");
+    const on = (line: number) => ({ ...comment, hunkId: receipts.id, line });
+    const forcePushed = { ...smallFeaturePushed, commits: smallFeaturePushed.commits.slice(-1) };
+
+    it("posts on the analyzed commit while the PR has it", async () => {
+      const { useCases, github, id } = await setup();
+      github.push(ref, smallFeaturePushed);
+      expect((await useCases.postComment(id, on(3))).ok).toBe(true);
+      const list = await useCases.getThreads(id);
+      expect(list.ok && list.value.threads.at(-1)).toMatchObject({
+        line: 3,
+        comments: [{ originalCommit: smallFeature.pullRequest.headSha }],
+      });
+    });
+
+    it("posts on the same lines of the current diff otherwise, unless they changed", async () => {
+      const { useCases, github, id } = await setup();
+      github.push(ref, forcePushed);
+      expect((await useCases.postComment(id, { ...on(6), startLine: 4 })).ok).toBe(true);
+      expect(await useCases.postComment(id, on(3))).toMatchObject({
+        ok: false,
+        error: { code: "conflict" },
+      });
+      const list = await useCases.getThreads(id);
+      expect(list.ok && list.value.threads.length).toBe(smallFeatureThreadList.threads.length + 1);
+      expect(list.ok && list.value.threads.at(-1)).toMatchObject({
+        line: 7,
+        startLine: 5,
+        comments: [{ originalCommit: smallFeaturePushed.headSha }],
+      });
+      github.push(ref, { ...forcePushed, diff: "not a diff" });
+      expect(await useCases.postComment(id, on(4))).toMatchObject({
+        ok: false,
+        error: { code: "host-error" },
+      });
+    });
   });
 
   it("passes the host's refusal on, recording nothing", async () => {

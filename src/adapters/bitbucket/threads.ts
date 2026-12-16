@@ -175,7 +175,7 @@ export const createBitbucketReviewThreads = (options: BitbucketThreadsOptions): 
         "the comment",
         BitbucketThreadComment,
         `${pullRequestUrl(ref)}/comments`,
-        // Anchored on the PR's current diff, which the use case checks is still the analysis's.
+        // Anchored on the PR's current diff, which the use case put its lines on.
         { method: "POST", body: inlineComment(comment), call: "publish" },
       );
       return posted.ok ? ok(null) : posted;

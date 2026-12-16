@@ -13,6 +13,7 @@ export {
   smallFeatureIntent,
   smallFeaturePublication,
 } from "./small-feature-analysis.ts";
+export { smallFeaturePushed } from "./small-feature-pushed.ts";
 export { smallFeatureStatus } from "./small-feature-status.ts";
 export { smallFeatureThreadList, smallFeatureThreads } from "./small-feature-threads.ts";
 export { bitbucketBugfix, promptInjection, refactorMove, smallFeature };

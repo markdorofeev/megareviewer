@@ -36,6 +36,7 @@ import {
   InMemoryTranscriptStore,
   type PullRequestFixture,
   smallFeature,
+  smallFeaturePushed,
   smallFeatureStatus,
   smallFeatureThreadList,
 } from "../../application/testing/index.ts";
@@ -215,6 +216,7 @@ export const failingIntentOnce = (model: AnalysisModel, url: string): AnalysisMo
 };
 
 const PostsRequest = z.object({ n: z.number().int().positive() });
+const PushRequest = z.object({ url: z.string(), force: z.boolean().default(false) });
 const SetHeadRequest = z.object({ url: z.string(), headSha: Sha });
 
 const badRequest = (message: string): ErrorResponse => ({
@@ -250,83 +252,102 @@ export const controlRoutes = (options: {
   let releaseFindings = () => {};
   let releaseAnswers = () => {};
 
-  return new Hono()
-    .use(async (c, next) => {
-      if (!allowed.has(c.req.header("host")?.toLowerCase() ?? "")) {
-        return c.text("Forbidden host", 403);
-      }
-      if (!tokenMatches(c.req.header(TOKEN_HEADER))) {
-        const body: ErrorResponse = {
-          error: { code: "unauthorized", message: "Missing or wrong session token" },
-        };
-        return c.json(body, 401);
-      }
-      await next();
-    })
-    .get("/publications", (c) =>
-      c.json({ attempts: [...hosts.github.publishAttempts, ...hosts.bitbucket.publishAttempts] }),
-    )
-    .post("/fail-publish-comment", async (c) => {
-      const body = PostsRequest.safeParse(await c.req.json().catch(() => null));
-      if (!body.success) return c.json(badRequest("Expected { n: a positive integer }"), 400);
-      // On both hosts: whichever the next publish goes to. Post 1 is the summary.
-      for (const host of Object.values(hosts)) {
-        host.failPublishAtPost(body.data.n, {
-          kind: "unexpected",
-          message: `The fake host fails post ${body.data.n}`,
-          retryAfterSeconds: null,
-        });
-      }
-      return c.json({});
-    })
-    .post("/hold-downloads", (c) => {
-      releaseDownloads = options.copies.hold();
-      return c.json({});
-    })
-    .post("/release-downloads", (c) => {
-      releaseDownloads();
-      return c.json({});
-    })
-    .post("/hold-findings", (c) => {
-      if (options.model === null)
-        return c.json(badRequest("A scenario's replay can't be held"), 400);
-      releaseFindings = options.model.hold("findings");
-      return c.json({});
-    })
-    .post("/release-findings", (c) => {
-      releaseFindings();
-      return c.json({});
-    })
-    .post("/hold-answers", (c) => {
-      releaseAnswers = options.clarifier.hold();
-      return c.json({});
-    })
-    .post("/release-answers", (c) => {
-      releaseAnswers();
-      return c.json({});
-    })
-    .post("/hold-tour", (c) => {
-      options.tour.hold();
-      return c.json({});
-    })
-    .post("/release-tour", (c) => {
-      options.tour.let();
-      return c.json({});
-    })
-    .post("/set-head", async (c) => {
-      const body = SetHeadRequest.safeParse(await c.req.json().catch(() => null));
-      if (!body.success) {
-        return c.json(badRequest("Expected { url, headSha: 40 lowercase hex characters }"), 400);
-      }
-      const ref = parsePullRequestUrl(body.data.url);
-      if (!ref.ok) return c.json(badRequest(`Not a PR URL: ${body.data.url}`), 400);
-      try {
-        hosts[ref.value.repo.host].setHeadSha(ref.value, body.data.headSha);
-      } catch {
-        return c.json(badRequest(`No fixture PR at ${body.data.url}`), 400);
-      }
-      return c.json({});
-    });
+  return (
+    new Hono()
+      .use(async (c, next) => {
+        if (!allowed.has(c.req.header("host")?.toLowerCase() ?? "")) {
+          return c.text("Forbidden host", 403);
+        }
+        if (!tokenMatches(c.req.header(TOKEN_HEADER))) {
+          const body: ErrorResponse = {
+            error: { code: "unauthorized", message: "Missing or wrong session token" },
+          };
+          return c.json(body, 401);
+        }
+        await next();
+      })
+      .get("/publications", (c) =>
+        c.json({ attempts: [...hosts.github.publishAttempts, ...hosts.bitbucket.publishAttempts] }),
+      )
+      .post("/fail-publish-comment", async (c) => {
+        const body = PostsRequest.safeParse(await c.req.json().catch(() => null));
+        if (!body.success) return c.json(badRequest("Expected { n: a positive integer }"), 400);
+        // On both hosts: whichever the next publish goes to. Post 1 is the summary.
+        for (const host of Object.values(hosts)) {
+          host.failPublishAtPost(body.data.n, {
+            kind: "unexpected",
+            message: `The fake host fails post ${body.data.n}`,
+            retryAfterSeconds: null,
+          });
+        }
+        return c.json({});
+      })
+      .post("/hold-downloads", (c) => {
+        releaseDownloads = options.copies.hold();
+        return c.json({});
+      })
+      .post("/release-downloads", (c) => {
+        releaseDownloads();
+        return c.json({});
+      })
+      .post("/hold-findings", (c) => {
+        if (options.model === null)
+          return c.json(badRequest("A scenario's replay can't be held"), 400);
+        releaseFindings = options.model.hold("findings");
+        return c.json({});
+      })
+      .post("/release-findings", (c) => {
+        releaseFindings();
+        return c.json({});
+      })
+      .post("/hold-answers", (c) => {
+        releaseAnswers = options.clarifier.hold();
+        return c.json({});
+      })
+      .post("/release-answers", (c) => {
+        releaseAnswers();
+        return c.json({});
+      })
+      .post("/hold-tour", (c) => {
+        options.tour.hold();
+        return c.json({});
+      })
+      .post("/release-tour", (c) => {
+        options.tour.let();
+        return c.json({});
+      })
+      // The push of smallFeaturePushed, onto small-feature or a pull request made from it.
+      .post("/push", async (c) => {
+        const body = PushRequest.safeParse(await c.req.json().catch(() => null));
+        if (!body.success) return c.json(badRequest("Expected { url, force? }"), 400);
+        const ref = parsePullRequestUrl(body.data.url);
+        if (!ref.ok) return c.json(badRequest(`Not a PR URL: ${body.data.url}`), 400);
+        const { commits } = smallFeaturePushed;
+        try {
+          hosts[ref.value.repo.host].push(ref.value, {
+            ...smallFeaturePushed,
+            commits: body.data.force ? commits.slice(-1) : commits,
+          });
+        } catch {
+          return c.json(badRequest(`No fixture PR at ${body.data.url}`), 400);
+        }
+        return c.json({});
+      })
+      .post("/set-head", async (c) => {
+        const body = SetHeadRequest.safeParse(await c.req.json().catch(() => null));
+        if (!body.success) {
+          return c.json(badRequest("Expected { url, headSha: 40 lowercase hex characters }"), 400);
+        }
+        const ref = parsePullRequestUrl(body.data.url);
+        if (!ref.ok) return c.json(badRequest(`Not a PR URL: ${body.data.url}`), 400);
+        try {
+          hosts[ref.value.repo.host].setHeadSha(ref.value, body.data.headSha);
+        } catch {
+          return c.json(badRequest(`No fixture PR at ${body.data.url}`), 400);
+        }
+        return c.json({});
+      })
+  );
 };
 
 export interface FakeApp {

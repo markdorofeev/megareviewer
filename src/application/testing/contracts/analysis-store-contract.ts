@@ -194,6 +194,16 @@ export const describeAnalysisStoreContract = (
       expect(await store.listAnalyzedPullRequests(1)).toEqual([ref]);
     });
 
+    it("lists a PR's analyses, most recently updated first, and no other PR's", async () => {
+      const otherKey: AnalysisKey = { ...a.key, ref: { ...a.key.ref, number: 9_999 } };
+      await store.saveAnalysis(a);
+      await store.saveAnalysis(b);
+      await store.saveAnalysis(c);
+      await store.saveAnalysis({ ...a, id: analysisId(otherKey), key: otherKey });
+
+      expect(await store.listAnalysisIds(a.key.ref)).toEqual([b.id, c.id, a.id]);
+    });
+
     it("clears an analysis's point reviews, leaving other analyses' alone", async () => {
       await store.saveAnalysis(a);
       await store.saveAnalysis(b);

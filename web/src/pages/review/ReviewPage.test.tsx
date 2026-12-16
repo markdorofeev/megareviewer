@@ -11,6 +11,7 @@ import {
   AnalysisId,
   type Clarification,
   clarificationId,
+  type HunkComment,
   type IntentMismatch,
   PointId,
   type PublicationReceipt,
@@ -2674,6 +2675,116 @@ describe("without the model", () => {
     ).toBeTruthy();
     expect(within(asked).getByText(/^SHOP-142 · /)).toBeTruthy();
     expect(within(asked).getByText("Commits (3)")).toBeTruthy();
+  });
+});
+
+describe("drafts when the pull request has new commits", () => {
+  const storedOn = (analysisId: AnalysisId) =>
+    window.localStorage.getItem(`megareviewer:hunk-comments:${analysisId}`);
+  const keep = (analysisId: AnalysisId, drafts: readonly HunkComment[]) =>
+    window.localStorage.setItem(`megareviewer:hunk-comments:${analysisId}`, JSON.stringify(drafts));
+  const draft = (line: number, body: string): HunkComment => ({
+    hunkId: h.receiptRoute,
+    side: "new",
+    line,
+    body,
+  });
+  const displaced = {
+    path: "src/routes/orders.ts",
+    side: "new",
+    line: 9,
+    lines: ["const ttl = 60;"],
+    body: "Too long.",
+  };
+  const after = { ...fixture, otherAnalyses: [otherId] };
+  const draftsPath = `${viewPath}/drafts`;
+
+  it("brings the drafts left on the PR's earlier analysis, and shows the ones without lines", async () => {
+    const left = [draft(3, "Why this?"), draft(9, "Too long.")];
+    keep(otherId, left);
+    const { requests } = renderReview({
+      view: after,
+      respond: (request) =>
+        request.url === draftsPath
+          ? jsonResponse(200, { hunkComments: [draft(14, "Why this?")], displaced: [displaced] })
+          : undefined,
+    });
+    await loaded();
+    expect(await within(mainArea()).findByText("Why this?")).toBeTruthy();
+    expect(requests.find((request) => request.url === draftsPath)?.body).toEqual({
+      from: otherId,
+      hunkComments: left,
+    });
+    const region = screen.getByRole("region", { name: "Drafts on code that changed" });
+    expect(region.textContent).toContain("const ttl = 60;");
+    expect(region.textContent).toContain("Too long.");
+    // They moved: nothing is left to bring again, or to post twice.
+    await waitFor(() => expect(storedOn(otherId)).toBeNull());
+    expect(JSON.parse(storedOn(id) ?? "")).toEqual([draft(14, "Why this?")]);
+
+    await userEvent.click(within(region).getByRole("button", { name: "Discard" }));
+    expect(screen.queryByRole("region", { name: "Drafts on code that changed" })).toBeNull();
+  });
+
+  it("leaves the drafts where they were when they can't be brought, and tries again", async () => {
+    keep(otherId, [draft(3, "Why this?")]);
+    let attempts = 0;
+    renderReview({
+      view: after,
+      respond: (request) => {
+        if (request.url !== draftsPath) return undefined;
+        attempts += 1;
+        return attempts === 1
+          ? failure(500, "internal", "Out of luck")
+          : jsonResponse(200, { hunkComments: [draft(14, "Why this?")], displaced: [] });
+      },
+    });
+    await loaded();
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Couldn't bring your drafts from the earlier analysis.");
+    expect(JSON.parse(storedOn(otherId) ?? "")).toHaveLength(1);
+    await userEvent.click(within(alert).getByRole("button", { name: "Try again" }));
+    expect(await within(mainArea()).findByText("Why this?")).toBeTruthy();
+    await waitFor(() => expect(storedOn(otherId)).toBeNull());
+  });
+
+  it("says which comment the new commits left out before submitting, and keeps it a draft", async () => {
+    const [posts, stays] = [draft(14, "Why this?"), draft(15, "Too long.")];
+    keep(id, [posts, stays]);
+    const keyOf = ({ hunkId, line }: HunkComment) => `hunk:${hunkId}:new:${line}`;
+    renderReview({
+      respond: ({ url, body }) => {
+        const { allowStale } = z.object({ allowStale: z.boolean().optional() }).parse(body ?? {});
+        if (url === `${viewPath}/publication/preview` && allowStale === true) {
+          const comment = { key: keyOf(posts), path: "src/moved.ts", line: 40, side: "new" };
+          return jsonResponse(200, {
+            verdict: "comment",
+            summary: "",
+            comments: [{ ...comment, body: posts.body }],
+          });
+        }
+        if (url !== `${viewPath}/publication`) return undefined;
+        return allowStale === true
+          ? jsonResponse(200, {
+              url: null,
+              publishedAt: "2026-10-21T10:00:00Z",
+              postedCommentIds: { summary: "1", [keyOf(posts)]: "2" },
+            })
+          : failure(409, "stale-analysis", "The PR has new commits");
+      },
+    });
+    await loaded();
+    const dialog = await openSubmit();
+    await userEvent.click(await within(dialog).findByRole("button", { name: "Submit 2 comments" }));
+    const alert = await within(dialog).findByRole("alert");
+    expect(alert.textContent).toContain("won't post and stays a draft");
+    expect(alert.textContent).toContain(":15");
+    // What's listed to post is where it posts now.
+    expect(within(dialog).getByText("src/moved.ts:40")).toBeTruthy();
+
+    await userEvent.click(within(dialog).getByRole("button", { name: "Submit anyway" }));
+    await announced("1 comment posted");
+    expect(JSON.parse(storedOn(id) ?? "")).toEqual([stays]);
   });
 });
 

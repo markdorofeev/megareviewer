@@ -105,7 +105,9 @@ export const registerApiRoutes = (app: Hono, useCases: UseCases): void => {
     askAboutPoint: ({ params, body }) =>
       useCases.askAboutPoint(params.id, params.pointId, body.question),
     previewPublication: ({ params, body }) =>
-      useCases.previewPublication(params.id, body.summary, reviewInput(body)),
+      useCases.previewPublication(params.id, body.summary, reviewInput(body), body.allowStale),
+    carryDrafts: ({ params, body }) =>
+      useCases.carryDrafts(params.id, body.from, body.hunkComments),
     publish: ({ params, body }) =>
       useCases.publishReview(params.id, {
         publicationId: body.publicationId,
@@ -154,6 +156,7 @@ export const registerApiRoutes = (app: Hono, useCases: UseCases): void => {
   register(app, routes.putPointState, handlers.putPointState);
   register(app, routes.askAboutPoint, handlers.askAboutPoint);
   register(app, routes.previewPublication, handlers.previewPublication);
+  register(app, routes.carryDrafts, handlers.carryDrafts);
   register(app, routes.publish, handlers.publish);
   register(app, routes.revokeApproval, handlers.revokeApproval);
   register(app, routes.getThreads, handlers.getThreads);

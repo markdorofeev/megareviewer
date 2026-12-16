@@ -533,6 +533,8 @@ export const createMockApi = (
       clarifications.push(asked);
       return success(asked);
     },
+    // The mock has one analysis of each pull request, so there's nothing to bring drafts from.
+    carryDrafts: () => failure("not-found", "The mock API has no other analysis"),
     previewPublication: ({ id }, body) => {
       const missing = findAnalysis(id) ?? requireComplete();
       if (missing !== null) return missing;

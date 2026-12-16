@@ -5,6 +5,7 @@ import {
   AnalysisId,
   Clarification,
   ClarificationId,
+  DisplacedDraft,
   Effort,
   FeatureFlag,
   GuidelineFile,
@@ -127,6 +128,8 @@ export const AnalysisView = z
     currentUserId: z.string().nullable(),
     /** The PR has new commits since this analysis. */
     stale: z.boolean(),
+    /** The PR's other analyses, whose drafts come to this one; none while it's stale. */
+    otherAnalyses: z.array(AnalysisId).readonly(),
     /** Its line history, for Run details and the findings that cite it; null with the flag off. */
     lineHistory: LineHistoryView.nullable(),
   })
@@ -154,9 +157,28 @@ const ReviewFields = {
 };
 
 export const PublicationPreviewRequest = z
-  .object({ summary: z.string(), ...ReviewFields })
+  .object({
+    summary: z.string(),
+    /** Preview what publishing with it would post: the comments as the PR takes them now. */
+    allowStale: z.boolean().optional(),
+    ...ReviewFields,
+  })
   .readonly();
 export type PublicationPreviewRequest = z.infer<typeof PublicationPreviewRequest>;
+
+export const CarryDraftsRequest = z
+  .object({ from: AnalysisId, hunkComments: z.array(HunkComment).readonly() })
+  .readonly();
+export type CarryDraftsRequest = z.infer<typeof CarryDraftsRequest>;
+
+/** The drafts on the analysis's lines, and the ones whose lines aren't in its diff. */
+export const CarriedDrafts = z
+  .object({
+    hunkComments: z.array(HunkComment).readonly(),
+    displaced: z.array(DisplacedDraft).readonly(),
+  })
+  .readonly();
+export type CarriedDrafts = z.infer<typeof CarriedDrafts>;
 
 export const PublishRequest = z
   .object({
@@ -542,6 +564,14 @@ export const routes = {
     request: PublicationPreviewRequest,
     response: Publication,
   },
+  /** Moves drafts from another analysis of the PR, `from`, to this one's diff. Changes nothing. */
+  carryDrafts: {
+    method: "POST",
+    path: "/api/analyses/:id/drafts",
+    params: AnalysisParams,
+    request: CarryDraftsRequest,
+    response: CarriedDrafts,
+  },
   publish: {
     method: "POST",
     path: "/api/analyses/:id/publication",
@@ -597,8 +627,7 @@ export const routes = {
   },
   /**
    * Posts one comment on lines of the diff at once, as a thread of its own rather than with the
-   * review; never retried. Answers stale-analysis when the PR has new commits since, as
-   * publishing does.
+   * review; never retried. Answers conflict when the PR's new commits changed the lines.
    */
   postComment: {
     method: "POST",

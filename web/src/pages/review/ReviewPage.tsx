@@ -14,7 +14,7 @@ import {
   type AnalysisId,
   DEFAULT_FINDINGS_EFFORT,
   type HostKind,
-  HunkComment,
+  type HunkComment,
   hasModelRun,
   MODEL_STAGES,
   modelFamily,
@@ -74,7 +74,9 @@ import { callMarks } from "./calls.tsx";
 import { DataFlow } from "./DataFlow.tsx";
 import { Dialog } from "./Dialog.tsx";
 import { DiffViewSwitch } from "./DiffViewSwitch.tsx";
+import { DisplacedDrafts } from "./DisplacedDrafts.tsx";
 import { dataFlowOf, noDataFlowOf, noDataFlowText } from "./data-flow.ts";
+import { unposted, useDrafts } from "./drafts.ts";
 import { FlowBowTie } from "./FlowBowTie.tsx";
 import { FlowLanes } from "./FlowLanes.tsx";
 import { FlowRows } from "./FlowRows.tsx";
@@ -143,8 +145,6 @@ import { usePullRequestStatus } from "./usePullRequestStatus.ts";
 import { useThreads } from "./useThreads.ts";
 
 const NO_COMMENTS: readonly HunkComment[] = [];
-const parseHunkComments = (stored: unknown): readonly HunkComment[] | undefined =>
-  HunkComment.array().safeParse(stored).data;
 const NO_POINT_IDS: readonly PointId[] = [];
 const parsePointIds = (stored: unknown): readonly PointId[] | undefined =>
   PointId.array().safeParse(stored).data;
@@ -617,12 +617,8 @@ const Review = ({
   const [submitting, setSubmitting] = useState<PublicationVerdict | null>(null);
   const detailsReturnFocus = useRef(true);
   const [showDetails, setShowDetails] = useState(false);
-  // Comments on hunk lines are drafts in this browser until they're published with the review.
-  const [hunkComments, setHunkComments] = useStoredState(
-    `hunk-comments:${analysisId}`,
-    NO_COMMENTS,
-    parseHunkComments,
-  );
+  const drafts = useDrafts(analysisId, view.otherAnalyses, complete);
+  const { hunkComments, setHunkComments } = drafts;
   const [openComment, setOpenComment] = useState<{ partId: PartId; place: LinePlace } | null>(null);
   /**
    * What a point's Comment or Edit changed before opening the box, which Cancel puts back: the
@@ -1727,6 +1723,19 @@ const Review = ({
           </Button>
         </div>
       )}
+      {drafts.failure !== null && (
+        <div role="alert" className={cn(WARNING, "flex flex-wrap items-center gap-3")}>
+          <span>
+            <span aria-hidden="true">ⓘ </span>
+            Couldn't bring your drafts from the earlier analysis.{" "}
+            {errorMessage(drafts.failure.error)}
+          </span>
+          <Button variant="outline" size="sm" onClick={drafts.failure.retry}>
+            Try again
+          </Button>
+        </div>
+      )}
+      <DisplacedDrafts drafts={drafts.displaced} onDiscard={drafts.discardDisplaced} />
       {analysis.stages.prep !== "done" ? (
         <section aria-busy={analysis.status === "running"}>
           <p className="text-muted-foreground">
@@ -1917,8 +1926,8 @@ const Review = ({
           onClose={() => setSubmitting(null)}
           onPublished={(receipt, verdict, count) => {
             setSubmitting(null);
-            // The drafts are threads on the host now; read those instead of keeping both.
-            setHunkComments(() => []);
+            // What was posted is a thread on the host now; read those instead of keeping both.
+            setHunkComments((previous) => unposted(previous, receipt.postedCommentIds));
             threads.reload();
             did(verdictAfter(verdict, yourVerdict));
             // The drafts leave the page at once; this says they went.

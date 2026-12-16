@@ -718,6 +718,7 @@ export const fixtureAnalysisView: AnalysisView = {
   isAuthor: false,
   currentUserId: "lee-park",
   stale: false,
+  otherAnalyses: [],
   lineHistory: null,
 };
 

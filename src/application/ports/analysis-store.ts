@@ -35,6 +35,8 @@ export interface AnalysisStore {
   listRecent(limit: number): Promise<Analysis[]>;
   /** The PRs that have an analysis, each once, the most recently analyzed first. */
   listAnalyzedPullRequests(limit: number): Promise<PullRequestRef[]>;
+  /** The PR's analyses, at any head and pipeline version, most recently updated first. */
+  listAnalysisIds(ref: PullRequestRef): Promise<AnalysisId[]>;
   getPointReviews(id: AnalysisId): Promise<PointReview[]>;
   /** Upsert by pointId. */
   savePointReview(id: AnalysisId, review: PointReview): Promise<void>;

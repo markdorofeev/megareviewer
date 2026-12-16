@@ -76,6 +76,7 @@ export { DiffSkeleton, EmptyState, TreeSkeleton } from "./shell/empty-state.tsx"
 export { KeyHintLine } from "./shell/key-hint.tsx";
 export {
   avatarColors,
+  CodeBlock,
   CommentCard,
   type CommentState,
   initialsOf,

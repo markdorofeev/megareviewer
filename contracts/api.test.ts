@@ -152,6 +152,7 @@ const responses: Record<RouteName, unknown> = {
     isAuthor: false,
     currentUserId: "lee",
     stale: false,
+    otherAnalyses: [],
     lineHistory: null,
   },
   getFileContent: { content: "export const total = 1;\n" },
@@ -173,6 +174,10 @@ const responses: Record<RouteName, unknown> = {
     usage: null,
   },
   previewPublication: smallFeaturePublication,
+  carryDrafts: {
+    hunkComments: [],
+    displaced: [{ path: "a.ts", side: "new", line: 3, lines: ["const a = 1;"], body: "Why?" }],
+  },
   publish: receipt,
   revokeApproval: {},
   getThreads: smallFeatureThreadList,
@@ -252,6 +257,7 @@ const requests: Partial<Record<RouteName, unknown>> = {
   putPointState: { state: "dismissed" },
   setFeatureFlag: { enabled: true },
   previewPublication: { summary: "Looks good." },
+  carryDrafts: { from: smallFeatureAnalysis.id, hunkComments: [] },
   publish: {
     publicationId: "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b",
     summary: "Looks good.",

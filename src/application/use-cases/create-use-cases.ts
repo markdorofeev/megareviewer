@@ -41,6 +41,7 @@ export const createUseCases = (deps: AppDeps, options: { readonly version: strin
     getClarification: clarifications.getClarification,
     failInterruptedClarifications: clarifications.failInterruptedClarifications,
     previewPublication: review.previewPublication,
+    carryDrafts: review.carryDrafts,
     publishReview: review.publishReview,
     revokeApproval: review.revokeApproval,
     listPullRequests: status.listPullRequests,

@@ -17,7 +17,7 @@ import type {
 } from "../../application/ports/index.ts";
 import {
   Analysis,
-  type AnalysisId,
+  AnalysisId,
   type AnalysisKey,
   CommentKey,
   ModelOptionId,
@@ -60,6 +60,7 @@ export type SqliteAnalysisStore = AnalysisStore &
   LineHistoryStore & { close(): void };
 
 const PayloadRow = z.object({ id: z.string(), payload: z.string() });
+const IdRow = z.object({ id: AnalysisId });
 const PointReviewRow = z.object({
   point_id: z.string(),
   state: z.string(),
@@ -129,6 +130,10 @@ export const openSqliteAnalysisStore = (
   const selectByKey = db.prepare(
     `SELECT id, payload FROM analyses
      WHERE host = ? AND owner = ? AND repo = ? AND number = ? AND head_sha = ? AND pipeline_version = ?`,
+  );
+  const selectIdsOfPullRequest = db.prepare(
+    `SELECT id FROM analyses WHERE host = ? AND owner = ? AND repo = ? AND number = ?
+     ORDER BY updated_at DESC, id`,
   );
   const selectRecent = db.prepare(
     "SELECT id, payload FROM analyses ORDER BY updated_at DESC, id LIMIT ?",
@@ -285,6 +290,12 @@ export const openSqliteAnalysisStore = (
         const ref = PullRequestRef.safeParse({ repo: { host, owner, repo }, number });
         return ref.success ? [ref.data] : [];
       });
+    },
+
+    async listAnalysisIds({ repo: { host, owner, repo }, number }: PullRequestRef) {
+      return selectIdsOfPullRequest
+        .all(host, owner, repo, number)
+        .map((raw) => IdRow.parse(raw).id);
     },
 
     async getPointReviews(id: AnalysisId) {

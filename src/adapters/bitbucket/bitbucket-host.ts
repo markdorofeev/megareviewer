@@ -190,6 +190,7 @@ export const createBitbucketHost = (options: BitbucketHostOptions): GitHost => {
 
   return {
     host: "bitbucket",
+    commentsOn: "current-diff",
 
     currentUser,
 
@@ -314,7 +315,7 @@ export const createBitbucketHost = (options: BitbucketHostOptions): GitHost => {
           return err({
             kind: "rejected",
             message:
-              "The pull request has new commits since it was analyzed. Reopen it to review the new ones.",
+              "The pull request got new commits while the review was being posted. Try again.",
             retryAfterSeconds: null,
           });
         }

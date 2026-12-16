@@ -1,16 +1,17 @@
-import type {
-  Analysis,
-  AnalysisId,
-  AnalysisKey,
-  Clarification,
-  ClarificationId,
-  CommentKey,
-  ModelOptionId,
-  PointId,
-  PointReview,
-  PullRequestRef,
-  ReviewActivity,
-  Timestamp,
+import {
+  type Analysis,
+  type AnalysisId,
+  type AnalysisKey,
+  type Clarification,
+  type ClarificationId,
+  type CommentKey,
+  type ModelOptionId,
+  type PointId,
+  type PointReview,
+  type PullRequestRef,
+  type ReviewActivity,
+  sameRepo,
+  type Timestamp,
 } from "../../domain/review/index.ts";
 import type { AnalysisStore, Clock, StoredPublication, ThreadPostKind } from "../ports/index.ts";
 import { FixedClock } from "./fixed-clock.ts";
@@ -76,6 +77,13 @@ export class InMemoryAnalysisStore implements AnalysisStore {
       if (!refs.has(key)) refs.set(key, ref);
     }
     return [...refs.values()].slice(0, limit);
+  }
+
+  async listAnalysisIds(ref: PullRequestRef): Promise<AnalysisId[]> {
+    const { repo, number } = ref;
+    return (await this.listRecent(this.analyses.size))
+      .filter(({ key }) => key.ref.number === number && sameRepo(key.ref.repo, repo))
+      .map((analysis) => analysis.id);
   }
 
   async getPointReviews(id: AnalysisId): Promise<PointReview[]> {

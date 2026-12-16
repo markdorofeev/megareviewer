@@ -8,6 +8,8 @@ export {
   AskAboutPointRequest,
   analysisEventsRoute,
   attachmentRoute,
+  CarriedDrafts,
+  CarryDraftsRequest,
   ClarificationEndEvent,
   ClarificationTextEvent,
   CommentPosted,

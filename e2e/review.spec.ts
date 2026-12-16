@@ -553,6 +553,57 @@ test("a PR with new commits offers Re-analyze, publishing asks first, and Approv
   expect(await publishAttempts(server)).toHaveLength(2);
 });
 
+test("drafts survive new commits: they post on the lines they're on now, or come to the new analysis", async ({
+  page,
+  server,
+}) => {
+  await openPicker(page);
+  const started = await server.request.post("/api/analyses", { data: { url: PR.smallFeature } });
+  const { analysisId } = z.object({ analysisId: z.string() }).parse(await started.json());
+  // A force-push, so the analyzed commit is gone and comments have to move to the new diff.
+  const pushed = await server.request.post("/__fake/push", {
+    data: { url: PR.smallFeature, force: true },
+  });
+  expect(pushed.ok()).toBe(true);
+  await page.goto(`/review/${analysisId}`);
+
+  const receipts = page.locator('[data-slot=file-card][data-path="src/services/receipts.ts"]');
+  const drafted = async (line: number, text: string) => {
+    await receipts.getByRole("button", { name: `Comment on line ${line}`, exact: true }).click();
+    await page.getByRole("textbox", { name: `Comment on line ${line}` }).fill(text);
+    await page.getByRole("button", { name: "Add to review" }).click();
+  };
+  await drafted(4, "Bound this cache.");
+  await drafted(3, "An hour is long.");
+  await drafted(6, "Use Intl here.");
+
+  // Line 3 was changed by the push; 4 and 6 are a line lower.
+  const dialog = await openSubmit(page);
+  await dialog.getByRole("button", { name: "Submit 3 comments" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("src/services/receipts.ts:3");
+  await expect(dialog.getByText("src/services/receipts.ts:5")).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel" }).first().click();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+
+  await page.getByRole("button", { name: "Re-analyze · new commits" }).click();
+  await expect(page).not.toHaveURL(new RegExp(analysisId));
+  const displaced = page.getByRole("region", { name: "Drafts on code that changed" });
+  await expect(displaced).toContainText("An hour is long.");
+  await expect(displaced).toContainText("60 * 60 * 1000");
+  await expect(page.getByText("Bound this cache.")).toBeVisible();
+
+  const submit = await openSubmit(page);
+  await submit.getByRole("button", { name: "Submit 2 comments" }).click();
+  await expect(submit).toBeHidden();
+  const [attempt] = await publishAttempts(server);
+  expect(attempt?.publication.comments.map((comment) => comment.body)).toEqual([
+    "Bound this cache.",
+    "Use Intl here.",
+  ]);
+  await expect(displaced).toBeVisible();
+});
+
 test("the header says where the PR stands, and its checks open and close with Esc", async ({
   page,
 }) => {

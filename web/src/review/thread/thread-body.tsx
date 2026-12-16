@@ -10,7 +10,7 @@ import { ImageViewer } from "./image-viewer.tsx";
 const fenceLanguage = (info: string | null): string | null =>
   info === null ? null : languageOf({ path: `code.${info}`, language: info });
 
-const CodeBlock = ({
+export const CodeBlock = ({
   text,
   language,
 }: {

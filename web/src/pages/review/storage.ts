@@ -5,7 +5,8 @@ import { useCallback, useState } from "react";
 
 const PREFIX = "megareviewer:";
 
-const read = (key: string): unknown => {
+/** What's stored under `key`, unparsed; undefined when nothing is. */
+export const readStored = (key: string): unknown => {
   try {
     const text = window.localStorage.getItem(PREFIX + key);
     return text === null ? undefined : JSON.parse(text);
@@ -22,6 +23,14 @@ const write = (key: string, value: unknown): void => {
   }
 };
 
+export const forget = (key: string): void => {
+  try {
+    window.localStorage.removeItem(PREFIX + key);
+  } catch {
+    // Nothing was remembered.
+  }
+};
+
 /** State remembered in localStorage under `key`; `parse` rejects stored values of another shape. */
 export const useStoredState = <T>(
   key: string,
@@ -30,14 +39,14 @@ export const useStoredState = <T>(
 ) => {
   const [state, setState] = useState<{ readonly key: string; readonly value: T }>(() => ({
     key,
-    value: parse(read(key)) ?? initial,
+    value: parse(readStored(key)) ?? initial,
   }));
   // A new key (another analysis) starts from what's stored for it.
-  const value = state.key === key ? state.value : (parse(read(key)) ?? initial);
+  const value = state.key === key ? state.value : (parse(readStored(key)) ?? initial);
   const update = useCallback(
     (next: (previous: T) => T) =>
       setState((previous) => {
-        const base = previous.key === key ? previous.value : (parse(read(key)) ?? initial);
+        const base = previous.key === key ? previous.value : (parse(readStored(key)) ?? initial);
         const value = next(base);
         write(key, value);
         return { key, value };

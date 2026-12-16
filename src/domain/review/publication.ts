@@ -55,6 +55,13 @@ export const commentFits = (
 };
 export type CommentKey = z.infer<typeof CommentKey>;
 
+export const commentKeyOf = ({
+  hunkId,
+  side,
+  line,
+}: Pick<HunkComment, "hunkId" | "side" | "line">): CommentKey =>
+  CommentKey.parse(`hunk:${hunkId}:${side}:${line}`);
+
 export const PublicationComment = z
   .object({
     key: CommentKey,
@@ -128,7 +135,7 @@ export const buildPublication = (input: {
       continue;
     }
     comments.push({
-      key: CommentKey.parse(`hunk:${comment.hunkId}:${comment.side}:${comment.line}`),
+      key: commentKeyOf(comment),
       path: hunk.path,
       line: comment.line,
       ...(comment.startLine === undefined ? {} : { startLine: comment.startLine }),

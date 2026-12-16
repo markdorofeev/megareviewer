@@ -8,4 +8,4 @@ export {
   threadPlace,
 } from "./review-thread.tsx";
 export { SuggestionDiff } from "./suggestion-diff.tsx";
-export { ThreadBody } from "./thread-body.tsx";
+export { CodeBlock, ThreadBody } from "./thread-body.tsx";

@@ -4,6 +4,7 @@ export {
   changedDefinitionNames,
   type FileSymbols,
 } from "./call-graph.ts";
+export { type CarriedPlace, carryPlace, type DiffPlace, textAt } from "./carry-lines.ts";
 export { buildDefinitionCalls } from "./definition-calls.ts";
 export { FileLink, fileLinks } from "./file-links.ts";
 export { findFormattingProofs } from "./formatting.ts";

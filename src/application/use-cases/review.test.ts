@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { parseUnifiedDiff } from "../../domain/diff/index.ts";
 import {
   type Analysis,
   AnalysisId,
+  analysisId,
   buildPublication,
   CommentKey,
   type HostError,
@@ -38,6 +40,7 @@ import {
   smallFeature,
   smallFeatureAnalysis,
   smallFeatureIntent,
+  smallFeaturePushed,
 } from "../testing/index.ts";
 import { createUseCases } from "./index.ts";
 
@@ -135,6 +138,7 @@ describe("getAnalysisView", () => {
         isAuthor: false,
         currentUserId: "lee-park",
         stale: false,
+        otherAnalyses: [],
         lineHistory: null,
       }),
     );
@@ -611,6 +615,96 @@ describe("publishing", () => {
     expect(github.publishAttempts[0]?.headSha).toBe(smallFeatureAnalysis.key.headSha);
   });
 
+  describe("with line comments on a PR that has new commits", () => {
+    const receipts = smallFeatureAnalysis.files
+      .flatMap((file) => file.hunks)
+      .find((hunk) => hunk.path === "src/services/receipts.ts");
+    if (receipts === undefined) throw new Error("small-feature adds receipts.ts");
+    const on = (line: number, body: string): HunkComment => ({
+      hunkId: receipts.id,
+      side: "new",
+      line,
+      body,
+    });
+    const kept = on(4, "Bound this.");
+    const overtaken = on(3, "An hour is long.");
+    const keyOf = (comment: HunkComment) => `hunk:${comment.hunkId}:new:${comment.line}`;
+    const forcePushed = { ...smallFeaturePushed, commits: smallFeaturePushed.commits.slice(-1) };
+    const pushed = async (changes: Parameters<FakeGitHost["push"]>[1]) => {
+      const made = setup();
+      await made.seeded;
+      made.github.push(ref, changes);
+      return made;
+    };
+
+    it("posts them on the analyzed commit while the PR has it and the host can", async () => {
+      const { useCases, github } = await pushed(smallFeaturePushed);
+      const review = { hunkComments: [kept, overtaken] };
+      expect((await useCases.publishReview(id, first("", review, true))).ok).toBe(true);
+      expect(github.publishAttempts).toMatchObject([
+        {
+          headSha: smallFeatureAnalysis.key.headSha,
+          publication: { comments: [{ line: 4 }, { line: 3 }] },
+        },
+      ]);
+    });
+
+    it("posts them on the same lines of the current diff otherwise, under their own keys", async () => {
+      const { useCases, github } = await pushed(forcePushed);
+      const review = { hunkComments: [kept], verdict: null };
+      const preview = await useCases.previewPublication(id, "", review, true);
+      expect(preview).toMatchObject({
+        ok: true,
+        value: { comments: [{ key: keyOf(kept), path: receipts.path, line: 5, body: kept.body }] },
+      });
+      expect((await useCases.publishReview(id, first("", review, true))).ok).toBe(true);
+      expect(github.publishAttempts).toMatchObject([
+        { headSha: smallFeaturePushed.headSha, publication: preview.ok && preview.value },
+      ]);
+    });
+
+    it("leaves out a comment whose lines changed, and its receipt says so", async () => {
+      const { useCases } = await pushed(forcePushed);
+      const receipt = await useCases.publishReview(
+        id,
+        first("", { hunkComments: [kept, overtaken] }, true),
+      );
+      expect(receipt.ok && Object.keys(receipt.value.postedCommentIds)).toEqual([
+        "summary",
+        keyOf(kept),
+      ]);
+      const nothingLeft = first("", { hunkComments: [overtaken] }, true);
+      expect(
+        await useCases.publishReview(id, { ...nothingLeft, publicationId: secondId }),
+      ).toMatchObject({ ok: false, error: { code: "bad-request" } });
+    });
+
+    it("approves the analyzed commit when no comment is left to post", async () => {
+      const { useCases, github } = await pushed(forcePushed);
+      const review = { hunkComments: [overtaken], verdict: "approve" as const };
+      expect((await useCases.publishReview(id, first("", review, true))).ok).toBe(true);
+      expect(github.publishAttempts).toMatchObject([
+        { headSha: smallFeatureAnalysis.key.headSha, publication: { comments: [] } },
+      ]);
+    });
+
+    it("says why the current pull request can't be read", async () => {
+      const { useCases, github } = await pushed({ ...forcePushed, diff: "not a diff" });
+      const review = { hunkComments: [kept], verdict: null };
+      const hostError = { ok: false, error: { code: "host-error" } };
+      expect(await useCases.previewPublication(id, "", review, true)).toMatchObject(hostError);
+      expect(await useCases.publishReview(id, first("", review, true))).toMatchObject(hostError);
+      github.failNext("getPullRequest", network);
+      expect(await useCases.previewPublication(id, "", review, true)).toMatchObject(hostError);
+      const noHosts = setup({ noHosts: true });
+      await noHosts.seeded;
+      expect(await noHosts.useCases.previewPublication(id, "", review, true)).toMatchObject({
+        ok: false,
+        error: { code: "host-not-configured" },
+      });
+    });
+  });
+
   it("needs a complete analysis, a configured host and the PR", async () => {
     const incomplete = setup({ analysis: running });
     await incomplete.seeded;
@@ -793,5 +887,84 @@ describe("getStatus", () => {
     const { useCases } = setup({ onlyGithub: true });
     const status = await useCases.getStatus();
     expect(status.hosts.bitbucket).toEqual({ configured: false, user: null, error: null });
+  });
+});
+
+describe("drafts from another analysis of the PR", () => {
+  const receipts = smallFeatureAnalysis.files
+    .flatMap((file) => file.hunks)
+    .find((hunk) => hunk.path === "src/services/receipts.ts");
+  if (receipts === undefined) throw new Error("small-feature adds receipts.ts");
+  const parsed = parseUnifiedDiff(smallFeaturePushed.diff);
+  if (!parsed.ok) throw new Error(parsed.error.message);
+  const key = { ...smallFeatureAnalysis.key, headSha: smallFeaturePushed.headSha };
+  const later: Analysis = {
+    ...smallFeatureAnalysis,
+    id: analysisId(key),
+    key,
+    files: parsed.value,
+  };
+  const laterHunk = parsed.value
+    .flatMap((file) => file.hunks)
+    .find((hunk) => hunk.path === receipts.path);
+
+  it("names the PR's other analyses, unless it's stale itself", async () => {
+    const { useCases, github, store, seeded } = setup();
+    await seeded;
+    await store.saveAnalysis(later);
+    github.push(ref, smallFeaturePushed);
+    const view = await useCases.getAnalysisView(later.id);
+    expect(view.ok && view.value.otherAnalyses).toEqual([id]);
+    const old = await useCases.getAnalysisView(id);
+    expect(old.ok && [old.value.stale, old.value.otherAnalyses]).toEqual([true, []]);
+  });
+
+  it("moves a draft with its lines, and keeps one whose lines changed beside them", async () => {
+    const { useCases, store, seeded } = setup();
+    await seeded;
+    await store.saveAnalysis(later);
+    const on = { hunkId: receipts.id, side: "new" as const };
+    const ttl = "const RECEIPT_TTL_MS = 60 * 60 * 1000;";
+    const cache = "const cache = new Map<string, { text: string; expiresAt: number }>();";
+    const { path } = receipts;
+    expect(
+      await useCases.carryDrafts(later.id, id, [
+        { ...on, line: 6, startLine: 4, body: "Bound this." },
+        { ...on, line: 3, body: "Too long.", suggestion: ["x"] },
+        { ...on, line: 4, startLine: 3, body: "Both." },
+      ]),
+    ).toEqual(
+      ok({
+        hunkComments: [
+          { hunkId: laterHunk?.id, side: "new", line: 7, startLine: 5, body: "Bound this." },
+        ],
+        displaced: [
+          { path, side: "new", line: 3, lines: [ttl], body: "Too long.", suggestion: ["x"] },
+          { path, side: "new", line: 4, startLine: 3, lines: [ttl, cache], body: "Both." },
+        ],
+      }),
+    );
+  });
+
+  it("refuses drafts of another PR, off the diff, or to or from no analysis", async () => {
+    const { useCases, store, seeded } = setup();
+    await seeded;
+    const otherKey = { ...key, ref: { ...ref, number: 9_999 } };
+    const other: Analysis = { ...later, id: analysisId(otherKey), key: otherKey };
+    const unfinished: Analysis = { ...later, status: "running" };
+    await store.saveAnalysis(other);
+    await store.saveAnalysis(unfinished);
+    const offDiff: HunkComment = { hunkId: receipts.id, side: "new", line: 999, body: "?" };
+    for (const [to, from, drafts, code] of [
+      [other.id, id, [], "bad-request"],
+      [id, later.id, [offDiff], "bad-request"],
+      [unfinished.id, id, [], "analysis-not-complete"],
+      [id, missingId, [], "not-found"],
+    ] as const) {
+      expect(await useCases.carryDrafts(to, from, drafts)).toMatchObject({
+        ok: false,
+        error: { code },
+      });
+    }
   });
 });

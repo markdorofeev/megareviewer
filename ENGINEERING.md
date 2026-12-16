@@ -58,6 +58,8 @@ Code, UI and docs use these names, and only these names, for these concepts. A n
 | Transcript | A model call's whole conversation as its transport saw it: what megareviewer sent, what the model thought, wrote and called, the tools' answers and what the transport said. A file beside the analysis, which Run details links |
 | Analysis | All of the above for one PR at one head SHA and pipeline version |
 | Publication | A review sent back to the git host. An analysis can send several, numbered from 1 |
+| Draft | A comment the reviewer wrote on lines of a hunk that isn't posted yet, kept in their browser. It comes along to a new analysis of the PR, on the same lines |
+| Displaced draft | A draft whose lines aren't in the new analysis's diff, since the PR's new commits changed them. Shown with the code it was on, and never posted |
 | Review thread | A conversation the host keeps on lines of a file: its comments, whether it's resolved or outdated. Read live, never part of an analysis |
 | PR state | Where a PR is on its host: *open*, *draft*, *merged* or *closed* |
 | Reviewer | Someone asked to review a PR or who has, with the verdict of their latest review on the host, or none yet |

@@ -3,7 +3,10 @@ import {
   type Analysis,
   type AnalysisId,
   buildPublication,
+  type CarriedDrafts,
   type Clarification,
+  carryDrafts,
+  carryPublication,
   commentFits,
   type HunkComment,
   hasModelRun,
@@ -15,13 +18,16 @@ import {
   type PublicationId,
   type PublicationReceipt,
   type PublicationVerdict,
+  type PullRequest,
   pointSignalKey,
   pointsOf,
   publishedSignalKey,
   type RepoRef,
+  sameRepo,
 } from "../../domain/review/index.ts";
 import { err, ok, type Result } from "../../domain/shared/index.ts";
 import type { GitHost } from "../ports/index.ts";
+import { diffToCarryTo } from "./current-diff.ts";
 import type { AppDeps } from "./deps.ts";
 import { appError, fromHostError, type UseCaseError } from "./errors.ts";
 import { flagOn } from "./feature-flags.ts";
@@ -46,6 +52,11 @@ export interface AnalysisView {
   readonly currentUserId: string | null;
   /** The PR has new commits since this complete analysis. */
   readonly stale: boolean;
+  /**
+   * The PR's other analyses, whose drafts the page brings to this one. None while it's stale:
+   * drafts stay on the analysis nearest the PR's head.
+   */
+  readonly otherAnalyses: readonly AnalysisId[];
   /** Its line history, for Run details and the findings that cite it; null with the flag off. */
   readonly lineHistory: LineHistoryView | null;
 }
@@ -176,6 +187,28 @@ export const createReviewUseCases = (deps: AppDeps) => {
     );
   };
 
+  /**
+   * The publication as the PR takes it now, and the head it's anchored on. Without a line comment
+   * it stays on the analyzed commit, the code the reviewer read.
+   */
+  const onCurrentDiff = (
+    analysis: Analysis,
+    publication: Publication,
+    current: PullRequest,
+    host: GitHost,
+  ): Result<{ publication: Publication; headSha: string }, UseCaseError> => {
+    const asAnalyzed = { publication, headSha: analysis.key.headSha };
+    if (publication.comments.length === 0) return ok(asAnalyzed);
+    const diff = diffToCarryTo(analysis, current, host);
+    if (!diff.ok) return diff;
+    if (diff.value === null) return ok(asAnalyzed);
+    const carried = carryPublication(publication, analysis.files, diff.value.files);
+    return ok({
+      publication: carried,
+      headSha: carried.comments.length === 0 ? analysis.key.headSha : diff.value.headSha,
+    });
+  };
+
   const publish = async (
     analysis: Analysis,
     input: PublishInput,
@@ -201,7 +234,9 @@ export const createReviewUseCases = (deps: AppDeps) => {
 
     const built = await publicationFor(analysis, input.summary, input);
     if (!built.ok) return built;
-    const publication = built.value;
+    const anchored = onCurrentDiff(analysis, built.value, current.value, host.value);
+    if (!anchored.ok) return anchored;
+    const { publication, headSha } = anchored.value;
     if (isEmptyPublication(publication)) {
       return err(
         appError("bad-request", "Nothing to publish: no comment, no summary and no verdict"),
@@ -209,7 +244,7 @@ export const createReviewUseCases = (deps: AppDeps) => {
     }
     const alreadyPosted = await deps.store.getPostedComments(id, number);
     const published = await host.value.publish(key.ref, publication, {
-      headSha: key.headSha,
+      headSha,
       alreadyPosted: new Set(alreadyPosted.keys()),
       onPosted: async (commentKey, hostCommentId) => {
         await deps.store.recordPostedComment(id, number, commentKey, hostCommentId);
@@ -284,7 +319,7 @@ export const createReviewUseCases = (deps: AppDeps) => {
       const analysis = await getAnalysis(id);
       if (!analysis.ok) return analysis;
       const host = deps.hosts[analysis.value.key.ref.repo.host];
-      const [pointReviews, clarifications, publications, currentUserId, stale, lineHistory] =
+      const [pointReviews, clarifications, publications, currentUserId, stale, lineHistory, ids] =
         await Promise.all([
           deps.store.getPointReviews(id),
           deps.store.getClarifications(id),
@@ -292,6 +327,7 @@ export const createReviewUseCases = (deps: AppDeps) => {
           currentUserIdOf(host, analysis.value.key.ref.repo),
           isStale(analysis.value),
           historyView(analysis.value),
+          deps.store.listAnalysisIds(analysis.value.key.ref),
         ]);
       const publication = publications.at(-1)?.receipt ?? null;
       return ok({
@@ -302,6 +338,7 @@ export const createReviewUseCases = (deps: AppDeps) => {
         isAuthor: isAuthorOf(currentUserId, analysis.value),
         currentUserId,
         stale,
+        otherAnalyses: stale ? [] : ids.filter((other) => other !== id),
         lineHistory,
       });
     },
@@ -336,14 +373,46 @@ export const createReviewUseCases = (deps: AppDeps) => {
       return ok(saved);
     },
 
-    /** Exactly what publishReview would send. */
+    /**
+     * Exactly what publishReview would send. With `allowStale` the PR is read as it is now, so a
+     * comment whose lines its new commits changed is left out, as publishing leaves it.
+     */
     async previewPublication(
       id: AnalysisId,
       summary: string,
       review: ReviewInput = NO_REVIEW_INPUT,
+      allowStale = false,
     ): Promise<Result<Publication, UseCaseError>> {
       const analysis = await getComplete(id);
-      return analysis.ok ? publicationFor(analysis.value, summary, review) : analysis;
+      if (!analysis.ok) return analysis;
+      const built = await publicationFor(analysis.value, summary, review);
+      if (!built.ok || !allowStale) return built;
+      const { ref } = analysis.value.key;
+      const host = hostFor(deps, ref.repo.host);
+      if (!host.ok) return host;
+      const current = await host.value.getPullRequest(ref);
+      if (!current.ok) return err(fromHostError(current.error));
+      const anchored = onCurrentDiff(analysis.value, built.value, current.value, host.value);
+      return anchored.ok ? ok(anchored.value.publication) : anchored;
+    },
+
+    /** Moves drafts written on another analysis of the PR to this one's diff. */
+    async carryDrafts(
+      id: AnalysisId,
+      from: AnalysisId,
+      drafts: readonly HunkComment[],
+    ): Promise<Result<CarriedDrafts, UseCaseError>> {
+      const [analysis, source] = await Promise.all([getComplete(id), getAnalysis(from)]);
+      if (!analysis.ok) return analysis;
+      if (!source.ok) return source;
+      const [to, was] = [analysis.value.key.ref, source.value.key.ref];
+      if (to.number !== was.number || !sameRepo(to.repo, was.repo)) {
+        return err(appError("bad-request", `${from} analyzes another pull request than ${id}`));
+      }
+      const carried = carryDrafts(drafts, source.value.files, analysis.value.files);
+      return carried === null
+        ? err(appError("bad-request", `A draft is on lines the diff of ${from} doesn't show`))
+        : ok(carried);
     },
 
     async publishReview(

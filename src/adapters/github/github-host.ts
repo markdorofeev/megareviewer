@@ -125,6 +125,7 @@ export const createGitHubHost = (options: GitHubHostOptions): GitHost => {
 
   return {
     host: "github",
+    commentsOn: "commit",
     currentUser,
 
     async getPullRequest(ref) {

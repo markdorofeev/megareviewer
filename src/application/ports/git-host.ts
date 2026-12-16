@@ -28,6 +28,11 @@ export interface PublishOptions {
 
 export interface GitHost {
   readonly host: HostKind;
+  /**
+   * What a line comment is anchored on: any commit of the PR, or only its diff as it is now, where
+   * lines of an older head would be other lines.
+   */
+  readonly commentsOn: "commit" | "current-diff";
   /** Who the credentials belong to. `repo` is the one at hand, which a host may need to ask by. */
   currentUser(repo?: RepoRef): Promise<Result<HostUser, HostError>>;
   getPullRequest(ref: PullRequestRef): Promise<Result<PullRequest, HostError>>;

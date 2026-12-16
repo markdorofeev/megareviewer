@@ -4,6 +4,7 @@ import {
   type HunkComment,
   isEmptyPublication,
   type Publication,
+  type PublicationComment,
   PublicationId,
   type PublicationReceipt,
   type PublicationVerdict,
@@ -34,6 +35,10 @@ export const submitLabel = (verdict: PublicationVerdict, count: number): string 
   if (verdict === "comment") return what === "" ? "Submit the summary" : `Submit${what}`;
   return `Submit${what} and ${verdict === "approve" ? "approve" : "request changes"}`;
 };
+
+/** "src/cart.ts:5–7 (old side)": where a comment posts. */
+const commentLocation = ({ path, line, startLine, side }: PublicationComment): string =>
+  `${path}:${startLine === undefined ? line : `${startLine}–${line}`}${side === "old" ? " (old side)" : ""}`;
 
 /**
  * The comments as they will be posted, the verdict the reviewer picks, an optional summary, and a
@@ -79,6 +84,9 @@ export const PublishDialog = ({
   const [verdict, setVerdict] = useState<PublicationVerdict>(opensOn);
   const [preview, setPreview] = useState<Publication | null>(null);
   const [previewError, setPreviewError] = useState<ApiError | null>(null);
+  // What posts on the PR as it is now, once the host says it has new commits.
+  const [current, setCurrent] = useState<Publication | null>(null);
+  const [checking, setChecking] = useState(false);
   const [confirmStale, setConfirmStale] = useState(false);
   const [allowStale, setAllowStale] = useState(false);
   // The same on every retry, so a review whose answer was lost isn't posted twice.
@@ -99,14 +107,20 @@ export const PublishDialog = ({
   }, [analysisId, client, hunkComments]);
 
   const chosen = isAuthor ? "comment" : verdict;
-  const count = preview?.comments.length ?? hunkComments.length;
+  const shown = current ?? preview;
+  const count = shown?.comments.length ?? hunkComments.length;
+  const leftOut =
+    current === null || preview === null
+      ? []
+      : preview.comments.filter(({ key }) => !current.comments.some((one) => one.key === key));
   const label = submitLabel(chosen, count);
   // A comment with nothing in it: GitHub refuses it, and Bitbucket would post nothing.
-  const nothing = preview !== null && isEmptyPublication({ ...preview, verdict: chosen, summary });
+  const nothing = shown !== null && isEmptyPublication({ ...shown, verdict: chosen, summary });
 
   const send = async (stale: boolean) => {
     setAllowStale(stale);
     setConfirmStale(false);
+    setPreviewError(null);
     const result = await publish.run(analysisId, {
       publicationId,
       summary,
@@ -118,6 +132,17 @@ export const PublishDialog = ({
       onPublished(result.value, chosen, count);
     } else if (result.error.code === "stale-analysis") {
       publish.reset();
+      if (hunkComments.length > 0) {
+        setChecking(true);
+        const now = await client.previewPublication(analysisId, {
+          summary: "",
+          hunkComments,
+          allowStale: true,
+        });
+        setChecking(false);
+        if (!now.ok) return setPreviewError(now.error);
+        setCurrent(now.value);
+      }
       setConfirmStale(true);
     }
   };
@@ -136,10 +161,10 @@ export const PublishDialog = ({
         <p className={DANGER} role="alert">
           Couldn't read what will be posted. {errorMessage(previewError)}
         </p>
-      ) : preview === null ? (
+      ) : shown === null ? (
         <p className="text-muted-foreground">Reading the comments…</p>
       ) : (
-        preview.comments.length > 0 && (
+        shown.comments.length > 0 && (
           <section
             data-slot="publish-comments"
             aria-label="Comments to post"
@@ -148,17 +173,13 @@ export const PublishDialog = ({
             className="-mx-4 min-h-12 overflow-y-auto overscroll-contain border-y px-4 py-3 -outline-offset-2"
           >
             <ul aria-label="Comments" className="flex flex-col gap-1.5">
-              {preview.comments.map((comment) => (
+              {shown.comments.map((comment) => (
                 <li
                   key={comment.key}
                   className="min-w-0 border-l-2 border-l-muted-foreground py-0.5 pl-2.5"
                 >
                   <code className="font-mono text-code-compact text-muted-foreground">
-                    {comment.path}:
-                    {comment.startLine === undefined
-                      ? comment.line
-                      : `${comment.startLine}–${comment.line}`}
-                    {comment.side === "old" ? " (old side)" : ""}
+                    {commentLocation(comment)}
                   </code>
                   <p className={POSTED}>{comment.body}</p>
                 </li>
@@ -201,12 +222,38 @@ export const PublishDialog = ({
 
         {confirmStale ? (
           <div className={cn(WARNING, "flex flex-col gap-2")} role="alert">
+            {leftOut.length > 0 && (
+              <>
+                <p>
+                  {leftOut.length === 1
+                    ? "The new commits changed the lines under this comment, so it won't post and stays a draft:"
+                    : `The new commits changed the lines under these ${leftOut.length} comments, so they won't post and stay drafts:`}
+                </p>
+                <ul className="max-h-24 overflow-y-auto">
+                  {leftOut.map((comment) => (
+                    <li key={comment.key}>
+                      <code className="font-mono text-code-compact wrap-anywhere">
+                        {commentLocation(comment)}
+                      </code>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
             <p>This PR changed since the analysis. Submit anyway?</p>
             <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setConfirmStale(false)}>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setConfirmStale(false);
+                  setCurrent(null);
+                }}
+              >
                 Cancel
               </Button>
-              <Button onClick={() => void send(true)}>Submit anyway</Button>
+              <Button disabled={nothing} onClick={() => void send(true)}>
+                Submit anyway
+              </Button>
             </div>
           </div>
         ) : (
@@ -229,11 +276,15 @@ export const PublishDialog = ({
                 Cancel
               </Button>
               <Button
-                disabled={publish.pending || preview === null || nothing}
+                disabled={publish.pending || checking || preview === null || nothing}
                 aria-describedby={nothing ? `${id}-nothing` : undefined}
                 onClick={() => void send(allowStale)}
               >
-                {publish.pending ? "Submitting…" : publish.error !== null ? "Retry" : label}
+                {publish.pending || checking
+                  ? "Submitting…"
+                  : publish.error !== null
+                    ? "Retry"
+                    : label}
               </Button>
             </div>
           </>

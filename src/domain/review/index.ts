@@ -88,6 +88,12 @@ export {
   Station,
   validateDataFlow,
 } from "./data-flow.ts";
+export {
+  type CarriedDrafts,
+  carryDrafts,
+  carryPublication,
+  DisplacedDraft,
+} from "./draft.ts";
 export { DEFAULT_FINDINGS_EFFORT, Effort } from "./effort.ts";
 export { type Entry, entryLabel, entryOf } from "./entry-points.ts";
 export {
@@ -265,6 +271,7 @@ export {
   buildPublication,
   CommentKey,
   commentFits,
+  commentKeyOf,
   HunkComment,
   isEmptyPublication,
   Publication,
