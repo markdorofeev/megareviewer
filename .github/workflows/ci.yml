@@ -50,8 +50,10 @@ jobs:
 
   # The design-system preview's screenshots. Their baselines are macOS's, since fonts render
   # differently on each platform; the accessibility and keyboard checks run on Linux in `check`.
+  # The macOS jobs run on Intel: GitHub often has no arm64 Mac free (`macos-latest`), and cancels
+  # a job that has waited 15 minutes for one.
   visual:
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     env:
       COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
     steps:
@@ -64,7 +66,7 @@ jobs:
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install chromium
-      - run: pnpm exec playwright test -c e2e --project design-system --grep "looks as it did"
+      - run: pnpm exec playwright test -c e2e --project design-system --grep "looks as it did" --workers 1
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
@@ -102,7 +104,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, macos-26-intel, windows-latest]
     runs-on: ${{ matrix.os }}
     env:
       COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"

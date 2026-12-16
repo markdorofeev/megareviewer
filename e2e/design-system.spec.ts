@@ -53,12 +53,15 @@ for (const combination of COMBINATIONS) {
     // Fonts render differently on each platform; the baselines are macOS's, checked by CI's
     // macOS job.
     test.skip(process.platform !== "darwin", "baselines are macOS screenshots");
+    // CI's Intel Mac takes several times as long as a laptop to draw these sections.
+    test.setTimeout(300_000);
+    const slow = { timeout: 60_000 };
     await open(page, combination);
     // The tour's cards are colored as they come near the window, each on its own, and skip
     // painting their lines far from it, which a screenshot taller than the window would catch.
     for (const card of await page.locator("#tour [data-slot=hunk-card]").all()) {
       await card.scrollIntoViewIfNeeded();
-      await expect(card.locator('[class*="text-syntax-"]').first()).toBeVisible();
+      await expect(card.locator('[class*="text-syntax-"]').first()).toBeVisible(slow);
     }
     await page.addStyleTag({ content: "#tour * { content-visibility: visible !important; }" });
     // The steps' list sticks under where the window was scrolled to; at its place it's one picture.
@@ -73,6 +76,7 @@ for (const combination of COMBINATIONS) {
     ]) {
       await expect(page.locator(`#${section}`)).toHaveScreenshot(
         `${section}-${combination.name}.png`,
+        slow,
       );
     }
   });
