@@ -1771,7 +1771,7 @@ describe("the tour", () => {
     expect(layoutSwitch().getByRole("button", { name: "Tour" }).getAttribute("aria-pressed")).toBe(
       "true",
     );
-    expect(window.location.search).toBe("?view=tour");
+    await waitFor(() => expect(window.location.search).toBe("?view=tour"));
     await userEvent.click(layoutSwitch().getByRole("button", { name: "Overview" }));
     expect(dataFlowRegion()).toBeTruthy();
     expect(() => tourRegion()).toThrow();
@@ -2032,7 +2032,7 @@ describe("the tour", () => {
     expect(() => tourRegion()).toThrow();
     expect(screen.queryByText(/the tour/i)).toBeNull();
     expect(layoutSwitch().queryByRole("button", { name: "Tour" })).toBeNull();
-    expect(window.location.search).toBe("?view=overview");
+    await waitFor(() => expect(window.location.search).toBe("?view=overview"));
   });
 });
 
@@ -2418,7 +2418,7 @@ describe("layouts", () => {
     await loaded();
     expect(screen.queryByRole("group", { name: "Layout" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Overview of the changed files" })).toBeNull();
-    expect(window.location.search).toBe("?view=code");
+    await waitFor(() => expect(window.location.search).toBe("?view=code"));
 
     await userEvent.click(screen.getByRole("button", { name: "Feature flags" }));
     const overview = await screen.findByRole("menuitemcheckbox", { name: "Overview" });
