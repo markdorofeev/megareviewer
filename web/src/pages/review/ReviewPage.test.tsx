@@ -3973,6 +3973,18 @@ describe("since your review", () => {
     expect((await sinceButton()).getAttribute("aria-pressed")).toBe("true");
   });
 
+  it("opens an address for Since your review in All when there's nothing to show", async () => {
+    renderReview();
+    await loaded();
+    const all = fileCards();
+    cleanup();
+    window.history.replaceState(null, "", "/?view=since");
+    renderReview({ respond: withDelta(null) });
+    await loaded();
+    await waitFor(() => expect(fileCards()).toEqual(all));
+    expect(all.length).toBeGreaterThan(2);
+  });
+
   it("shows no switch when nothing changed since the last review", async () => {
     renderReview({ respond: withDelta(null) });
     await loaded();
