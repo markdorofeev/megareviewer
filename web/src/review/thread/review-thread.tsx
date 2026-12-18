@@ -1,5 +1,5 @@
 import { CheckIcon } from "lucide-react";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   parseBody,
   previewOf,
@@ -56,6 +56,18 @@ export interface ReviewThreadProps {
   readonly anchorId?: string;
   /** The lines it's under, kept in view above it when it's gone to. */
   readonly linesAbove?: number;
+  /**
+   * Claude's check of whether the push since the reviewer's last review addressed it: its mark
+   * beside the header, what it rests on under it, and whether it folds the thread to one line, as
+   * an addressed thread does, until it's opened.
+   */
+  readonly fix?: {
+    readonly mark: ReactNode;
+    readonly detail: ReactNode;
+    readonly folds: boolean;
+    /** The reviewer opened it while it was folded: the page keeps it open from then on. */
+    readonly onOpen?: () => void;
+  };
   readonly className?: string;
 }
 
@@ -118,9 +130,34 @@ export const ReviewThreadView = ({
   current = false,
   anchorId,
   linesAbove = 0,
+  fix,
   className,
 }: ReviewThreadProps) => {
-  const [open, setOpen] = useState(!thread.resolved || current);
+  const folds = fix?.folds === true;
+  const [open, setOpen] = useState((!thread.resolved && !folds) || current);
+  // A check that lands addressed folds the thread, as the folding of a resolved one does.
+  const [wasFolding, setWasFolding] = useState(folds);
+  if (folds !== wasFolding) {
+    setWasFolding(folds);
+    if (folds && !current) setOpen(false);
+  }
+  const card = useRef<HTMLElement | null>(null);
+  const height = useRef<number | null>(null);
+  height.current = card.current?.getBoundingClientRect().height ?? null;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: slides only when it opens or folds.
+  useLayoutEffect(() => {
+    const element = card.current;
+    const from = height.current;
+    if (element === null || from === null || typeof element.animate !== "function") return;
+    const to = element.getBoundingClientRect().height;
+    const duration =
+      Number.parseFloat(getComputedStyle(element).getPropertyValue("--landing-unfold")) || 0;
+    if (duration === 0 || from === to) return;
+    element.animate([{ height: `${from}px`, overflow: "hidden" }, { height: `${to}px` }], {
+      duration,
+      easing: getComputedStyle(element).getPropertyValue("--ease-standard"),
+    });
+  }, [open]);
   // Gone to while folded, it opens; Hide still folds it after.
   const [wasCurrent, setWasCurrent] = useState(current);
   if (current !== wasCurrent) {
@@ -303,6 +340,9 @@ export const ReviewThreadView = ({
   return (
     <CommentCard
       as="article"
+      ref={(element) => {
+        card.current = element;
+      }}
       state={state}
       data-slot="review-thread"
       id={anchorId}
@@ -319,16 +359,27 @@ export const ReviewThreadView = ({
     >
       {!open ? (
         <div className="flex min-h-7 flex-wrap items-center gap-2">
-          <span className="text-caption text-review-approved">
-            <span aria-hidden="true">✓ </span>
-            Resolved{resolvedBy === undefined ? "" : ` by ${resolvedBy}`}
-          </span>
+          {fix?.mark}
+          {thread.resolved && (
+            <span className="text-caption text-review-approved">
+              <span aria-hidden="true">✓ </span>
+              Resolved{resolvedBy === undefined ? "" : ` by ${resolvedBy}`}
+            </span>
+          )}
           {first !== undefined && (
             <span className="min-w-0 flex-1 truncate text-caption text-muted-foreground">
               {first.author.name}: {previewOf(first.body)}
             </span>
           )}
-          <Button variant="ghost" size="sm" onClick={() => setOpen(true)} aria-expanded={false}>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setOpen(true);
+              if (folds) fix?.onOpen?.();
+            }}
+            aria-expanded={false}
+          >
             Show {thread.comments.length} {thread.comments.length === 1 ? "comment" : "comments"}
           </Button>
         </div>
@@ -338,6 +389,7 @@ export const ReviewThreadView = ({
             data-slot="thread-header"
             className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-caption text-muted-foreground"
           >
+            {fix !== undefined && <span className="mr-1 inline-flex">{fix.mark}</span>}
             {line !== null && (
               <>
                 {thread.startLine !== null && thread.line !== null ? "Lines" : "Line"}{" "}
@@ -356,17 +408,18 @@ export const ReviewThreadView = ({
               </span>
             )}
             {thread.resolved && (
-              <>
-                <span className="text-review-approved">
-                  <span aria-hidden="true">✓ </span>
-                  Resolved{resolvedBy === undefined ? "" : ` by ${resolvedBy}`}
-                </span>
-                <Button variant="ghost" size="sm" onClick={() => setOpen(false)} aria-expanded>
-                  Hide
-                </Button>
-              </>
+              <span className="text-review-approved">
+                <span aria-hidden="true">✓ </span>
+                Resolved{resolvedBy === undefined ? "" : ` by ${resolvedBy}`}
+              </span>
+            )}
+            {(thread.resolved || folds) && (
+              <Button variant="ghost" size="sm" onClick={() => setOpen(false)} aria-expanded>
+                Hide
+              </Button>
             )}
           </div>
+          {fix?.detail}
           <div ref={comments} className="contents">
             {groupByAuthor(thread.comments).map((group, at) => (
               <Fragment key={group[0]?.id ?? at}>

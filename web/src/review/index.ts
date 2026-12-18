@@ -80,6 +80,8 @@ export {
   CommentCard,
   type CommentState,
   initialsOf,
+  lineRef,
+  RefChip,
   type ReviewThreadProps,
   ReviewThreadView,
   relativeTime,

@@ -142,6 +142,7 @@ describe("getAnalysisView", () => {
         analysis: smallFeatureAnalysis,
         pointReviews: [review],
         clarifications: [],
+        fixChecks: [],
         publication: null,
         isAuthor: false,
         currentUserId: "lee-park",

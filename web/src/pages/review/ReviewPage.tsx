@@ -14,6 +14,7 @@ import {
   type Analysis,
   type AnalysisId,
   DEFAULT_FINDINGS_EFFORT,
+  type FixLines,
   type HostKind,
   type HunkComment,
   hasModelRun,
@@ -57,8 +58,10 @@ import {
   type LineComment,
   type LinePlace,
   languageOf,
+  lineRef,
   PINNED,
   type PointLine,
+  RefChip,
   ReviewThreadView,
   SelectionComment,
   TreeSkeleton,
@@ -78,6 +81,7 @@ import { DiffViewSwitch } from "./DiffViewSwitch.tsx";
 import { DisplacedDrafts } from "./DisplacedDrafts.tsx";
 import { dataFlowOf, noDataFlowOf, noDataFlowText } from "./data-flow.ts";
 import { unposted, useDrafts } from "./drafts.ts";
+import { FixMark } from "./FixMark.tsx";
 import { FlowBowTie } from "./FlowBowTie.tsx";
 import { FlowLanes } from "./FlowLanes.tsx";
 import { FlowRows } from "./FlowRows.tsx";
@@ -131,6 +135,7 @@ import { SinceSwitch } from "./SinceSwitch.tsx";
 import { StatedIntent } from "./StatedIntent.tsx";
 import { SubmitButtons } from "./SubmitButtons.tsx";
 import {
+  firstWords,
   groupCounts,
   keepPlace,
   type ReviewView,
@@ -159,7 +164,7 @@ import { usePoints } from "./usePoints.ts";
 import { usePullRequestStatus } from "./usePullRequestStatus.ts";
 import { partInView, useReviewView, useSinceLastReview } from "./useSinceLastReview.ts";
 import { useThreads } from "./useThreads.ts";
-import { YourComments } from "./YourComments.tsx";
+import { Facts, YourComments } from "./YourComments.tsx";
 
 const NO_COMMENTS: readonly HunkComment[] = [];
 const NO_POINT_IDS: readonly PointId[] = [];
@@ -446,6 +451,8 @@ const Review = ({
   const classes = useMemo(() => (delta === null ? null : sinceClasses(delta)), [delta]);
   // Asked the first time Since your review is shown, which starts the check on the server.
   const fixChecks = useFixChecks(analysisId, shown !== null);
+  // The addressed threads the reviewer opened, which stay open whatever lands or redraws.
+  const [unfolded, setUnfolded] = useState<ReadonlySet<ThreadId>>(new Set());
   // The changed hunks the reviewer reads against the base rather than their last review.
   const [againstBase, setAgainstBase] = useState<ReadonlySet<HunkId>>(new Set());
   const sinceOf = useCallback(
@@ -822,6 +829,64 @@ const Review = ({
   const activeThread = walkingThreads ? currentThread : null;
   const { resolve } = threads;
   const authorId = analysis.pullRequest?.author.id ?? null;
+  /** The part a check's lines start on, to go to; null when the page doesn't show them. */
+  const partOfLines = (lines: FixLines): PartId | null => {
+    for (const [id, { hunk, file }] of index.parts) {
+      if (file.path !== lines.path && file.oldPath !== lines.path) continue;
+      const on = hunk.lines.some(
+        (line) =>
+          (lines.side === "new"
+            ? line.kind !== "del" && line.newLine
+            : line.kind !== "add" && line.oldLine) === lines.startLine,
+      );
+      if (on) return id;
+    }
+    return null;
+  };
+  /**
+   * The thread's check on its card: the mark and the facts, and under them the reason. An addressed
+   * thread folds until the reviewer opens it, and stays open from then on: a wrong verdict is
+   * overruled with one click.
+   */
+  const fixOf = (thread: ReviewThread) => {
+    const fix = fixChecks.byThread.get(thread.id);
+    if (fix === undefined) return undefined;
+    const { check } = fix;
+    return {
+      mark: (
+        <span className="inline-flex items-center gap-2">
+          <FixMark fix={fix} onRetry={() => fixChecks.recheck(thread.id)} />
+          <Facts facts={fix.facts} />
+        </span>
+      ),
+      detail:
+        check?.state === "done" && check.reason !== null ? (
+          <p data-slot="fix-reason" className="pl-8.5 text-caption text-muted-foreground">
+            {check.reason}
+            {check.lines.map((lines) => {
+              const part = partOfLines(lines);
+              const ref = `${lines.path.split("/").at(-1)} ${lineRef(lines.side, lines.startLine, lines.line)}`;
+              return part === null ? (
+                <span key={ref} className="ml-1.5">
+                  <RefChip>{ref}</RefChip>
+                </span>
+              ) : (
+                <button
+                  key={ref}
+                  type="button"
+                  className="ml-1.5 rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
+                  onClick={() => showHunk(part)}
+                >
+                  <RefChip>{ref}</RefChip>
+                </button>
+              );
+            })}
+          </p>
+        ) : null,
+      folds: check?.state === "done" && check.verdict === "addressed" && !unfolded.has(thread.id),
+      onOpen: () => setUnfolded((opened) => new Set(opened).add(thread.id)),
+    };
+  };
   const threadView = (thread: ReviewThread, covered: readonly string[] | null) => (
     <ReviewThreadView
       key={thread.id}
@@ -837,6 +902,7 @@ const Review = ({
       current={activeThread === thread.id}
       anchorId={threadAnchor(thread.id)}
       linesAbove={covered?.length ?? 0}
+      {...(fixOf(thread) === undefined ? {} : { fix: fixOf(thread) })}
     />
   );
   const threadsAt = (id: PartId, place: LinePlace): ReactNode => {
@@ -1522,6 +1588,14 @@ const Review = ({
     ];
     // A part with threads draws again when they change, or another becomes the current one.
     if (placement.onLine.has(id)) parts.push(epochOf(placement), activeThread ?? "");
+    // And when a thread's fix check starts or lands.
+    for (const thread of [...(placement.onLine.get(id)?.values() ?? [])].flat()) {
+      const fix = fixChecks.byThread.get(thread.id);
+      if (fix === undefined) continue;
+      parts.push(thread.id, fix.check?.state, fix.check?.verdict, fix.facts.touched);
+      parts.push(unfolded.has(thread.id));
+      parts.push(fix.facts.tested?.path);
+    }
     const cards = places.cards.get(id) ?? NO_POINTS;
     const mentions = places.mentions.get(id) ?? NO_POINTS;
     for (const point of cards) {
@@ -1611,12 +1685,30 @@ const Review = ({
     hostComments,
     sinceOf,
   };
+  // The fix checks' calls for Run details: the view's, with those landed since it was read.
+  const fixCheckCalls = (() => {
+    const landed = new Map(
+      [...fixChecks.byThread.values()].flatMap(({ check }) =>
+        check === null ? [] : [[`${check.lastReviewHead} ${check.threadId}`, check] as const],
+      ),
+    );
+    const all = new Map(
+      view.fixChecks.map((check) => [`${check.lastReviewHead} ${check.threadId}`, check] as const),
+    );
+    for (const [key, check] of landed) all.set(key, check);
+    const words = new Map((threads.list?.threads ?? []).map((one) => [one.id, firstWords(one, 8)]));
+    return [...all.values()].map((check) => ({
+      check,
+      thread: words.get(check.threadId) ?? check.threadId,
+    }));
+  })();
   const before = (
     <>
       {shown !== null && (
         <YourComments
           threads={yours}
           fixes={fixChecks.byThread}
+          onRetry={fixChecks.recheck}
           onOpen={(thread) => goToThread(thread.id)}
         />
       )}
@@ -2018,6 +2110,7 @@ const Review = ({
           calls={live.modelCalls}
           usage={live.usage}
           clarifications={view.clarifications}
+          fixChecks={fixCheckCalls}
           option={live.modelOption}
           findingsEffort={live.findingsEffort}
           guidance={live.guidance}

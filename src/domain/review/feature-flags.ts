@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /** The features still being measured, each off unless the reviewer turns it on. */
-export const FeatureFlagName = z.enum(["line-history", "code-search", "fix-check"]);
+export const FeatureFlagName = z.enum(["line-history", "code-search"]);
 export type FeatureFlagName = z.infer<typeof FeatureFlagName>;
 
 /** A flag as the code lists it: what it's called and does, and its state when nobody switched it. */
@@ -26,13 +26,6 @@ export const FEATURE_FLAGS: readonly FeatureFlagDefinition[] = [
     title: "Code search",
     description:
       "Lets an AI review search your other repositories that delphi-code indexes. The code it finds is sent to the model provider with the review.",
-    enabledByDefault: false,
-  },
-  {
-    name: "fix-check",
-    title: "Fix check",
-    description:
-      "Asks the model whether the commits since your last review addressed each of your threads, when you first open Since your review.",
     enabledByDefault: false,
   },
 ];

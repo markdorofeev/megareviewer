@@ -8,6 +8,7 @@ import {
   carryDrafts,
   carryPublication,
   commentFits,
+  type FixCheck,
   type HunkComment,
   hasModelRun,
   isEmptyPublication,
@@ -44,6 +45,8 @@ export interface AnalysisView {
   readonly pointReviews: readonly PointReview[];
   /** The questions asked about the run's points, by point and then in order. */
   readonly clarifications: readonly Clarification[];
+  /** Every fix check of its threads, against any last review, for Run details. */
+  readonly fixChecks: readonly FixCheck[];
   /** The latest review published from it. */
   readonly publication: PublicationReceipt | null;
   /** The current user opened the PR, so the review can only comment, not approve. */
@@ -319,21 +322,31 @@ export const createReviewUseCases = (deps: AppDeps) => {
       const analysis = await getAnalysis(id);
       if (!analysis.ok) return analysis;
       const host = deps.hosts[analysis.value.key.ref.repo.host];
-      const [pointReviews, clarifications, publications, currentUserId, stale, lineHistory, ids] =
-        await Promise.all([
-          deps.store.getPointReviews(id),
-          deps.store.getClarifications(id),
-          deps.store.getPublications(id),
-          currentUserIdOf(host, analysis.value.key.ref.repo),
-          isStale(analysis.value),
-          historyView(analysis.value),
-          deps.store.listAnalysisIds(analysis.value.key.ref),
-        ]);
+      const [
+        pointReviews,
+        clarifications,
+        fixChecks,
+        publications,
+        currentUserId,
+        stale,
+        lineHistory,
+        ids,
+      ] = await Promise.all([
+        deps.store.getPointReviews(id),
+        deps.store.getClarifications(id),
+        deps.store.getFixChecks(id),
+        deps.store.getPublications(id),
+        currentUserIdOf(host, analysis.value.key.ref.repo),
+        isStale(analysis.value),
+        historyView(analysis.value),
+        deps.store.listAnalysisIds(analysis.value.key.ref),
+      ]);
       const publication = publications.at(-1)?.receipt ?? null;
       return ok({
         analysis: analysis.value,
         pointReviews,
         clarifications,
+        fixChecks,
         publication,
         isAuthor: isAuthorOf(currentUserId, analysis.value),
         currentUserId,

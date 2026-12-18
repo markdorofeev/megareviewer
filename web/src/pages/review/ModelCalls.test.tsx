@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   type Clarification,
   clarificationId,
+  type FixCheck,
   type ModelCall,
   ModelCall as ModelCallSchema,
   type ModelUsage,
@@ -430,6 +431,53 @@ describe("ModelCalls", () => {
     expect(last?.textContent).toContain("6k from the cache, 1k written, 360 out, ≈ $0.01");
     expect(within(last ?? document.body).getByRole("link", { name: "Transcript" })).toBeTruthy();
     expect(screen.getByText(/128\.3 s from the first call/)).toBeTruthy();
+  });
+
+  it("lists each thread's fix check after the questions, with its thread's words, and not one checking", () => {
+    const fixCheck = (threadId: string, done: boolean): FixCheck => ({
+      threadId,
+      lastReviewHead: "e".repeat(40),
+      state: done ? "done" : "checking",
+      verdict: done ? "partly" : null,
+      reason: done ? "Half of it." : null,
+      lines: [],
+      error: null,
+      startedAt: "2026-10-21T10:05:00.000Z",
+      endedAt: done ? "2026-10-21T10:05:02.000Z" : null,
+      call: done
+        ? {
+            pass: "fix-check",
+            attempt: 1,
+            startedAt: "2026-10-21T10:05:00.000Z",
+            durationMs: 1_800,
+            outcome: "problems",
+            problems: ["Dropped src/a.ts:9 (new): not in the changes since the last review"],
+            error: null,
+            reads: [],
+            transcript: TranscriptId.parse("fix-check-1-1792577100000-1"),
+          }
+        : null,
+      usage: null,
+    });
+    render(
+      <ModelCalls
+        calls={calls}
+        fixChecks={[
+          { check: fixCheck("T1", true), thread: "Cap the total wait" },
+          { check: fixCheck("T2", false), thread: "Still checking" },
+        ]}
+        option={fixtureAnalysisView.analysis.modelOption}
+        transcriptUrl={(transcript) => `/t/${transcript}`}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Run details…" }));
+    const rows = within(screen.getByRole("dialog")).getAllByRole("row");
+    expect(rows).toHaveLength(calls.length + 2);
+    const last = rows.at(-1);
+    expect(last?.textContent).toContain("Fix check");
+    expect(last?.textContent).toContain("Cap the total wait");
+    expect(last?.textContent).toContain("Dropped src/a.ts:9");
+    expect(within(last ?? document.body).getByRole("link", { name: "Transcript" })).toBeTruthy();
   });
 
   it("shows nothing before Claude has run", () => {

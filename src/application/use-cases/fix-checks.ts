@@ -19,7 +19,6 @@ import { err, ok, type Result } from "../../domain/shared/index.ts";
 import type { CheckedThread, FixChecker, FixCheckInput } from "../ports/index.ts";
 import type { AppDeps } from "./deps.ts";
 import { appError, fromHostError, type UseCaseError } from "./errors.ts";
-import { flagOn } from "./feature-flags.ts";
 import type { SinceLastReviewView } from "./since-last-review.ts";
 import { transcriptCatcher, transcriptKeeper } from "./transcripts.ts";
 
@@ -30,7 +29,6 @@ export const INTERRUPTED_CHECK = "megareviewer stopped before the check ended: c
 
 /** Why Claude isn't checking the threads: the page shows the code's facts alone. */
 export const NO_MODEL = "No model has been chosen on this machine yet";
-export const FLAG_OFF = "The fix check's feature flag is off";
 
 /**
  * The most characters the shared input may hold, about 140k tokens of code: room in a 200k
@@ -220,7 +218,6 @@ export const createFixCheckUseCases = (
   const checkerFor = async (): Promise<
     Result<{ option: ModelOption; checker: FixChecker }, string>
   > => {
-    if (!(await flagOn(deps, "fix-check"))) return err(FLAG_OFF);
     const lastId = await deps.store.getLastModelOption();
     if (lastId === null) return err(NO_MODEL);
     const { options } = await deps.models.options();

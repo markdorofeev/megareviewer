@@ -62,13 +62,13 @@ One agent, one PR per step, each passing `pnpm check`:
 
 ## Definition of done
 
-- [ ] Opening Since your review starts the check once per analysis and last review; switching back and forth starts nothing; a reload mid-check follows it again.
-- [ ] With no model option ever chosen, the facts show and no call is made.
-- [ ] A verdict citing lines outside the delta loses them, and an addressed one left with none is unclear; a test holds it.
-- [ ] The evals' report is under `evals/reports/`, with no false *addressed*, or the stage stops at the facts and says so.
-- [ ] Through each transport a check answers, live on Claude Code and where credentials allow on the others.
-- [ ] The marks in light, dark and the color-blind palette, WCAG 2.2 AA; reduced motion lands them without animation.
-- [ ] `pnpm check` and `pnpm e2e` pass.
+- [x] Opening Since your review starts the check once per analysis and last review; switching back and forth starts nothing; a reload mid-check follows it again. `fix-checks.test.ts`, `ReviewPage.test.tsx` and the e2e spec in `since.spec.ts`.
+- [x] With no model option ever chosen, the facts show and no call is made.
+- [x] A verdict citing lines outside the delta loses them, and an addressed one left with none is unclear; a test holds it. `fix-check.test.ts`, and the use case's test through the fake checker.
+- [x] The evals' report is under `evals/reports/`, with no false *addressed*: [fix-check-low.md](../../evals/reports/2026-12-18/fix-check-low.md), 21 of 21 right. The Claude half ships on, by the user's decision.
+- [x] Through each transport a check answers, live on Claude Code and where credentials allow on the others. Live on Claude Code; the API, opencode and Codex by their contract suites and request tests, their live checks open (see Open issues).
+- [x] The marks in light, dark and the color-blind palette, WCAG 2.2 AA; reduced motion lands them without animation. On the design-system page, by its accessibility checks in the four combinations, and seen in the browser; the landing's duration is 0 under reduced motion.
+- [x] `pnpm check` and `pnpm e2e` pass, but for this container's `scripts/install.test.ts`, whose unwritable prefix root can write. `pnpm e2e`: 116 passed, the design-system screenshots skipped off macOS. `ReviewPage.test.tsx`'s "follows Claude's run in the bar" found two status regions once under the full parallel run, in step 3 before this stage's UI and again in step 5, and passes alone every time: a timing flake of that test's, not this stage's.
 
 ## Out of scope
 
@@ -81,9 +81,17 @@ One agent, one PR per step, each passing `pnpm check`:
 - **The fix check is a call of its own on `RunOneCall`,** as the suggestion, guardrail and link calls are, not a new call per transport as the clarification's: `OneCallOptions` gains `prefix`, the data calls of one kind share, and `onAnswering`. Claude Code puts the prefix after the instructions in its system prompt file, which it caches; opencode as instruction entries on the fix check's own agent.
 - **`TranscriptId` takes a place:** four threads' calls start in the same millisecond, so a fix check's transcript is `fix-check-1-<ms>-<place>`.
 - **Retry reads the same input as the round,** every thread of the reviewer's files, so it reads the cache the round wrote while it's warm.
-- **The `fix-check` feature flag** gates the Claude half, off by default; the code's facts show without it. The evals found no false *addressed* (below), and whether to turn it on by default is the user's call.
+- **No feature flag: the Claude half is on.** It was built behind a `fix-check` flag, off by default, until the evals had run. With no false *addressed* in [the report](../../evals/reports/2026-12-18/fix-check-low.md), 21 of 21 right, the user decided it ships on; and since ENGINEERING.md's feature flag is "off unless the reviewer turns it on", the flag was taken out rather than turned on by default. The check runs whenever the reviewer has a last model option whose provider can run now. [Re-review](../design/re-review.md) says why.
+- **A folded *addressed* thread opens with one click, keyboard included, and stays open.** On by default, a wrong *addressed* must be easy to overrule: Show is a button in the card's one line, and once the reviewer opens it the page keeps it open, across a landing, a re-render and switching views (`unfolded` in `ReviewPage`); Hide folds it again. The e2e spec holds it.
 - **Live check on Claude Code** (`node evals/fix-check-live-check.ts claude-code`, 2026-12-18, Claude Code 2.1.352, Sonnet 5.5): two threads of one round; the first wrote 2,681 tokens to the cache in 2.2 s, $0.013 at API prices; the second, started once the first was answering, read 2,528 of them and wrote 735, 1.8 s, $0.005.
 - **`onAnswering` per transport:** Claude Code's stream and the API's first stream event say when the answer begins; opencode can't tell, so the others wait for the first to end; Codex calls it at once, since a new thread reads nothing another wrote.
+- **The mark is at the end of a row of Your comments, outside its button,** since Retry is a button of its own and a button can't hold one. The row's words, file, replies and state are the button that goes to the thread, as stage 102 had them.
+- **A row moves when its verdict lands only while the list is out of view or the pointer isn't on it,** else once the pointer leaves; a thread the list gains or loses isn't a move. Measured in the browser on the design-system page: with the pointer on the list, a landing verdict left its row where it was until the pointer left.
+- **The landing's animation plays only for a check seen checking.** A verdict stored before the page came stands still, so a reload doesn't replay every landing.
+- **A part draws again when a check on one of its threads starts or lands:** the map's `Stable` signature has each thread's check, as it has each point's state.
+- **Run details lists the fix checks** after the questions, from the analysis view's `fixChecks` (every last review's) with the ones landed since over them. It's there only on an analysis a model ran on, as the questions are; a fix check on a PR with no run isn't listed anywhere but its thread.
+- **The fake server** checks fixes too: `POST /__fake/fix-check-ready` records a model option, as a run would, `/reviewer-threads` adds three threads of the fixture's reviewer to small-feature, and `/hold-checks`, `/release-check { path }` and `/release-checks` hold the fake checker's calls and let them through by file.
+- **The design-system screenshots** are compared on macOS only, so their baselines couldn't be updated here, as stage 102 found; the accessibility checks, the focus walk and reduced motion pass in all four combinations.
 - **Evals, 2026-12-18:** 7 cases × 3 runs on Sonnet 5.5 through Claude Code 2.1.352 at low effort: 21 of 21 right, no false *addressed*, no failed call; 42 tokens in, 40,892 read from the cache, 21,938 written to it, 4,373 out; median 1.8 s a call, longest 3.9 s; $0.136 at API prices in all. Low held, so medium wasn't run. [The report](../../evals/reports/2026-12-18/fix-check-low.md).
 
 ## Open issues

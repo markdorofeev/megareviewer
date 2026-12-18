@@ -448,6 +448,7 @@ describe("GET /api/analyses/:id", () => {
       analysis: smallFeatureAnalysis,
       pointReviews: [],
       clarifications: [],
+      fixChecks: [],
       publication: null,
       isAuthor: false,
       currentUserId: "lee-park",
@@ -938,7 +939,6 @@ describe("the preference routes", () => {
     expect((await call("getFeatureFlags")).body?.flags).toEqual([
       expect.objectContaining({ name: "line-history", enabled: false }),
       expect.objectContaining({ name: "code-search", enabled: false }),
-      expect.objectContaining({ name: "fix-check", enabled: false }),
     ]);
     const switched = await call("setFeatureFlag", {
       params: { name: "line-history" },

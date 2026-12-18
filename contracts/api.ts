@@ -125,6 +125,8 @@ export const AnalysisView = z
     pointReviews: z.array(PointReview).readonly(),
     /** The questions asked about the points of the run, by point and then in order. */
     clarifications: z.array(Clarification).readonly(),
+    /** Every fix check of the analysis's threads, against any last review, for Run details. */
+    fixChecks: z.array(FixCheck).readonly().default([]),
     publication: PublicationReceipt.nullable(),
     /** The current user opened the PR, so the review can only comment, not approve. */
     isAuthor: z.boolean(),

@@ -14,6 +14,7 @@ import {
   FakeAnalysisModel,
   FakeCheckoutDiffs,
   FakeClarifier,
+  type FakeFixChecker,
   FakeGitHost,
   type FakeHarnessSource,
   FakeLineHistory,
@@ -59,6 +60,7 @@ import {
   harnessSourceIn,
   systemClock,
 } from "../compose.ts";
+import { fakeFixChecker, reviewerThreads } from "./fix-checks.ts";
 import recordingJson from "./fixtures/model-run-small-feature.synthetic.json" with { type: "json" };
 import { createReplayAnalysisModel, ModelRecording, type Scenario } from "./model-recording.ts";
 import { checkedAdvisor, checkedFindings, receiptsChecked } from "./receipts-checked.ts";
@@ -165,10 +167,12 @@ const fakeModels = (
   model: AnalysisModel,
   available: boolean,
   clarifier: FakeClarifier,
+  fixChecker: FakeFixChecker,
 ): FakeModelCatalog =>
   new FakeModelCatalog({
     model,
     clarifier,
+    fixChecker,
     suggester: new FakePreferenceSuggester({ drafts: fakeProposalDrafts }),
     advisor: checkedAdvisor(),
     defaultModel: "claude-sonnet-5-5",
@@ -219,6 +223,7 @@ export const failingIntentOnce = (model: AnalysisModel, url: string): AnalysisMo
 const PostsRequest = z.object({ n: z.number().int().positive() });
 const PushRequest = z.object({ url: z.string(), force: z.boolean().default(false) });
 const SetHeadRequest = z.object({ url: z.string(), headSha: Sha });
+const ReleaseCheckRequest = z.object({ path: z.string() });
 
 const badRequest = (message: string): ErrorResponse => ({
   error: { code: "bad-request", message },
@@ -236,6 +241,10 @@ export const controlRoutes = (options: {
   readonly tour: TourHold;
   /** What answers a question about a point, whose answers can be held mid-way. */
   readonly clarifier: FakeClarifier;
+  /** What checks the reviewer's threads, whose calls can be held, and let through by file. */
+  readonly fixChecker: FakeFixChecker;
+  /** Where the option the last model call used is kept. */
+  readonly store: InMemoryAnalysisStore;
   /** The fake model, which a scenario's replay takes the place of. */
   readonly model: FakeAnalysisModel | null;
   readonly sessionToken: string;
@@ -252,6 +261,7 @@ export const controlRoutes = (options: {
   let releaseDownloads = () => {};
   let releaseFindings = () => {};
   let releaseAnswers = () => {};
+  let releaseChecks = () => {};
 
   return (
     new Hono()
@@ -307,6 +317,34 @@ export const controlRoutes = (options: {
       })
       .post("/release-answers", (c) => {
         releaseAnswers();
+        return c.json({});
+      })
+      // The fix check as if a model had been used: a last model option.
+      .post("/fix-check-ready", async (c) => {
+        await options.store.recordModelOption(fakeModelOption().id);
+        return c.json({});
+      })
+      // Threads the reviewer started on small-feature before any review of theirs.
+      .post("/reviewer-threads", async (c) => {
+        const { ref } = smallFeature.pullRequest;
+        const known = await options.threads[0]?.getThreads(ref);
+        options.threads[0]?.setThreads(ref, {
+          threads: [...(known?.ok ? known.value.threads : []), ...reviewerThreads],
+        });
+        return c.json({});
+      })
+      .post("/hold-checks", (c) => {
+        releaseChecks = options.fixChecker.hold();
+        return c.json({});
+      })
+      .post("/release-check", async (c) => {
+        const body = ReleaseCheckRequest.safeParse(await c.req.json().catch(() => null));
+        if (!body.success) return c.json(badRequest("Expected { path }"), 400);
+        options.fixChecker.release(body.data.path);
+        return c.json({});
+      })
+      .post("/release-checks", (c) => {
+        releaseChecks();
         return c.json({});
       })
       .post("/hold-tour", (c) => {
@@ -385,6 +423,8 @@ export const createFakeApp = async (options: {
   const tour = new TourHold();
   const fakeModel = new FakeAnalysisModel({ readsHarness: true, transcripts: true });
   const clarifier = new FakeClarifier({ transcripts: true });
+  const fixChecker = fakeFixChecker();
+  const store = new InMemoryAnalysisStore(clock);
   const copies = new FakeRepositoryCopies({
     commits: downloadedCommits,
     downloadFolder: options.download === true ? "/home/lee/.megareviewer/repos" : null,
@@ -457,8 +497,9 @@ export const createFakeApp = async (options: {
         ),
         options.modelAvailable !== false,
         clarifier,
+        fixChecker,
       ),
-      store: new InMemoryAnalysisStore(clock),
+      store,
       preferences,
       history: { github: new FakeReviewHistory({ host: "github", comments: fakePastComments }) },
       fileCache: new InMemoryFileCache(),
@@ -500,6 +541,8 @@ export const createFakeApp = async (options: {
         copies,
         tour,
         clarifier,
+        fixChecker,
+        store,
         model: options.scenario === undefined ? fakeModel : null,
         sessionToken: composition.sessionToken,
         allowedHosts: allowedHosts(port),

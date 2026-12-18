@@ -95,6 +95,18 @@ const PAIRS = [
   ["Count pill's number", "background", "foreground", 4.5],
   ["Count pill on the track (non-text)", "foreground", "muted", 3],
   ["Count pill on the thumb (non-text)", "foreground", "card", 3],
+  // A thread's fix check: addressed a solid pill in inverted ink, the others outlined in the
+  // foreground, on Your comments' card and on a thread's; a check that failed a neutral strip.
+  ["Addressed pill's word", "background", "foreground", 4.5],
+  ["Addressed pill on a card (non-text)", "foreground", "card", 3],
+  ["Addressed pill on a thread (non-text)", "foreground", "thread-bg", 3],
+  ["Outlined verdict's word and border on a card", "foreground", "card", 4.5],
+  ["Outlined verdict's word and border on a thread", "foreground", "thread-bg", 4.5],
+  ["Outlined verdict on a hovered row", "foreground", "muted", 4.5],
+  ["Couldn't check strip", "foreground", "muted", 4.5],
+  ["Couldn't check strip's border on a card (non-text)", "muted-foreground", "card", 3],
+  ["A check's facts on a card", "muted-foreground", "card", 4.5],
+  ["A check's facts on a thread", "muted-foreground", "thread-bg", 4.5],
   ["Primary button", "primary-foreground", "primary", 4.5],
   ["Link / accent text", "primary", "background", 4.5],
   ["Code on added line", "foreground", "diff-add-bg", 4.5],

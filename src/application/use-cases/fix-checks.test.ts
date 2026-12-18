@@ -46,7 +46,6 @@ import { createUseCases } from "./create-use-cases.ts";
 import {
   CHANGES_TOO_LARGE,
   FIX_CHECK_INPUT_BUDGET,
-  FLAG_OFF,
   fileTooLarge,
   fitFixCheckInput,
   INTERRUPTED_CHECK,
@@ -108,7 +107,6 @@ const OPTION = fakeModelOption();
 
 const setup = async (
   options: {
-    readonly flag?: boolean;
     readonly lastOption?: boolean;
     readonly available?: boolean;
     readonly threads?: readonly ReviewThread[];
@@ -138,8 +136,6 @@ const setup = async (
   });
   const threads = new FakeReviewThreads({ host: "github", user: sam });
   threads.setThreads(ref, { threads: [...(options.threads ?? [TTL, ROUTE, THEIRS, LATER])] });
-  const featureFlags = new InMemoryFeatureFlagStore();
-  if (options.flag ?? true) await featureFlags.set("fix-check", true);
   const fixCheckEvents = createFixCheckEvents();
   const transcripts = new InMemoryTranscriptStore();
   const useCases = createUseCases(
@@ -155,7 +151,7 @@ const setup = async (
       fileCache: new InMemoryFileCache(),
       lineHistory: new FakeLineHistory(),
       lineHistoryStore: new InMemoryLineHistoryStore(),
-      featureFlags,
+      featureFlags: new InMemoryFeatureFlagStore(),
       transcripts,
       preferences: new InMemoryPreferenceStore(),
       history: {},
@@ -340,14 +336,12 @@ describe("checkFixes", () => {
     expect(await store.getFixChecks(id)).toEqual([]);
   });
 
-  it("answers the facts alone with the flag off, or the option unable to run", async () => {
-    const off = await setup({ flag: false });
-    expect(value(await off.useCases.checkFixes(off.id)).unchecked).toBe(FLAG_OFF);
+  it("answers the facts alone, and why, with the option unable to run", async () => {
     const unavailable = await setup({ available: false });
     expect(value(await unavailable.useCases.checkFixes(unavailable.id)).unchecked).toMatch(
       /can't run/,
     );
-    expect([...off.checker.calls, ...unavailable.checker.calls]).toEqual([]);
+    expect(unavailable.checker.calls).toEqual([]);
   });
 
   it("answers nothing without a delta", async () => {

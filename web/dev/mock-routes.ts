@@ -304,6 +304,7 @@ export const createMockApi = (
     analysis: analysis(),
     pointReviews: [...pointReviews.values()],
     clarifications: [...clarifications],
+    fixChecks: [],
     publication,
   });
   const emit = (event: MockEvent) => {

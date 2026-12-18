@@ -21,12 +21,16 @@ export const CommentCard = ({
   state,
   className,
   children,
+  ref,
   ...props
 }: Omit<ComponentProps<"article">, "ref"> & {
   readonly as?: "article" | "div";
   readonly state: CommentState;
+  /** The card's element, as either tag. */
+  readonly ref?: (element: HTMLElement | null) => void;
 }) => (
   <Element
+    ref={ref}
     data-slot="comment-card"
     data-state={state}
     className={cn(

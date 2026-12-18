@@ -4045,6 +4045,60 @@ describe("since your review", () => {
     expect(asked().map((request) => request.method)).toEqual(["POST"]);
   });
 
+  it("follows the checks as they land: a verdict in the row, an addressed thread folded", async () => {
+    window.history.replaceState(null, "", "/?view=since");
+    const fixChecksPath = `/api/analyses/${id}/fix-checks`;
+    const checking = {
+      threadId: "PRRT_tax",
+      lastReviewHead: lastReview.headSha,
+      state: "checking",
+      verdict: null,
+      reason: null,
+      lines: [],
+      error: null,
+      startedAt: "2026-12-18T10:00:00Z",
+      endedAt: null,
+      call: null,
+      usage: null,
+    } as const;
+    const { emitFixCheck, fixCheckFollowers } = renderReview({
+      respond: (request) =>
+        request.url === fixChecksPath
+          ? jsonResponse(200, {
+              lastReviewHead: lastReview.headSha,
+              threads: [
+                { threadId: "PRRT_tax", facts: { touched: true, tested: null }, check: checking },
+              ],
+              unchecked: null,
+            })
+          : withDelta(delta)(request),
+    });
+    await loaded();
+    const list = await screen.findByRole("region", { name: "Your comments" });
+    await waitFor(() => expect(list.querySelector("[data-slot=fix-checking]")).not.toBeNull());
+    await waitFor(() => expect(fixCheckFollowers(id)).toBe(1));
+    act(() =>
+      emitFixCheck(id, {
+        type: "check",
+        check: {
+          ...checking,
+          state: "done",
+          verdict: "addressed",
+          reason: "The retries back off now.",
+          endedAt: "2026-12-18T10:00:02Z",
+        },
+      }),
+    );
+    expect(within(list).getByText("Addressed")).toBeTruthy();
+    const card = document.getElementById("thread-PRRT_tax");
+    if (card === null) throw new Error("No thread card");
+    await waitFor(() =>
+      expect(within(card).getByRole("button", { name: /^Show \d+ comments?$/ })).toBeTruthy(),
+    );
+    expect(within(card).getByText("Addressed")).toBeTruthy();
+    await waitFor(() => expect(fixCheckFollowers(id)).toBe(0));
+  });
+
   it("reads a changed hunk against the last review, and against the base on asking", async () => {
     const user = userEvent.setup();
     window.history.replaceState(null, "", "/?view=since");

@@ -842,3 +842,12 @@
 [data-slot="since-switch"][data-arrived] {
   animation: landing-fade-in var(--duration-base) var(--motion-ease) both;
 }
+
+/* A thread's fix check landing: its mark comes in from 96% and a fade, each on its own. Under
+   reduced motion the duration is 0, so it's simply there. */
+.fix-landed {
+  animation: fix-land var(--duration-slow) var(--ease-standard) both;
+}
+@keyframes fix-land {
+  from { opacity: 0; transform: scale(0.96); }
+}

@@ -92,3 +92,86 @@ test("a re-analysis of the same diff shows no switch", async ({ page, server }) 
   // Its place, kept while the delta is read, goes once it answers none.
   await expect(page.locator("[data-slot=since-switch]")).toHaveCount(0);
 });
+
+test.describe("the fix check", () => {
+  // A model to check with: the last model call's option, which the fake serves.
+  test.use({ ai: true });
+
+  test("opening since your review checks the reviewer's threads, and each verdict lands", async ({
+    page,
+    server,
+  }) => {
+    const control = async (path: string, data?: object) => {
+      const answered = await server.request.post(`/__fake/${path}`, data ? { data } : {});
+      expect(answered.ok()).toBe(true);
+    };
+    await control("fix-check-ready");
+    await control("reviewer-threads");
+    await openReview(page, PR.smallFeature);
+    const bar = page.locator("[data-slot=review-bar]");
+    await bar.getByRole("button", { name: "Approve" }).click();
+    await expect(bar.getByRole("button", { name: "Revoke approval" })).toBeVisible();
+    await control("push", { url: PR.smallFeature });
+    await reanalyze(page, server);
+
+    await control("hold-checks");
+    await bar.getByRole("button", { name: "Since your review, 1 change" }).click();
+    const yours = page.getByRole("region", { name: "Your comments" });
+    const row = (words: string) =>
+      yours.locator("li").filter({ has: page.getByRole("button", { name: new RegExp(words) }) });
+    const ttl = row("An hour is long");
+    const rate = row("600 a minute");
+    const charset = row("Say the charset");
+    // Each place shimmers while its thread is checked; the code's facts are there at once.
+    await expect(yours.locator("[data-slot=fix-checking]")).toHaveCount(3);
+    await expect(ttl.getByText("touched")).toBeVisible();
+
+    // Two land while the third is held.
+    await control("release-check", { path: "src/services/receipts.ts" });
+    await control("release-check", { path: "src/routes/orders.ts" });
+    await expect(ttl.locator("[data-verdict=addressed]")).toHaveText("✓Addressed");
+    await expect(charset.locator("[data-verdict=partly]")).toBeVisible();
+    await expect(rate.locator("[data-slot=fix-checking]")).toBeVisible();
+
+    // A reload mid-check starts nothing again, and follows the one still held.
+    await page.reload();
+    await expect(rate.locator("[data-slot=fix-checking]")).toBeVisible();
+    await expect(ttl.locator("[data-verdict=addressed]")).toBeVisible();
+
+    // The addressed thread folds to one line under its pill, and opens from the keyboard.
+    const card = page.locator("#thread-PRRT_mine_ttl");
+    const reason = card.getByText("RECEIPT_TTL_MS is half an hour now.");
+    await expect(card.locator("[data-verdict=addressed]")).toBeVisible();
+    await expect(reason).toHaveCount(0);
+    const show = card.getByRole("button", { name: /^Show 1 comment/ });
+    await show.focus();
+    await page.keyboard.press("Enter");
+    await expect(reason).toBeVisible();
+
+    // The last verdict lands, and the opened thread stays open.
+    await control("release-checks");
+    await expect(rate.locator("[data-verdict=not-addressed]")).toBeVisible();
+    await expect(reason).toBeVisible();
+    // Not addressed first, addressed last.
+    await expect
+      .poll(() =>
+        yours
+          .locator("li [data-verdict]")
+          .evaluateAll((pills) => pills.map((pill) => pill.getAttribute("data-verdict"))),
+      )
+      .toEqual(["not-addressed", "partly", "addressed"]);
+
+    // It stays open through All and back, which starts nothing.
+    const changesShown = bar.getByRole("group", { name: "Changes shown" });
+    await changesShown.getByRole("button", { name: "All" }).click();
+    await expect(page).toHaveURL(/\?view=code$/);
+    await changesShown.getByRole("button", { name: /^Since your review/ }).click();
+    await expect(reason).toBeVisible();
+    await expect(yours.locator("[data-slot=fix-checking]")).toHaveCount(0);
+
+    // Back and forth starts nothing, and a reload shows the verdicts as stored.
+    await page.reload();
+    await expect(rate.locator("[data-verdict=not-addressed]")).toBeVisible();
+    await expect(yours.locator("[data-slot=fix-checking]")).toHaveCount(0);
+  });
+});

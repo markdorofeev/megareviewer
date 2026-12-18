@@ -5,6 +5,7 @@ import {
   type Clarification,
   type CodeSearchStatus,
   type Effort,
+  type FixCheck,
   type Guidance,
   type HarnessRead,
   type ModelCall,
@@ -570,6 +571,7 @@ export const ModelCalls = ({
   calls,
   usage = [],
   clarifications = [],
+  fixChecks = [],
   option,
   findingsEffort = null,
   guidance = null,
@@ -584,6 +586,8 @@ export const ModelCalls = ({
   readonly usage?: readonly ModelUsage[];
   /** The questions about the latest run's points; those still answering have no call yet. */
   readonly clarifications?: readonly Clarification[];
+  /** The fix checks of the reviewer's threads, each with the words its thread starts with. */
+  readonly fixChecks?: readonly { readonly check: FixCheck; readonly thread: string }[];
   /** The option of the latest run. */
   readonly option: ModelRunOption | null;
   /** What the latest run asked of its findings pass; null for a run that didn't keep it. */
@@ -609,6 +613,11 @@ export const ModelCalls = ({
   const end = Math.max(...ordered.map((call) => Date.parse(call.startedAt) + call.durationMs));
   const asked = clarifications
     .flatMap((one) => (one.call === null ? [] : [{ ...one, call: one.call }]))
+    .sort((a, b) => Date.parse(a.call.startedAt) - Date.parse(b.call.startedAt));
+  const checked = fixChecks
+    .flatMap(({ check, thread }) =>
+      check.call === null ? [] : [{ check, thread, call: check.call }],
+    )
     .sort((a, b) => Date.parse(a.call.startedAt) - Date.parse(b.call.startedAt));
 
   return (
@@ -659,6 +668,16 @@ export const ModelCalls = ({
                   transcriptUrl={transcriptUrl}
                   asked={question}
                   usage={usage}
+                />
+              ))}
+              {checked.map(({ check, thread, call }) => (
+                <CallRow
+                  key={`${check.lastReviewHead}/${check.threadId}/${call.startedAt}`}
+                  call={call}
+                  start={start}
+                  transcriptUrl={transcriptUrl}
+                  asked={thread}
+                  usage={check.usage ?? undefined}
                 />
               ))}
             </tbody>

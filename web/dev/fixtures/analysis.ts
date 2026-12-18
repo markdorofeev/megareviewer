@@ -714,6 +714,7 @@ export const fixtureAnalysisView: AnalysisView = {
   analysis,
   pointReviews: [],
   clarifications: [],
+  fixChecks: [],
   publication: null,
   isAuthor: false,
   currentUserId: "lee-park",
