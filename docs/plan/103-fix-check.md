@@ -1,6 +1,6 @@
 # Stage 103: The fix check
 
-**Status:** Not started
+**Status:** In progress (branch claude/stage-103-fix-check)
 **Depends on:** 87, 102
 **Owns:** the fix check in `src/domain/review/` and its term in ENGINEERING.md's language; the `FixChecker` port, the catalog's `fixChecker`, its fake and contract suite in `src/application/ports/` and `src/application/testing/`; `checkFixes` and its events in `src/application/use-cases/` and `src/application/events/`; the `fix_checks` table in `src/adapters/sqlite/`; the fix check's prompt, schema and each transport's call in `src/adapters/model/`; the routes in `src/adapters/http/` and `contracts/`; the marks in Your comments and on the threads, their tokens and animation in `web/`; the fix check's eval cases in `evals/`; this stage's text in `docs/design/re-review.md`, `docs/architecture/re-review.md`, `model-passes.md`, `storage.md`, `ui-threads.md` and `ui-design-system.md`
 
