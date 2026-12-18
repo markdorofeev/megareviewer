@@ -3953,8 +3953,9 @@ describe("since your review", () => {
     await user.click(await sinceButton());
     await waitFor(() => expect(window.location.search).toBe("?view=since"));
     expect(fileCards()).toEqual(["src/routes/orders.ts", "src/services/receipts.ts"]);
-    expect(document.getElementById(`hunk-${h.retryAndCache}`)).toBeNull();
-    expect(document.getElementById(`hunk-${h.routeImports}`)).toBeNull();
+    expect(document.getElementById(`hunk-${h.formatMoneyRemoved}`)).toBeNull();
+    // Seen, and shown for the reviewer's thread on it.
+    expect(within(placeOf(p.retry)).getByText("Seen")).toBeTruthy();
     placeOf(h.receiptFormatting);
     const changesShown = screen.getByRole("group", { name: "Changes shown" });
     await user.click(within(changesShown).getByRole("button", { name: "All" }));
@@ -3977,5 +3978,67 @@ describe("since your review", () => {
     await loaded();
     await waitFor(() => expect(document.querySelector("[data-slot=since-switch]")).toBeNull());
     expect(screen.queryByRole("button", { name: /Since your review/ })).toBeNull();
+  });
+
+  it("lists the reviewer's threads from before the last review, unresolved first", async () => {
+    const user = userEvent.setup();
+    window.history.replaceState(null, "", "/?view=since");
+    renderReview({ respond: withDelta(delta) });
+    await loaded();
+    const list = await screen.findByRole("region", { name: "Your comments" });
+    const rows = within(list).getAllByRole("button");
+    expect(rows.map((row) => row.textContent)).toEqual([
+      expect.stringMatching(/^This retries with no backoff.*1 reply.*Unresolved$/),
+      expect.stringMatching(/^Name says what it counts.*Unresolved$/),
+      expect.stringMatching(/^Return a 404 here too.*Outdated.*Unresolved$/),
+      expect.stringMatching(/^Rounds half-cents up\?.*Resolved$/),
+    ]);
+    await user.click(rows[0] ?? list);
+    expect(document.getElementById("thread-PRRT_tax")).not.toBeNull();
+  });
+
+  it("reads a changed hunk against the last review, and against the base on asking", async () => {
+    const user = userEvent.setup();
+    window.history.replaceState(null, "", "/?view=since");
+    const interdiff = [
+      {
+        kind: "del",
+        oldLine: 1,
+        newLine: null,
+        text: "export const seenThen = 1;",
+        noNewlineAtEnd: false,
+      },
+      {
+        kind: "add",
+        oldLine: null,
+        newLine: 1,
+        text: "export const nowInstead = 2;",
+        noNewlineAtEnd: false,
+      },
+    ];
+    const changed = {
+      ...delta,
+      hunks: delta.hunks.map((hunk) =>
+        hunk.hunkId === h.receiptFormatting ? { ...hunk, interdiff } : hunk,
+      ),
+    };
+    renderReview({ respond: withDelta(changed) });
+    await loaded();
+    // The words of a changed line are split for the marks on them.
+    await waitFor(() => expect(placeOf(h.receiptFormatting).textContent).toContain("seenThen"));
+    await user.click(screen.getByRole("button", { name: "Against the base" }));
+    expect(placeOf(h.receiptFormatting).textContent).not.toContain("seenThen");
+    await user.click(screen.getByRole("button", { name: "Against your last review" }));
+    expect(placeOf(h.receiptFormatting).textContent).toContain("seenThen");
+  });
+
+  it("closes with the hunks gone since, with the lines they had", async () => {
+    window.history.replaceState(null, "", "/?view=since");
+    const gone = analysis.files.find((file) => file.path === "package.json")?.hunks[0];
+    if (gone === undefined) throw new Error("no hunk");
+    renderReview({ respond: withDelta({ ...delta, gone: [gone] }) });
+    await loaded();
+    const section = await screen.findByRole("region", { name: "Gone since your review" });
+    expect(within(section).getByRole("region", { name: "package.json" })).toBeTruthy();
   });
 });

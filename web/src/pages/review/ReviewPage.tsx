@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import type { AnalysisView } from "../../../../contracts/index.ts";
 import {
   type Hunk,
+  type HunkId,
   hunkIdOf,
   type PartId,
   partHunk,
@@ -81,8 +82,9 @@ import { FlowBowTie } from "./FlowBowTie.tsx";
 import { FlowLanes } from "./FlowLanes.tsx";
 import { FlowRows } from "./FlowRows.tsx";
 import { flowPaths } from "./flow-paths.ts";
+import { GoneHunks } from "./GoneHunks.tsx";
 import { DraftGuardrail } from "./Guardrail.tsx";
-import { type HunkDeps, hunkAnchor } from "./HunkView.tsx";
+import { type HunkDeps, hunkAnchor, type SincePart } from "./HunkView.tsx";
 import { barButtons, submittedLabel, verdictAfter } from "./header-buttons.ts";
 import { IntentLine } from "./IntentLine.tsx";
 import { IntentPanel } from "./IntentPanel.tsx";
@@ -132,9 +134,12 @@ import {
   groupCounts,
   keepPlace,
   type ReviewView,
+  sinceClasses,
   sinceCount,
   sinceHunks,
+  threadHunks,
   viewGroups,
+  yourThreads,
 } from "./since.ts";
 import { parseBoolean, readSession, useStoredState, writeSession } from "./storage.ts";
 import { ThreadStepper, threadChip } from "./ThreadStepper.tsx";
@@ -153,6 +158,7 @@ import { usePoints } from "./usePoints.ts";
 import { usePullRequestStatus } from "./usePullRequestStatus.ts";
 import { partInView, useReviewView, useSinceLastReview } from "./useSinceLastReview.ts";
 import { useThreads } from "./useThreads.ts";
+import { YourComments } from "./YourComments.tsx";
 
 const NO_COMMENTS: readonly HunkComment[] = [];
 const NO_POINT_IDS: readonly PointId[] = [];
@@ -414,9 +420,54 @@ const Review = ({
   const since = useSinceLastReview(analysisId, analysis.stages.prep === "done");
   const [viewChoice, setViewChoice] = useReviewView();
   const delta = since.delta ?? null;
+  // The host's conversation on the code, read live, beside the analysis.
+  const threads = useThreads(analysisId, analysis.stages.prep === "done");
+  // Placed on every file, so a thread on a hunk a view leaves out isn't one on no file.
+  const placement = useMemo(
+    () => placeThreads(threads.list?.threads ?? null, allFiles, index),
+    [threads.list, allFiles, index],
+  );
+  // The threads the reviewer started before their last review, which Since your review lists.
+  const yours = useMemo(
+    () =>
+      delta === null
+        ? []
+        : yourThreads(threads.list?.threads ?? [], view.currentUserId, delta.lastReview.at),
+    [delta, threads.list, view.currentUserId],
+  );
   const shown = useMemo(
-    () => (viewChoice === "since" && delta !== null ? sinceHunks(delta) : null),
-    [viewChoice, delta],
+    () =>
+      viewChoice === "since" && delta !== null
+        ? sinceHunks(delta, threadHunks(yours, placement, allFiles, index))
+        : null,
+    [viewChoice, delta, yours, placement, allFiles, index],
+  );
+  const classes = useMemo(() => (delta === null ? null : sinceClasses(delta)), [delta]);
+  // The changed hunks the reviewer reads against the base rather than their last review.
+  const [againstBase, setAgainstBase] = useState<ReadonlySet<HunkId>>(new Set());
+  const sinceOf = useCallback(
+    (id: PartId): SincePart | null => {
+      if (shown === null || classes === null) return null;
+      const hunkId = hunkIdOf(id);
+      const known = classes.get(hunkId);
+      if (known === undefined || known.class === "new") return null;
+      const first = index.partsOf(hunkId)[0] === id;
+      if (known.class === "seen") return { kind: "seen", first };
+      return {
+        kind: "changed",
+        first,
+        against: againstBase.has(hunkId) ? "base" : "review",
+        interdiff: known.interdiff ?? [],
+        onAgainst: (against) =>
+          setAgainstBase((previous) => {
+            const next = new Set(previous);
+            if (against === "base") next.add(hunkId);
+            else next.delete(hunkId);
+            return next;
+          }),
+      };
+    },
+    [shown, classes, index, againstBase],
   );
   // The view's files: all of them, or the parts of the hunks Since your review shows.
   const files = useMemo(
@@ -736,18 +787,12 @@ const Review = ({
     [writeComment, setPointState],
   );
 
-  // The host's conversation on the code, read live, beside the analysis.
-  const threads = useThreads(analysisId, analysis.stages.prep === "done");
   const prStatus = usePullRequestStatus(analysisId);
   const harness = useHarness(analysisId);
   const { post } = threads;
   const postCommentNow = useCallback(
     (id: PartId, comment: LineComment) => post({ hunkId: hunkIdOf(id), ...comment }),
     [post],
-  );
-  const placement = useMemo(
-    () => placeThreads(threads.list?.threads ?? null, allFiles, index),
-    [threads.list, allFiles, index],
   );
   // A point the reviewer made a comment of folds above it once the comment is on the host.
   const commented = useMemo(
@@ -1488,6 +1533,14 @@ const Review = ({
       parts.push(landing.fresh(point.id), landingAt(point.id) ?? "");
     }
     if (stepLines !== null && hunkIdOf(id) === stepLines.hunkId) parts.push(fromStep?.excerpt.key);
+    const sincePart = sinceOf(id);
+    if (sincePart !== null) {
+      parts.push(
+        sincePart.kind,
+        sincePart.first,
+        sincePart.kind === "changed" && sincePart.against,
+      );
+    }
     return parts.join("\u0000");
   };
   /** A step's excerpt: its rows, drawn as a part's, with the comment box and the drafts on them. */
@@ -1553,9 +1606,13 @@ const Review = ({
     earlierThreads,
     openThreads,
     hostComments,
+    sinceOf,
   };
   const before = (
     <>
+      {shown !== null && (
+        <YourComments threads={yours} onOpen={(thread) => goToThread(thread.id)} />
+      )}
       {places.unplaced.length > 0 && (
         <section aria-label="Points on no change shown here">
           {fold(
@@ -1850,22 +1907,25 @@ const Review = ({
               deps={deps}
               before={before}
               after={
-                placement.elsewhere.length > 0 && (
-                  <section
-                    aria-label="Comments on other files"
-                    className="flex flex-col gap-2 rounded-lg border bg-surface-subtle p-3"
-                  >
-                    <h2 className="text-caption font-medium text-muted-foreground">
-                      Comments on files without a card here
-                    </h2>
-                    {placement.elsewhere.map((thread) => (
-                      <div key={thread.id} className="flex flex-col gap-1">
-                        <span className="font-mono text-code-compact">{thread.path}</span>
-                        {threadView(thread, null)}
-                      </div>
-                    ))}
-                  </section>
-                )
+                <>
+                  {placement.elsewhere.length > 0 && (
+                    <section
+                      aria-label="Comments on other files"
+                      className="flex flex-col gap-2 rounded-lg border bg-surface-subtle p-3"
+                    >
+                      <h2 className="text-caption font-medium text-muted-foreground">
+                        Comments on files without a card here
+                      </h2>
+                      {placement.elsewhere.map((thread) => (
+                        <div key={thread.id} className="flex flex-col gap-1">
+                          <span className="font-mono text-code-compact">{thread.path}</span>
+                          {threadView(thread, null)}
+                        </div>
+                      ))}
+                    </section>
+                  )}
+                  {shown !== null && delta !== null && <GoneHunks hunks={delta.gone} />}
+                </>
               }
               trailingProofs={trailing}
               scrollRequest={scrollRequest}
