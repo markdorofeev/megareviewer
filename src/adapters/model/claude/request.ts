@@ -153,6 +153,8 @@ export const oneCallRequest = (
   call: OneCall<unknown>,
   message: string,
   model: string = MODEL,
+  /** Data calls of its kind share: a block of its own before the message, with a breakpoint. */
+  prefix?: string,
 ): Omit<PassRequest, "stream"> => ({
   model,
   max_tokens: apiLimits(model).maxTokens,
@@ -162,5 +164,21 @@ export const oneCallRequest = (
     format: call.format,
   },
   system: call.systemPrompt,
-  messages: [{ role: "user", content: [{ type: "text", text: message }] }],
+  messages: [
+    {
+      role: "user",
+      content: [
+        ...(prefix === undefined
+          ? []
+          : [
+              {
+                type: "text" as const,
+                text: prefix,
+                cache_control: { type: "ephemeral" as const },
+              },
+            ]),
+        { type: "text", text: message },
+      ],
+    },
+  ],
 });

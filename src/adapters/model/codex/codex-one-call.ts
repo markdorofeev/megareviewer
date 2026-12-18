@@ -37,9 +37,11 @@ export const createCodexOneCall = (options: CodexOneCallOptions): RunOneCall => 
 
   return async (call, message, callOptions) => {
     const transcript = createCodexTranscript(options.cliVersion);
+    // A new thread is a new cache key, so the other calls have nothing to wait for.
+    callOptions?.onAnswering?.();
     const called = await runCodexCall(
       run,
-      codexOneCallRequest(call, message, model, options.efforts),
+      codexOneCallRequest(call, message, model, options.efforts, undefined, callOptions?.prefix),
       toolCallLogger(logger, { transport: "codex", call: call.name }),
       transcript,
     );

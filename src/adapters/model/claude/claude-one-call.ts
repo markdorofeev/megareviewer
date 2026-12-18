@@ -29,8 +29,13 @@ export const createClaudeOneCall = (options: ClaudeOneCallOptions): RunOneCall =
   const { logger } = options;
 
   return async (call, text, callOptions) => {
-    const sent = oneCallRequest(call, text, model);
+    const sent = oneCallRequest(call, text, model, callOptions?.prefix);
     const stream = client.beta.messages.stream(sent);
+    // The message starts once the input is read, which is when the prefix is in the cache.
+    if (callOptions?.onAnswering !== undefined) {
+      const answering = callOptions.onAnswering;
+      stream.once("streamEvent", () => answering());
+    }
     let message: Message;
     try {
       message = await stream.finalMessage();

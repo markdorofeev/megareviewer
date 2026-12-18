@@ -556,10 +556,7 @@ export const createModelCatalog = (options: ModelCatalogOptions): ModelCatalog =
 
     fixChecker(optionId) {
       const runs = running(optionId);
-      // The other transports send the shared input from the next step on.
-      return runs === null || runs.provider.id !== "claude-code"
-        ? null
-        : fixCheckerOn(runs.provider.oneCall(runs.modelId, runs.status));
+      return runs === null ? null : fixCheckerOn(runs.provider.oneCall(runs.modelId, runs.status));
     },
   };
 };

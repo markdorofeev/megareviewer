@@ -225,6 +225,8 @@ export const codexOneCallRequest = (
   model: string,
   efforts: readonly string[] = [],
   codexHome: string = reviewerCodexHome(),
+  /** Data calls of its kind share, first on stdin, where a provider's prefix cache could read it. */
+  prefix?: string,
 ): CodexRequest => {
   const effort = codexEffort(efforts, call.effort);
   return {
@@ -234,6 +236,6 @@ export const codexOneCallRequest = (
       [SCHEMA_FILE]: JSON.stringify(call.format.schema),
     },
     ...runHome(codexHome),
-    stdin: message,
+    stdin: prefix === undefined ? message : `${prefix}\n\n${message}`,
   };
 };

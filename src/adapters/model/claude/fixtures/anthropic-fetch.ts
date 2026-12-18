@@ -162,7 +162,12 @@ export const passOf = (request: RecordedRequest): ModelPass | null => {
  * Which call of its own a request is, or a question about a point, from the task that ends it; null
  * for a pass.
  */
-const callOf = (request: RecordedRequest): "suggestion" | "guardrails" | "clarification" | null => {
+const callOf = (
+  request: RecordedRequest,
+): "suggestion" | "guardrails" | "clarification" | "fixCheck" | null => {
+  if (/^Task: say whether the changes since the review addressed/m.test(taskOf(request))) {
+    return "fixCheck";
+  }
   const task = /^Task: (suggest|guardrails|clarification)\.$/m.exec(taskOf(request))?.[1];
   return task === "suggest"
     ? "suggestion"
@@ -182,6 +187,7 @@ export const createAnthropicFetch = (answers: {
   readonly suggestion?: FixtureAnswer;
   readonly guardrails?: FixtureAnswer;
   readonly clarification?: FixtureAnswer | readonly FixtureAnswer[];
+  readonly fixCheck?: FixtureAnswer;
   readonly countTokens?: FixtureAnswer | TokenCount;
 }) => {
   const requests: RecordedRequest[] = [];

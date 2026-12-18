@@ -82,6 +82,10 @@ One agent, one PR per step, each passing `pnpm check`:
 - **`TranscriptId` takes a place:** four threads' calls start in the same millisecond, so a fix check's transcript is `fix-check-1-<ms>-<place>`.
 - **Retry reads the same input as the round,** every thread of the reviewer's files, so it reads the cache the round wrote while it's warm.
 - **The `fix-check` feature flag** gates the Claude half, off by default; the code's facts show without it. The evals found no false *addressed* (below), and whether to turn it on by default is the user's call.
+- **Live check on Claude Code** (`node evals/fix-check-live-check.ts claude-code`, 2026-12-18, Claude Code 2.1.352, Sonnet 5.5): two threads of one round; the first wrote 2,681 tokens to the cache in 2.2 s, $0.013 at API prices; the second, started once the first was answering, read 2,528 of them and wrote 735, 1.8 s, $0.005.
+- **`onAnswering` per transport:** Claude Code's stream and the API's first stream event say when the answer begins; opencode can't tell, so the others wait for the first to end; Codex calls it at once, since a new thread reads nothing another wrote.
 - **Evals, 2026-12-18:** 7 cases × 3 runs on Sonnet 5.5 through Claude Code 2.1.352 at low effort: 21 of 21 right, no false *addressed*, no failed call; 42 tokens in, 40,892 read from the cache, 21,938 written to it, 4,373 out; median 1.8 s a call, longest 3.9 s; $0.136 at API prices in all. Low held, so medium wasn't run. [The report](../../evals/reports/2026-12-18/fix-check-low.md).
 
 ## Open issues
+
+- **No live check on the API, opencode or Codex.** There was no `ANTHROPIC_API_KEY`, and neither `opencode` nor `codex` is installed in the container. Each transport passes the `FixChecker` contract suite and its own tests on synthetic answers in its recorded shapes; Claude Code's was checked live. To check the others: `node evals/fix-check-live-check.ts api`, `node evals/fix-check-live-check.ts opencode --model anthropic/claude-sonnet-5-5` and `node evals/fix-check-live-check.ts codex`, each two threads of one round, failing when the second reads less from the cache than the first wrote where the transport caches.
