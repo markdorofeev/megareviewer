@@ -7,6 +7,7 @@ import type { Hono } from "hono";
 import {
   createBitbucketHarnessSource,
   createBitbucketHost,
+  createBitbucketPullRequestHistory,
   createBitbucketReviewHistory,
   createBitbucketReviewThreads,
   createBitbucketStatusSource,
@@ -23,6 +24,7 @@ import {
 import {
   createGitHubHarnessSource,
   createGitHubHost,
+  createGitHubPullRequestHistory,
   createGitHubReviewHistory,
   createGitHubReviewThreads,
   createGitHubStatusSource,
@@ -39,6 +41,7 @@ import type {
   GitHost,
   HarnessSource,
   Logger,
+  PullRequestHistory,
   PullRequestStatusSource,
   ReviewHistory,
   ReviewThreads,
@@ -47,6 +50,7 @@ import type {
 import {
   retryingGitHost,
   retryingHarnessSource,
+  retryingPullRequestHistory,
   retryingReviewHistory,
   retryingReviewThreads,
   retryingStatusSource,
@@ -169,6 +173,39 @@ export const createStatusSources = (
         createBitbucketStatusSource({
           username: bitbucket.username,
           password: bitbucket.password,
+          logger,
+        }),
+      ),
+    }),
+  };
+};
+
+/** The reviewer's last review and past diffs on the configured hosts; reads retried as the hosts' are. */
+export const createPullRequestHistories = (
+  config: Pick<Config, "github" | "bitbucket">,
+  options: { readonly version: string; readonly clock: Clock; readonly logger: Logger },
+): Partial<Record<HostKind, PullRequestHistory>> => {
+  const { github, bitbucket } = config;
+  const { clock, logger } = options;
+  const retrying = (history: PullRequestHistory) =>
+    retryingPullRequestHistory(history, { sleep, logger });
+  return {
+    ...(github !== null && {
+      github: retrying(
+        createGitHubPullRequestHistory({
+          token: github.token,
+          version: options.version,
+          clock,
+          logger,
+        }),
+      ),
+    }),
+    ...(bitbucket !== null && {
+      bitbucket: retrying(
+        createBitbucketPullRequestHistory({
+          username: bitbucket.username,
+          password: bitbucket.password,
+          workspace: bitbucket.workspace,
           logger,
         }),
       ),
@@ -349,7 +386,11 @@ export const compose = async (
           hosts: createHosts(config, { version: options.version, clock, logger }),
           threads: createReviewThreads(config, { version: options.version, clock, logger }),
           statuses: createStatusSources(config, { version: options.version, clock, logger }),
-          pullRequestHistory: {},
+          pullRequestHistory: createPullRequestHistories(config, {
+            version: options.version,
+            clock,
+            logger,
+          }),
           checkoutDiffs: createGitCheckoutDiffs(),
           tickets: createTicketSource(config, logger, clock),
           models,

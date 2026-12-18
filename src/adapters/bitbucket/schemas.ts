@@ -57,6 +57,45 @@ export const BitbucketCommit = z.object({
 });
 export type BitbucketCommit = z.infer<typeof BitbucketCommit>;
 
+/** Someone's act on a PR, as its activity lists it. */
+const BitbucketAct = z.object({ date: BitbucketTimestamp, user: BitbucketAccount.nullish() });
+
+/**
+ * One entry of a PR's activity: a push or another change to the PR, with the source commit it
+ * had then, or an approval, a request for changes or a comment. Other kinds are left out.
+ */
+export const BitbucketActivity = z.object({
+  update: z
+    .object({
+      date: BitbucketTimestamp,
+      source: z.object({
+        commit: CommitRef.optional(),
+        /** A fork's, when the PR comes from one. */
+        repository: z.object({ full_name: z.string().min(1) }).nullish(),
+      }),
+    })
+    .optional(),
+  approval: BitbucketAct.optional(),
+  changes_requested: BitbucketAct.optional(),
+  comment: z
+    .object({ created_on: BitbucketTimestamp, user: BitbucketAccount.nullish() })
+    .optional(),
+});
+export type BitbucketActivity = z.infer<typeof BitbucketActivity>;
+
+/** A commit with its date, for when a PR's activity can't be read. */
+export const BitbucketDatedCommit = z.object({ hash: Sha, date: BitbucketTimestamp });
+
+/** Who took part in a PR, and when they last acted, for when its activity can't be read. */
+export const BitbucketParticipation = z.object({
+  participants: z.array(
+    z.object({
+      user: BitbucketAccount.nullish(),
+      participated_on: BitbucketTimestamp.nullish(),
+    }),
+  ),
+});
+
 /** A commit lookup or the merge base: both return a commit with its full hash. */
 export const BitbucketCommitHash = z.object({ hash: Sha });
 

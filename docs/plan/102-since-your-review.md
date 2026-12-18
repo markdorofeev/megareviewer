@@ -80,4 +80,15 @@ One agent, one PR per step, each passing `pnpm check`:
 
 ## Notes for later stages
 
+- **Seen is stricter than this doc's rule.** Besides every changed line carrying both ways to one hunk, the two hunks must change the same lines between the same neighbouring lines (`shapeOf` in `delta.ts`). carryPlace takes a lone distinctive line for the same one wherever it is, so `+ audit(user);` moved from `a()` to `b()` read as seen. A base edit right next to a change makes the hunk changed; one further away, or lines moved down, leave it seen.
+- **New is a hunk none of whose lines, context included, carries.** So a whitespace-only edit of a pure addition is changed, as the decisions ask, and reads against the hunk the reviewer saw. A gone hunk is one no hunk reads against and none of whose changed lines carries.
+- **carryPlace follows a file back to its name before a rename** (`carry-lines.ts`), since the delta carries lines from the new diff to the old one.
+- **`lastReview(ref)` takes no user:** each adapter asks who its credentials belong to, as `ReviewHistory` does.
+- **`diffAt` takes a range,** `{ base, head }`, the base being the analysis's merge base: GitHub's compare and Bitbucket's `topic` diff both start at the merge base of the two, which is the PR's base at the last review as long as the base branch wasn't rewritten.
+- **The copy can't give the diff.** Stage 66's copy holds one commit, fetched with `--depth=1`, so `git diff base...head` has no merge base in it. `CheckoutDiffs` runs it in whichever repository `lookUpCheckout` finds with the head, the reviewer's clones first; in practice it's their clones that answer.
+- **Bitbucket's activity names commits by 12 characters.** The adapter looks the commit up for its full hash, in the PR's repository and then the fork's the activity names: a fork's commit isn't found by its short hash in the destination (atlassian/aws-s3-deploy#36).
+- **Bitbucket's docs list `update`, `approval` and `comment` activity entries;** `changes_requested` comes from a live answer. Without the activity, the commits' `date` and the participant's `participated_on` stand in.
+
 ## Open issues
+
+- **No live check on a scratch PR.** There were no GitHub or Bitbucket credentials: GitHub's reviews are synthetic (`pull-request-history.synthetic.ts`, with `record-pull-request-history.ts` left to record them), and a review submitted here then on github.com, push, and the delta read, is still to try. Bitbucket's activity, commit lookups and diff are recorded from public PRs anonymously; who the credentials belong to is synthetic.

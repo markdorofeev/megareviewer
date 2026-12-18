@@ -4,6 +4,7 @@ import type {
   GitHost,
   HarnessSource,
   Logger,
+  PullRequestHistory,
   PullRequestStatusSource,
   ReviewHistory,
   ReviewThreads,
@@ -103,6 +104,20 @@ export const retryingReviewHistory = (
     host: history.host,
     getReviewerComments: (repo, read) =>
       retried("the reviewer's past comments", () => history.getReviewerComments(repo, read)),
+  };
+};
+
+/** Retries reading the last review and a past diff after a network failure, as for the host's other reads. */
+export const retryingPullRequestHistory = (
+  history: PullRequestHistory,
+  options: RetryOptions,
+): PullRequestHistory => {
+  const retried = retrier(history.host, options);
+  return {
+    host: history.host,
+    lastReview: (ref) => retried("the last review", () => history.lastReview(ref)),
+    diffAt: (ref, range) =>
+      retried("the diff at the last review", () => history.diffAt(ref, range)),
   };
 };
 

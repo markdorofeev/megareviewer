@@ -1,0 +1,659 @@
+[
+  {
+    "request": {
+      "method": "GET",
+      "url": "https://api.bitbucket.org/2.0/repositories/atlassian/bitbucket-upload-file/pullrequests/26/activity?pagelen=50",
+      "accept": "application/json"
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "values": [
+          {
+            "update": {
+              "date": "2024-11-21T14:51:51.215093+00:00",
+              "source": {
+                "commit": {
+                  "hash": "b467819f28a4"
+                },
+                "repository": {
+                  "full_name": "atlassian/bitbucket-upload-file"
+                }
+              }
+            }
+          },
+          {
+            "approval": {
+              "date": "2024-11-21T10:55:45.687730+00:00",
+              "user": {
+                "uuid": "{c3cbd4fd-2494-4a26-a4db-ea02e2cdb5ee}",
+                "display_name": "user-c3cbd4fd"
+              }
+            }
+          },
+          {
+            "update": {
+              "date": "2024-11-21T08:52:44.478999+00:00",
+              "source": {
+                "commit": {
+                  "hash": "b467819f28a4"
+                },
+                "repository": {
+                  "full_name": "atlassian/bitbucket-upload-file"
+                }
+              }
+            }
+          },
+          {
+            "update": {
+              "date": "2024-11-21T08:51:20.666901+00:00",
+              "source": {
+                "commit": {
+                  "hash": "c7e48cc89679"
+                },
+                "repository": {
+                  "full_name": "atlassian/bitbucket-upload-file"
+                }
+              }
+            }
+          },
+          {
+            "update": {
+              "date": "2024-11-21T08:46:02.150264+00:00",
+              "source": {
+                "commit": {
+                  "hash": "99dc0afd08ce"
+                },
+                "repository": {
+                  "full_name": "atlassian/bitbucket-upload-file"
+                }
+              }
+            }
+          },
+          {
+            "update": {
+              "date": "2024-11-21T08:44:23.589716+00:00",
+              "source": {
+                "commit": {
+                  "hash": "27cf5700fce0"
+                },
+                "repository": {
+                  "full_name": "atlassian/bitbucket-upload-file"
+                }
+              }
+            }
+          },
+          {
+            "update": {
+              "date": "2024-11-21T08:35:01.968724+00:00",
+              "source": {
+                "commit": {
+                  "hash": "a357182017d5"
+                },
+                "repository": {
+                  "full_name": "atlassian/bitbucket-upload-file"
+                }
+              }
+            }
+          },
+          {
+            "update": {
+              "date": "2024-11-20T11:50:02.312909+00:00",
+              "source": {
+                "commit": {
+                  "hash": "064adb194694"
+                },
+                "repository": {
+                  "full_name": "atlassian/bitbucket-upload-file"
+                }
+              }
+            }
+          },
+          {
+            "update": {
+              "date": "2024-11-20T11:44:25.972009+00:00",
+              "source": {
+                "commit": {
+                  "hash": "7b5db92d26f3"
+                },
+                "repository": {
+                  "full_name": "atlassian/bitbucket-upload-file"
+                }
+              }
+            }
+          },
+          {
+            "update": {
+              "date": "2024-11-20T11:40:09.641905+00:00",
+              "source": {
+                "commit": {
+                  "hash": "dd5ab144e7c1"
+                },
+                "repository": {
+                  "full_name": "atlassian/bitbucket-upload-file"
+                }
+              }
+            }
+          },
+          {
+            "update": {
+              "date": "2024-11-20T11:34:58.626687+00:00",
+              "source": {
+                "commit": {
+                  "hash": "331508d04ef0"
+                },
+                "repository": {
+                  "full_name": "atlassian/bitbucket-upload-file"
+                }
+              }
+            }
+          },
+          {
+            "update": {
+              "date": "2024-11-20T11:29:50.874228+00:00",
+              "source": {
+                "commit": {
+                  "hash": "107329dc6c19"
+                },
+                "repository": {
+                  "full_name": "atlassian/bitbucket-upload-file"
+                }
+              }
+            }
+          },
+          {
+            "update": {
+              "date": "2024-11-20T11:29:50.698983+00:00",
+              "source": {
+                "commit": {
+                  "hash": "107329dc6c19"
+                },
+                "repository": {
+                  "full_name": "atlassian/bitbucket-upload-file"
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "request": {
+      "method": "GET",
+      "url": "https://api.bitbucket.org/2.0/repositories/atlassian/bitbucket-upload-file/commit/b467819f28a4",
+      "accept": "application/json"
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "hash": "b467819f28a4ca3cfbbdb889bd1bc7ba6918522d"
+      }
+    }
+  },
+  {
+    "request": {
+      "method": "GET",
+      "url": "https://api.bitbucket.org/2.0/repositories/atlassian/bitbucket-upload-file/diff/b467819f28a4ca3cfbbdb889bd1bc7ba6918522d..9c2e7d9655b6ac495e905c8e20c933c8e45fa962?topic=true",
+      "accept": "text/plain"
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "text/plain"
+      },
+      "body": "diff --git a/.changes/next-release/patch-20241120112812901924.json b/.changes/next-release/patch-20241120112812901924.json\nnew file mode 100644\nindex 0000000..ea3e8c0\n--- /dev/null\n+++ b/.changes/next-release/patch-20241120112812901924.json\n@@ -0,0 +1,4 @@\n+{\n+  \"type\": \"patch\",\n+  \"description\": \"Internal maintenance: Added logs and warnings about directory from upload.\"\n+}\ndiff --git a/.changes/next-release/patch-20241120112831338496.json b/.changes/next-release/patch-20241120112831338496.json\nnew file mode 100644\nindex 0000000..ae463db\n--- /dev/null\n+++ b/.changes/next-release/patch-20241120112831338496.json\n@@ -0,0 +1,4 @@\n+{\n+  \"type\": \"patch\",\n+  \"description\": \"Internal maintenance: Bump pipes versions in pipelines config file.\"\n+}\ndiff --git a/bitbucket-pipelines.yml b/bitbucket-pipelines.yml\nindex 31e757a..6a1babc 100644\n--- a/bitbucket-pipelines.yml\n+++ b/bitbucket-pipelines.yml\n@@ -1,11 +1,14 @@\n image:\n   name: python:3.10\n \n-\n test: &test\n   parallel:\n     - step:\n         name: Test\n+        size: 4x\n+        runtime:\n+          cloud:\n+            atlassian-ip-ranges: true\n         script:\n           - pip install -r requirements.txt\n           - pip install -r test/requirements.txt\n@@ -23,7 +26,7 @@ test: &test\n         script:\n           # Run a security scan for sensitive data.\n           # See more security tools at https://bitbucket.org/product/features/pipelines/integrations?&category=security\n-          - pipe: atlassian/git-secrets-scan:1.5.0\n+          - pipe: atlassian/git-secrets-scan:3.0.0\n \n \n release-dev: &release-dev\n@@ -34,7 +37,7 @@ release-dev: &release-dev\n     script:\n       - pip install semversioner\n       - VERSION=$(semversioner current-version).${BITBUCKET_BUILD_NUMBER}-dev\n-      - pipe: atlassian/bitbucket-pipe-release:5.7.0\n+      - pipe: atlassian/bitbucket-pipe-release:5.8.0\n         variables:\n           REGISTRY_USERNAME: $REGISTRY_USERNAME\n           REGISTRY_PASSWORD: $REGISTRY_PASSWORD\n@@ -52,7 +55,7 @@ push: &push\n     name: Push and Tag\n     image: python:3.10\n     script:\n-      - pipe: atlassian/bitbucket-pipe-release:5.7.0\n+      - pipe: atlassian/bitbucket-pipe-release:5.8.0\n         variables:\n           REGISTRY_USERNAME: $REGISTRY_USERNAME\n           REGISTRY_PASSWORD: $REGISTRY_PASSWORD\ndiff --git a/pipe/pipe.py b/pipe/pipe.py\nindex 958fb44..079e952 100755\n--- a/pipe/pipe.py\n+++ b/pipe/pipe.py\n@@ -43,6 +43,8 @@ class UploadFilePipe(Pipe):\n     def run(self):\n \n         self.log_info('Executing the pipe...')\n+        self.log_info(f'Current directory: {Path().absolute()}')\n+        self.log_warning(f'This pipe accepts files only from {os.environ[\"BITBUCKET_CLONE_DIR\"]} or any subfolders in this path.')\n \n         url = f\"{BITBUCKET_API_BASE_URL}/repositories/{self.account}/{self.repository}/downloads\"\n \ndiff --git a/test/test.py b/test/test.py\nindex f98e61f..71f0964 100755\n--- a/test/test.py\n+++ b/test/test.py\n@@ -28,6 +28,7 @@ class UploadFileSuccessTestCase(PipeTestCase):\n                 'ACCOUNT': ACCOUNT,\n                 'REPOSITORY': REPOSITORY,\n                 'BITBUCKET_ACCESS_TOKEN': os.getenv('BITBUCKET_ACCESS_TOKEN'),\n+                'BITBUCKET_CLONE_DIR': os.getenv('BITBUCKET_CLONE_DIR'),\n                 'FILENAME': self.filename,\n             }\n         )\n@@ -49,6 +50,7 @@ class UploadFileSuccessTestCase(PipeTestCase):\n                 'ACCOUNT': ACCOUNT,\n                 'REPOSITORY': REPOSITORY,\n                 'BITBUCKET_ACCESS_TOKEN': os.getenv('BITBUCKET_ACCESS_TOKEN'),\n+                'BITBUCKET_CLONE_DIR': os.getenv('BITBUCKET_CLONE_DIR'),\n                 'FILENAME': '*NG.md',\n             }\n         )\n@@ -88,6 +90,7 @@ class UploadFileFailTestCase(PipeTestCase):\n                 'ACCOUNT': ACCOUNT,\n                 'REPOSITORY': REPOSITORY,\n                 'BITBUCKET_ACCESS_TOKEN': os.getenv('BITBUCKET_ACCESS_TOKEN'),\n+                'BITBUCKET_CLONE_DIR': os.getenv('BITBUCKET_CLONE_DIR'),\n                 'FILENAME': filename,\n             }\n         )\n@@ -101,6 +104,7 @@ class UploadFileFailTestCase(PipeTestCase):\n                 'ACCOUNT': ACCOUNT,\n                 'REPOSITORY': 'not-exist-wrong-repo',\n                 'BITBUCKET_ACCESS_TOKEN': os.getenv('BITBUCKET_ACCESS_TOKEN'),\n+                'BITBUCKET_CLONE_DIR': os.getenv('BITBUCKET_CLONE_DIR'),\n                 'FILENAME': self.filename,\n             }\n         )\n@@ -113,6 +117,7 @@ class UploadFileFailTestCase(PipeTestCase):\n                 'ACCOUNT': 'not-exist-wrong-account',\n                 'REPOSITORY': REPOSITORY,\n                 'BITBUCKET_ACCESS_TOKEN': os.getenv('BITBUCKET_ACCESS_TOKEN'),\n+                'BITBUCKET_CLONE_DIR': os.getenv('BITBUCKET_CLONE_DIR'),\n                 'FILENAME': self.filename,\n             }\n         )\n@@ -125,6 +130,7 @@ class UploadFileFailTestCase(PipeTestCase):\n                 'ACCOUNT': ACCOUNT,\n                 'REPOSITORY': REPOSITORY,\n                 'BITBUCKET_ACCESS_TOKEN': 'wrong-token',\n+                'BITBUCKET_CLONE_DIR': os.getenv('BITBUCKET_CLONE_DIR'),\n                 'FILENAME': self.filename,\n             }\n         )\n"
+    }
+  },
+  {
+    "request": {
+      "method": "GET",
+      "url": "https://api.bitbucket.org/2.0/repositories/atlassian/trigger-pipeline/pullrequests/56/activity?pagelen=50",
+      "accept": "application/json"
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "values": [
+          {
+            "comment": {
+              "created_on": "2024-05-09T06:46:10.478543+00:00",
+              "user": {
+                "uuid": "{5d6d69c0-bfad-4ee1-9e60-6af86e640907}",
+                "display_name": "user-5d6d69c0"
+              }
+            }
+          },
+          {
+            "update": {
+              "date": "2024-05-09T06:44:50.476468+00:00",
+              "source": {
+                "commit": {
+                  "hash": "061b34b52257"
+                },
+                "repository": {
+                  "full_name": "atlassian/trigger-pipeline"
+                }
+              }
+            }
+          },
+          {
+            "approval": {
+              "date": "2024-05-09T06:44:34.268234+00:00",
+              "user": {
+                "uuid": "{5d6d69c0-bfad-4ee1-9e60-6af86e640907}",
+                "display_name": "user-5d6d69c0"
+              }
+            }
+          },
+          {
+            "comment": {
+              "created_on": "2024-05-08T10:32:17.867530+00:00",
+              "user": {
+                "uuid": "{7a306388-779b-42b4-a247-58e7ee941e84}",
+                "display_name": "user-7a306388"
+              }
+            }
+          },
+          {
+            "update": {
+              "date": "2024-05-08T02:06:05.791439+00:00",
+              "source": {
+                "commit": {
+                  "hash": "061b34b52257"
+                },
+                "repository": {
+                  "full_name": "atlassian/trigger-pipeline"
+                }
+              }
+            }
+          },
+          {
+            "comment": {
+              "created_on": "2024-05-08T01:54:05.384908+00:00",
+              "user": {
+                "uuid": "{7a306388-779b-42b4-a247-58e7ee941e84}",
+                "display_name": "user-7a306388"
+              }
+            }
+          },
+          {
+            "update": {
+              "date": "2024-05-08T01:52:47.803810+00:00",
+              "source": {
+                "commit": {
+                  "hash": "061b34b52257"
+                },
+                "repository": {
+                  "full_name": "atlassian/trigger-pipeline"
+                }
+              }
+            }
+          },
+          {
+            "approval": {
+              "date": "2024-05-08T01:26:17.521915+00:00",
+              "user": {
+                "uuid": "{90e168bb-841a-4065-bc03-99f1fa86f85c}",
+                "display_name": "user-90e168bb"
+              }
+            }
+          },
+          {
+            "update": {
+              "date": "2024-05-08T01:14:31.022882+00:00",
+              "source": {
+                "commit": {
+                  "hash": "f1bc796144f9"
+                },
+                "repository": {
+                  "full_name": "atlassian/trigger-pipeline"
+                }
+              }
+            }
+          },
+          {
+            "comment": {
+              "created_on": "2024-05-08T01:10:56.276137+00:00",
+              "user": {
+                "uuid": "{7a306388-779b-42b4-a247-58e7ee941e84}",
+                "display_name": "user-7a306388"
+              }
+            }
+          },
+          {
+            "comment": {
+              "created_on": "2024-05-07T06:59:13.299103+00:00",
+              "user": {
+                "uuid": "{90e168bb-841a-4065-bc03-99f1fa86f85c}",
+                "display_name": "user-90e168bb"
+              }
+            }
+          },
+          {
+            "comment": {
+              "created_on": "2024-05-07T06:55:09.521329+00:00",
+              "user": {
+                "uuid": "{90e168bb-841a-4065-bc03-99f1fa86f85c}",
+                "display_name": "user-90e168bb"
+              }
+            }
+          },
+          {
+            "comment": {
+              "created_on": "2024-05-07T21:21:48.709434+00:00",
+              "user": {
+                "uuid": "{90e168bb-841a-4065-bc03-99f1fa86f85c}",
+                "display_name": "user-90e168bb"
+              }
+            }
+          },
+          {
+            "comment": {
+              "created_on": "2024-05-07T20:40:17.511759+00:00",
+              "user": {
+                "uuid": "{90e168bb-841a-4065-bc03-99f1fa86f85c}",
+                "display_name": "user-90e168bb"
+              }
+            }
+          },
+          {
+            "comment": {
+              "created_on": "2024-05-07T21:14:37.275348+00:00",
+              "user": {
+                "uuid": "{90e168bb-841a-4065-bc03-99f1fa86f85c}",
+                "display_name": "user-90e168bb"
+              }
+            }
+          },
+          {
+            "comment": {
+              "created_on": "2024-05-07T20:04:18.094568+00:00",
+              "user": {
+                "uuid": "{90e168bb-841a-4065-bc03-99f1fa86f85c}",
+                "display_name": "user-90e168bb"
+              }
+            }
+          },
+          {
+            "comment": {
+              "created_on": "2024-05-07T09:44:13.980431+00:00",
+              "user": {
+                "uuid": "{5d6d69c0-bfad-4ee1-9e60-6af86e640907}",
+                "display_name": "user-5d6d69c0"
+              }
+            }
+          },
+          {
+            "comment": {
+              "created_on": "2024-05-07T06:53:20.424240+00:00",
+              "user": {
+                "uuid": "{7a306388-779b-42b4-a247-58e7ee941e84}",
+                "display_name": "user-7a306388"
+              }
+            }
+          },
+          {
+            "comment": {
+              "created_on": "2024-05-07T09:22:51.881690+00:00",
+              "user": {
+                "uuid": "{5d6d69c0-bfad-4ee1-9e60-6af86e640907}",
+                "display_name": "user-5d6d69c0"
+              }
+            }
+          },
+          {
+            "comment": {
+              "created_on": "2024-05-07T07:51:02.217371+00:00",
+              "user": {
+                "uuid": "{7a306388-779b-42b4-a247-58e7ee941e84}",
+                "display_name": "user-7a306388"
+              }
+            }
+          },
+          {
+            "comment": {
+              "created_on": "2024-05-07T07:05:30.282990+00:00",
+              "user": {
+                "uuid": "{7a306388-779b-42b4-a247-58e7ee941e84}",
+                "display_name": "user-7a306388"
+              }
+            }
+          },
+          {
+            "comment": {
+              "created_on": "2024-05-07T07:04:05.560887+00:00",
+              "user": {
+                "uuid": "{7a306388-779b-42b4-a247-58e7ee941e84}",
+                "display_name": "user-7a306388"
+              }
+            }
+          },
+          {
+            "update": {
+              "date": "2024-05-07T07:01:12.593353+00:00",
+              "source": {
+                "commit": {
+                  "hash": "cbb26eea7ca4"
+                },
+                "repository": {
+                  "full_name": "atlassian/trigger-pipeline"
+                }
+              }
+            }
+          },
+          {
+            "update": {
+              "date": "2024-05-07T07:00:21.187028+00:00",
+              "source": {
+                "commit": {
+                  "hash": "4cb865fb5695"
+                },
+                "repository": {
+                  "full_name": "atlassian/trigger-pipeline"
+                }
+              }
+            }
+          },
+          {
+            "comment": {
+              "created_on": "2024-05-07T06:57:30.878272+00:00",
+              "user": {
+                "uuid": "{7a306388-779b-42b4-a247-58e7ee941e84}",
+                "display_name": "user-7a306388"
+              }
+            }
+          },
+          {
+            "comment": {
+              "created_on": "2024-05-07T06:59:50.244519+00:00",
+              "user": {
+                "uuid": "{90e168bb-841a-4065-bc03-99f1fa86f85c}",
+                "display_name": "user-90e168bb"
+              }
+            }
+          },
+          {
+            "comment": {
+              "created_on": "2024-05-07T06:52:06.365234+00:00",
+              "user": {
+                "uuid": "{7a306388-779b-42b4-a247-58e7ee941e84}",
+                "display_name": "user-7a306388"
+              }
+            }
+          },
+          {
+            "update": {
+              "date": "2024-05-07T06:49:56.255600+00:00",
+              "source": {
+                "commit": {
+                  "hash": "dd8ce1360a33"
+                },
+                "repository": {
+                  "full_name": "atlassian/trigger-pipeline"
+                }
+              }
+            }
+          },
+          {
+            "update": {
+              "date": "2024-05-07T06:49:55.782827+00:00",
+              "source": {
+                "commit": {
+                  "hash": "dd8ce1360a33"
+                },
+                "repository": {
+                  "full_name": "atlassian/trigger-pipeline"
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "request": {
+      "method": "GET",
+      "url": "https://api.bitbucket.org/2.0/repositories/atlassian/trigger-pipeline/commit/061b34b52257",
+      "accept": "application/json"
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "hash": "061b34b52257cfbd8a485d2a83cc4bb7f6170351"
+      }
+    }
+  },
+  {
+    "request": {
+      "method": "GET",
+      "url": "https://api.bitbucket.org/2.0/repositories/atlassian/aws-s3-deploy/pullrequests/36/activity?pagelen=50",
+      "accept": "application/json"
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "values": [
+          {
+            "update": {
+              "date": "2023-03-17T09:13:56.805644+00:00",
+              "source": {
+                "commit": {
+                  "hash": "1afac4dbcc6e"
+                },
+                "repository": {
+                  "full_name": "Gael_Wamba/aws-s3-deploy"
+                }
+              }
+            }
+          },
+          {
+            "changes_requested": {
+              "date": "2022-04-14T11:27:45.429016+00:00",
+              "user": {
+                "uuid": "{2d3ed9e1-f406-4604-bab1-0900a0fa9ceb}",
+                "display_name": "user-2d3ed9e1"
+              }
+            }
+          },
+          {
+            "comment": {
+              "created_on": "2022-04-14T11:26:15.961006+00:00",
+              "user": {
+                "uuid": "{2d3ed9e1-f406-4604-bab1-0900a0fa9ceb}",
+                "display_name": "user-2d3ed9e1"
+              }
+            }
+          },
+          {
+            "update": {
+              "date": "2021-10-02T13:48:58.355618+00:00",
+              "source": {
+                "commit": {
+                  "hash": "1afac4dbcc6e"
+                },
+                "repository": {
+                  "full_name": "Gael_Wamba/aws-s3-deploy"
+                }
+              }
+            }
+          },
+          {
+            "update": {
+              "date": "2021-10-02T13:48:58.285819+00:00",
+              "source": {
+                "commit": {
+                  "hash": "1afac4dbcc6e"
+                },
+                "repository": {
+                  "full_name": "Gael_Wamba/aws-s3-deploy"
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "request": {
+      "method": "GET",
+      "url": "https://api.bitbucket.org/2.0/repositories/atlassian/aws-s3-deploy/commit/1afac4dbcc6e",
+      "accept": "application/json"
+    },
+    "response": {
+      "status": 404,
+      "headers": {
+        "content-type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "type": "error",
+        "error": {
+          "message": "Commit not found",
+          "data": {
+            "shas": [
+              "1afac4dbcc6e"
+            ]
+          }
+        },
+        "data": {
+          "shas": [
+            "1afac4dbcc6e"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "request": {
+      "method": "GET",
+      "url": "https://api.bitbucket.org/2.0/repositories/Gael_Wamba/aws-s3-deploy/commit/1afac4dbcc6e",
+      "accept": "application/json"
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json; charset=utf-8"
+      },
+      "body": {
+        "hash": "1afac4dbcc6e6b9d13afc50c9017e667f3a2b6e9"
+      }
+    }
+  }
+]

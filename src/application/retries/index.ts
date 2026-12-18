@@ -3,6 +3,7 @@ export {
   type RetryOptions,
   retryingGitHost,
   retryingHarnessSource,
+  retryingPullRequestHistory,
   retryingReviewHistory,
   retryingReviewThreads,
   retryingStatusSource,

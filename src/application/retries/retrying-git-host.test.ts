@@ -3,6 +3,7 @@ import type { HostError } from "../../domain/review/index.ts";
 import {
   FakeGitHost,
   FakeHarnessSource,
+  FakePullRequestHistory,
   FakePullRequestStatusSource,
   FakeReviewHistory,
   FakeReviewThreads,
@@ -14,6 +15,7 @@ import {
 import {
   retryingGitHost,
   retryingHarnessSource,
+  retryingPullRequestHistory,
   retryingReviewHistory,
   retryingReviewThreads,
   retryingStatusSource,
@@ -192,6 +194,30 @@ describe("retryingStatusSource", () => {
     fake.failNext({ kind: "forbidden", message: "no", retryAfterSeconds: null });
     expect((await source.getStatus(ref, "abc")).ok).toBe(false);
     expect(delays).toEqual([1000]);
+  });
+});
+
+describe("retryingPullRequestHistory", () => {
+  it("retries both reads after a network failure, but not after a refusal", async () => {
+    const fake = new FakePullRequestHistory({ host: "github" });
+    fake.setLastReview(ref, null);
+    fake.setDiff(ref, "b".repeat(40), "diff");
+    const delays: number[] = [];
+    const history = retryingPullRequestHistory(fake, {
+      logger: new RecordingLogger(),
+      sleep: async (ms) => {
+        delays.push(ms);
+      },
+    });
+    const range = { base: "a".repeat(40), head: "b".repeat(40) };
+    fake.failNext(networkError);
+    expect(await history.lastReview(ref)).toEqual({ ok: true, value: null });
+    fake.failNext(networkError);
+    expect(await history.diffAt(ref, range)).toEqual({ ok: true, value: "diff" });
+    expect(delays).toEqual([1000, 1000]);
+    const refused = { kind: "forbidden", message: "no", retryAfterSeconds: null } as const;
+    fake.failNext(refused);
+    expect(await history.lastReview(ref)).toEqual({ ok: false, error: refused });
   });
 });
 

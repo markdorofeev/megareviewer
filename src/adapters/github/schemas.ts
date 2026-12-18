@@ -138,6 +138,13 @@ export const GitHubReviewState = z.object({
 });
 export type GitHubReviewState = z.infer<typeof GitHubReviewState>;
 
+/** A review with the commit it was on: `submitted_at` is null while it's pending. */
+export const GitHubSubmittedReview = GitHubReviewState.extend({
+  submitted_at: Timestamp.nullable().optional(),
+  commit_id: Sha.nullable(),
+});
+export type GitHubSubmittedReview = z.infer<typeof GitHubSubmittedReview>;
+
 export const GitHubReviewComment = z.object({
   id: z.number().int(),
   path: z.string(),
