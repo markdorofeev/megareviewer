@@ -125,8 +125,17 @@ import { RepositoryStatus } from "./RepositoryStatus.tsx";
 import { RerunModel } from "./RerunModel.tsx";
 import { ReviewBar } from "./ReviewBar.tsx";
 import { ReviewHeader } from "./ReviewHeader.tsx";
+import { SinceSwitch } from "./SinceSwitch.tsx";
 import { StatedIntent } from "./StatedIntent.tsx";
 import { SubmitButtons } from "./SubmitButtons.tsx";
+import {
+  groupCounts,
+  keepPlace,
+  type ReviewView,
+  sinceCount,
+  sinceHunks,
+  viewGroups,
+} from "./since.ts";
 import { parseBoolean, readSession, useStoredState, writeSession } from "./storage.ts";
 import { ThreadStepper, threadChip } from "./ThreadStepper.tsx";
 import { threadOrder, threadSteps } from "./thread-steps.ts";
@@ -142,6 +151,7 @@ import { cameFrom, type Untouched, useLayout, watchUntouched } from "./useLayout
 import { useMarksHeld } from "./useMarksHeld.ts";
 import { usePoints } from "./usePoints.ts";
 import { usePullRequestStatus } from "./usePullRequestStatus.ts";
+import { partInView, useReviewView, useSinceLastReview } from "./useSinceLastReview.ts";
 import { useThreads } from "./useThreads.ts";
 
 const NO_COMMENTS: readonly HunkComment[] = [];
@@ -399,9 +409,29 @@ const Review = ({
   const hostComments = HOST_COMMENTS[analysis.key.ref.repo.host];
 
   const index = useMemo(() => partIndex(analysis), [analysis]);
-  const files = useMemo(() => mapFiles(analysis, index), [analysis, index]);
+  const allFiles = useMemo(() => mapFiles(analysis, index), [analysis, index]);
+  // What the PR changed since the reviewer's last review, and whether the Code layout shows only that.
+  const since = useSinceLastReview(analysisId, analysis.stages.prep === "done");
+  const [viewChoice, setViewChoice] = useReviewView();
+  const delta = since.delta ?? null;
+  const shown = useMemo(
+    () => (viewChoice === "since" && delta !== null ? sinceHunks(delta) : null),
+    [viewChoice, delta],
+  );
+  // The view's files: all of them, or the parts of the hunks Since your review shows.
+  const files = useMemo(
+    () => (shown === null ? allFiles : viewGroups(allFiles, shown, index)),
+    [allFiles, shown, index],
+  );
   const order = useMemo(() => files.flatMap((group) => group.partIds), [files]);
-  const trailing = useMemo(() => trailingProofs(analysis, index), [analysis, index]);
+  const allTrailing = useMemo(() => trailingProofs(analysis, index), [analysis, index]);
+  const trailing = useMemo(
+    () =>
+      shown === null
+        ? allTrailing
+        : allTrailing.filter((proof) => proof.hunkId !== null && shown.has(proof.hunkId)),
+    [allTrailing, shown],
+  );
   // On until the reviewer turns it off: off, a run asks for no tour and there's no Tour layout.
   const [tourOn, setTourOn] = useStoredState("tour", true, parseBoolean);
   // Off until the reviewer turns it on: off, there's no Overview layout and its form isn't asked for.
@@ -436,15 +466,28 @@ const Review = ({
       ),
     [points, stateOf, shownLeftOut],
   );
+  // Since your review shows Claude's points on the hunks it shows, and those on none.
+  const viewPoints = useMemo(
+    () =>
+      shown === null
+        ? points
+        : points.filter(
+            (point) => point.hunkIds.length === 0 || point.hunkIds.some((id) => shown.has(id)),
+          ),
+    [points, shown],
+  );
   /** The points the stepper walks and the chips count. */
-  const walked = useMemo(() => points.filter((point) => !folded.has(point.id)), [points, folded]);
+  const walked = useMemo(
+    () => viewPoints.filter((point) => !folded.has(point.id)),
+    [viewPoints, folded],
+  );
   const showLeftOut = useCallback(
     (id: PointId) => setShownLeftOut((previous) => new Set(previous).add(id)),
     [],
   );
   const family = modelFamily(live.modelOption ?? modelChoice.chosen);
   const landing = useLanding(modelRunning, pointIds, family);
-  const places = useMemo(() => pointPlaces(points, order, index), [points, order, index]);
+  const places = useMemo(() => pointPlaces(viewPoints, order, index), [viewPoints, order, index]);
   // Where each point goes on its part: under the last of its lines the part shows. A point whose
   // lines the part doesn't show goes under its header.
   const cardPlaces = useMemo(() => {
@@ -503,15 +546,20 @@ const Review = ({
   }, [places, index, folded]);
   const treeFiles = useMemo(
     () =>
-      files.map(({ file }) => ({
-        path: file.path,
-        status: file.status,
-        oldPath: file.oldPath,
-        additions: file.additions,
-        deletions: file.deletions,
-        findings: findingsByFile.get(file.path) ?? 0,
-      })),
-    [files, findingsByFile],
+      files.map((group) => {
+        const { file } = group;
+        // The tree counts what the view shows.
+        const counts = shown === null ? file : groupCounts(group, index);
+        return {
+          path: file.path,
+          status: file.status,
+          oldPath: file.oldPath,
+          additions: counts.additions,
+          deletions: counts.deletions,
+          findings: findingsByFile.get(file.path) ?? 0,
+        };
+      }),
+    [files, findingsByFile, shown, index],
   );
   // Directories the reviewer opened in the overview, to see their files.
   const [expandedGroups, setExpandedGroups] = useState<readonly string[]>([]);
@@ -537,6 +585,12 @@ const Review = ({
       ? "writing"
       : null;
   const [layout, setLayout] = useLayout(tourReady, overviewOn);
+  // Since your review's place in the bar, in the Code layout: kept from the first render when there
+  // could be a last review to read, and given back when the delta answers none.
+  const sinceSwitch =
+    layout === "map" &&
+    (delta !== null ||
+      (since.delta === undefined && (view.otherAnalyses.length > 0 || publication !== null)));
   // The overview as its directories, or as one of the previews of the pull request's flow paths.
   const [overviewForm, setOverviewForm] = useStoredState(
     "overview-form",
@@ -692,8 +746,8 @@ const Review = ({
     [post],
   );
   const placement = useMemo(
-    () => placeThreads(threads.list?.threads ?? null, files, index),
-    [threads.list, files, index],
+    () => placeThreads(threads.list?.threads ?? null, allFiles, index),
+    [threads.list, allFiles, index],
   );
   // A point the reviewer made a comment of folds above it once the comment is on the host.
   const commented = useMemo(
@@ -999,6 +1053,21 @@ const Review = ({
     if (node !== undefined) return openNode(node);
     toCode();
   };
+  /**
+   * Shows the Code layout's other view, on the part being read when it has it, else the nearest
+   * after it in reading order, else the nearest before.
+   */
+  const chooseView = (next: ReviewView) => {
+    if (next === viewChoice || delta === null) return;
+    const reading = allFiles.flatMap((group) => group.partIds);
+    const nextShown =
+      next === "all"
+        ? new Set(reading)
+        : new Set(viewGroups(allFiles, sinceHunks(delta), index).flatMap((group) => group.partIds));
+    const target = keepPlace(partInView(), reading, nextShown);
+    setViewChoice(next);
+    if (target !== null) scrollTo(hunkAnchor(target));
+  };
   /** The layout the bar's switch chose: from the code, back to the one it was opened from. */
   const chooseLayout = (next: Layout) => {
     if (next === layout) return;
@@ -1156,6 +1225,7 @@ const Review = ({
     did("approved");
     announce("approve", 0, result.value.url);
     threads.reload();
+    since.reload();
     void refetch();
   };
   const revoke = useMutation(client.revokeApproval);
@@ -1550,15 +1620,26 @@ const Review = ({
       />
       <ReviewBar
         layout={
-          analysis.stages.prep === "done" && (overviewOn || tourSwitch !== null) ? (
-            <LayoutSwitch
-              layout={layout}
-              overview={overviewOn}
-              tour={tourSwitch}
-              steps={tourReady && tour !== null ? tour.steps.length : null}
-              family={family}
-              onChange={chooseLayout}
-            />
+          analysis.stages.prep === "done" && (overviewOn || tourSwitch !== null || sinceSwitch) ? (
+            <>
+              {(overviewOn || tourSwitch !== null) && (
+                <LayoutSwitch
+                  layout={layout}
+                  overview={overviewOn}
+                  tour={tourSwitch}
+                  steps={tourReady && tour !== null ? tour.steps.length : null}
+                  family={family}
+                  onChange={chooseLayout}
+                />
+              )}
+              {sinceSwitch && (
+                <SinceSwitch
+                  view={shown === null ? "all" : "since"}
+                  count={delta === null ? null : sinceCount(delta)}
+                  onChange={chooseView}
+                />
+              )}
+            </>
           ) : null
         }
         title={live.pullRequest?.title ?? null}
@@ -1929,6 +2010,7 @@ const Review = ({
             // What was posted is a thread on the host now; read those instead of keeping both.
             setHunkComments((previous) => unposted(previous, receipt.postedCommentIds));
             threads.reload();
+            since.reload();
             did(verdictAfter(verdict, yourVerdict));
             // The drafts leave the page at once; this says they went.
             announce(verdict, count, receipt.url);

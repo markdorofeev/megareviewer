@@ -5,10 +5,17 @@ import { useStoredState } from "./storage.ts";
 
 const VIEWS: Readonly<Record<Layout, string>> = { map: "code", overview: "overview", tour: "tour" };
 
-/** The layout a review's address names, `?view=code`, `?view=overview` or `?view=tour`. */
+/**
+ * The layout a review's address names, `?view=code`, `?view=overview` or `?view=tour`, and
+ * `?view=since`, the Code layout's Since your review.
+ */
 export const layoutOfSearch = (search: string): Layout | undefined => {
   const view = new URLSearchParams(search).get("view");
-  return view === "code" ? "map" : view === "overview" || view === "tour" ? view : undefined;
+  return view === "code" || view === "since"
+    ? "map"
+    : view === "overview" || view === "tour"
+      ? view
+      : undefined;
 };
 
 /** The address of this page in `layout`, keeping the rest of its query. */

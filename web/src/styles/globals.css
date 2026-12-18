@@ -837,3 +837,8 @@
 @keyframes landing-unfold {
   from { grid-template-rows: 0fr; opacity: 0; }
 }
+
+/* Since your review comes into the bar once the delta is read, in the place kept for it. */
+[data-slot="since-switch"][data-arrived] {
+  animation: landing-fade-in var(--duration-base) var(--motion-ease) both;
+}

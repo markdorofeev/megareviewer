@@ -3916,3 +3916,66 @@ describe("asking Claude about a point", () => {
     ).toBe("true");
   });
 });
+
+describe("since your review", () => {
+  const deltaPath = `/api/analyses/${id}/delta`;
+  const lastReview = {
+    headSha: "e".repeat(40),
+    at: "2026-10-20T10:00:00.000Z",
+    source: "megareviewer",
+  } as const;
+  /** Every hunk seen but the formatting one, changed since, and the receipt route, new. */
+  const delta = {
+    lastReview,
+    hunks: analysis.files.flatMap((file) =>
+      file.hunks.map((hunk) => ({
+        hunkId: hunk.id,
+        class:
+          hunk.id === h.receiptFormatting
+            ? ("changed" as const)
+            : hunk.id === h.receiptRoute
+              ? ("new" as const)
+              : ("seen" as const),
+        interdiff: null,
+      })),
+    ),
+    gone: [],
+  };
+  const withDelta = (answer: unknown) => (request: RecordedRequest) =>
+    request.url === deltaPath ? jsonResponse(200, { delta: answer }) : undefined;
+  const sinceButton = () => screen.findByRole("button", { name: /^Since your review ?2$/ });
+
+  it("shows only the changed and new hunks, in the address, and all of them again", async () => {
+    const user = userEvent.setup();
+    renderReview({ respond: withDelta(delta) });
+    await loaded();
+    const all = fileCards();
+    await user.click(await sinceButton());
+    await waitFor(() => expect(window.location.search).toBe("?view=since"));
+    expect(fileCards()).toEqual(["src/routes/orders.ts", "src/services/receipts.ts"]);
+    expect(document.getElementById(`hunk-${h.retryAndCache}`)).toBeNull();
+    expect(document.getElementById(`hunk-${h.routeImports}`)).toBeNull();
+    placeOf(h.receiptFormatting);
+    const changesShown = screen.getByRole("group", { name: "Changes shown" });
+    await user.click(within(changesShown).getByRole("button", { name: "All" }));
+    await waitFor(() => expect(window.location.search).toBe("?view=code"));
+    expect(fileCards()).toEqual(all);
+  });
+
+  it("opens on the view the address names", async () => {
+    window.history.replaceState(null, "", "/?view=since");
+    renderReview({ respond: withDelta(delta) });
+    await loaded();
+    await waitFor(() =>
+      expect(fileCards()).toEqual(["src/routes/orders.ts", "src/services/receipts.ts"]),
+    );
+    expect((await sinceButton()).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("shows no switch when nothing changed since the last review", async () => {
+    renderReview({ respond: withDelta(null) });
+    await loaded();
+    await waitFor(() => expect(document.querySelector("[data-slot=since-switch]")).toBeNull());
+    expect(screen.queryByRole("button", { name: /Since your review/ })).toBeNull();
+  });
+});
