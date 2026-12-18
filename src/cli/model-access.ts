@@ -552,6 +552,9 @@ export const createModelCatalog = (options: ModelCatalogOptions): ModelCatalog =
       const runs = running(optionId);
       return runs?.provider.clarifier?.(runs.modelId, runs.status) ?? null;
     },
+
+    // Each transport's call comes with the fix check's prompt.
+    fixChecker: () => null,
   };
 };
 

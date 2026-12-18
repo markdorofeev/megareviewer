@@ -300,6 +300,25 @@ export const MIGRATIONS: readonly string[] = [
     PRIMARY KEY (analysis_id, hunk_id, position)
   );
   `,
+  // Apart from the analysis, as the clarifications are. A last review is named by its head; a
+  // check against an older one stays but isn't shown.
+  `
+  CREATE TABLE fix_checks (
+    analysis_id TEXT NOT NULL REFERENCES analyses(id) ON DELETE CASCADE,
+    last_review_head TEXT NOT NULL,
+    thread_id TEXT NOT NULL,
+    state TEXT NOT NULL CHECK (state IN ('checking', 'done', 'failed')),
+    verdict TEXT CHECK (verdict IN ('addressed', 'partly', 'not-addressed', 'explained', 'unclear')),
+    reason TEXT,
+    lines TEXT NOT NULL,             -- the lines it rests on, as JSON
+    error TEXT,
+    started_at TEXT NOT NULL,
+    ended_at TEXT,
+    call TEXT,                       -- the model call as JSON
+    usage TEXT,                      -- its usage as JSON
+    PRIMARY KEY (analysis_id, last_review_head, thread_id)
+  );
+  `,
 ];
 
 const UserVersion = z.object({ user_version: z.number().int().nonnegative() });

@@ -1,0 +1,63 @@
+import type { DiffLine, Hunk } from "../../domain/diff/index.ts";
+import type { FixAnswer, ModelSession, ModelUsage } from "../../domain/review/index.ts";
+import type { Result } from "../../domain/shared/index.ts";
+import type { CallOptions, PassError } from "./analysis-model.ts";
+
+/** A hunk the commits since the last review changed or added, as the check reads it. */
+export interface FixCheckHunk {
+  readonly hunk: Hunk;
+  readonly class: "changed" | "new";
+  /** A changed hunk against the lines the reviewer saw; null for a new one. */
+  readonly interdiff: readonly DiffLine[] | null;
+}
+
+/**
+ * What every thread's check shares, first in each call so the later ones read it from the cache:
+ * the PR's words, what changed since the last review, and the files the threads are on.
+ */
+export interface FixCheckInput {
+  readonly pullRequest: { readonly title: string; readonly description: string };
+  readonly hunks: readonly FixCheckHunk[];
+  /** The files the threads are on, at the head; `content` null for one that couldn't be read. */
+  readonly files: readonly { readonly path: string; readonly content: string | null }[];
+}
+
+/** One comment of a thread: its words are data, the reviewer's as much as the author's. */
+export interface CheckedComment {
+  readonly author: string;
+  /** Whether the reviewer wrote it, rather than the author or someone else. */
+  readonly reviewer: boolean;
+  readonly body: string;
+}
+
+/** The thread one call checks. */
+export interface CheckedThread {
+  readonly path: string;
+  readonly side: "new" | "old";
+  /** Its lines at the head; null when the diff no longer places it. */
+  readonly lines: { readonly start: number; readonly end: number } | null;
+  /** Its lines as the last review had them; null when they can't be told. */
+  readonly linesThen: readonly string[] | null;
+  readonly comments: readonly CheckedComment[];
+}
+
+export interface FixCheckOutput {
+  /** As the model wrote it, parsed: the server checks its lines next. */
+  readonly answer: FixAnswer;
+  /** As a pass's usage, without its name: the use case names it. */
+  readonly usage: Omit<ModelUsage, "pass">;
+  readonly session?: ModelSession;
+}
+
+/**
+ * Says whether the commits since the reviewer's last review addressed one of their threads. One
+ * call a thread, each with the same input first, so they share the prompt cache where the
+ * transport has one.
+ */
+export interface FixChecker {
+  check(
+    input: FixCheckInput,
+    thread: CheckedThread,
+    options?: CallOptions,
+  ): Promise<Result<FixCheckOutput, PassError>>;
+}

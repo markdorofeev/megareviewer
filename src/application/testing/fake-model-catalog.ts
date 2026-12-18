@@ -7,6 +7,7 @@ import {
 import type {
   AnalysisModel,
   Clarifier,
+  FixChecker,
   GuardrailAdvisor,
   MismatchLinker,
   ModelCatalog,
@@ -14,6 +15,7 @@ import type {
 } from "../ports/index.ts";
 import { FakeAnalysisModel } from "./fake-analysis-model.ts";
 import { FakeClarifier } from "./fake-clarifier.ts";
+import { FakeFixChecker } from "./fake-fix-checker.ts";
 import { FakeGuardrailAdvisor } from "./fake-guardrail-advisor.ts";
 import { FakeMismatchLinker } from "./fake-mismatch-linker.ts";
 import { FakePreferenceSuggester } from "./fake-preference-suggester.ts";
@@ -37,7 +39,7 @@ export const fakeModelOption = (overrides: Partial<ModelOption> = {}): ModelOpti
 };
 
 /**
- * Serves `model`, `suggester`, `advisor`, `linker` and `clarifier` for every available option, and the options as given.
+ * Serves `model`, `suggester`, `advisor`, `linker`, `clarifier` and `fixChecker` for every available option, and the options as given.
  * The default is the first available option on `defaultModel`, else the first available, else the
  * first. `asked` counts calls to `options()`. A null `suggester` or `advisor` is a provider that
  * can't make that call.
@@ -48,6 +50,7 @@ export class FakeModelCatalog implements ModelCatalog {
   readonly advisor: (optionId: ModelOptionId) => GuardrailAdvisor | null;
   readonly linker: (optionId: ModelOptionId) => MismatchLinker | null;
   readonly clarifier: (optionId: ModelOptionId) => Clarifier | null;
+  readonly fixChecker: (optionId: ModelOptionId) => FixChecker | null;
   asked = 0;
   private current: readonly ModelOption[];
   private readonly defaultModel: string | null;
@@ -59,6 +62,7 @@ export class FakeModelCatalog implements ModelCatalog {
       readonly advisor?: GuardrailAdvisor | null;
       readonly linker?: MismatchLinker | null;
       readonly clarifier?: Clarifier | null;
+      readonly fixChecker?: FixChecker | null;
       readonly options?: readonly ModelOption[];
       readonly defaultModel?: string;
     } = {},
@@ -78,6 +82,8 @@ export class FakeModelCatalog implements ModelCatalog {
     this.linker = (optionId) => (runs(optionId) ? linker : null);
     const clarifier = options.clarifier === undefined ? new FakeClarifier() : options.clarifier;
     this.clarifier = (optionId) => (runs(optionId) ? clarifier : null);
+    const fixChecker = options.fixChecker === undefined ? new FakeFixChecker() : options.fixChecker;
+    this.fixChecker = (optionId) => (runs(optionId) ? fixChecker : null);
   }
 
   /** Replaces the options, as signing in or out would. */

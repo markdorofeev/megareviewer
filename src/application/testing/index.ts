@@ -7,6 +7,12 @@ export {
 export { describeFeatureFlagStoreContract } from "./contracts/feature-flag-store-contract.ts";
 export { describeFileCacheContract } from "./contracts/file-cache-contract.ts";
 export {
+  describeFixCheckerContract,
+  FIX_CHECK_CONTRACT_INPUT,
+  FIX_CHECK_CONTRACT_THREAD,
+  type FixCheckerContractSetup,
+} from "./contracts/fix-checker-contract.ts";
+export {
   describeGitHostContract,
   type GitHostContractSetup,
 } from "./contracts/git-host-contract.ts";
@@ -63,6 +69,11 @@ export {
 export { type ClarifierCall, FakeClarifier } from "./fake-clarifier.ts";
 export { type CodeParserMethod, FakeCodeParser } from "./fake-code-parser.ts";
 export { FakeCodeSearch } from "./fake-code-search.ts";
+export {
+  FakeFixChecker,
+  type FixCheckerCall,
+  UNSCRIPTED_FIX_ANSWER,
+} from "./fake-fix-checker.ts";
 export { FakeGitHost, type GitHostMethod, type PublishAttempt } from "./fake-git-host.ts";
 export { FakeGuardrailAdvisor } from "./fake-guardrail-advisor.ts";
 export { FakeHarnessSource, gitBlobHash, type HarnessSourceMethod } from "./fake-harness-source.ts";

@@ -19,6 +19,7 @@ import {
   describeCodeSearchContract,
   describeFeatureFlagStoreContract,
   describeFileCacheContract,
+  describeFixCheckerContract,
   describeGitHostContract,
   describeHarnessSourceContract,
   describeHarnessStoreContract,
@@ -35,6 +36,7 @@ import {
   FakeAnalysisModel,
   FakeCodeParser,
   FakeCodeSearch,
+  FakeFixChecker,
   FakeGitHost,
   FakeHarnessSource,
   FakeLocalCheckout,
@@ -45,6 +47,8 @@ import {
   FakeRepositoryCopies,
   FakeReviewHistory,
   FakeTicketSource,
+  FIX_CHECK_CONTRACT_INPUT,
+  FIX_CHECK_CONTRACT_THREAD,
   FixedClock,
   fakeModelOption,
   gitBlobHash,
@@ -61,6 +65,7 @@ import {
   smallFeatureAnalysis,
   smallFeatureInput,
   smallFeaturePublication,
+  UNSCRIPTED_FIX_ANSWER,
 } from "./index.ts";
 
 const unauthorized: HostError = {
@@ -339,6 +344,52 @@ describeLineHistoryStoreContract("in-memory", async () => ({
 }));
 
 describeAnalysisModelContract("fake", () => new FakeAnalysisModel());
+
+describeFixCheckerContract("fake", {
+  answering: (answer) => {
+    const checker = new FakeFixChecker({ transcripts: true });
+    checker.script(ok(answer));
+    return checker;
+  },
+  failing: () => {
+    const checker = new FakeFixChecker();
+    checker.script(err({ kind: "network", message: "socket hang up" }));
+    return checker;
+  },
+});
+
+describe("FakeFixChecker", () => {
+  const thread = (path: string) => ({ ...FIX_CHECK_CONTRACT_THREAD, path });
+  const answer = (reason: string) => ok({ verdict: "partly" as const, reason, lines: [] });
+
+  it("answers what was scripted for a thread's file first, then for any, then unclear", async () => {
+    const checker = new FakeFixChecker();
+    checker.script(answer("any"));
+    checker.scriptFor("b.ts", answer("for b"));
+    const reasons = [];
+    for (const path of ["b.ts", "a.ts", "b.ts"]) {
+      const checked = await checker.check(FIX_CHECK_CONTRACT_INPUT, thread(path));
+      reasons.push(checked.ok ? checked.value.answer.reason : null);
+    }
+    expect(reasons).toEqual(["for b", "any", UNSCRIPTED_FIX_ANSWER.reason]);
+    expect(checker.calls.map((call) => call.thread.path)).toEqual(["b.ts", "a.ts", "b.ts"]);
+  });
+
+  it("holds calls until one file's are released, or all are", async () => {
+    const checker = new FakeFixChecker();
+    const release = checker.hold();
+    const ended: string[] = [];
+    const a = checker.check(FIX_CHECK_CONTRACT_INPUT, thread("a.ts")).then(() => ended.push("a"));
+    const b = checker.check(FIX_CHECK_CONTRACT_INPUT, thread("b.ts")).then(() => ended.push("b"));
+    await Promise.resolve();
+    checker.release("b.ts");
+    await b;
+    expect(ended).toEqual(["b"]);
+    release();
+    await a;
+    expect(ended).toEqual(["b", "a"]);
+  });
+});
 
 describe("FakeGitHost", () => {
   const { ref } = smallFeature.pullRequest;

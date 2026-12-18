@@ -6,6 +6,7 @@ import {
   type Clarification,
   CommentKey,
   clarificationId,
+  type FixCheck,
   PointId,
   type PointReview,
   PublicationId,
@@ -44,6 +45,21 @@ const clarification = (
   state: "answering",
   error: null,
   askedAt: "2026-10-21T10:06:00Z",
+  endedAt: null,
+  call: null,
+  usage: null,
+  ...changes,
+});
+
+const fixCheck = (threadId: string, head: string, changes: Partial<FixCheck> = {}): FixCheck => ({
+  threadId,
+  lastReviewHead: head.repeat(40),
+  state: "checking",
+  verdict: null,
+  reason: null,
+  lines: [],
+  error: null,
+  startedAt: "2026-10-21T10:06:00Z",
   endedAt: null,
   call: null,
   usage: null,
@@ -286,6 +302,64 @@ export const describeAnalysisStoreContract = (
           error: "Stopped",
           endedAt: "2026-10-21T11:00:00Z",
         }),
+      ]);
+    });
+
+    it("keeps fix checks by last review and thread, upserted, apart for each analysis", async () => {
+      await store.saveAnalysis(a);
+      await store.saveAnalysis(b);
+      await store.saveFixCheck(a.id, fixCheck("T2", "d"));
+      await store.saveFixCheck(a.id, fixCheck("T1", "d"));
+      await store.saveFixCheck(a.id, fixCheck("T1", "e"));
+      await store.saveFixCheck(b.id, fixCheck("T1", "d"));
+      const done = fixCheck("T1", "d", {
+        state: "done",
+        verdict: "partly",
+        reason: 'Checks "amount" ✓ but not the currency',
+        lines: [{ path: "src/charge.ts", side: "new", startLine: 2, line: 4 }],
+        endedAt: "2026-10-21T10:06:04Z",
+        call: {
+          pass: "fix-check",
+          attempt: 1,
+          startedAt: "2026-10-21T10:06:00Z",
+          durationMs: 4_000,
+          outcome: "ok",
+          problems: ["Dropped src/a.ts:9 (new): not in the changes since the last review"],
+          error: null,
+          reads: [],
+        },
+        usage: {
+          pass: "fix-check",
+          inputTokens: 40,
+          cacheReadTokens: 3_200,
+          cacheWriteTokens: 0,
+          outputTokens: 30,
+          costUsd: 0.001,
+          billing: "plan",
+        },
+      });
+      await store.saveFixCheck(a.id, done);
+
+      expect(await store.getFixChecks(a.id, "d".repeat(40))).toEqual([done, fixCheck("T2", "d")]);
+      expect(await store.getFixChecks(a.id, "e".repeat(40))).toEqual([fixCheck("T1", "e")]);
+      expect(await store.getFixChecks(b.id, "d".repeat(40))).toEqual([fixCheck("T1", "d")]);
+      expect(await store.getFixChecks(c.id, "d".repeat(40))).toEqual([]);
+      expect(await store.getFixChecks(a.id)).toEqual([
+        done,
+        fixCheck("T2", "d"),
+        fixCheck("T1", "e"),
+      ]);
+    });
+
+    it("fails the fix checks still checking, and only those", async () => {
+      await store.saveAnalysis(a);
+      const done = fixCheck("T1", "d", { state: "done", verdict: "addressed", reason: "Fixed" });
+      await store.saveFixCheck(a.id, done);
+      await store.saveFixCheck(a.id, fixCheck("T2", "d"));
+      expect(await store.failCheckingFixChecks("2026-10-21T11:00:00Z", "Stopped")).toBe(1);
+      expect(await store.getFixChecks(a.id, "d".repeat(40))).toEqual([
+        done,
+        fixCheck("T2", "d", { state: "failed", error: "Stopped", endedAt: "2026-10-21T11:00:00Z" }),
       ]);
     });
 

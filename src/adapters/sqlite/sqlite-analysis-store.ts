@@ -32,6 +32,7 @@ import {
 import { MIGRATIONS, migrate } from "./migrations.ts";
 import { createSqliteClarifications } from "./sqlite-clarifications.ts";
 import { createSqliteFeatureFlags } from "./sqlite-feature-flags.ts";
+import { createSqliteFixChecks } from "./sqlite-fix-checks.ts";
 import { createSqliteHarnessStore } from "./sqlite-harness-store.ts";
 import { createSqliteKnownCheckouts } from "./sqlite-known-checkouts.ts";
 import { createSqliteLineHistoryStore } from "./sqlite-line-history-store.ts";
@@ -246,6 +247,7 @@ export const openSqliteAnalysisStore = (
     ...createSqliteHarnessStore(db, { clock, logger, keptSince }),
     ...createSqliteKnownCheckouts(db, clock),
     ...createSqliteClarifications(db, logger),
+    ...createSqliteFixChecks(db, logger),
     ...createSqliteFeatureFlags(db, clock),
     ...createSqliteLineHistoryStore(db, { clock, logger }),
 

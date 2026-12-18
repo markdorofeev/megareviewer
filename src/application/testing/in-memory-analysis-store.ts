@@ -5,11 +5,13 @@ import {
   type Clarification,
   type ClarificationId,
   type CommentKey,
+  type FixCheck,
   type ModelOptionId,
   type PointId,
   type PointReview,
   type PullRequestRef,
   type ReviewActivity,
+  type Sha,
   sameRepo,
   type Timestamp,
 } from "../../domain/review/index.ts";
@@ -29,6 +31,7 @@ export class InMemoryAnalysisStore implements AnalysisStore {
   private readonly analyses = new Map<AnalysisId, Analysis>();
   private readonly pointReviews = new Map<AnalysisId, Map<PointId, PointReview>>();
   private readonly clarifications = new Map<AnalysisId, Map<ClarificationId, Clarification>>();
+  private readonly fixChecks = new Map<AnalysisId, Map<string, FixCheck>>();
   /** By analysis, then publication number. */
   private readonly postedComments = new Map<
     AnalysisId,
@@ -124,6 +127,32 @@ export class InMemoryAnalysisStore implements AnalysisStore {
       for (const [key, clarification] of kept) {
         if (clarification.state !== "answering") continue;
         kept.set(key, { ...clarification, state: "failed", error, endedAt: at });
+        failed += 1;
+      }
+    }
+    return failed;
+  }
+
+  async getFixChecks(id: AnalysisId, lastReviewHead?: Sha): Promise<FixCheck[]> {
+    const order = (check: FixCheck) => `${check.lastReviewHead} ${check.threadId}`;
+    return [...(this.fixChecks.get(id)?.values() ?? [])]
+      .filter((check) => lastReviewHead === undefined || check.lastReviewHead === lastReviewHead)
+      .sort((a, b) => (order(a) < order(b) ? -1 : order(a) > order(b) ? 1 : 0))
+      .map((check) => structuredClone(check));
+  }
+
+  async saveFixCheck(id: AnalysisId, check: FixCheck): Promise<void> {
+    const kept = this.fixChecks.get(id) ?? new Map<string, FixCheck>();
+    kept.set(`${check.lastReviewHead} ${check.threadId}`, structuredClone(check));
+    this.fixChecks.set(id, kept);
+  }
+
+  async failCheckingFixChecks(at: Timestamp, error: string): Promise<number> {
+    let failed = 0;
+    for (const kept of this.fixChecks.values()) {
+      for (const [key, check] of kept) {
+        if (check.state !== "checking") continue;
+        kept.set(key, { ...check, state: "failed", error, endedAt: at });
         failed += 1;
       }
     }

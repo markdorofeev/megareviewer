@@ -38,6 +38,14 @@ export type {
 export type { CodeSearch, CodeSearchError } from "./code-search.ts";
 export type { FeatureFlagStore } from "./feature-flag-store.ts";
 export type { FileCache } from "./file-cache.ts";
+export type {
+  CheckedComment,
+  CheckedThread,
+  FixChecker,
+  FixCheckHunk,
+  FixCheckInput,
+  FixCheckOutput,
+} from "./fix-checker.ts";
 export type { FileAt, GitHost, PublishOptions } from "./git-host.ts";
 export {
   AdviceDraft,

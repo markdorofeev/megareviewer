@@ -4,12 +4,14 @@ import type {
   AnalysisKey,
   Clarification,
   CommentKey,
+  FixCheck,
   ModelOptionId,
   PointReview,
   PublicationId,
   PublicationReceipt,
   PullRequestRef,
   ReviewActivity,
+  Sha,
   Timestamp,
 } from "../../domain/review/index.ts";
 
@@ -51,6 +53,18 @@ export interface AnalysisStore {
    * at startup, nothing is answering them.
    */
   failAnsweringClarifications(at: Timestamp, error: string): Promise<number>;
+  /**
+   * The analysis's fix checks against the last review at `lastReviewHead`, by thread ID; without
+   * one, every last review's, by head and then thread, for Run details.
+   */
+  getFixChecks(id: AnalysisId, lastReviewHead?: Sha): Promise<FixCheck[]>;
+  /** Upsert by the analysis, the check's last review head and its thread. */
+  saveFixCheck(id: AnalysisId, check: FixCheck): Promise<void>;
+  /**
+   * Marks every fix check still checking as failed with `error` at `at`, and says how many: at
+   * startup, nothing is checking them.
+   */
+  failCheckingFixChecks(at: Timestamp, error: string): Promise<number>;
   /**
    * The analysis's publications, by number. One is recorded once all of it is posted, so the
    * number after the last is the one being published.

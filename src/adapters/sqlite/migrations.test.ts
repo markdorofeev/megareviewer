@@ -30,6 +30,7 @@ describe("migrate", () => {
       "clarifications",
       "feature_flags",
       "file_contents",
+      "fix_checks",
       "guideline_switches",
       "harness_blobs",
       "harness_files",

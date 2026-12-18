@@ -57,7 +57,7 @@ export type ModelPass = z.infer<typeof ModelPass>;
 
 /**
  * What a model call was: one of the passes, the link or the guardrail call after them, or a
- * question the reviewer asked about a point. Runs stored while there were a risk and a decisions
+ * question the reviewer asked about a point, or a thread's fix check. Runs stored while there were a risk and a decisions
  * pass have theirs.
  */
 export const ModelCallName = z.enum([
@@ -65,6 +65,7 @@ export const ModelCallName = z.enum([
   "links",
   "guardrails",
   "clarification",
+  "fix-check",
   "risk",
   "decisions",
 ]);

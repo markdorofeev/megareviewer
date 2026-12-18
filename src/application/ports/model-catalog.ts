@@ -1,6 +1,7 @@
 import type { ModelOptionId, ModelOptions } from "../../domain/review/index.ts";
 import type { AnalysisModel } from "./analysis-model.ts";
 import type { Clarifier } from "./clarifier.ts";
+import type { FixChecker } from "./fix-checker.ts";
 import type { GuardrailAdvisor } from "./guardrail-advisor.ts";
 import type { MismatchLinker } from "./mismatch-linker.ts";
 import type { PreferenceSuggester } from "./preference-suggester.ts";
@@ -25,4 +26,6 @@ export interface ModelCatalog {
   linker(optionId: ModelOptionId): MismatchLinker | null;
   /** The call that answers a question about a point, as `advisor`. */
   clarifier(optionId: ModelOptionId): Clarifier | null;
+  /** The call that checks whether a push addressed a review thread, as `advisor`. */
+  fixChecker(optionId: ModelOptionId): FixChecker | null;
 }

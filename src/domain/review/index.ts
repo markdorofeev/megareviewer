@@ -112,6 +112,20 @@ export {
   featureFlags,
   isFlagOn,
 } from "./feature-flags.ts";
+export {
+  type CheckedAnswer,
+  CodeFacts,
+  checkAnswer,
+  codeFacts,
+  type FactsGraph,
+  FixAnswer,
+  FixCheck,
+  FixCheckState,
+  FixLines,
+  FixVerdict,
+  fixCheckRank,
+  threadsToCheck,
+} from "./fix-check.ts";
 export { Flow } from "./flows.ts";
 export {
   BUILD_FILE_PATHS,

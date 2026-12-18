@@ -1,0 +1,317 @@
+import { z } from "zod";
+import {
+  type DefinitionCalls,
+  type DiffLine,
+  type FileChange,
+  type Hunk,
+  type HunkId,
+  type HunkPart,
+  hunkIdOf,
+  isTestFile,
+  type PartId,
+} from "../diff/index.ts";
+import { ModelCall, ModelUsage } from "./analysis.ts";
+import type { SinceLastReview } from "./last-review.ts";
+import { Sha, Timestamp } from "./primitives.ts";
+import { type ReviewThread, ThreadId, threadLines } from "./thread.ts";
+
+/**
+ * What Claude says the commits since the last review did about a thread: *addressed*, *partly*,
+ * *not-addressed*, *explained*, when the author argued that nothing needs changing and changed
+ * nothing, or *unclear*.
+ */
+export const FixVerdict = z.enum(["addressed", "partly", "not-addressed", "explained", "unclear"]);
+export type FixVerdict = z.infer<typeof FixVerdict>;
+
+/** Lines a verdict rests on: a range of one file on one side of the head's diff. */
+export const FixLines = z
+  .object({
+    path: z.string().min(1),
+    side: z.enum(["new", "old"]),
+    startLine: z.number().int().positive(),
+    line: z.number().int().positive(),
+  })
+  .readonly()
+  .refine((lines) => lines.startLine <= lines.line, "startLine is after line");
+export type FixLines = z.infer<typeof FixLines>;
+
+/** Claude's answer about one thread, as the adapter parsed it: before the server checks its lines. */
+export const FixAnswer = z
+  .object({
+    verdict: FixVerdict,
+    reason: z.string().min(1),
+    lines: z.array(FixLines).readonly(),
+  })
+  .readonly();
+export type FixAnswer = z.infer<typeof FixAnswer>;
+
+export const FixCheckState = z.enum(["checking", "done", "failed"]);
+export type FixCheckState = z.infer<typeof FixCheckState>;
+
+/**
+ * Claude's check of one thread against the commits since a last review. Evidence for the
+ * reviewer, never a resolution: nothing resolves the thread or posts on the host from it.
+ */
+export const FixCheck = z
+  .object({
+    threadId: ThreadId,
+    /** The head the last review was on: the checks of an older last review aren't shown. */
+    lastReviewHead: Sha,
+    state: FixCheckState,
+    /** Null until it's done. */
+    verdict: FixVerdict.nullable(),
+    reason: z.string().nullable(),
+    /** The lines it rests on, once the server kept only those in the delta or on the thread. */
+    lines: z.array(FixLines).readonly(),
+    /** Why it failed, in the reviewer's words; null unless it did. */
+    error: z.string().nullable(),
+    startedAt: Timestamp,
+    endedAt: Timestamp.nullable(),
+    /** Its model call, for Run details; null while it's checking and when it never reached one. */
+    call: ModelCall.nullable(),
+    usage: ModelUsage.nullable(),
+  })
+  .readonly();
+export type FixCheck = z.infer<typeof FixCheck>;
+
+/** What the code shows about a thread since the last review, without a model. */
+export const CodeFacts = z
+  .object({
+    /** A changed or new hunk changed a line of the thread's, or of the definition they're in. */
+    touched: z.boolean(),
+    /** A test the delta adds or changes that calls that definition, with its file and definition. */
+    tested: z
+      .object({ path: z.string().min(1), definition: z.string() })
+      .readonly()
+      .nullable(),
+  })
+  .readonly();
+export type CodeFacts = z.infer<typeof CodeFacts>;
+
+/** What `codeFacts` reads of the analysis: its diff and the definitions the PR changes. */
+export interface FactsGraph {
+  readonly files: readonly FileChange[];
+  readonly parts: readonly HunkPart[];
+  readonly definitionCalls: readonly DefinitionCalls[];
+}
+
+/**
+ * The threads the fix check is for: the ones the reviewer started, by their first comment, no
+ * later than their last review. Someone else's thread, and one started since, isn't theirs to ask.
+ */
+export const threadsToCheck = (
+  threads: readonly ReviewThread[],
+  reviewerId: string | null,
+  lastReviewAt: string,
+): readonly ReviewThread[] => {
+  if (reviewerId === null) return [];
+  const before = Date.parse(lastReviewAt);
+  return threads.filter((thread) => {
+    const [first] = thread.comments;
+    return first?.author.id === reviewerId && Date.parse(first.createdAt) <= before;
+  });
+};
+
+interface Place {
+  readonly path: string;
+  readonly partId: PartId;
+  /** Its number on the head's side, or null for a removed line. */
+  readonly newLine: number | null;
+  /** Its number on the base's side, or null for an added line. */
+  readonly oldLine: number | null;
+}
+
+/** The part each line of the hunk is in: the hunk's own ID when it isn't split. */
+const partAt = (hunk: Hunk, parts: readonly HunkPart[], index: number): PartId =>
+  parts.find((part) => part.hunkId === hunk.id && part.start <= index && index < part.end)?.id ??
+  hunk.id;
+
+/**
+ * The lines a changed or new hunk changed since the last review, each at the line of the head it's
+ * on or beside: a new hunk's added and removed lines; a changed hunk's lines its interdiff adds or
+ * removes. A removed line stands at the head's line after it, else before it.
+ */
+const changedSince = (
+  hunk: Hunk,
+  interdiff: readonly DiffLine[] | null,
+  parts: readonly HunkPart[],
+): Place[] => {
+  const lines = interdiff ?? hunk.lines;
+  const indexOf = new Map(
+    hunk.lines.flatMap((line, index) =>
+      line.kind === "del" || line.newLine === null ? [] : [[line.newLine, index] as const],
+    ),
+  );
+  const places: Place[] = [];
+  for (const [at, line] of lines.entries()) {
+    if (line.kind === "context") continue;
+    const beside =
+      line.newLine ??
+      lines.slice(at + 1).find((next) => next.newLine !== null)?.newLine ??
+      lines.slice(0, at).findLast((before) => before.newLine !== null)?.newLine ??
+      null;
+    const ownIndex = interdiff === null ? at : (indexOf.get(beside ?? 0) ?? 0);
+    places.push({
+      path: hunk.path,
+      partId: partAt(hunk, parts, ownIndex),
+      newLine: beside,
+      // An interdiff's old numbers are the last review's, not the base's.
+      oldLine: interdiff === null ? line.oldLine : null,
+    });
+  }
+  return places;
+};
+
+/** The parts a thread's lines are on, in the PR's diff as it is. */
+const threadParts = (
+  thread: ReviewThread,
+  files: readonly FileChange[],
+  parts: readonly HunkPart[],
+): Set<PartId> => {
+  const range = threadLines(thread);
+  const found = new Set<PartId>();
+  if (range === null) return found;
+  const file = files.find((one) => one.path === thread.path);
+  for (const hunk of file?.hunks ?? []) {
+    for (const [index, line] of hunk.lines.entries()) {
+      const number = thread.side === "new" ? line.newLine : line.oldLine;
+      const onSide = thread.side === "new" ? line.kind !== "del" : line.kind !== "add";
+      if (onSide && number !== null && number >= range.start && number <= range.end) {
+        found.add(partAt(hunk, parts, index));
+      }
+    }
+  }
+  return found;
+};
+
+/**
+ * What the code shows about a thread since the last review. *Touched* when a changed or new hunk
+ * changed a line in the thread's lines, or in a definition those lines are in; *tested* when a
+ * test the delta adds or changes calls such a definition, by a definition call. Pure, and never
+ * stored: it's computed with the delta.
+ */
+export const codeFacts = (
+  thread: ReviewThread,
+  delta: SinceLastReview,
+  graph: FactsGraph,
+): CodeFacts => {
+  const hunks = new Map(
+    graph.files.flatMap((file) => file.hunks.map((hunk) => [hunk.id, hunk] as const)),
+  );
+  const moved = delta.hunks.filter((one) => one.class !== "seen");
+  const movedIds = new Set<HunkId>(moved.map((one) => one.hunkId));
+  const changed = moved.flatMap(({ hunkId, interdiff }) => {
+    const hunk = hunks.get(hunkId);
+    return hunk === undefined ? [] : changedSince(hunk, interdiff, graph.parts);
+  });
+
+  const range = threadLines(thread);
+  const onLines =
+    range !== null &&
+    changed.some((place) => {
+      if (place.path !== thread.path) return false;
+      const number = thread.side === "new" ? place.newLine : place.oldLine;
+      return number !== null && number >= range.start && number <= range.end;
+    });
+
+  const own = threadParts(thread, graph.files, graph.parts);
+  const definitions = graph.definitionCalls.flatMap((definition, index) =>
+    definition.name !== "" && definition.partIds.some((id) => own.has(id)) ? [index] : [],
+  );
+  const inDefinition = new Set(
+    definitions.flatMap((at) => graph.definitionCalls[at]?.partIds ?? []),
+  );
+  const touched =
+    onLines ||
+    changed.some((place) => place.path === thread.path && inDefinition.has(place.partId));
+
+  const pathOf = (partId: PartId) => hunks.get(hunkIdOf(partId))?.path ?? null;
+  const tester = graph.definitionCalls.find(
+    (definition) =>
+      definition.calls.some((callee) => definitions.includes(callee)) &&
+      definition.partIds.some((id) => {
+        const path = pathOf(id);
+        return path !== null && isTestFile(path) && movedIds.has(hunkIdOf(id));
+      }),
+  );
+  const testPath = tester?.partIds.map(pathOf).find((path) => path !== null && isTestFile(path));
+  return {
+    touched,
+    tested:
+      tester === undefined || testPath === undefined || testPath === null
+        ? null
+        : { path: testPath, definition: tester.name },
+  };
+};
+
+/** A verdict once its lines are checked: what's kept, and what was dropped and why. */
+export interface CheckedAnswer {
+  readonly verdict: FixVerdict;
+  readonly reason: string;
+  readonly lines: readonly FixLines[];
+  /** For the call's record: each line range dropped, and an addressed made unclear. */
+  readonly problems: readonly string[];
+}
+
+const named = (lines: FixLines): string =>
+  `${lines.path}:${lines.startLine === lines.line ? lines.line : `${lines.startLine}-${lines.line}`} (${lines.side})`;
+
+/**
+ * Keeps the lines a verdict cites that are in the delta's changed or new hunks, or on the thread's
+ * own lines at the head; the others are dropped and said. An *addressed* left with no line rests on
+ * nothing the server can show, so it's *unclear*: a false addressed hides an open problem.
+ */
+export const checkAnswer = (
+  answer: FixAnswer,
+  thread: ReviewThread,
+  delta: SinceLastReview,
+  files: readonly FileChange[],
+): CheckedAnswer => {
+  const moved = new Set(delta.hunks.flatMap((one) => (one.class === "seen" ? [] : [one.hunkId])));
+  const allowed: { path: string; side: "new" | "old"; start: number; end: number }[] = [];
+  for (const file of files) {
+    for (const hunk of file.hunks) {
+      if (!moved.has(hunk.id)) continue;
+      if (hunk.newLines > 0) {
+        const end = hunk.newStart + hunk.newLines - 1;
+        allowed.push({ path: hunk.path, side: "new", start: hunk.newStart, end });
+      }
+      if (hunk.oldLines > 0) {
+        const end = hunk.oldStart + hunk.oldLines - 1;
+        allowed.push({ path: file.oldPath ?? hunk.path, side: "old", start: hunk.oldStart, end });
+        if (file.oldPath !== null && file.oldPath !== hunk.path) {
+          allowed.push({ path: hunk.path, side: "old", start: hunk.oldStart, end });
+        }
+      }
+    }
+  }
+  const own = threadLines(thread);
+  if (own !== null) allowed.push({ path: thread.path, side: thread.side, ...own });
+
+  const kept: FixLines[] = [];
+  const problems: string[] = [];
+  for (const lines of answer.lines) {
+    const inside = allowed.some(
+      (range) =>
+        range.path === lines.path &&
+        range.side === lines.side &&
+        range.start <= lines.startLine &&
+        lines.line <= range.end,
+    );
+    if (inside) kept.push(lines);
+    else problems.push(`Dropped ${named(lines)}: not in the changes since the last review`);
+  }
+  if (answer.verdict === "addressed" && kept.length === 0) {
+    problems.push("Addressed with no line in the changes since the last review: made unclear");
+    return { verdict: "unclear", reason: answer.reason, lines: kept, problems };
+  }
+  return { verdict: answer.verdict, reason: answer.reason, lines: kept, problems };
+};
+
+/** The order Your comments lists its rows in: what needs the reviewer first, addressed last. */
+export const fixCheckRank = (check: Pick<FixCheck, "state" | "verdict"> | null): number => {
+  if (check === null || check.state !== "done" || check.verdict === null) return 0;
+  return (
+    ["not-addressed", "partly", "unclear", "explained", "addressed"].indexOf(check.verdict) + 1
+  );
+};
