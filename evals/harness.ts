@@ -11,6 +11,7 @@ import type {
   MismatchLinker,
 } from "../src/application/ports/index.ts";
 import {
+  FakeCheckoutDiffs,
   FakeCodeSearch,
   FakeGitHost,
   FakeHarnessSource,
@@ -170,6 +171,8 @@ export const analyzeCase = async (
       copies: new FakeRepositoryCopies(),
       threads: {},
       statuses: {},
+      pullRequestHistory: {},
+      checkoutDiffs: new FakeCheckoutDiffs(),
       parser: options.parser,
       codeSearch: options.codeSearch ?? new FakeCodeSearch(),
       events,

@@ -12,6 +12,7 @@ import type {
 import {
   allFixtures,
   FakeAnalysisModel,
+  FakeCheckoutDiffs,
   FakeClarifier,
   FakeGitHost,
   type FakeHarnessSource,
@@ -423,6 +424,8 @@ export const createFakeApp = async (options: {
       hosts: { github, bitbucket },
       threads,
       statuses,
+      pullRequestHistory: {},
+      checkoutDiffs: new FakeCheckoutDiffs(),
       tickets: new FakeTicketSource({
         tickets: fakeFixtures.flatMap((fixture) => fixture.tickets),
       }),

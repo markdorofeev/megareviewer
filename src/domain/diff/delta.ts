@@ -125,10 +125,10 @@ export const deltaSince = (
     const seen =
       target !== undefined &&
       changes.length > 0 &&
-      changes.every(({ to }) => to !== null && to.sameKind && to.hunkId === only) &&
+      changes.every(({ to }) => to?.sameKind === true && to.hunkId === only) &&
       target.lines.filter(isChange).every((line) => {
         const back = carryLine(target, line, lastReviewDiff, diff, hunks);
-        return back !== null && back.sameKind && back.hunkId === hunk.id;
+        return back?.sameKind === true && back.hunkId === hunk.id;
       }) &&
       shapeOf(target) === shapeOf(hunk) &&
       // A context line can carry to a neighbouring hunk of the last review: then it isn't one.

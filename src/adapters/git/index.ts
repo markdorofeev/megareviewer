@@ -1,3 +1,4 @@
+export { createGitCheckoutDiffs } from "./checkout-diffs.ts";
 export {
   type Clone,
   type CloneSearch,

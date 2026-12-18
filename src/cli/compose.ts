@@ -14,6 +14,7 @@ import {
 import { createDelphiCodeSearch, findDelphiCode } from "../adapters/delphi/index.ts";
 import {
   type CloneSearch,
+  createGitCheckoutDiffs,
   createGitCheckouts,
   createGitLineHistory,
   createRepositoryCopies,
@@ -348,6 +349,8 @@ export const compose = async (
           hosts: createHosts(config, { version: options.version, clock, logger }),
           threads: createReviewThreads(config, { version: options.version, clock, logger }),
           statuses: createStatusSources(config, { version: options.version, clock, logger }),
+          pullRequestHistory: {},
+          checkoutDiffs: createGitCheckoutDiffs(),
           tickets: createTicketSource(config, logger, clock),
           models,
           store,

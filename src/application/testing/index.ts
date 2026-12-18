@@ -30,6 +30,10 @@ export {
 } from "./contracts/local-checkout-contract.ts";
 export { describePreferenceStoreContract } from "./contracts/preference-store-contract.ts";
 export {
+  describePullRequestHistoryContract,
+  type PullRequestHistoryContractSetup,
+} from "./contracts/pull-request-history-contract.ts";
+export {
   describePullRequestStatusContract,
   type PullRequestStatusContractSetup,
 } from "./contracts/pull-request-status-contract.ts";
@@ -71,6 +75,7 @@ export {
 export { FakeMismatchLinker } from "./fake-mismatch-linker.ts";
 export { FakeModelCatalog, fakeModelOption } from "./fake-model-catalog.ts";
 export { FakePreferenceSuggester } from "./fake-preference-suggester.ts";
+export { FakeCheckoutDiffs, FakePullRequestHistory } from "./fake-pull-request-history.ts";
 export { FakePullRequestStatusSource } from "./fake-pull-request-status-source.ts";
 export { FakeRepositoryCopies } from "./fake-repository-copies.ts";
 export { FakeReviewHistory } from "./fake-review-history.ts";

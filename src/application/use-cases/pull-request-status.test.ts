@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createAnalysisEvents, createClarificationEvents } from "../events/index.ts";
 import {
+  FakeCheckoutDiffs,
   FakeCodeParser,
   FakeCodeSearch,
   FakeLineHistory,
@@ -34,6 +35,8 @@ const setup = async (options: { configured?: boolean } = {}) => {
       hosts: {},
       threads: {},
       statuses: options.configured === false ? {} : { github: statuses },
+      pullRequestHistory: {},
+      checkoutDiffs: new FakeCheckoutDiffs(),
       tickets: new FakeTicketSource(),
       models: new FakeModelCatalog(),
       store,

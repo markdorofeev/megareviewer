@@ -18,6 +18,7 @@ import {
 import type { AdviceDraft } from "../ports/index.ts";
 import {
   FakeAnalysisModel,
+  FakeCheckoutDiffs,
   FakeCodeParser,
   FakeCodeSearch,
   FakeGitHost,
@@ -143,6 +144,8 @@ const setup = (
       hosts: { github },
       threads: {},
       statuses: {},
+      pullRequestHistory: {},
+      checkoutDiffs: new FakeCheckoutDiffs(),
       tickets: new FakeTicketSource(),
       models: new FakeModelCatalog({ model, advisor }),
       store,

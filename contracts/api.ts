@@ -37,6 +37,7 @@ import {
   PullRequestSummary,
   RepoRef,
   ReviewActivity,
+  SinceLastReview,
   StageName,
   StageStatus,
   ThreadComment,
@@ -230,6 +231,13 @@ export type ThreadsResponse = z.infer<typeof ThreadsResponse>;
 
 export const ReplyRequest = z.object({ body: z.string().trim().min(1) }).readonly();
 export type ReplyRequest = z.infer<typeof ReplyRequest>;
+
+/**
+ * What the PR changed since the reviewer's last review, here or on the host; null when there's
+ * nothing to show or it can't be read, which the page shows as nothing.
+ */
+export const SinceLastReviewResponse = z.object({ delta: SinceLastReview.nullable() }).readonly();
+export type SinceLastReviewResponse = z.infer<typeof SinceLastReviewResponse>;
 
 /** What posting one comment on its own answers: nothing; the threads are read again. */
 export const CommentPosted = z.object({}).readonly();
@@ -608,6 +616,18 @@ export const routes = {
     params: AnalysisParams,
     request: null,
     response: PullRequestStatus,
+  },
+  /**
+   * Each hunk seen, changed or new since the reviewer's last review, a changed one's diff against
+   * the lines they saw, and the hunks gone since. Not part of the analysis: the last review moves
+   * without its head or pipeline version.
+   */
+  getSinceLastReview: {
+    method: "GET",
+    path: "/api/analyses/:id/delta",
+    params: AnalysisParams,
+    request: null,
+    response: SinceLastReviewResponse,
   },
   /** The harness an AI review of the analysis's pull request would use. Not part of the analysis. */
   getHarness: {

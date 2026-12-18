@@ -27,6 +27,7 @@ import {
   describeLocalCheckoutContract,
   describeLocalCheckoutsContract,
   describePreferenceStoreContract,
+  describePullRequestHistoryContract,
   describeRepositoryCopiesContract,
   describeReviewHistoryContract,
   describeTicketSourceContract,
@@ -40,6 +41,7 @@ import {
   FakeLocalCheckouts,
   FakeModelCatalog,
   FakePreferenceSuggester,
+  FakePullRequestHistory,
   FakeRepositoryCopies,
   FakeReviewHistory,
   FakeTicketSource,
@@ -237,6 +239,30 @@ describeReviewHistoryContract("fake", () => ({
   repo: reviewedRepo,
   unreviewedRepo: { ...reviewedRepo, repo: "api" },
 }));
+
+describePullRequestHistoryContract("fake", () => {
+  const { ref } = smallFeature.pullRequest;
+  const lastReview = { headSha: smallFeature.pullRequest.headSha, at: "2026-10-21T09:00:00Z" };
+  const unreviewed = { ...ref, number: ref.number + 1 };
+  return {
+    history: () => {
+      const history = new FakePullRequestHistory({ host: "github" });
+      history.setLastReview(ref, { ...lastReview, source: "host" });
+      history.setLastReview(unreviewed, null);
+      history.setDiff(ref, lastReview.headSha, smallFeature.pullRequest.diff);
+      return history;
+    },
+    reviewed: ref,
+    lastReview,
+    unreviewed,
+    range: { base: smallFeature.pullRequest.baseSha, head: lastReview.headSha },
+    paths: [...smallFeature.pullRequest.diff.matchAll(/^diff --git a\/\S+ b\/(\S+)$/gm)].map(
+      ([, path]) => path ?? "",
+    ),
+    missingHead: "9".repeat(40),
+    missing: { ...ref, number: 9999 },
+  };
+});
 
 describeLocalCheckoutContract("fake", async () => {
   const sha = "c".repeat(40);

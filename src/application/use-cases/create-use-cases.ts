@@ -6,6 +6,7 @@ import { createFeatureFlagUseCases } from "./feature-flags.ts";
 import { createPreferenceUseCases } from "./preferences.ts";
 import { createPullRequestStatusUseCases } from "./pull-request-status.ts";
 import { createReviewUseCases } from "./review.ts";
+import { createSinceLastReviewUseCases } from "./since-last-review.ts";
 import { createStatusUseCases } from "./status.ts";
 import { createThreadUseCases } from "./threads.ts";
 import { forgetOldTranscripts, getTranscript } from "./transcripts.ts";
@@ -18,6 +19,7 @@ export const createUseCases = (deps: AppDeps, options: { readonly version: strin
   const status = createStatusUseCases(deps, options.version);
   const threads = createThreadUseCases(deps);
   const pullRequestStatus = createPullRequestStatusUseCases(deps);
+  const since = createSinceLastReviewUseCases(deps);
   const preferences = createPreferenceUseCases(deps);
   const clarifications = createClarificationUseCases(deps);
   const flags = createFeatureFlagUseCases(deps);
@@ -49,6 +51,7 @@ export const createUseCases = (deps: AppDeps, options: { readonly version: strin
     getReviewActivity: status.getReviewActivity,
     getThreads: threads.getThreads,
     getPullRequestStatus: pullRequestStatus.getPullRequestStatus,
+    sinceLastReview: since.sinceLastReview,
     getAttachment: threads.getAttachment,
     replyToThread: threads.replyToThread,
     resolveThread: threads.resolveThread,

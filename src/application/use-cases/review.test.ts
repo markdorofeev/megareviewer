@@ -18,6 +18,7 @@ import { createAnalysisEvents, createClarificationEvents } from "../events/index
 import {
   allFixtures,
   bitbucketBugfix,
+  FakeCheckoutDiffs,
   FakeCodeParser,
   FakeCodeSearch,
   FakeGitHost,
@@ -104,6 +105,8 @@ const setup = (
       copies: options.copies ?? new FakeRepositoryCopies(),
       threads: {},
       statuses: {},
+      pullRequestHistory: {},
+      checkoutDiffs: new FakeCheckoutDiffs(),
       parser: new FakeCodeParser(),
       codeSearch: new FakeCodeSearch(),
       events: createAnalysisEvents(),

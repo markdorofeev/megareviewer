@@ -2,6 +2,7 @@ import type { HostKind, RepoRef } from "../../domain/review/index.ts";
 import type { AnalysisEvents, ClarificationEvents } from "../events/index.ts";
 import type {
   AnalysisStore,
+  CheckoutDiffs,
   Clock,
   CodeParser,
   CodeSearch,
@@ -17,6 +18,7 @@ import type {
   Logger,
   ModelCatalog,
   PreferenceStore,
+  PullRequestHistory,
   PullRequestStatusSource,
   RepositoryCopies,
   ReviewHistory,
@@ -32,6 +34,10 @@ export interface AppDeps {
   readonly threads: Partial<Record<HostKind, ReviewThreads>>;
   /** Where PRs stand on the configured hosts: state, reviewers and CI. */
   readonly statuses: Partial<Record<HostKind, PullRequestStatusSource>>;
+  /** The reviewer's last review on PRs of the configured hosts, and the PRs' diffs then. */
+  readonly pullRequestHistory: Partial<Record<HostKind, PullRequestHistory>>;
+  /** A PR's diff at a head its host no longer has, from a repository on this machine. */
+  readonly checkoutDiffs: CheckoutDiffs;
   readonly tickets: TicketSource;
   /** The models the reviewer can choose, asked by the status and before every model run. */
   readonly models: ModelCatalog;

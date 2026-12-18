@@ -121,6 +121,7 @@ export const registerApiRoutes = (app: Hono, useCases: UseCases): void => {
     },
     getThreads: ({ params }) => useCases.getThreads(params.id),
     getPullRequestStatus: ({ params }) => useCases.getPullRequestStatus(params.id),
+    getSinceLastReview: ({ params }) => useCases.sinceLastReview(params.id),
     getHarness: ({ params }) => useCases.getHarnessUse(params.id),
     replyToThread: ({ params, body }) =>
       useCases.replyToThread(params.id, params.threadId, body.body),
@@ -161,6 +162,7 @@ export const registerApiRoutes = (app: Hono, useCases: UseCases): void => {
   register(app, routes.revokeApproval, handlers.revokeApproval);
   register(app, routes.getThreads, handlers.getThreads);
   register(app, routes.getPullRequestStatus, handlers.getPullRequestStatus);
+  register(app, routes.getSinceLastReview, handlers.getSinceLastReview);
   register(app, routes.getHarness, handlers.getHarness);
   register(app, routes.replyToThread, handlers.replyToThread);
   register(app, routes.resolveThread, handlers.resolveThread);

@@ -3,6 +3,7 @@ import type { HostError, PullRequest, RepoRef } from "../../domain/review/index.
 import { createAnalysisEvents, createClarificationEvents } from "../events/index.ts";
 import type { FileAt } from "../ports/index.ts";
 import {
+  FakeCheckoutDiffs,
   FakeCodeParser,
   FakeCodeSearch,
   FakeGitHost,
@@ -90,6 +91,8 @@ const setup = () => {
     copies: new FakeRepositoryCopies(),
     threads: {},
     statuses: {},
+    pullRequestHistory: {},
+    checkoutDiffs: new FakeCheckoutDiffs(),
     parser: new FakeCodeParser(),
     codeSearch: new FakeCodeSearch(),
     events: createAnalysisEvents(),

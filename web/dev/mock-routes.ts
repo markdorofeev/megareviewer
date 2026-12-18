@@ -611,6 +611,7 @@ export const createMockApi = (
             }
           : fixturePullRequestStatus,
       ),
+    getSinceLastReview: ({ id }) => findAnalysis(id) ?? success({ delta: null }),
     replyToThread: (params, body) => {
       const missing = findAnalysis(params.id);
       if (missing !== null) return missing;

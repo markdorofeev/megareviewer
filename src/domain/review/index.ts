@@ -183,7 +183,13 @@ export {
   Ticket,
 } from "./intent.ts";
 export { type JoinedParts, joinParts } from "./join-parts.ts";
-export { LastReview, lastReviewOf } from "./last-review.ts";
+export {
+  LastReview,
+  lastReviewOf,
+  SinceHunk,
+  SinceLastReview,
+  sinceLastReview,
+} from "./last-review.ts";
 export {
   ModelOption,
   ModelOptionId,

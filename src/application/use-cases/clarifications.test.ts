@@ -14,6 +14,7 @@ import {
 import type { KeptInput } from "../ports/index.ts";
 import {
   allFixtures,
+  FakeCheckoutDiffs,
   FakeClarifier,
   FakeCodeParser,
   FakeCodeSearch,
@@ -97,6 +98,8 @@ const setup = async (
       copies: new FakeRepositoryCopies(),
       threads: {},
       statuses: {},
+      pullRequestHistory: {},
+      checkoutDiffs: new FakeCheckoutDiffs(),
       parser: new FakeCodeParser(),
       codeSearch: new FakeCodeSearch(),
       events: createAnalysisEvents(),

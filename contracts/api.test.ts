@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   smallFeatureAnalysis,
   smallFeaturePublication,
+  smallFeatureSince,
   smallFeatureStatus,
   smallFeatureThreadList,
 } from "../src/application/testing/index.ts";
@@ -182,6 +183,7 @@ const responses: Record<RouteName, unknown> = {
   revokeApproval: {},
   getThreads: smallFeatureThreadList,
   getPullRequestStatus: smallFeatureStatus,
+  getSinceLastReview: { delta: smallFeatureSince },
   replyToThread: smallFeatureThreadList.threads[0]?.comments[1],
   resolveThread: { resolved: true },
   postComment: {},

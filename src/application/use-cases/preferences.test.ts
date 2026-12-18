@@ -17,6 +17,7 @@ import { err, ok } from "../../domain/shared/index.ts";
 import { createAnalysisEvents, createClarificationEvents } from "../events/index.ts";
 import type { PreferenceSuggester, ProposalDraft } from "../ports/index.ts";
 import {
+  FakeCheckoutDiffs,
   FakeCodeParser,
   FakeCodeSearch,
   FakeGitHost,
@@ -122,6 +123,8 @@ const setup = (
       hosts: options.noHosts ? {} : { github },
       threads: {},
       statuses: {},
+      pullRequestHistory: {},
+      checkoutDiffs: new FakeCheckoutDiffs(),
       tickets: new FakeTicketSource(),
       models: new FakeModelCatalog({
         suggester: options.suggester === undefined ? suggester : options.suggester,

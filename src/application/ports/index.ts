@@ -85,6 +85,11 @@ export {
   type SuggestionInput,
   type SuggestionOutput,
 } from "./preference-suggester.ts";
+export type {
+  CheckoutDiffs,
+  DiffRange,
+  PullRequestHistory,
+} from "./pull-request-history.ts";
 export type { PullRequestStatusSource } from "./pull-request-status-source.ts";
 export type { DownloadError, RepositoryCopies, RepositoryCopy } from "./repository-copies.ts";
 export type { ReviewerComments, ReviewHistory } from "./review-history.ts";

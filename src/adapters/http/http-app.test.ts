@@ -21,6 +21,7 @@ import type { AnalysisInput, AnalysisStore, PassOptions } from "../../applicatio
 import {
   allFixtures,
   FakeAnalysisModel,
+  FakeCheckoutDiffs,
   FakeClarifier,
   FakeCodeParser,
   FakeCodeSearch,
@@ -142,6 +143,8 @@ const setupApp = (
       copies: new FakeRepositoryCopies(),
       threads: { github: threads },
       statuses: { github: statuses },
+      pullRequestHistory: {},
+      checkoutDiffs: new FakeCheckoutDiffs(),
       parser: new FakeCodeParser(),
       codeSearch: new FakeCodeSearch(),
       events,
@@ -830,6 +833,15 @@ describe("the pull request status route", () => {
     const status = await call("getPullRequestStatus", { params: { id } });
     expect(status.status).toBe(200);
     expect(status.body).toEqual(smallFeatureStatus);
+  });
+});
+
+describe("the since-your-review route", () => {
+  it("answers none for a PR the reviewer hasn't reviewed", async () => {
+    const { call } = await seeded();
+    const delta = await call("getSinceLastReview", { params: { id } });
+    expect(delta.status).toBe(200);
+    expect(delta.body).toEqual({ delta: null });
   });
 });
 

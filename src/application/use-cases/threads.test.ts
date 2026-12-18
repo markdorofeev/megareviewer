@@ -3,6 +3,7 @@ import type { ReviewThread } from "../../domain/review/index.ts";
 import { createAnalysisEvents, createClarificationEvents } from "../events/index.ts";
 import {
   allFixtures,
+  FakeCheckoutDiffs,
   FakeCodeParser,
   FakeCodeSearch,
   FakeGitHost,
@@ -45,6 +46,8 @@ const setup = async (options: { threads?: readonly ReviewThread[]; noThreads?: b
       hosts: { github },
       threads: options.noThreads ? {} : { github: threads },
       statuses: {},
+      pullRequestHistory: {},
+      checkoutDiffs: new FakeCheckoutDiffs(),
       tickets: new FakeTicketSource(),
       models: new FakeModelCatalog(),
       store,
