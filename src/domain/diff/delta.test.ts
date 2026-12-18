@@ -298,3 +298,36 @@ describe("interdiff", () => {
     expect(lines.filter((line) => line.kind === "del")).toHaveLength(2100);
   });
 });
+
+describe("deltaSince on a large file", () => {
+  /** One file of 300 hunks, 30 changed lines each, its numbers moved by `shift`. */
+  const big = (shift: number, edited: number | null) =>
+    parse(
+      fileDiff(
+        "big.ts",
+        Array.from({ length: 300 }, (_, h) => ({
+          old: 1 + h * 50,
+          new: 1 + h * 50 + shift,
+          lines: [
+            `   // block ${h}`,
+            ...Array.from({ length: 15 }, (_, i) => `-  old${h}_${i}(value);`),
+            ...Array.from(
+              { length: 15 },
+              (_, i) => `+  next${h}_${i}(value${h === edited && i === 0 ? ", x" : ""});`,
+            ),
+            `   // end ${h}`,
+          ],
+        })),
+      ),
+    );
+
+  it("classifies 9,000 changed lines the base moved down within a second", () => {
+    const last = big(0, null);
+    const now = big(5, 7);
+    const started = performance.now();
+    const { hunks } = deltaSince(last, now);
+    expect(performance.now() - started).toBeLessThan(1000);
+    expect(hunks.filter((hunk) => hunk.class === "changed")).toHaveLength(1);
+    expect(hunks.filter((hunk) => hunk.class === "seen")).toHaveLength(299);
+  });
+});
