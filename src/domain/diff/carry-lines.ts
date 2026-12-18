@@ -18,8 +18,24 @@ interface ShownLines {
   readonly texts: readonly string[];
 }
 
-const shownLines = (file: FileChange, side: DiffPlace["side"]): readonly ShownLines[] =>
-  file.hunks.map((hunk) => {
+/** A side of a file's hunks, and where each text is in them, built once per file and side. */
+interface Shown {
+  readonly hunks: readonly ShownLines[];
+  /** Each text's places, as a hunk's index and a line's index in it, in order. */
+  readonly at: ReadonlyMap<string, readonly (readonly [number, number])[]>;
+}
+
+/**
+ * Diffs are data that never changes once parsed, so what's built from a file is kept with it: the
+ * delta carries every changed line of a PR both ways, and building it per line was quadratic.
+ */
+const built = new WeakMap<FileChange, Partial<Record<DiffPlace["side"], Shown>>>();
+
+const shownOf = (file: FileChange, side: DiffPlace["side"]): Shown => {
+  const kept = built.get(file);
+  const known = kept?.[side];
+  if (known !== undefined) return known;
+  const hunks = file.hunks.map((hunk) => {
     const lines = hunk.lines.flatMap(({ oldLine, newLine, text }) => {
       const number = side === "new" ? newLine : oldLine;
       return number === null ? [] : [{ number, text }];
@@ -30,15 +46,34 @@ const shownLines = (file: FileChange, side: DiffPlace["side"]): readonly ShownLi
       texts: lines.map((line) => line.text),
     };
   });
+  const at = new Map<string, (readonly [number, number])[]>();
+  hunks.forEach((hunk, h) => {
+    hunk.texts.forEach((text, i) => {
+      const places = at.get(text);
+      if (places === undefined) at.set(text, [[h, i]]);
+      else places.push([h, i]);
+    });
+  });
+  const shown = { hunks, at };
+  built.set(file, { ...kept, [side]: shown });
+  return shown;
+};
+
+const shownLines = (file: FileChange, side: DiffPlace["side"]): readonly ShownLines[] =>
+  shownOf(file, side).hunks;
 
 const isAt = (texts: readonly string[], run: readonly string[], at: number): boolean =>
   run.every((text, offset) => texts[at + offset] === text);
 
 /** Every place `run` is found, as a hunk and an index in it. */
-const placesOf = (hunks: readonly ShownLines[], run: readonly string[]) =>
-  hunks.flatMap((hunk) =>
-    hunk.texts.flatMap((_, at) => (isAt(hunk.texts, run, at) ? [{ hunk, at }] : [])),
-  );
+const placesOf = (shown: Shown, run: readonly string[]) => {
+  const [first] = run;
+  if (first === undefined) return [];
+  return (shown.at.get(first) ?? []).flatMap(([h, at]) => {
+    const hunk = shown.hunks[h];
+    return hunk !== undefined && isAt(hunk.texts, run, at) ? [{ hunk, at }] : [];
+  });
+};
 
 /** How many lines are the same going from `a[i]` and `b[j]`, a `step` at a time. */
 const sameFrom = (
@@ -78,14 +113,14 @@ export const carryPlace = (
   const target = file && sameFile(file, to);
   if (file === undefined || target === undefined) return null;
 
-  const before = shownLines(file, side);
-  const after = shownLines(target, side);
-  const source = before.find(
+  const before = shownOf(file, side);
+  const after = shownOf(target, side);
+  const source = before.hunks.find(
     ({ numbers }) => numbers.includes(line) && numbers.includes(startLine ?? line),
   );
   if (source === undefined) return null;
   // A hunk's ID names its path, lines and numbers, so the same one shows the same lines.
-  if (after.some((hunk) => hunk.hunkId === source.hunkId)) {
+  if (after.hunks.some((hunk) => hunk.hunkId === source.hunkId)) {
     return { ...place, hunkId: source.hunkId };
   }
 
