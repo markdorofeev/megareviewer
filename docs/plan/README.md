@@ -424,6 +424,17 @@ When the last stage lands, on a PR with findings, a draft and a tour:
 - After "Start" lands on a finding, the only indigo outline or bar in the tree is the current place, and in the code there's none but the keyboard's focus and a selection being dragged.
 - A review screen has five hue families: the diff's pair, the finding, indigo, and syntax counted as one.
 
+## Twenty-seventh slice: re-review since your last review
+
+A reviewer back after a push sees the whole PR again and looks for their own threads and the lines that moved by memory. This slice adds Since your review beside All: the reviewer's threads first, then only the code that changed since their last review, read against what they saw, then the new code; and a fix check on each of their threads, started when the view first opens, which lands on each one as Claude reads it. [docs/design/re-review.md](../design/re-review.md) has the decisions.
+
+| # | Stage | Depends on | Owns |
+|---|---|---|---|
+| 102 | [Since your review](102-since-your-review.md) | 40, 66, 92 | The last review and the delta, the `PullRequestHistory` port and each host's and the copy's reads, the delta route, the view switch, Your comments, the changed hunk's diff against the last review, the gone hunks |
+| 103 | [The fix check](103-fix-check.md) | 87, 102 | The code's facts on a thread, the `FixChecker` port and each transport's call, `checkFixes`, the `fix_checks` table, the routes, the marks and their animation, the fix check's eval cases |
+
+One after the other, for one agent. Stage 102 needs no model and stands alone. Stage 103's Claude half ships only when its evals show no false *addressed*; until then its facts ship alone.
+
 ## How to pick up a stage
 
 1. Check the stage doc's **Status** line. Only start a stage that says *Not started* and whose dependencies say *Done*.

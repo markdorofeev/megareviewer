@@ -61,6 +61,9 @@ Code, UI and docs use these names, and only these names, for these concepts. A n
 | Draft | A comment the reviewer wrote on lines of a hunk that isn't posted yet, kept in their browser. It comes along to a new analysis of the PR, on the same lines |
 | Displaced draft | A draft whose lines aren't in the new analysis's diff, since the PR's new commits changed them. Shown with the code it was on, and never posted |
 | Review thread | A conversation the host keeps on lines of a file: its comments, whether it's resolved or outdated. Read live, never part of an analysis |
+| Last review | The newest review the reviewer submitted on a PR, from megareviewer or on the host, and the PR's head commit when they did. On Bitbucket, which keeps no commit on a review, the head the PR's activity says it had then |
+| Delta | What a PR changed since the last review: each hunk of the analysis *seen*, the same lines the reviewer saw then, *changed* or *new*, and the last review's hunks that are *gone*. A changed hunk is read against the lines the reviewer saw. What Since your review shows |
+| Fix check | Whether the commits since the last review addressed a review thread the reviewer started before it: what the code shows, its lines touched and a test that calls them, and Claude's verdict, *addressed*, *partly*, *not addressed*, *explained* or *unclear*, with the lines it rests on. Evidence for the reviewer, never a resolution |
 | PR state | Where a PR is on its host: *open*, *draft*, *merged* or *closed* |
 | Reviewer | Someone asked to review a PR or who has, with the verdict of their latest review on the host, or none yet |
 | Review status | What a PR's reviews add up to on its host: *approved*, *changes requested*, or neither |

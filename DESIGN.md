@@ -64,4 +64,5 @@ The other decisions are in a file per part, under `docs/design/`. Read the one f
 | [guardrails.md](docs/design/guardrails.md) | Naming a check that would catch a finding, and how sure megareviewer is of it |
 | [line-history.md](docs/design/line-history.md) | Why the lines a PR removes were written, as evidence for findings, and the feature flag it's behind |
 | [main-page.md](docs/design/main-page.md) | The PR picker: a field for a link, the PRs waiting, and the calendar of reviews |
+| [re-review.md](docs/design/re-review.md) | Since your review: what changed since the reviewer's last review, and the fix check on the threads they started |
 | [publishing.md](docs/design/publishing.md) | The verdict, Approve, Revoke approval, Submit review, and more than one review |
