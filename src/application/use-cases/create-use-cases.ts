@@ -3,6 +3,7 @@ import { createAnalysisRunner } from "./analyses.ts";
 import { createClarificationUseCases } from "./clarifications.ts";
 import type { AppDeps } from "./deps.ts";
 import { createFeatureFlagUseCases } from "./feature-flags.ts";
+import { createFixCheckUseCases } from "./fix-checks.ts";
 import { createPreferenceUseCases } from "./preferences.ts";
 import { createPullRequestStatusUseCases } from "./pull-request-status.ts";
 import { createReviewUseCases } from "./review.ts";
@@ -23,6 +24,10 @@ export const createUseCases = (deps: AppDeps, options: { readonly version: strin
   const preferences = createPreferenceUseCases(deps);
   const clarifications = createClarificationUseCases(deps);
   const flags = createFeatureFlagUseCases(deps);
+  const fixChecks = createFixCheckUseCases(deps, {
+    sinceLastReview: since.sinceLastReview,
+    getFileContent: review.getFileContent,
+  });
   return {
     startAnalysis: runner.startAnalysis,
     retryAnalysis: runner.retryAnalysis,
@@ -52,6 +57,11 @@ export const createUseCases = (deps: AppDeps, options: { readonly version: strin
     getThreads: threads.getThreads,
     getPullRequestStatus: pullRequestStatus.getPullRequestStatus,
     sinceLastReview: since.sinceLastReview,
+    checkFixes: fixChecks.checkFixes,
+    recheckFix: fixChecks.recheckFix,
+    checkingFixes: fixChecks.checkingFixes,
+    storedFixChecks: fixChecks.storedFixChecks,
+    failInterruptedFixChecks: fixChecks.failInterruptedFixChecks,
     getAttachment: threads.getAttachment,
     replyToThread: threads.replyToThread,
     resolveThread: threads.resolveThread,

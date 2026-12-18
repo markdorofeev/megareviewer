@@ -612,6 +612,11 @@ export const createMockApi = (
           : fixturePullRequestStatus,
       ),
     getSinceLastReview: ({ id }) => findAnalysis(id) ?? success({ delta: null }),
+    // No delta, so no thread to check: the fake server serves the fix check.
+    checkFixes: ({ id }) =>
+      findAnalysis(id) ?? success({ lastReviewHead: null, threads: [], unchecked: null }),
+    recheckFix: ({ id }) =>
+      findAnalysis(id) ?? failure("not-found", "Nothing changed since your review"),
     replyToThread: (params, body) => {
       const missing = findAnalysis(params.id);
       if (missing !== null) return missing;

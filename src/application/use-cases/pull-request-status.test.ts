@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { createAnalysisEvents, createClarificationEvents } from "../events/index.ts";
+import {
+  createAnalysisEvents,
+  createClarificationEvents,
+  createFixCheckEvents,
+} from "../events/index.ts";
 import {
   FakeCheckoutDiffs,
   FakeCodeParser,
@@ -56,6 +60,7 @@ const setup = async (options: { configured?: boolean } = {}) => {
       codeSearch: new FakeCodeSearch(),
       events: createAnalysisEvents(),
       clarificationEvents: createClarificationEvents(),
+      fixCheckEvents: createFixCheckEvents(),
       clock: new FixedClock("2026-10-21T10:00:00Z"),
       logger: new RecordingLogger(),
     },

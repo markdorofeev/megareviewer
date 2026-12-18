@@ -5,9 +5,11 @@ import {
   AnalysisId,
   Clarification,
   ClarificationId,
+  CodeFacts,
   DisplacedDraft,
   Effort,
   FeatureFlag,
+  FixCheck,
   GuidelineFile,
   GuidelinePath,
   Harness,
@@ -37,6 +39,7 @@ import {
   PullRequestSummary,
   RepoRef,
   ReviewActivity,
+  Sha,
   SinceLastReview,
   StageName,
   StageStatus,
@@ -238,6 +241,39 @@ export type ReplyRequest = z.infer<typeof ReplyRequest>;
  */
 export const SinceLastReviewResponse = z.object({ delta: SinceLastReview.nullable() }).readonly();
 export type SinceLastReviewResponse = z.infer<typeof SinceLastReviewResponse>;
+
+/** A thread of the reviewer's in Since your review: what the code shows, and Claude's check. */
+export const ThreadFixCheck = z
+  .object({
+    threadId: ThreadId,
+    facts: CodeFacts,
+    /** Null when Claude hasn't checked it and won't: see `unchecked`. */
+    check: FixCheck.nullable(),
+  })
+  .readonly();
+export type ThreadFixCheck = z.infer<typeof ThreadFixCheck>;
+
+/**
+ * Each thread the reviewer started before their last review, with what the code shows since and
+ * Claude's check, running or landed. Empty without a delta.
+ */
+export const FixChecksResponse = z
+  .object({
+    lastReviewHead: Sha.nullable(),
+    threads: z.array(ThreadFixCheck).readonly(),
+    /** Why Claude isn't checking the threads that have no check; null when it is or did. */
+    unchecked: z.string().nullable(),
+  })
+  .readonly();
+export type FixChecksResponse = z.infer<typeof FixChecksResponse>;
+
+/** A thread's check as it's stored, sent as it starts and as it lands. */
+export const FixCheckEvent = z.object({ check: FixCheck }).readonly();
+export type FixCheckEvent = z.infer<typeof FixCheckEvent>;
+
+/** Sent once no check of the analysis runs any more; the stream ends. */
+export const FixChecksIdleEvent = z.object({}).readonly();
+export type FixChecksIdleEvent = z.infer<typeof FixChecksIdleEvent>;
 
 /** What posting one comment on its own answers: nothing; the threads are read again. */
 export const CommentPosted = z.object({}).readonly();
@@ -629,6 +665,30 @@ export const routes = {
     request: null,
     response: SinceLastReviewResponse,
   },
+  /**
+   * The fix check of each thread the reviewer started before their last review: what the code
+   * shows, at once, and Claude's check, which the first call starts, apart from the request, on the
+   * model option the last model call used. Idempotent: checks stored or running start nothing.
+   * Never resolves a thread or posts on the host.
+   */
+  checkFixes: {
+    method: "POST",
+    path: "/api/analyses/:id/fix-checks",
+    params: AnalysisParams,
+    request: null,
+    response: FixChecksResponse,
+  },
+  /**
+   * Checks one thread again, alone: answers its check, checking. Conflict while it's checked, and
+   * model-unavailable, with why, when there's no model to check with.
+   */
+  recheckFix: {
+    method: "POST",
+    path: "/api/analyses/:id/fix-checks/:threadId",
+    params: ThreadParams,
+    request: null,
+    response: FixCheck,
+  },
   /** The harness an AI review of the analysis's pull request would use. Not part of the analysis. */
   getHarness: {
     method: "GET",
@@ -770,6 +830,18 @@ export const clarificationEventsRoute = {
     answered: ClarificationEndEvent,
     failed: ClarificationEndEvent,
   },
+} as const;
+
+/**
+ * The analysis's fix checks as each starts and lands: `check`, then `idle` once none runs, and
+ * the stream ends. Opened late, it sends the checks stored for the current last review first. Not
+ * the analysis's events, which follow a run and end with it; takes the token in the query.
+ */
+export const fixCheckEventsRoute = {
+  method: "GET",
+  path: "/api/analyses/:id/fix-checks/events",
+  params: AnalysisParams,
+  events: { check: FixCheckEvent, idle: FixChecksIdleEvent },
 } as const;
 
 /**

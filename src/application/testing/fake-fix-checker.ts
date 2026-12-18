@@ -1,10 +1,10 @@
 import type { FixAnswer } from "../../domain/review/index.ts";
 import { err, ok, type Result } from "../../domain/shared/index.ts";
 import type {
-  CallOptions,
   CheckedThread,
   FixChecker,
   FixCheckInput,
+  FixCheckOptions,
   FixCheckOutput,
   PassError,
 } from "../ports/index.ts";
@@ -70,9 +70,10 @@ export class FakeFixChecker implements FixChecker {
   async check(
     input: FixCheckInput,
     thread: CheckedThread,
-    options?: CallOptions,
+    options?: FixCheckOptions,
   ): Promise<Result<FixCheckOutput, PassError>> {
     this.calls.push({ input, thread });
+    options?.onAnswering?.();
     const answer =
       this.byPath.get(thread.path)?.shift() ?? this.scripts.shift() ?? ok(UNSCRIPTED_FIX_ANSWER);
     if (this.held !== null) {

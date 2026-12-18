@@ -1,5 +1,5 @@
 import type { HostKind, RepoRef } from "../../domain/review/index.ts";
-import type { AnalysisEvents, ClarificationEvents } from "../events/index.ts";
+import type { AnalysisEvents, ClarificationEvents, FixCheckEvents } from "../events/index.ts";
 import type {
   AnalysisStore,
   CheckoutDiffs,
@@ -70,6 +70,8 @@ export interface AppDeps {
   readonly events: AnalysisEvents;
   /** The answers to questions about points, as they're written. */
   readonly clarificationEvents: ClarificationEvents;
+  /** Each thread's fix check as it lands. */
+  readonly fixCheckEvents: FixCheckEvents;
   readonly clock: Clock;
   readonly logger: Logger;
 }

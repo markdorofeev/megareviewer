@@ -1,0 +1,436 @@
+import {
+  type Analysis,
+  type AnalysisId,
+  type CodeFacts,
+  checkAnswer,
+  codeFacts,
+  type FixCheck,
+  linesThen,
+  type ModelCall,
+  type ModelOption,
+  type ReviewThread,
+  type Sha,
+  type SinceLastReview,
+  type ThreadId,
+  threadLines,
+  threadsToCheck,
+} from "../../domain/review/index.ts";
+import { err, ok, type Result } from "../../domain/shared/index.ts";
+import type { CheckedThread, FixChecker, FixCheckInput } from "../ports/index.ts";
+import type { AppDeps } from "./deps.ts";
+import { appError, fromHostError, type UseCaseError } from "./errors.ts";
+import { flagOn } from "./feature-flags.ts";
+import type { SinceLastReviewView } from "./since-last-review.ts";
+import { transcriptCatcher, transcriptKeeper } from "./transcripts.ts";
+
+/** At most this many checks call the model at once, across analyses. */
+export const MAX_CHECKS_AT_ONCE = 4;
+
+export const INTERRUPTED_CHECK = "megareviewer stopped before the check ended: check again";
+
+/** Why Claude isn't checking the threads: the page shows the code's facts alone. */
+export const NO_MODEL = "No model has been chosen on this machine yet";
+export const FLAG_OFF = "The fix check's feature flag is off";
+
+/** A thread of the reviewer's in Since your review: what the code shows, and Claude's check. */
+export interface ThreadFixCheck {
+  readonly threadId: ThreadId;
+  readonly facts: CodeFacts;
+  /** Null when Claude hasn't checked it, and won't: see `unchecked`. */
+  readonly check: FixCheck | null;
+}
+
+export interface FixChecksView {
+  /** The last review the threads are checked against; null without a delta. */
+  readonly lastReviewHead: Sha | null;
+  readonly threads: readonly ThreadFixCheck[];
+  /** Why Claude isn't checking threads that have no check; null when it is or did. */
+  readonly unchecked: string | null;
+}
+
+const NONE: FixChecksView = { lastReviewHead: null, threads: [], unchecked: null };
+
+/** What a round of checks needs that's the same for every thread. */
+interface Round {
+  readonly analysis: Analysis;
+  readonly delta: SinceLastReview;
+  readonly option: ModelOption;
+  readonly checker: FixChecker;
+  readonly input: FixCheckInput;
+  readonly reviewerId: string | null;
+}
+
+/** The thread as the call reads it: its words are data, whoever wrote them. */
+export const checkedThread = (
+  thread: ReviewThread,
+  delta: SinceLastReview,
+  analysis: Pick<Analysis, "files">,
+  reviewerId: string | null,
+): CheckedThread => ({
+  path: thread.path,
+  side: thread.side,
+  lines: threadLines(thread),
+  linesThen: linesThen(thread, delta, analysis.files),
+  comments: thread.comments.map((comment) => ({
+    author: comment.author.name,
+    reviewer: comment.author.id === reviewerId,
+    body: comment.body,
+  })),
+});
+
+/** Runs at most `limit` tasks at once, in the order they're queued. */
+const limiter = (limit: number) => {
+  let running = 0;
+  const waiting: (() => void)[] = [];
+  return async <T>(task: () => Promise<T>): Promise<T> => {
+    if (running >= limit) await new Promise<void>((resolve) => waiting.push(resolve));
+    running += 1;
+    try {
+      return await task();
+    } finally {
+      running -= 1;
+      waiting.shift()?.();
+    }
+  };
+};
+
+/**
+ * The fix check: for each thread the reviewer started before their last review, what the code
+ * shows since, at once, and Claude's verdict, one call a thread, started the first time the
+ * reviewer opens Since your review on an analysis, apart from the request. Nothing here resolves a
+ * thread or posts on the host.
+ */
+export const createFixCheckUseCases = (
+  deps: AppDeps,
+  since: {
+    readonly sinceLastReview: (
+      id: AnalysisId,
+    ) => Promise<Result<SinceLastReviewView, UseCaseError>>;
+    readonly getFileContent: (
+      id: AnalysisId,
+      side: "base" | "head",
+      path: string,
+    ) => Promise<Result<{ readonly content: string | null }, UseCaseError>>;
+  },
+) => {
+  const slots = limiter(MAX_CHECKS_AT_ONCE);
+  /** Checks running, by analysis: `${lastReviewHead} ${threadId}`. */
+  const running = new Map<AnalysisId, Set<string>>();
+  /** Threads being written down as checking, between the read and the write. */
+  const starting = new Set<string>();
+
+  const runningOn = (id: AnalysisId): Set<string> => {
+    const known = running.get(id);
+    if (known !== undefined) return known;
+    const made = new Set<string>();
+    running.set(id, made);
+    return made;
+  };
+
+  /** The reviewer's threads against the analysis's last review, with the delta. */
+  const read = async (
+    id: AnalysisId,
+  ): Promise<
+    Result<
+      {
+        analysis: Analysis;
+        delta: SinceLastReview;
+        threads: readonly ReviewThread[];
+        reviewerId: string | null;
+      } | null,
+      UseCaseError
+    >
+  > => {
+    const analysis = await deps.store.getAnalysis(id);
+    if (analysis === null) return err(appError("not-found", `No analysis ${id}`));
+    const view = await since.sinceLastReview(id);
+    if (!view.ok) return view;
+    const { delta } = view.value;
+    if (delta === null) return ok(null);
+    const { ref } = analysis.key;
+    const threadSource = deps.threads[ref.repo.host];
+    const host = deps.hosts[ref.repo.host];
+    if (threadSource === undefined || host === undefined) {
+      return err(appError("host-not-configured", `${ref.repo.host} isn't configured`));
+    }
+    const [list, user] = await Promise.all([
+      threadSource.getThreads(ref),
+      host.currentUser(ref.repo),
+    ]);
+    if (!list.ok) return err(fromHostError(list.error));
+    const reviewerId = user.ok ? user.value.id : null;
+    const threads = threadsToCheck(list.value.threads, reviewerId, delta.lastReview.at);
+    return ok({ analysis, delta, threads, reviewerId });
+  };
+
+  /** The option the last model call used, its checker, or why there's none to check with. */
+  const checkerFor = async (): Promise<
+    Result<{ option: ModelOption; checker: FixChecker }, string>
+  > => {
+    if (!(await flagOn(deps, "fix-check"))) return err(FLAG_OFF);
+    const lastId = await deps.store.getLastModelOption();
+    if (lastId === null) return err(NO_MODEL);
+    const { options } = await deps.models.options();
+    const option = options.find((one) => one.id === lastId);
+    if (option === undefined) return err(NO_MODEL);
+    const name = `${option.modelName} through ${option.providerName}`;
+    if (!option.available) return err(`${name} can't run: ${option.reason ?? "it can't run"}`);
+    const checker = deps.models.fixChecker(option.id);
+    return checker === null ? err(`${name} can't check fixes`) : ok({ option, checker });
+  };
+
+  /** What every thread's call shares: the PR's words, the delta's hunks, the threads' files. */
+  const inputOf = async (
+    analysis: Analysis,
+    delta: SinceLastReview,
+    threads: readonly ReviewThread[],
+  ): Promise<FixCheckInput> => {
+    const hunks = new Map(
+      analysis.files.flatMap((file) => file.hunks.map((hunk) => [hunk.id, hunk] as const)),
+    );
+    const paths = [...new Set(threads.map((thread) => thread.path))];
+    const files = await Promise.all(
+      paths.map(async (path) => {
+        const read = await since.getFileContent(analysis.id, "head", path);
+        return { path, content: read.ok ? read.value.content : null };
+      }),
+    );
+    return {
+      pullRequest: {
+        title: analysis.pullRequest?.title ?? "",
+        description: analysis.pullRequest?.description ?? "",
+      },
+      hunks: delta.hunks.flatMap(({ hunkId, class: kind, interdiff }) => {
+        const hunk = hunks.get(hunkId);
+        return hunk === undefined || kind === "seen" ? [] : [{ hunk, class: kind, interdiff }];
+      }),
+      files,
+    };
+  };
+
+  /** Checks one thread and writes what came of it. */
+  const checkOne = async (
+    round: Round,
+    thread: ReviewThread,
+    started: FixCheck,
+    place: number,
+    onAnswering: () => void,
+  ): Promise<FixCheck> => {
+    const { analysis, delta, option, checker, input } = round;
+    const startedAt = deps.clock.now();
+    const transcript = transcriptCatcher();
+    const called = await checker.check(
+      input,
+      checkedThread(thread, delta, analysis, round.reviewerId),
+      { onTranscript: transcript.onTranscript, onAnswering },
+    );
+    const endedAt = deps.clock.now();
+    const checked = called.ok
+      ? checkAnswer(called.value.answer, thread, delta, analysis.files)
+      : null;
+    const error = called.ok ? null : called.error;
+    const session = called.ok ? called.value.session : error?.session;
+    const call: ModelCall = {
+      pass: "fix-check",
+      attempt: 1,
+      startedAt,
+      durationMs: Math.max(0, Date.parse(endedAt) - Date.parse(startedAt)),
+      outcome: checked === null ? "failed" : checked.problems.length > 0 ? "problems" : "ok",
+      problems: checked?.problems ?? [],
+      error: error === null ? null : { kind: error.kind, message: error.message },
+      reads: [],
+      ...(session === undefined ? {} : { session }),
+    };
+    const kept = await transcriptKeeper(deps, analysis.id, option)(
+      call,
+      transcript.caught(),
+      place,
+    );
+    return {
+      ...started,
+      state: checked === null ? "failed" : "done",
+      verdict: checked?.verdict ?? null,
+      reason: checked?.reason ?? null,
+      lines: checked?.lines ?? [],
+      error: error?.message ?? null,
+      endedAt,
+      call: kept,
+      usage: called.ok
+        ? { pass: "fix-check", ...called.value.usage, startedAt, durationMs: kept.durationMs }
+        : null,
+    };
+  };
+
+  /**
+   * Starts the threads' checks apart from the request. The first call writes the shared input to
+   * the cache; the others start once it's answering, so they read it.
+   */
+  const start = (round: Round, threads: readonly { thread: ReviewThread; check: FixCheck }[]) => {
+    const { id } = round.analysis;
+    const head = round.delta.lastReview.headSha;
+    const inFlight = runningOn(id);
+    const { promise: cached, resolve: answering } = Promise.withResolvers<void>();
+    const finish = (check: FixCheck) => {
+      inFlight.delete(`${head} ${check.threadId}`);
+      deps.fixCheckEvents.emit(id, { type: "check", check });
+      if (inFlight.size === 0) {
+        running.delete(id);
+        deps.fixCheckEvents.emit(id, { type: "idle" });
+      }
+    };
+    for (const [place, { thread, check }] of threads.entries()) {
+      inFlight.add(`${head} ${thread.id}`);
+      void (async () => {
+        if (place > 0) await cached;
+        const ended = await slots(() => checkOne(round, thread, check, place, answering)).catch(
+          (error: unknown): FixCheck => {
+            deps.logger.error("A fix check crashed", { analysisId: id, error });
+            return {
+              ...check,
+              state: "failed",
+              error: "megareviewer hit an internal error while checking",
+              endedAt: deps.clock.now(),
+            };
+          },
+        );
+        // The first one's end lets the others start, whether or not it said it was answering.
+        if (place === 0) answering();
+        await deps.store.saveFixCheck(id, ended).catch((error: unknown) => {
+          deps.logger.error("A fix check couldn't be written", { analysisId: id, error });
+        });
+        if (ended.state === "failed") {
+          deps.logger.warn("Couldn't check a thread", { analysisId: id, error: ended.error });
+        } else {
+          deps.logger.info("Checked a thread", { analysisId: id, verdict: ended.verdict });
+        }
+        finish(ended);
+      })();
+    }
+  };
+
+  /** Writes the threads down as checking and starts them; none already stored or running. */
+  const begin = async (
+    round: Omit<Round, "input">,
+    threads: readonly ReviewThread[],
+  ): Promise<readonly FixCheck[]> => {
+    const { id } = round.analysis;
+    const head = round.delta.lastReview.headSha;
+    const startedAt = deps.clock.now();
+    const pairs = threads.map((thread) => ({
+      thread,
+      check: {
+        threadId: thread.id,
+        lastReviewHead: head,
+        state: "checking",
+        verdict: null,
+        reason: null,
+        lines: [],
+        error: null,
+        startedAt,
+        endedAt: null,
+        call: null,
+        usage: null,
+      } satisfies FixCheck,
+    }));
+    for (const { check } of pairs) await deps.store.saveFixCheck(id, check);
+    for (const { check } of pairs) runningOn(id).add(`${head} ${check.threadId}`);
+    const input = await inputOf(round.analysis, round.delta, threads);
+    start({ ...round, input }, pairs);
+    return pairs.map(({ check }) => check);
+  };
+
+  const viewOf = (
+    analysis: Analysis,
+    delta: SinceLastReview,
+    threads: readonly ReviewThread[],
+    checks: readonly FixCheck[],
+    unchecked: string | null,
+  ): FixChecksView => {
+    const byThread = new Map(checks.map((check) => [check.threadId, check] as const));
+    return {
+      lastReviewHead: delta.lastReview.headSha,
+      threads: threads.map((thread) => ({
+        threadId: thread.id,
+        facts: codeFacts(thread, delta, analysis),
+        check: byThread.get(thread.id) ?? null,
+      })),
+      unchecked: threads.every((thread) => byThread.has(thread.id)) ? null : unchecked,
+    };
+  };
+
+  return {
+    /**
+     * The reviewer's threads with what the code shows and Claude's checks, starting the checks
+     * the analysis and last review don't have yet. Idempotent: checks stored or running are
+     * answered as they are, and nothing starts for them; a failed one starts only from `recheck`.
+     */
+    async checkFixes(id: AnalysisId): Promise<Result<FixChecksView, UseCaseError>> {
+      const found = await read(id);
+      if (!found.ok) return found;
+      if (found.value === null) return ok(NONE);
+      const { analysis, delta, threads, reviewerId } = found.value;
+      const head = delta.lastReview.headSha;
+      const key = `${id} ${head}`;
+      // Another request is writing this round down: answer what's stored.
+      if (starting.has(key)) {
+        const stored = await deps.store.getFixChecks(id, head);
+        return ok(viewOf(analysis, delta, threads, stored, null));
+      }
+      starting.add(key);
+      try {
+        const stored = await deps.store.getFixChecks(id, head);
+        const known = new Set(stored.map((check) => check.threadId));
+        const fresh = threads.filter((thread) => !known.has(thread.id));
+        if (fresh.length === 0) return ok(viewOf(analysis, delta, threads, stored, null));
+        const checker = await checkerFor();
+        if (!checker.ok) return ok(viewOf(analysis, delta, threads, stored, checker.error));
+        const begun = await begin({ analysis, delta, reviewerId, ...checker.value }, fresh);
+        return ok(viewOf(analysis, delta, threads, [...stored, ...begun], null));
+      } finally {
+        starting.delete(key);
+      }
+    },
+
+    /** Checks one thread again, alone: one whose check failed or ended. */
+    async recheckFix(id: AnalysisId, threadId: ThreadId): Promise<Result<FixCheck, UseCaseError>> {
+      const found = await read(id);
+      if (!found.ok) return found;
+      if (found.value === null)
+        return err(appError("not-found", "Nothing changed since your review"));
+      const { analysis, delta, threads, reviewerId } = found.value;
+      const thread = threads.find((one) => one.id === threadId);
+      if (thread === undefined) return err(appError("not-found", `No thread ${threadId} to check`));
+      const key = `${delta.lastReview.headSha} ${threadId}`;
+      if (running.get(id)?.has(key) === true || starting.has(`${id} ${key}`)) {
+        return err(appError("conflict", "The thread is still being checked"));
+      }
+      starting.add(`${id} ${key}`);
+      try {
+        const checker = await checkerFor();
+        if (!checker.ok) return err(appError("model-unavailable", checker.error));
+        const [check] = await begin({ analysis, delta, reviewerId, ...checker.value }, [thread]);
+        return check === undefined ? err(appError("internal", "No check started")) : ok(check);
+      } finally {
+        starting.delete(`${id} ${key}`);
+      }
+    },
+
+    /** The checks stored against the analysis's current last review, for its events stream. */
+    async storedFixChecks(id: AnalysisId): Promise<Result<FixCheck[], UseCaseError>> {
+      const view = await since.sinceLastReview(id);
+      if (!view.ok) return view;
+      const { delta } = view.value;
+      return ok(delta === null ? [] : await deps.store.getFixChecks(id, delta.lastReview.headSha));
+    },
+
+    /** Whether any of the analysis's checks is running, for its events stream. */
+    checkingFixes: (id: AnalysisId): boolean => (running.get(id)?.size ?? 0) > 0,
+
+    /** Every fix check of the analysis, for Run details: any last review's. */
+    listFixChecks: (id: AnalysisId): Promise<FixCheck[]> => deps.store.getFixChecks(id),
+
+    /** Fails the checks an earlier exit left running. Call once at startup. */
+    failInterruptedFixChecks: (): Promise<number> =>
+      deps.store.failCheckingFixChecks(deps.clock.now(), INTERRUPTED_CHECK),
+  };
+};

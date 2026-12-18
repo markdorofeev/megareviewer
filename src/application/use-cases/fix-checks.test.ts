@@ -1,0 +1,423 @@
+import { describe, expect, it } from "vitest";
+import {
+  type Analysis,
+  analysisId,
+  type FixCheck,
+  type ReviewThread,
+} from "../../domain/review/index.ts";
+import { err, ok } from "../../domain/shared/index.ts";
+import {
+  createAnalysisEvents,
+  createClarificationEvents,
+  createFixCheckEvents,
+  type FixCheckEvent,
+} from "../events/index.ts";
+import {
+  FakeCheckoutDiffs,
+  FakeCodeParser,
+  FakeCodeSearch,
+  FakeFixChecker,
+  FakeGitHost,
+  FakeLineHistory,
+  FakeLocalCheckouts,
+  FakeModelCatalog,
+  FakePullRequestHistory,
+  FakeRepositoryCopies,
+  FakeReviewThreads,
+  FakeTicketSource,
+  FixedClock,
+  fakeModelOption,
+  InMemoryAnalysisStore,
+  InMemoryFeatureFlagStore,
+  InMemoryFileCache,
+  InMemoryHarnessStore,
+  InMemoryKnownCheckouts,
+  InMemoryLineHistoryStore,
+  InMemoryPreferenceStore,
+  InMemoryTranscriptStore,
+  RecordingLogger,
+  smallFeature,
+  smallFeatureAnalysis,
+  smallFeatureLastReview,
+  smallFeaturePushed,
+  smallFeaturePushedFiles,
+} from "../testing/index.ts";
+import { createUseCases } from "./create-use-cases.ts";
+import { FLAG_OFF, INTERRUPTED_CHECK, NO_MODEL } from "./fix-checks.ts";
+
+const { ref } = smallFeature.pullRequest;
+const sam = { id: "sam-ortiz", name: "Sam Ortiz" };
+const dana = { id: "dana-kim", name: "Dana Kim" };
+
+const pushedKey = { ...smallFeatureAnalysis.key, headSha: smallFeaturePushed.headSha };
+const pushed: Analysis = {
+  ...smallFeatureAnalysis,
+  id: analysisId(pushedKey),
+  key: pushedKey,
+  pullRequest: smallFeatureAnalysis.pullRequest && {
+    ...smallFeatureAnalysis.pullRequest,
+    ...smallFeaturePushed,
+  },
+  files: smallFeaturePushedFiles,
+};
+
+const thread = (
+  id: string,
+  path: string,
+  line: number,
+  author = sam,
+  createdAt = "2026-10-21T09:00:00Z",
+): ReviewThread => ({
+  id,
+  path,
+  side: "new",
+  line,
+  startLine: null,
+  originalLine: line,
+  resolved: false,
+  resolvedBy: null,
+  outdated: false,
+  can: { reply: true, resolve: true },
+  comments: [
+    { id: `${id}-1`, author, body: `About ${path}`, createdAt, originalCommit: null },
+    {
+      id: `${id}-2`,
+      author: dana,
+      body: "Done",
+      createdAt: "2026-10-21T11:00:00Z",
+      originalCommit: null,
+    },
+  ],
+});
+
+/** The TTL line, which the push changed; a line the push left as it was; others' and later ones. */
+const TTL = thread("PRRT_ttl", "src/services/receipts.ts", 4);
+const ROUTE = thread("PRRT_route", "src/routes/orders.ts", 15);
+const THEIRS = thread("PRRT_theirs", "src/routes/orders.ts", 16, dana);
+const LATER = thread("PRRT_later", "src/routes/orders.ts", 17, sam, "2026-10-21T10:00:00Z");
+
+const OPTION = fakeModelOption();
+
+const setup = async (
+  options: {
+    readonly flag?: boolean;
+    readonly lastOption?: boolean;
+    readonly available?: boolean;
+    readonly threads?: readonly ReviewThread[];
+  } = {},
+) => {
+  const history = new FakePullRequestHistory({ host: "github" });
+  history.setLastReview(ref, null);
+  const store = new InMemoryAnalysisStore();
+  const logger = new RecordingLogger();
+  const checker = new FakeFixChecker({ transcripts: true });
+  const models = new FakeModelCatalog({
+    fixChecker: checker,
+    options: [
+      {
+        ...OPTION,
+        available: options.available ?? true,
+        reason: options.available === false ? "Not signed in" : null,
+      },
+    ],
+  });
+  const host = new FakeGitHost({ host: "github", user: sam, fixtures: [smallFeature] });
+  host.setFiles(ref.repo, smallFeaturePushed.headSha, smallFeaturePushed.headFiles);
+  const threads = new FakeReviewThreads({ host: "github", user: sam });
+  threads.setThreads(ref, { threads: [...(options.threads ?? [TTL, ROUTE, THEIRS, LATER])] });
+  const featureFlags = new InMemoryFeatureFlagStore();
+  if (options.flag ?? true) await featureFlags.set("fix-check", true);
+  const fixCheckEvents = createFixCheckEvents();
+  const transcripts = new InMemoryTranscriptStore();
+  const useCases = createUseCases(
+    {
+      hosts: { github: host },
+      threads: { github: threads },
+      statuses: {},
+      pullRequestHistory: { github: history },
+      checkoutDiffs: new FakeCheckoutDiffs(),
+      tickets: new FakeTicketSource(),
+      models,
+      store,
+      fileCache: new InMemoryFileCache(),
+      lineHistory: new FakeLineHistory(),
+      lineHistoryStore: new InMemoryLineHistoryStore(),
+      featureFlags,
+      transcripts,
+      preferences: new InMemoryPreferenceStore(),
+      history: {},
+      checkouts: new FakeLocalCheckouts(),
+      harnessSource: () => null,
+      harnessStore: new InMemoryHarnessStore(),
+      knownCheckouts: new InMemoryKnownCheckouts(),
+      copies: new FakeRepositoryCopies(),
+      parser: new FakeCodeParser(),
+      codeSearch: new FakeCodeSearch(),
+      events: createAnalysisEvents(),
+      clarificationEvents: createClarificationEvents(),
+      fixCheckEvents,
+      clock: new FixedClock("2026-10-21T12:00:00Z"),
+      logger,
+    },
+    { version: "1.2.3" },
+  );
+  await store.saveAnalysis(pushed);
+  await store.saveAnalysis(smallFeatureAnalysis);
+  await store.recordPublication(smallFeatureAnalysis.id, {
+    number: 1,
+    id: null,
+    receipt: { url: null, publishedAt: smallFeatureLastReview.at, postedCommentIds: {} },
+  });
+  if (options.lastOption ?? true) await store.recordModelOption(OPTION.id);
+  const seen: FixCheckEvent[] = [];
+  fixCheckEvents.subscribe(pushed.id, (event) => seen.push(event));
+  /** Resolves once no check of the analysis runs. */
+  const idle = () =>
+    new Promise<void>((resolve) => {
+      if (!useCases.checkingFixes(pushed.id)) resolve();
+      fixCheckEvents.subscribe(pushed.id, (event) => {
+        if (event.type === "idle") resolve();
+      });
+    });
+  return { useCases, store, checker, logger, seen, idle, transcripts, id: pushed.id };
+};
+
+const head = smallFeatureLastReview.headSha;
+
+const value = <T>(result: { ok: true; value: T } | { ok: false; error: { message: string } }) => {
+  if (!result.ok) throw new Error(result.error.message);
+  return result.value;
+};
+
+describe("checkFixes", () => {
+  it("answers the facts of the reviewer's threads at once, and checks each in the background", async () => {
+    const { useCases, checker, store, seen, idle, transcripts, id } = await setup();
+    checker.scriptFor(
+      TTL.path,
+      ok({
+        verdict: "addressed",
+        reason: "The TTL is half an hour now.",
+        lines: [{ path: TTL.path, side: "new", startLine: 4, line: 4 }],
+      }),
+    );
+    checker.scriptFor(
+      ROUTE.path,
+      ok({
+        verdict: "addressed",
+        reason: "Says it's done.",
+        lines: [{ path: ROUTE.path, side: "new", startLine: 30, line: 30 }],
+      }),
+    );
+    const view = value(await useCases.checkFixes(id));
+    expect(view.lastReviewHead).toBe(head);
+    expect(view.unchecked).toBeNull();
+    expect(
+      view.threads.map(({ threadId, facts, check }) => [threadId, facts, check?.state]),
+    ).toEqual([
+      [TTL.id, { touched: true, tested: null }, "checking"],
+      [ROUTE.id, { touched: false, tested: null }, "checking"],
+    ]);
+
+    await idle();
+    const stored = await store.getFixChecks(id, head);
+    const byThread = new Map(stored.map((check) => [check.threadId, check]));
+    expect(byThread.get(TTL.id)).toMatchObject({
+      state: "done",
+      verdict: "addressed",
+      lines: [{ path: TTL.path, startLine: 4 }],
+      call: { pass: "fix-check", outcome: "ok", problems: [] },
+      usage: { pass: "fix-check", cacheReadTokens: 3_200 },
+    });
+    // Its line isn't in the delta or on the thread: dropped, and the addressed is unclear.
+    expect(byThread.get(ROUTE.id)).toMatchObject({
+      state: "done",
+      verdict: "unclear",
+      lines: [],
+      call: { outcome: "problems" },
+    });
+    expect(byThread.get(ROUTE.id)?.call?.problems).toHaveLength(2);
+    expect(seen.filter((event) => event.type === "check")).toHaveLength(2);
+    expect(seen.at(-1)).toEqual({ type: "idle" });
+    // Each call's transcript is kept apart, though they started at the same time.
+    const kept = stored.map((check) => check.call?.transcript);
+    expect(new Set(kept).size).toBe(2);
+    for (const transcript of kept) {
+      expect(await transcripts.read(id, transcript ?? "none-1-1")).not.toBeNull();
+    }
+  });
+
+  it("gives each call the shared input and its thread, with whose words are whose", async () => {
+    const { useCases, checker, idle, id } = await setup();
+    await useCases.checkFixes(id);
+    await idle();
+    const [first] = checker.calls;
+    expect(first?.input.pullRequest.title).toBe(smallFeature.pullRequest.title);
+    expect(first?.input.hunks.map((hunk) => [hunk.hunk.path, hunk.class])).toEqual([
+      ["src/services/receipts.ts", "changed"],
+    ]);
+    expect(first?.input.files.map((file) => file.path).sort()).toEqual([
+      "src/routes/orders.ts",
+      "src/services/receipts.ts",
+    ]);
+    expect(first?.input.files.every((file) => file.content !== null)).toBe(true);
+    expect(first?.thread).toMatchObject({
+      path: TTL.path,
+      lines: { start: 4, end: 4 },
+      linesThen: ["const RECEIPT_TTL_MS = 60 * 60 * 1000;"],
+      comments: [
+        { author: "Sam Ortiz", reviewer: true, body: `About ${TTL.path}` },
+        { author: "Dana Kim", reviewer: false, body: "Done" },
+      ],
+    });
+  });
+
+  it("starts the other threads once the first is answering", async () => {
+    const { useCases, checker, idle, id } = await setup();
+    const release = checker.hold();
+    await useCases.checkFixes(id);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    // The fake says it's answering as it starts, so both are under way.
+    expect(checker.calls).toHaveLength(2);
+    release();
+    await idle();
+  });
+
+  it("starts nothing again for an analysis and last review it checks or checked", async () => {
+    const { useCases, checker, idle, id } = await setup();
+    const release = checker.hold();
+    const first = value(await useCases.checkFixes(id));
+    const again = value(await useCases.checkFixes(id));
+    expect(again.threads.map((one) => one.check?.state)).toEqual(["checking", "checking"]);
+    expect(again.threads.map((one) => one.check?.startedAt)).toEqual(
+      first.threads.map((one) => one.check?.startedAt),
+    );
+    release();
+    await idle();
+    const done = value(await useCases.checkFixes(id));
+    expect(done.threads.map((one) => one.check?.state)).toEqual(["done", "done"]);
+    expect(checker.calls).toHaveLength(2);
+  });
+
+  it("checks only a thread it hadn't, when one more is the reviewer's", async () => {
+    const { useCases, checker, idle, id } = await setup({ threads: [TTL] });
+    await useCases.checkFixes(id);
+    await idle();
+    expect(checker.calls).toHaveLength(1);
+  });
+
+  it("answers the facts alone, and why, with no model ever chosen", async () => {
+    const { useCases, checker, store, id } = await setup({ lastOption: false });
+    const view = value(await useCases.checkFixes(id));
+    expect(view.unchecked).toBe(NO_MODEL);
+    expect(view.threads.map((one) => [one.facts.touched, one.check])).toEqual([
+      [true, null],
+      [false, null],
+    ]);
+    expect(checker.calls).toEqual([]);
+    expect(await store.getFixChecks(id)).toEqual([]);
+  });
+
+  it("answers the facts alone with the flag off, or the option unable to run", async () => {
+    const off = await setup({ flag: false });
+    expect(value(await off.useCases.checkFixes(off.id)).unchecked).toBe(FLAG_OFF);
+    const unavailable = await setup({ available: false });
+    expect(value(await unavailable.useCases.checkFixes(unavailable.id)).unchecked).toMatch(
+      /can't run/,
+    );
+    expect([...off.checker.calls, ...unavailable.checker.calls]).toEqual([]);
+  });
+
+  it("answers nothing without a delta", async () => {
+    const { useCases, store, checker } = await setup();
+    await store.saveAnalysis(smallFeatureAnalysis);
+    expect(value(await useCases.checkFixes(smallFeatureAnalysis.id))).toEqual({
+      lastReviewHead: null,
+      threads: [],
+      unchecked: null,
+    });
+    expect(checker.calls).toEqual([]);
+  });
+
+  it("is not-found for an analysis it doesn't have", async () => {
+    const { useCases } = await setup();
+    const missing = await useCases.checkFixes(
+      analysisId({ ...pushedKey, headSha: "6".repeat(40) }),
+    );
+    expect(missing).toMatchObject({ ok: false, error: { code: "not-found" } });
+  });
+
+  it("writes a failed call down as failed, with why", async () => {
+    const { useCases, checker, store, idle, id } = await setup({ threads: [TTL] });
+    checker.script(err({ kind: "network", message: "socket hang up" }));
+    await useCases.checkFixes(id);
+    await idle();
+    const [failed] = await store.getFixChecks(id, head);
+    expect(failed).toMatchObject({
+      state: "failed",
+      verdict: null,
+      error: "socket hang up",
+      call: { outcome: "failed", error: { kind: "network" } },
+    });
+  });
+});
+
+describe("recheckFix", () => {
+  it("checks one thread again, alone", async () => {
+    const { useCases, checker, store, idle, id } = await setup();
+    checker.script(err({ kind: "network", message: "socket hang up" }));
+    await useCases.checkFixes(id);
+    await idle();
+    checker.scriptFor(TTL.path, ok({ verdict: "partly", reason: "Half of it.", lines: [] }));
+    const check = value(await useCases.recheckFix(id, TTL.id));
+    expect(check.state).toBe("checking");
+    await idle();
+    expect(checker.calls.map((call) => call.thread.path)).toEqual([TTL.path, ROUTE.path, TTL.path]);
+    const stored = await store.getFixChecks(id, head);
+    expect(stored.find((one) => one.threadId === TTL.id)).toMatchObject({
+      state: "done",
+      verdict: "partly",
+    });
+  });
+
+  it("refuses a thread being checked, one that isn't the reviewer's, and no model", async () => {
+    const { useCases, checker, idle, id } = await setup();
+    const release = checker.hold();
+    await useCases.checkFixes(id);
+    expect(await useCases.recheckFix(id, TTL.id)).toMatchObject({ error: { code: "conflict" } });
+    expect(await useCases.recheckFix(id, THEIRS.id)).toMatchObject({
+      error: { code: "not-found" },
+    });
+    release();
+    await idle();
+    const none = await setup({ lastOption: false });
+    expect(await none.useCases.recheckFix(none.id, TTL.id)).toMatchObject({
+      error: { code: "model-unavailable", message: NO_MODEL },
+    });
+  });
+});
+
+describe("storedFixChecks and failInterruptedFixChecks", () => {
+  it("lists the checks of the current last review, and fails those left checking", async () => {
+    const { useCases, store, id } = await setup();
+    const left: FixCheck = {
+      threadId: TTL.id,
+      lastReviewHead: head,
+      state: "checking",
+      verdict: null,
+      reason: null,
+      lines: [],
+      error: null,
+      startedAt: "2026-10-21T11:00:00Z",
+      endedAt: null,
+      call: null,
+      usage: null,
+    };
+    await store.saveFixCheck(id, left);
+    await store.saveFixCheck(id, { ...left, lastReviewHead: "9".repeat(40) });
+    expect(value(await useCases.storedFixChecks(id))).toEqual([left]);
+    expect(await useCases.failInterruptedFixChecks()).toBe(2);
+    expect(value(await useCases.storedFixChecks(id))).toEqual([
+      { ...left, state: "failed", error: INTERRUPTED_CHECK, endedAt: "2026-10-21T12:00:00.000Z" },
+    ]);
+  });
+});

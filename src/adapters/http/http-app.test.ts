@@ -16,6 +16,7 @@ import {
   type AnalysisEvents,
   createAnalysisEvents,
   createClarificationEvents,
+  createFixCheckEvents,
 } from "../../application/events/index.ts";
 import type { AnalysisInput, AnalysisStore, PassOptions } from "../../application/ports/index.ts";
 import {
@@ -114,6 +115,7 @@ const setupApp = (
   });
   const events = options.events ?? createAnalysisEvents();
   const clarificationEvents = createClarificationEvents();
+  const fixCheckEvents = createFixCheckEvents();
   const logger = new RecordingLogger();
   const useCases = createUseCases(
     {
@@ -149,6 +151,7 @@ const setupApp = (
       codeSearch: new FakeCodeSearch(),
       events,
       clarificationEvents,
+      fixCheckEvents,
       clock,
       logger,
     },
@@ -158,6 +161,7 @@ const setupApp = (
     useCases,
     events,
     clarificationEvents,
+    fixCheckEvents,
     sessionToken: TOKEN,
     allowedHosts: ALLOWED_HOSTS,
     staticDir: options.staticDir ?? null,
@@ -845,6 +849,35 @@ describe("the since-your-review route", () => {
   });
 });
 
+describe("the fix check routes", () => {
+  it("answer no thread and start nothing for a PR the reviewer hasn't reviewed", async () => {
+    const { call } = await seeded();
+    const checks = await call("checkFixes", { params: { id } });
+    expect(checks.body).toEqual({ lastReviewHead: null, threads: [], unchecked: null });
+    const again = await call("recheckFix", { params: { id, threadId: "PRRT_cache" } });
+    expect(again.error?.code).toBe("not-found");
+  });
+
+  it("stream the stored checks, then idle, with the token in the query", async () => {
+    const { app } = await seeded();
+    const response = await app.request(`/api/analyses/${id}/fix-checks/events?token=${TOKEN}`, {
+      headers: { host: HOST },
+    });
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("text/event-stream");
+    expect(parseSse(await response.text()).map((message) => message.event)).toEqual(["idle"]);
+    const missing = await app.request(
+      "/api/analyses/a_0000000000000000/fix-checks/events?token=" + TOKEN,
+      { headers: { host: HOST } },
+    );
+    expect(missing.status).toBe(404);
+    const bad = await app.request(`/api/analyses/nope/fix-checks/events?token=${TOKEN}`, {
+      headers: { host: HOST },
+    });
+    expect(bad.status).toBe(400);
+  });
+});
+
 describe("the thread routes", () => {
   it("read, reply and resolve", async () => {
     const { call } = await seeded();
@@ -905,6 +938,7 @@ describe("the preference routes", () => {
     expect((await call("getFeatureFlags")).body?.flags).toEqual([
       expect.objectContaining({ name: "line-history", enabled: false }),
       expect.objectContaining({ name: "code-search", enabled: false }),
+      expect.objectContaining({ name: "fix-check", enabled: false }),
     ]);
     const switched = await call("setFeatureFlag", {
       params: { name: "line-history" },

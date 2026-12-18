@@ -14,6 +14,7 @@ import {
   type AnalysisEvent,
   createAnalysisEvents,
   createClarificationEvents,
+  createFixCheckEvents,
 } from "../events/index.ts";
 import type { AdviceDraft } from "../ports/index.ts";
 import {
@@ -165,6 +166,7 @@ const setup = (
       codeSearch: new FakeCodeSearch(),
       events,
       clarificationEvents: createClarificationEvents(),
+      fixCheckEvents: createFixCheckEvents(),
       clock,
       logger: new RecordingLogger(),
     },

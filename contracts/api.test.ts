@@ -84,6 +84,20 @@ const claudeMd = {
   listedElsewhere: [],
 };
 
+const fixCheck = {
+  threadId: smallFeatureThreadList.threads[0]?.id,
+  lastReviewHead: smallFeatureSince.lastReview.headSha,
+  state: "done",
+  verdict: "addressed",
+  reason: "The amount is checked before paying.",
+  lines: [{ path: "src/charge.ts", side: "new", startLine: 2, line: 2 }],
+  error: null,
+  startedAt: "2026-12-18T10:00:00Z",
+  endedAt: "2026-12-18T10:00:03Z",
+  call: null,
+  usage: null,
+};
+
 const responses: Record<RouteName, unknown> = {
   getStatus: {
     version: "0.1.0",
@@ -184,6 +198,18 @@ const responses: Record<RouteName, unknown> = {
   getThreads: smallFeatureThreadList,
   getPullRequestStatus: smallFeatureStatus,
   getSinceLastReview: { delta: smallFeatureSince },
+  checkFixes: {
+    lastReviewHead: smallFeatureSince.lastReview.headSha,
+    threads: [
+      {
+        threadId: smallFeatureThreadList.threads[0]?.id,
+        facts: { touched: true, tested: { path: "src/charge.test.ts", definition: "charge" } },
+        check: fixCheck,
+      },
+    ],
+    unchecked: null,
+  },
+  recheckFix: fixCheck,
   replyToThread: smallFeatureThreadList.threads[0]?.comments[1],
   resolveThread: { resolved: true },
   postComment: {},

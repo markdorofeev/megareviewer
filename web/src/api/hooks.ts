@@ -18,6 +18,7 @@ import type { ClarificationStreamEvent } from "./clarification-events.ts";
 import type { ApiClient } from "./client.ts";
 import type { ApiError } from "./errors.ts";
 import type { AnalysisStreamEvent } from "./events.ts";
+import type { FixCheckStreamEvent } from "./fix-check-events.ts";
 
 export interface Api {
   readonly client: ApiClient;
@@ -27,6 +28,11 @@ export interface Api {
     id: AnalysisId,
     clarificationId: ClarificationId,
     onEvent: (event: ClarificationStreamEvent) => void,
+  ) => () => void;
+  /** Follows an analysis's fix checks as each starts and lands, until none runs. */
+  readonly followFixChecks: (
+    id: AnalysisId,
+    onEvent: (event: FixCheckStreamEvent) => void,
   ) => () => void;
 }
 

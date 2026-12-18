@@ -41,6 +41,15 @@ export interface CheckedThread {
   readonly comments: readonly CheckedComment[];
 }
 
+export interface FixCheckOptions extends CallOptions {
+  /**
+   * Called once the model has read the input and begun its answer, which is when the input is in
+   * the prompt cache, so the other threads' calls can start and read it. A transport without a
+   * cache calls it at once; one that can't tell doesn't call it.
+   */
+  readonly onAnswering?: () => void;
+}
+
 export interface FixCheckOutput {
   /** As the model wrote it, parsed: the server checks its lines next. */
   readonly answer: FixAnswer;
@@ -58,6 +67,6 @@ export interface FixChecker {
   check(
     input: FixCheckInput,
     thread: CheckedThread,
-    options?: CallOptions,
+    options?: FixCheckOptions,
   ): Promise<Result<FixCheckOutput, PassError>>;
 }

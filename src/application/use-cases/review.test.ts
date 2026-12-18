@@ -14,7 +14,11 @@ import {
   type PublicationVerdict,
 } from "../../domain/review/index.ts";
 import { err, ok } from "../../domain/shared/index.ts";
-import { createAnalysisEvents, createClarificationEvents } from "../events/index.ts";
+import {
+  createAnalysisEvents,
+  createClarificationEvents,
+  createFixCheckEvents,
+} from "../events/index.ts";
 import {
   allFixtures,
   bitbucketBugfix,
@@ -111,6 +115,7 @@ const setup = (
       codeSearch: new FakeCodeSearch(),
       events: createAnalysisEvents(),
       clarificationEvents: createClarificationEvents(),
+      fixCheckEvents: createFixCheckEvents(),
       clock,
       logger,
     },

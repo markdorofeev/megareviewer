@@ -1,6 +1,7 @@
 import {
   createAnalysisEvents,
   createClarificationEvents,
+  createFixCheckEvents,
 } from "../src/application/events/index.ts";
 import type {
   AnalysisInput,
@@ -177,6 +178,7 @@ export const analyzeCase = async (
       codeSearch: options.codeSearch ?? new FakeCodeSearch(),
       events,
       clarificationEvents: createClarificationEvents(),
+      fixCheckEvents: createFixCheckEvents(),
       clock: systemClock,
       logger: options.logger,
     },

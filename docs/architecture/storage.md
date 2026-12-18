@@ -7,6 +7,7 @@ SQLite at `~/.megareviewer/db.sqlite`:
 | `analyses` | host, repo, PR number, head SHA, pipeline version, status, result JSON |
 | `point_reviews` | analysis, point ID, state (open / raised / dismissed), updated time |
 | `clarifications` | ID, analysis, point ID, order, question, answer, state (answering / answered / failed), error, asked and ended times, the model call and its usage as JSON |
+| `fix_checks` | analysis, the last review's head, thread ID, state (checking / done / failed), verdict, reason, the lines it rests on as JSON, error, started and ended times, the model call and its usage as JSON (see [Re-review](re-review.md#the-fix-check)) |
 | `published_comments` | analysis, publication number, comment key (a line or the summary; a decision on old ones), host comment ID, published time |
 | `publications` | analysis, number, the ID the page chose for it, review URL, published time |
 | `file_contents` | host, repo, commit SHA, path, content (or none, when the file isn't at that commit), fetched time |
@@ -35,6 +36,8 @@ megareviewer's copies of repositories are beside the database, in `~/.megareview
 Each model call's **transcript** is a text file beside the database too, in `~/.megareviewer/transcripts/<analysis ID>/<pass>-<attempt>-<start in ms>.txt`, which only the reviewer's account can read. The call's record names it (`ModelCall.transcript`), and an analysis's folder is removed at startup once nothing has been written to it for 30 days. Beside them, `input.json` is the input the analysis's last model run gave its passes, with whether it asked for the tour and had the reader, which a question about a point sends again (see [Model passes](model-passes.md#questions-about-a-point)); it's parsed when read, and one that doesn't parse is no input. Files, not the database: a pass's transcript holds the whole PR, so a run's five calls are megabytes, which the page would load with every analysis in its result JSON; and a file is served to the browser as it is, and opens in any editor. A table read by its own route was the alternative, for the same bytes in a database the reviewer can't open. They hold the PR's code and the harness's files, as the database does, and never leave the machine.
 
 `clarifications` is a table of its own, not part of the analysis, whose JSON is written whole on every save, 1.7 MB on graal #15134; a new run and Remove AI review clear an analysis's rows, as they do its point reviews.
+
+`fix_checks` is apart from the analysis too, for the same reason. A row is keyed by the last review's head as well as the thread, since a new review moves the last review: the checks of the old one stay, and aren't shown. A new run of the AI review leaves them: the check reads the PR and the threads, not the run. At startup a row still checking is failed, as a clarification left answering.
 
 `past_changes`, `past_change_tickets` and `ticket_summaries` don't reference `analyses` either: a past change is the repository's and a ticket Jira's, for every PR on that code. The other three history tables are an analysis's and go with it.
 

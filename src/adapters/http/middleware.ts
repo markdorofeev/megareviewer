@@ -7,6 +7,7 @@ import {
   clarificationEventsRoute,
   ERROR_STATUS,
   type ErrorResponse,
+  fixCheckEventsRoute,
   TOKEN_HEADER,
   TOKEN_QUERY_PARAM,
   transcriptRoute,
@@ -59,12 +60,13 @@ const pathPattern = (path: string): RegExp =>
 const QUERY_TOKEN_PATHS = [
   pathPattern(analysisEventsRoute.path),
   pathPattern(clarificationEventsRoute.path),
+  pathPattern(fixCheckEventsRoute.path),
   pathPattern(attachmentRoute.path),
   pathPattern(transcriptRoute.path),
 ];
 
 /**
- * Every /api request carries the session token in a header. Only the two events routes, the
+ * Every /api request carries the session token in a header. Only the events routes, the
  * attachment and the transcript routes may put it in the query string instead, because EventSource, `<img>`, `<video>`
  * and a link can't set headers.
  */

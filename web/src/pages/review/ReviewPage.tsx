@@ -150,6 +150,7 @@ import { TOUR_LANDING, TourLanding, Understand } from "./Understand.tsx";
 import { UsageFooter } from "./UsageFooter.tsx";
 import { useClarifications } from "./useClarifications.ts";
 import { useFileInView } from "./useFileInView.ts";
+import { useFixChecks } from "./useFixChecks.ts";
 import { useHarness } from "./useHarness.ts";
 import { useLanding } from "./useLanding.ts";
 import { cameFrom, type Untouched, useLayout, watchUntouched } from "./useLayout.ts";
@@ -443,6 +444,8 @@ const Review = ({
     [viewChoice, delta, yours, placement, allFiles, index],
   );
   const classes = useMemo(() => (delta === null ? null : sinceClasses(delta)), [delta]);
+  // Asked the first time Since your review is shown, which starts the check on the server.
+  const fixChecks = useFixChecks(analysisId, shown !== null);
   // The changed hunks the reviewer reads against the base rather than their last review.
   const [againstBase, setAgainstBase] = useState<ReadonlySet<HunkId>>(new Set());
   const sinceOf = useCallback(
@@ -1611,7 +1614,11 @@ const Review = ({
   const before = (
     <>
       {shown !== null && (
-        <YourComments threads={yours} onOpen={(thread) => goToThread(thread.id)} />
+        <YourComments
+          threads={yours}
+          fixes={fixChecks.byThread}
+          onOpen={(thread) => goToThread(thread.id)}
+        />
       )}
       {places.unplaced.length > 0 && (
         <section aria-label="Points on no change shown here">

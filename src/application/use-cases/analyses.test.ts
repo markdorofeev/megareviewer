@@ -24,6 +24,7 @@ import {
   type AnalysisEvent,
   createAnalysisEvents,
   createClarificationEvents,
+  createFixCheckEvents,
 } from "../events/index.ts";
 import type {
   AnalysisInput,
@@ -184,6 +185,7 @@ const setup = (
       codeSearch: options.codeSearch ?? new FakeCodeSearch(),
       events,
       clarificationEvents: createClarificationEvents(),
+      fixCheckEvents: createFixCheckEvents(),
       clock,
       logger,
     },

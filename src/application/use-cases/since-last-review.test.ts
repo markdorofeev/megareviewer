@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { type Analysis, analysisId } from "../../domain/review/index.ts";
-import { createAnalysisEvents, createClarificationEvents } from "../events/index.ts";
+import {
+  createAnalysisEvents,
+  createClarificationEvents,
+  createFixCheckEvents,
+} from "../events/index.ts";
 import {
   FakeCheckoutDiffs,
   FakeCodeParser,
@@ -86,6 +90,7 @@ const setup = async (
       codeSearch: new FakeCodeSearch(),
       events: createAnalysisEvents(),
       clarificationEvents: createClarificationEvents(),
+      fixCheckEvents: createFixCheckEvents(),
       clock: new FixedClock("2026-10-21T10:00:00Z"),
       logger,
     },

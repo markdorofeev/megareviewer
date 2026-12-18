@@ -15,7 +15,12 @@ import { appError, type UseCaseError } from "./errors.ts";
  * Keeps a call's transcript and gives the call back naming it, or as it was when the transport
  * gave none or the file couldn't be written. Never throws: a run doesn't fail for its transcript.
  */
-export type KeepTranscript = (call: ModelCall, transcript: Transcript | null) => Promise<ModelCall>;
+export type KeepTranscript = (
+  call: ModelCall,
+  transcript: Transcript | null,
+  /** The call's place among calls of its kind started together; see `transcriptIdOf`. */
+  place?: number,
+) => Promise<ModelCall>;
 
 export const transcriptKeeper =
   (
@@ -23,9 +28,9 @@ export const transcriptKeeper =
     analysisId: AnalysisId,
     option: ModelRunOption | null,
   ): KeepTranscript =>
-  async (call, transcript) => {
+  async (call, transcript, place) => {
     if (transcript === null) return call;
-    const id = transcriptIdOf(call);
+    const id = transcriptIdOf(call, place);
     const text = renderTranscript(
       {
         pass: call.pass,

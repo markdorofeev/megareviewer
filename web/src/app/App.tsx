@@ -5,6 +5,7 @@ import {
   createApiClient,
   type EventStream,
   followClarification,
+  followFixChecks,
   subscribeToAnalysis,
 } from "../api/index.ts";
 import { PageFlagsProvider } from "../lib/page-flags.tsx";
@@ -46,6 +47,7 @@ export const App = ({ token, fetch, openEventStream }: AppProps) => {
       subscribe: (id, onEvent) => subscribeToAnalysis(id, value, onEvent, openEventStream),
       followClarification: (id, clarificationId, onEvent) =>
         followClarification(id, clarificationId, value, onEvent, openEventStream),
+      followFixChecks: (id, onEvent) => followFixChecks(id, value, onEvent, openEventStream),
     };
   }, [fetch, openEventStream, token, value]);
 

@@ -1,6 +1,6 @@
 # Re-review
 
-How Since your review is built: the last review, the delta, where the diff the reviewer saw comes from, the route and the page. What it is and why is in [Re-review](../design/re-review.md). The fix check is stage 103's and isn't here yet.
+How Since your review is built: the last review, the delta, where the diff the reviewer saw comes from, the route, the page, and the fix check on the reviewer's threads. What it is and why is in [Re-review](../design/re-review.md).
 
 ## The last review
 
@@ -60,6 +60,44 @@ All in `web/src/pages/review/`:
 - **An address the view can't show** opens in All: `view=since` on a PR with no last review, or one whose delta is none, is the Code layout with every hunk.
 - **A filter, not a page** (`since.ts`): the view's files are the map's with only the parts of the hunks it shows. The cards, the tree and its counts, the points the pager walks and the threads it walks are all the view's; Claude's points show when they rest on a shown hunk or on none. Threads are placed against every file, so a thread on a hunk the view leaves out isn't listed as one on no file. The files keep the tree's path order rather than putting changed hunks before new ones, so the tree and the cards agree.
 - **The place.** Switching finds the part being read, as the file in view is found, a quarter down the window, and lands on it in the other view, else the nearest after it in reading order that the view shows, else the nearest before (`keepPlace`).
-- **Your comments** (`YourComments`) is a list above the code: the threads whose first comment is the reviewer's and no newer than the last review, unresolved first, each its first words, file, replies, Outdated and its state. A row goes to the thread as the pager does. The hunk a thread is on is shown, marked seen; a thread the diff no longer places keeps its file's first hunk, so its card shows it under Earlier comments. Stage 103's fix check goes in its rows.
+- **Your comments** (`YourComments`) is a list above the code: the threads whose first comment is the reviewer's and no newer than the last review, unresolved first, each its first words, file, replies, Outdated and its state. A row goes to the thread as the pager does. The hunk a thread is on is shown, marked seen; a thread the diff no longer places keeps its file's first hunk, so its card shows it under Earlier comments. Each row has the thread's fix check (below).
 - **A changed hunk** has a row over it, in the hunk header's colors, with Changed and a two-way control in the diff view switch's look: against your last review, the default, or against the base. Against the last review it's drawn once, on its first part, as its interdiff, read-only since its lines aren't the PR's diff; threads and points still show on its new-side lines. A seen hunk the view shows has a row that says Seen. New hunks read as in All.
 - **Gone hunks** (`GoneHunks`) close the view: each its file and the lines the last review had, read-only.
+
+## The fix check
+
+### What the code shows
+
+`codeFacts(thread, delta, analysis)` (`src/domain/review/fix-check.ts`) is pure and computed with each answer, never stored:
+
+- **Touched:** a change since the last review is on the thread's lines, or in a part of a definition the thread's lines are in. A change since the last review is a new hunk's added or removed line, or a line a changed hunk's interdiff adds or removes; a removed one stands at the head's line after it. The definition is a `DefinitionCalls` entry, with a name, whose parts hold the thread's lines; a definition's parts are where its lines are, so a change in another part of the same function counts.
+- **Tested:** a `DefinitionCalls` entry in a test file, holding a part of a changed or new hunk, calls that definition. Its file and name are the answer. A test the reviewer already saw isn't one.
+- A thread the diff no longer places is neither: there's nothing at the head to place it against.
+
+### The call
+
+One call per thread, `FixChecker.check(input, thread, options)`, from `ModelCatalog.fixChecker(optionId)`. `FixCheckInput` is what every thread's call shares, first: the PR's title and description, the delta's changed and new hunks, each changed one with its interdiff, and the files the threads are on at the head. `CheckedThread` is the thread: its file, side and lines at the head, its lines as the last review had them (`linesThen`, from the changed hunk's interdiff: the lines the reviewer saw there, with those it removed beside them), and every comment with its author and whether it's the reviewer's. The answer is `{ verdict, reason, lines }`.
+
+`checkAnswer` keeps the lines a verdict cites that are in a changed or new hunk, on either side, under a renamed file's old name too, or on the thread's own lines at the head. The others are dropped, each named in the call's problems, and the call's outcome is *problems*. An *addressed* left with no line is *unclear*: the server can't show what it rests on, and a false *addressed* hides an open problem. An *explained* needs no line: it's an argument that nothing needed changing.
+
+### When it runs
+
+`checkFixes(analysisId)` (`src/application/use-cases/fix-checks.ts`), from `POST /api/analyses/:id/fix-checks`:
+
+1. Reads the delta through `sinceLastReview`, the threads and the current user from the host, and keeps the threads whose first comment is the reviewer's and no later than the last review (`threadsToCheck`).
+2. Answers each thread's facts and its stored check for the analysis and the last review's head. A thread with a check, running, done or failed, starts nothing: switching back and forth, and a reload, start nothing. A failed check starts again only from Retry, `POST /api/analyses/:id/fix-checks/:threadId` (`recheckFix`), which checks that thread alone, and refuses one being checked.
+3. For the threads without one, reads the checker: the `fix-check` feature flag on, `getLastModelOption()`, that option available now, and its provider's checker. Without any of them, the answer is the facts alone and `unchecked`, why. No other option is tried: the check isn't run behind the reviewer's back on a model they didn't choose.
+4. Writes each thread's check as *checking* and starts the calls apart from the request, so leaving the page doesn't stop them. At most four calls run at once, across analyses. The first writes the shared input to the cache, and the others start once it's answering (`onAnswering`), or once it ends on a transport that can't tell.
+5. Each call's end is checked by `checkAnswer`, written to `fix_checks` with its model call and transcript, and sent on the analysis's `FixCheckEvents`; once none runs, `idle` is sent.
+
+At startup a check still *checking* is *failed*, "megareviewer stopped before the check ended: check again", as a clarification left answering.
+
+`GET /api/analyses/:id/fix-checks/events` sends `check` for each check of the current last review as stored, then each one as it starts or lands, then `idle` once none runs, and ends. It takes the token in the query, as the other events routes do. The analysis's own events stream isn't used: it follows a run and ends at its `done`.
+
+A call's transcript is named by its pass, attempt and start as every call's is, with its place among the calls started together after it, `fix-check-1-<start>-2`: four threads' calls start in the same millisecond.
+
+A new review moves the last review: the checks of the old one stay in the table, keyed by its head, and aren't answered; the next opening of Since your review checks against the new one.
+
+### The page
+
+`useFixChecks(analysisId, open)` asks `checkFixes` the first time Since your review is shown on the analysis, and follows the events while a check runs. A lost stream asks again, which starts nothing the server has. Your comments shows, in each row, the facts as small grey words, "touched" and "tested in `file`".

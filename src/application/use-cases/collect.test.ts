@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { HostError, PullRequest, RepoRef } from "../../domain/review/index.ts";
-import { createAnalysisEvents, createClarificationEvents } from "../events/index.ts";
+import {
+  createAnalysisEvents,
+  createClarificationEvents,
+  createFixCheckEvents,
+} from "../events/index.ts";
 import type { FileAt } from "../ports/index.ts";
 import {
   FakeCheckoutDiffs,
@@ -97,6 +101,7 @@ const setup = () => {
     codeSearch: new FakeCodeSearch(),
     events: createAnalysisEvents(),
     clarificationEvents: createClarificationEvents(),
+    fixCheckEvents: createFixCheckEvents(),
     clock: new FixedClock(),
     logger: new RecordingLogger(),
   };

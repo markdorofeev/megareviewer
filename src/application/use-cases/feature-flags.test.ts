@@ -9,6 +9,7 @@ describe("feature flags", () => {
       flags: [
         expect.objectContaining({ name: "line-history", enabled: false }),
         expect.objectContaining({ name: "code-search", enabled: false }),
+        expect.objectContaining({ name: "fix-check", enabled: false }),
       ],
     });
   });

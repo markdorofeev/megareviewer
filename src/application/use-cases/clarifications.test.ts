@@ -10,6 +10,7 @@ import {
   type ClarificationEvent,
   createAnalysisEvents,
   createClarificationEvents,
+  createFixCheckEvents,
 } from "../events/index.ts";
 import type { KeptInput } from "../ports/index.ts";
 import {
@@ -104,6 +105,7 @@ const setup = async (
       codeSearch: new FakeCodeSearch(),
       events: createAnalysisEvents(),
       clarificationEvents,
+      fixCheckEvents: createFixCheckEvents(),
       clock,
       logger,
     },

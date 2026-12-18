@@ -44,6 +44,7 @@ export type {
   FixChecker,
   FixCheckHunk,
   FixCheckInput,
+  FixCheckOptions,
   FixCheckOutput,
 } from "./fix-checker.ts";
 export type { FileAt, GitHost, PublishOptions } from "./git-host.ts";

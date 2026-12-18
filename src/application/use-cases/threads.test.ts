@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { ReviewThread } from "../../domain/review/index.ts";
-import { createAnalysisEvents, createClarificationEvents } from "../events/index.ts";
+import {
+  createAnalysisEvents,
+  createClarificationEvents,
+  createFixCheckEvents,
+} from "../events/index.ts";
 import {
   allFixtures,
   FakeCheckoutDiffs,
@@ -67,6 +71,7 @@ const setup = async (options: { threads?: readonly ReviewThread[]; noThreads?: b
       codeSearch: new FakeCodeSearch(),
       events: createAnalysisEvents(),
       clarificationEvents: createClarificationEvents(),
+      fixCheckEvents: createFixCheckEvents(),
       clock,
       logger: new RecordingLogger(),
     },

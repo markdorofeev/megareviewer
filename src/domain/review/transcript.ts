@@ -34,15 +34,18 @@ export interface Transcript {
 }
 
 /** Names a call's transcript within its analysis, and its file: safe in a path and a URL. */
-export const TranscriptId = z.string().regex(/^[a-z]+-\d{1,3}-\d{1,16}$/);
+export const TranscriptId = z.string().regex(/^[a-z]+(-[a-z]+)*-\d{1,3}-\d{1,16}(-\d{1,4})?$/);
 export type TranscriptId = z.infer<typeof TranscriptId>;
 
-/** A call's pass, attempt and start are unique within an analysis, even for passes run at once. */
-export const transcriptIdOf = (call: {
-  readonly pass: string;
-  readonly attempt: number;
-  readonly startedAt: string;
-}): TranscriptId => `${call.pass}-${call.attempt}-${Date.parse(call.startedAt)}`;
+/**
+ * A call's pass, attempt and start are unique within an analysis, even for passes run at once.
+ * Calls of one kind started together, as the fix checks of an analysis's threads, add their place.
+ */
+export const transcriptIdOf = (
+  call: { readonly pass: string; readonly attempt: number; readonly startedAt: string },
+  place?: number,
+): TranscriptId =>
+  `${call.pass}-${call.attempt}-${Date.parse(call.startedAt)}${place === undefined ? "" : `-${place}`}`;
 
 /** What the file says about the call above its conversation. */
 export interface TranscriptHeading {

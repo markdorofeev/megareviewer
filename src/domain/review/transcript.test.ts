@@ -12,8 +12,25 @@ describe("transcriptIdOf", () => {
     expect(TranscriptId.safeParse(id).success).toBe(true);
   });
 
+  it("adds a call's place among calls of its kind started together", () => {
+    const id = transcriptIdOf(
+      { pass: "fix-check", attempt: 1, startedAt: "2026-12-03T10:00:01.500Z" },
+      3,
+    );
+    expect(id).toBe("fix-check-1-1796292001500-3");
+    expect(TranscriptId.safeParse(id).success).toBe(true);
+  });
+
   it("is no name that could leave a folder", () => {
-    for (const name of ["../db.sqlite", "intent-1-1/..", "intent-1-1.txt", "Intent-1-1", ""]) {
+    for (const name of [
+      "../db.sqlite",
+      "intent-1-1/..",
+      "intent-1-1.txt",
+      "Intent-1-1",
+      "-1-1",
+      "fix--check-1-1",
+      "",
+    ]) {
       expect(TranscriptId.safeParse(name).success).toBe(false);
     }
   });

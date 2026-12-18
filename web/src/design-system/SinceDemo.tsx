@@ -23,6 +23,18 @@ const seen: Hunk | undefined =
         ),
       };
 
+/** What the code shows on the open thread since the review: touched, and tested. */
+const FIXES = new Map([
+  [
+    THREADS.open.id,
+    {
+      threadId: THREADS.open.id,
+      facts: { touched: true, tested: { path: "src/retry.test.ts", definition: "retries" } },
+      check: null,
+    },
+  ],
+]);
+
 /** The switch read, and while it's read: its place kept, empty. */
 const Switches = () => {
   const [view, setView] = useState<ReviewView>("all");
@@ -62,7 +74,11 @@ const ChangedHunk = () => {
 export const SinceDemo = () => (
   <div className="flex flex-col gap-4">
     <Switches />
-    <YourComments threads={[THREADS.open, THREADS.outdated, THREADS.resolved]} onOpen={() => {}} />
+    <YourComments
+      threads={[THREADS.open, THREADS.outdated, THREADS.resolved]}
+      fixes={FIXES}
+      onOpen={() => {}}
+    />
     <div className="overflow-hidden rounded-lg border bg-card">
       <SinceRow since={{ kind: "seen", first: true }} />
     </div>

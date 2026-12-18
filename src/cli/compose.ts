@@ -35,7 +35,11 @@ import { createOpencodeServer, createRunClaude, createRunCodex } from "../adapte
 import { openSqliteAnalysisStore, type SqliteAnalysisStore } from "../adapters/sqlite/index.ts";
 import { createFileTranscriptStore } from "../adapters/transcripts/index.ts";
 import { createTreeSitterCodeParser } from "../adapters/treesitter/index.ts";
-import { createAnalysisEvents, createClarificationEvents } from "../application/events/index.ts";
+import {
+  createAnalysisEvents,
+  createClarificationEvents,
+  createFixCheckEvents,
+} from "../application/events/index.ts";
 import type {
   Clock,
   GitHost,
@@ -283,7 +287,7 @@ export const createTicketSource = (
 
 /** Everything after the adapters, shared by the real composition and fake mode. */
 export const assemble = async (
-  deps: Omit<AppDeps, "events" | "clarificationEvents">,
+  deps: Omit<AppDeps, "events" | "clarificationEvents" | "fixCheckEvents">,
   options: {
     readonly staticDir: string | null;
     readonly version: string;
@@ -293,8 +297,9 @@ export const assemble = async (
 ): Promise<Composition> => {
   const events = createAnalysisEvents();
   const clarificationEvents = createClarificationEvents();
+  const fixCheckEvents = createFixCheckEvents();
   const useCases = createUseCases(
-    { ...deps, events, clarificationEvents },
+    { ...deps, events, clarificationEvents, fixCheckEvents },
     { version: options.version },
   );
   const interrupted = await useCases.recoverInterruptedAnalyses();
@@ -309,6 +314,12 @@ export const assemble = async (
       count: unanswered,
     });
   }
+  const unchecked = await useCases.failInterruptedFixChecks();
+  if (unchecked > 0) {
+    deps.logger.info("Marked fix checks an earlier exit left running as failed", {
+      count: unchecked,
+    });
+  }
   await useCases.forgetOldCopies();
   await useCases.forgetOldTranscripts();
   const sessionToken = options.sessionToken ?? newSessionToken();
@@ -321,6 +332,7 @@ export const assemble = async (
         useCases,
         events,
         clarificationEvents,
+        fixCheckEvents,
         sessionToken,
         allowedHosts: allowedHosts(port),
         staticDir: options.staticDir,

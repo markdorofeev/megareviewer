@@ -4009,6 +4009,42 @@ describe("since your review", () => {
     expect(document.getElementById("thread-PRRT_tax")).not.toBeNull();
   });
 
+  it("asks for the fix check once Since your review opens, and shows what the code shows", async () => {
+    const user = userEvent.setup();
+    const fixChecksPath = `/api/analyses/${id}/fix-checks`;
+    const checks = {
+      lastReviewHead: lastReview.headSha,
+      threads: [
+        {
+          threadId: "PRRT_tax",
+          facts: { touched: true, tested: { path: "src/services/retry.test.ts", definition: "" } },
+          check: null,
+        },
+        { threadId: "PRRT_attempts", facts: { touched: false, tested: null }, check: null },
+      ],
+      unchecked: "No model has been chosen on this machine yet",
+    };
+    const { requests } = renderReview({
+      respond: (request) =>
+        request.url === fixChecksPath ? jsonResponse(200, checks) : withDelta(delta)(request),
+    });
+    await loaded();
+    const asked = () => requests.filter((request) => request.url === fixChecksPath);
+    await sinceButton();
+    expect(asked()).toEqual([]);
+    await user.click(await sinceButton());
+    const list = await screen.findByRole("region", { name: "Your comments" });
+    await waitFor(() => expect(within(list).getByText("touched")).toBeTruthy());
+    expect(within(list).getByText("retry.test.ts").closest("span")?.textContent).toBe(
+      "tested in retry.test.ts",
+    );
+    expect(within(list).getAllByText("touched")).toHaveLength(1);
+    const changesShown = screen.getByRole("group", { name: "Changes shown" });
+    await user.click(within(changesShown).getByRole("button", { name: "All" }));
+    await user.click(await sinceButton());
+    expect(asked().map((request) => request.method)).toEqual(["POST"]);
+  });
+
   it("reads a changed hunk against the last review, and against the base on asking", async () => {
     const user = userEvent.setup();
     window.history.replaceState(null, "", "/?view=since");

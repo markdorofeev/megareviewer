@@ -244,6 +244,48 @@ export const codeFacts = (
   };
 };
 
+/**
+ * A thread's lines as the last review had them, for the check to read against the head: unchanged
+ * on a seen hunk and on the base's side; on a changed hunk, the lines its interdiff shows the
+ * reviewer saw there, with those it removed beside them. Null when they can't be told: the diff no
+ * longer places the thread, its hunk is new, or its lines are all new.
+ */
+export const linesThen = (
+  thread: ReviewThread,
+  delta: SinceLastReview,
+  files: readonly FileChange[],
+): readonly string[] | null => {
+  const range = threadLines(thread);
+  if (range === null) return null;
+  const inRange = (number: number | null) =>
+    number !== null && number >= range.start && number <= range.end;
+  const onSide = (line: DiffLine) =>
+    thread.side === "new"
+      ? line.kind !== "del" && inRange(line.newLine)
+      : line.kind !== "add" && inRange(line.oldLine);
+  const hunk = files
+    .find((file) => file.path === thread.path)
+    ?.hunks.find((one) => one.lines.some(onSide));
+  if (hunk === undefined) return null;
+  const since = delta.hunks.find((one) => one.hunkId === hunk.id);
+  const now = hunk.lines.filter(onSide).map((line) => line.text);
+  if (thread.side === "old" || since === undefined || since.class === "seen") return now;
+  if (since.class === "new" || since.interdiff === null) return null;
+  const lines = since.interdiff;
+  const first = lines.findIndex((line) => line.kind !== "del" && inRange(line.newLine));
+  const last = lines.findLastIndex((line) => line.kind !== "del" && inRange(line.newLine));
+  if (first === -1) return null;
+  let from = first;
+  while (from > 0 && lines[from - 1]?.kind === "del") from -= 1;
+  let to = last;
+  while (to < lines.length - 1 && lines[to + 1]?.kind === "del") to += 1;
+  const then = lines
+    .slice(from, to + 1)
+    .filter((line) => line.kind !== "add")
+    .map((line) => line.text);
+  return then.length === 0 ? null : then;
+};
+
 /** A verdict once its lines are checked: what's kept, and what was dropped and why. */
 export interface CheckedAnswer {
   readonly verdict: FixVerdict;

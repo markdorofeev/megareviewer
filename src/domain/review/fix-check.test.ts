@@ -6,6 +6,7 @@ import {
   type FixAnswer,
   fixCheckRank,
   type LastReview,
+  linesThen,
   type ReviewThread,
   type SinceLastReview,
   sinceLastReview,
@@ -299,6 +300,76 @@ rename to new.ts
     ];
     const checked = checkAnswer(answer({ lines }), thread(), since, renamed);
     expect(checked.lines).toEqual(lines);
+  });
+});
+
+describe("linesThen", () => {
+  it("is the lines the reviewer saw on a changed hunk, with those removed beside them", () => {
+    // Head line 3 is "log(amount)", which the last review had at line 2.
+    expect(linesThen(thread(), delta(), NOW)).toEqual(["  log(amount);"]);
+    // Head line 2 is the new check: nothing the reviewer saw is on it.
+    expect(linesThen(thread({ line: 2 }), delta(), NOW)).toBeNull();
+    expect(linesThen(thread({ startLine: 1, line: 3 }), delta(), NOW)).toEqual([
+      "export function charge(amount) {",
+      "  log(amount);",
+    ]);
+  });
+
+  it("is the lines as they are on a seen hunk", () => {
+    expect(linesThen(thread({ line: 23 }), delta(), NOW)).toEqual(["  audit(amount);"]);
+  });
+
+  it("can't be told on a new hunk, or for a thread the diff no longer places", () => {
+    const onTest = thread({ path: "src/charge.test.ts", line: 2 });
+    expect(linesThen(onTest, delta(), NOW)).toBeNull();
+    expect(linesThen(thread({ line: null }), delta(), NOW)).toBeNull();
+    expect(linesThen(thread({ path: "src/none.ts" }), delta(), NOW)).toBeNull();
+  });
+
+  it("takes the removed lines a changed hunk's interdiff puts beside the thread's", () => {
+    const since: SinceLastReview = {
+      ...delta(),
+      hunks: delta().hunks.map((hunk) =>
+        hunk.hunkId === charge.id
+          ? {
+              ...hunk,
+              interdiff: [
+                { kind: "del", oldLine: 2, newLine: null, text: "  old();", noNewlineAtEnd: false },
+                {
+                  kind: "add",
+                  oldLine: null,
+                  newLine: 3,
+                  text: "  log(amount);",
+                  noNewlineAtEnd: false,
+                },
+                {
+                  kind: "del",
+                  oldLine: 3,
+                  newLine: null,
+                  text: "  gone();",
+                  noNewlineAtEnd: false,
+                },
+              ],
+            }
+          : hunk,
+      ),
+    };
+    expect(linesThen(thread(), since, NOW)).toEqual(["  old();", "  gone();"]);
+  });
+
+  it("is the base's lines for a thread on a removed line", () => {
+    const base = parse(`diff --git a/a.ts b/a.ts
+--- a/a.ts
++++ b/a.ts
+@@ -1,3 +1,2 @@
+ one
+-two
+ three
+`);
+    const removed = thread({ path: "a.ts", side: "old", line: 2 });
+    expect(linesThen(removed, { lastReview: LAST_REVIEW, hunks: [], gone: [] }, base)).toEqual([
+      "two",
+    ]);
   });
 });
 
