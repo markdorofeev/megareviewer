@@ -28,6 +28,7 @@ import {
   createRunOpencode,
   DEFAULT_CODEX_MODEL,
   DEFAULT_MODEL,
+  fixCheckerOn,
   linkerOn,
   MIN_CLAUDE_CODE_VERSION,
   MIN_CODEX_VERSION,
@@ -553,8 +554,13 @@ export const createModelCatalog = (options: ModelCatalogOptions): ModelCatalog =
       return runs?.provider.clarifier?.(runs.modelId, runs.status) ?? null;
     },
 
-    // Each transport's call comes with the fix check's prompt.
-    fixChecker: () => null,
+    fixChecker(optionId) {
+      const runs = running(optionId);
+      // The other transports send the shared input from the next step on.
+      return runs === null || runs.provider.id !== "claude-code"
+        ? null
+        : fixCheckerOn(runs.provider.oneCall(runs.modelId, runs.status));
+    },
   };
 };
 

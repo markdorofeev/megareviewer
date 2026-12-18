@@ -77,4 +77,11 @@ One agent, one PR per step, each passing `pnpm check`:
 
 ## Notes for later stages
 
+- **The threads' files are in the shared input whole, not in a reader's directory.** The doc said the files go "in the reader's directory as a pass's are"; one prefix written to the cache once, with no rounds of reads in each thread's call, does the same for less. The coordinator agreed on the condition that nothing is dropped silently: the input has a budget (`FIX_CHECK_INPUT_BUDGET`, 480,000 characters), files are left out whole, the largest first, never cut; the input says which were left out and why, so the model knows; each call's record lists them in its problems; a thread whose own file is left out fails without a call, and when the changes alone don't fit every thread fails, each with why. [re-review.md](../architecture/re-review.md#the-call) and [model-passes.md](../architecture/model-passes.md#the-fix-check) have it.
+- **The fix check is a call of its own on `RunOneCall`,** as the suggestion, guardrail and link calls are, not a new call per transport as the clarification's: `OneCallOptions` gains `prefix`, the data calls of one kind share, and `onAnswering`. Claude Code puts the prefix after the instructions in its system prompt file, which it caches; opencode as instruction entries on the fix check's own agent.
+- **`TranscriptId` takes a place:** four threads' calls start in the same millisecond, so a fix check's transcript is `fix-check-1-<ms>-<place>`.
+- **Retry reads the same input as the round,** every thread of the reviewer's files, so it reads the cache the round wrote while it's warm.
+- **The `fix-check` feature flag** gates the Claude half, off by default; the code's facts show without it. The evals found no false *addressed* (below), and whether to turn it on by default is the user's call.
+- **Evals, 2026-12-18:** 7 cases × 3 runs on Sonnet 5.5 through Claude Code 2.1.352 at low effort: 21 of 21 right, no false *addressed*, no failed call; 42 tokens in, 40,892 read from the cache, 21,938 written to it, 4,373 out; median 1.8 s a call, longest 3.9 s; $0.136 at API prices in all. Low held, so medium wasn't run. [The report](../../evals/reports/2026-12-18/fix-check-low.md).
+
 ## Open issues

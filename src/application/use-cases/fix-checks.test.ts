@@ -43,7 +43,15 @@ import {
   smallFeaturePushedFiles,
 } from "../testing/index.ts";
 import { createUseCases } from "./create-use-cases.ts";
-import { FLAG_OFF, INTERRUPTED_CHECK, NO_MODEL } from "./fix-checks.ts";
+import {
+  CHANGES_TOO_LARGE,
+  FIX_CHECK_INPUT_BUDGET,
+  FLAG_OFF,
+  fileTooLarge,
+  fitFixCheckInput,
+  INTERRUPTED_CHECK,
+  NO_MODEL,
+} from "./fix-checks.ts";
 
 const { ref } = smallFeature.pullRequest;
 const sam = { id: "sam-ortiz", name: "Sam Ortiz" };
@@ -104,6 +112,8 @@ const setup = async (
     readonly lastOption?: boolean;
     readonly available?: boolean;
     readonly threads?: readonly ReviewThread[];
+    readonly headFiles?: Readonly<Record<string, string>>;
+    readonly description?: string;
   } = {},
 ) => {
   const history = new FakePullRequestHistory({ host: "github" });
@@ -122,7 +132,10 @@ const setup = async (
     ],
   });
   const host = new FakeGitHost({ host: "github", user: sam, fixtures: [smallFeature] });
-  host.setFiles(ref.repo, smallFeaturePushed.headSha, smallFeaturePushed.headFiles);
+  host.setFiles(ref.repo, smallFeaturePushed.headSha, {
+    ...smallFeaturePushed.headFiles,
+    ...options.headFiles,
+  });
   const threads = new FakeReviewThreads({ host: "github", user: sam });
   threads.setThreads(ref, { threads: [...(options.threads ?? [TTL, ROUTE, THEIRS, LATER])] });
   const featureFlags = new InMemoryFeatureFlagStore();
@@ -161,7 +174,17 @@ const setup = async (
     },
     { version: "1.2.3" },
   );
-  await store.saveAnalysis(pushed);
+  await store.saveAnalysis(
+    options.description === undefined
+      ? pushed
+      : {
+          ...pushed,
+          pullRequest: pushed.pullRequest && {
+            ...pushed.pullRequest,
+            description: options.description,
+          },
+        },
+  );
   await store.saveAnalysis(smallFeatureAnalysis);
   await store.recordPublication(smallFeatureAnalysis.id, {
     number: 1,
@@ -358,6 +381,81 @@ describe("checkFixes", () => {
       error: "socket hang up",
       call: { outcome: "failed", error: { kind: "network" } },
     });
+  });
+});
+
+describe("fitFixCheckInput", () => {
+  const file = (path: string, size: number) => ({
+    path,
+    content: "x".repeat(size),
+    leftOut: null,
+  });
+  const input = (files: ReturnType<typeof file>[]) => ({
+    pullRequest: { title: "T", description: "D" },
+    hunks: [],
+    files,
+  });
+
+  it("keeps an input that fits as it is", () => {
+    const fits = input([file("a.ts", 10)]);
+    expect(fitFixCheckInput(fits, 100)).toBe(fits);
+  });
+
+  it("leaves out whole files, the largest first, until it fits", () => {
+    const fitted = fitFixCheckInput(
+      input([file("a.ts", 30), file("b.ts", 60), file("c.ts", 20)]),
+      70,
+    );
+    expect(
+      fitted?.files.map((one) => [one.path, one.leftOut, one.content?.length ?? null]),
+    ).toEqual([
+      ["a.ts", null, 30],
+      ["b.ts", "too-large", null],
+      ["c.ts", null, 20],
+    ]);
+  });
+
+  it("is null when even without the files it doesn't fit", () => {
+    expect(fitFixCheckInput(input([file("a.ts", 30)]), 2)).toBeNull();
+  });
+});
+
+describe("checkFixes on a large file", () => {
+  it("fails the threads on a file left out, and says so on the others' calls", async () => {
+    // The routes' file, too large for the input with the rest.
+    const huge = "// filler\n".repeat(FIX_CHECK_INPUT_BUDGET / 10);
+    const { useCases, checker, store, idle, id } = await setup({
+      headFiles: { [ROUTE.path]: huge },
+    });
+    await useCases.checkFixes(id);
+    await idle();
+    const stored = await store.getFixChecks(id, head);
+    expect(stored.find((one) => one.threadId === ROUTE.id)).toMatchObject({
+      state: "failed",
+      error: fileTooLarge(ROUTE.path),
+      call: null,
+    });
+    expect(stored.find((one) => one.threadId === TTL.id)?.call?.problems).toEqual([
+      `Left out of the input as too large for the model: ${ROUTE.path}`,
+    ]);
+    expect(checker.calls.map((call) => call.thread.path)).toEqual([TTL.path]);
+    expect(checker.calls[0]?.input.files.find((one) => one.path === ROUTE.path)).toMatchObject({
+      content: null,
+      leftOut: "too-large",
+    });
+  });
+
+  it("fails every thread when the changes alone don't fit", async () => {
+    const huge = "x".repeat(FIX_CHECK_INPUT_BUDGET + 1);
+    const { useCases, checker, store, seen, id } = await setup({ description: huge });
+    await useCases.checkFixes(id);
+    const stored = await store.getFixChecks(id, head);
+    expect(stored.map((one) => [one.state, one.error])).toEqual([
+      ["failed", CHANGES_TOO_LARGE],
+      ["failed", CHANGES_TOO_LARGE],
+    ]);
+    expect(checker.calls).toEqual([]);
+    expect(seen.at(-1)).toEqual({ type: "idle" });
   });
 });
 

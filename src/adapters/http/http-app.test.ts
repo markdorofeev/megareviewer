@@ -867,7 +867,7 @@ describe("the fix check routes", () => {
     expect(response.headers.get("content-type")).toBe("text/event-stream");
     expect(parseSse(await response.text()).map((message) => message.event)).toEqual(["idle"]);
     const missing = await app.request(
-      "/api/analyses/a_0000000000000000/fix-checks/events?token=" + TOKEN,
+      `/api/analyses/a_0000000000000000/fix-checks/events?token=${TOKEN}`,
       { headers: { host: HOST } },
     );
     expect(missing.status).toBe(404);

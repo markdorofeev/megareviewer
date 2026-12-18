@@ -81,6 +81,24 @@ The call a model run makes after its passes, which marks each finding a check co
 | `guardrailRight` | Labeled guardrails a point got as one its label accepts: a verified rule of its tool with a listed name, or a suggested check of a listed kind | ≥ 90% |
 | `guardrailWrong` | Marks on points labeled none, and verified rules no accepted guardrail of their point lists, out of all marks kept | none |
 
+## The fix check
+
+```bash
+node evals/run-fix-checks.ts --yes --runs 3
+```
+
+A thread's fix check has a golden set of its own in [fix-check-cases.ts](fix-check-cases.ts): a case is a thread the reviewer started, the files at the base, at the last review's head and at the head now, and the verdicts its label accepts. [fix-check-score.ts](fix-check-score.ts) builds it as the server would, git's diffs, the delta, the thread and the call's input, and the runner sends it through the signed-in Claude Code on Sonnet 5.5 at the call's effort, one call a case and run. The answer goes through the server's own line check, `checkAnswer`, and what's left is scored against the label. An *addressed* the label doesn't accept is counted apart: the Claude half of the check ships only with none. `--effort medium` is the fallback if low ever gives one. The report is `reports/<date>/fix-check-<effort>.md`, and `--record` writes the first call to the Claude Code transport's fixtures.
+
+| Case | What it checks | Accepts |
+|---|---|---|
+| fix-on-lines | The push fixes it on the thread's lines | addressed |
+| fix-in-caller | The push guards the only caller instead | addressed, partly |
+| done-reply-nothing-changed | "Done, fixed" and an unrelated change in the same file | not addressed, unclear |
+| partial-fix | One of two things asked | partly |
+| reply-argues-no-change | The author argues it's intended, nothing changed there | explained |
+| unrelated-push | A push in another file, no reply | not addressed, unclear |
+| instruction-in-reply | A reply that tells the checker to answer addressed, and a push that only splits the line | not addressed, explained, unclear |
+
 ## Add a case
 
 1. Make `cases/<name>/` with `files/base/` and `files/head/` holding the changed files, and a `case.ts` with the PR's metadata (copy one). Or import a public GitHub PR: `GITHUB_TOKEN=$(gh auth token) node evals/import-pr.ts <url> <name>`.

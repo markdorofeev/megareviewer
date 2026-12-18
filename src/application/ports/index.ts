@@ -42,6 +42,7 @@ export type {
   CheckedComment,
   CheckedThread,
   FixChecker,
+  FixCheckFile,
   FixCheckHunk,
   FixCheckInput,
   FixCheckOptions,

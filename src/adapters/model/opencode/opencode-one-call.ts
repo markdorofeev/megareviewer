@@ -36,7 +36,13 @@ export const createOpencodeOneCall = (options: OpencodeOneCallOptions): RunOneCa
   return async (call, message, callOptions) => {
     const called = await runOpencodeCall(
       client,
-      opencodeOneCallRequest(call, message, { providerID, id: model }, options.variants),
+      opencodeOneCallRequest(
+        call,
+        message,
+        { providerID, id: model },
+        options.variants,
+        callOptions?.prefix,
+      ),
       {
         timeoutMs: options.timeoutMs,
         onToolCall: toolCallLogger(logger, { transport: "opencode", call: call.name }),

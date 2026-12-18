@@ -95,6 +95,7 @@ export {
 } from "./opencode/opencode-status.ts";
 export { createRunOpencode, type RunOpencode } from "./opencode/run-opencode.ts";
 export { EFFORTS, type Effort } from "./shared/effort.ts";
+export { FIX_CHECK_CALL, fixCheckerOn } from "./shared/fix-check-call.ts";
 export { advisorOn } from "./shared/guardrail-call.ts";
 export { linkerOn } from "./shared/link-call.ts";
 export type { RunOneCall } from "./shared/one-call.ts";

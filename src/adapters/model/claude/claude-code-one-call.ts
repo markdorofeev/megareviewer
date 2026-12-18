@@ -28,15 +28,20 @@ export interface ClaudeCodeOneCallOptions {
   readonly managedMcpServers?: readonly string[] | null;
 }
 
-/** A call of its own as one locked-down `claude -p`, as a pass is, with its data on stdin. */
+/**
+ * A call of its own as one locked-down `claude -p`, as a pass is, with its data on stdin. Data it
+ * shares with other calls of its kind follows its instructions in the system prompt file, as a
+ * pass's PR does, which Claude Code caches, so the calls after the first read it from there.
+ */
 export const oneCall = (
   call: OneCall<unknown>,
   message: string,
   model: string = MODEL,
+  prefix?: string,
 ): StructuredCall => ({
   model,
   effort: effortFor(claudeModel(model), call.effort),
-  systemPrompt: call.systemPrompt,
+  systemPrompt: prefix === undefined ? call.systemPrompt : `${call.systemPrompt}\n\n${prefix}`,
   schema: call.format.schema,
   message,
 });
@@ -51,9 +56,10 @@ export const createClaudeCodeOneCall = (options: ClaudeCodeOneCallOptions): RunO
 
   return async (call, message, callOptions) => {
     const called = await runStructuredCall(run, {
-      ...oneCall(call, message, model),
+      ...oneCall(call, message, model, callOptions?.prefix),
       managedMcpServers,
       onPlan: billing === "plan",
+      ...(callOptions?.onAnswering === undefined ? {} : { onAnswering: callOptions.onAnswering }),
       onToolCall: toolCallLogger(logger, { transport: "claude-code", call: call.name }),
       ...(callOptions?.onTranscript === undefined
         ? {}

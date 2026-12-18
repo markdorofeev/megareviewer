@@ -1,5 +1,6 @@
 import type { ModelPass } from "../../../domain/review/index.ts";
 import { type Effort, type ModelTask, PASS_EFFORT } from "../shared/effort.ts";
+import { FIX_CHECK_CALL } from "../shared/fix-check-call.ts";
 import { GUARDRAIL_CALL } from "../shared/guardrail-call.ts";
 import { LINK_CALL } from "../shared/link-call.ts";
 import type { OneCall } from "../shared/one-call.ts";
@@ -18,11 +19,14 @@ export const SUGGEST_AGENT = "megareviewer-suggest";
 export const GUARDRAILS_AGENT = "megareviewer-guardrails";
 /** The agent the link call runs as, for the same reason. */
 export const LINKS_AGENT = "megareviewer-links";
+/** The agent the fix check runs as, for the same reason. */
+export const FIX_CHECK_AGENT = "megareviewer-fix-check";
 
 const AGENT_OF: Readonly<Record<OneCall<unknown>["name"], string>> = {
   suggestion: SUGGEST_AGENT,
   guardrails: GUARDRAILS_AGENT,
   links: LINKS_AGENT,
+  "fix-check": FIX_CHECK_AGENT,
 };
 /** Given at creation, so opencode doesn't spend a call naming the session. */
 export const SESSION_TITLE = "megareviewer";
@@ -68,6 +72,11 @@ const AGENTS: Readonly<Record<string, { readonly description: string; readonly s
       description:
         "megareviewer's pairs of a review's findings and the intent mismatches they show",
       system: LINK_CALL.systemPrompt,
+    },
+    [FIX_CHECK_AGENT]: {
+      description:
+        "megareviewer's check of whether a pull request's new commits addressed a review thread",
+      system: FIX_CHECK_CALL.systemPrompt,
     },
   };
 
@@ -260,12 +269,26 @@ export const oneCallText = (call: OneCall<unknown>, message: string): string =>
 Answer with one JSON object and nothing else: no prose before or after it, no code fence. It must match this JSON schema:
 ${JSON.stringify(call.format.schema)}`;
 
-/** A call of its own: a session as its agent, with its instructions, and no PR to read. */
+/** The entries that hold data calls share, as the PR's are: `shared-00`, `-01`… */
+export const SHARED_ENTRY = "shared";
+
+/**
+ * The data calls of one kind share, as entries: opencode puts them in the system prompt before its
+ * last cache breakpoint, as the PR's, so the calls after the first read them from the cache.
+ */
+export const sharedEntries = (prefix: string): readonly InstructionEntry[] =>
+  prEntries(prefix).map((entry) => ({ ...entry, key: entry.key.replace(PR_ENTRY, SHARED_ENTRY) }));
+
+/**
+ * A call of its own: a session as its agent, with its instructions, and no PR to read; the data
+ * it shares with other calls of its kind as entries.
+ */
 export const opencodeOneCallRequest = (
   call: OneCall<unknown>,
   message: string,
   model: OpencodeModelRef,
   variants: readonly string[] = [],
+  prefix?: string,
 ): OpencodeRequest => {
   const variant = variantFor(variants, call.effort);
   return {
@@ -278,7 +301,7 @@ export const opencodeOneCallRequest = (
         ...(variant === null ? {} : { variant }),
       },
     },
-    entries: [],
+    entries: prefix === undefined ? [] : sharedEntries(prefix),
     prompt: oneCallText(call, message),
   };
 };

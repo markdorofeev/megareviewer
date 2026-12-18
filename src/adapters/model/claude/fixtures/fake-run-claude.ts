@@ -19,7 +19,8 @@ export const recordedLines = (
     | "refused-partial"
     | "empty-search"
     | "findings-streamed"
-    | "clarification",
+    | "clarification"
+    | "fix-check",
 ): string[] =>
   readFileSync(
     new URL(

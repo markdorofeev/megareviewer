@@ -142,6 +142,11 @@ describe("opencodeConfig", () => {
         system: expect.stringContaining("read each problem of a pull request once"),
         permissions: [{ action: "*", resource: "*", effect: "deny" }],
       }),
+      "megareviewer-fix-check": expect.objectContaining({
+        mode: "primary",
+        system: expect.stringContaining("comes back to a pull request after its author pushed"),
+        permissions: [{ action: "*", resource: "*", effect: "deny" }],
+      }),
     });
   });
 });

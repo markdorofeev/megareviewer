@@ -12,7 +12,7 @@ type JsonSchema = { readonly [key: string]: unknown };
  */
 export interface OneCall<T> {
   /** opencode runs each as an agent of its own, named by this. */
-  readonly name: "suggestion" | "guardrails" | "links";
+  readonly name: "suggestion" | "guardrails" | "links" | "fix-check";
   readonly systemPrompt: string;
   readonly format: { readonly type: "json_schema"; readonly schema: JsonSchema };
   readonly effort: Effort;
@@ -31,6 +31,17 @@ export interface OneCallAnswer {
   readonly usage: Omit<ModelUsage, "pass">;
 }
 
+export interface OneCallOptions extends CallOptions {
+  /**
+   * Data several calls share, sent before the message where the transport caches it, so the calls
+   * after the first read it from the cache: data in tags, never instructions. Each transport says
+   * where it goes.
+   */
+  readonly prefix?: string;
+  /** Called once the model has begun its answer, when the prefix is in the cache. */
+  readonly onAnswering?: () => void;
+}
+
 /**
  * One transport's way to make a call of its own, locked down as a pass is: the call's answer, or
  * its error in the call's words, logged either way.
@@ -38,7 +49,7 @@ export interface OneCallAnswer {
 export type RunOneCall = (
   call: OneCall<unknown>,
   message: string,
-  options?: CallOptions,
+  options?: OneCallOptions,
 ) => Promise<Result<OneCallAnswer, ModelError>>;
 
 /** The call on a transport, its answer parsed. */
@@ -46,7 +57,7 @@ export const callOn = async <T>(
   run: RunOneCall,
   call: OneCall<T>,
   message: string,
-  options?: CallOptions,
+  options?: OneCallOptions,
 ): Promise<Result<{ value: T; usage: Omit<ModelUsage, "pass"> }, ModelError>> => {
   const called = await run(call, message, options);
   if (!called.ok) return called;

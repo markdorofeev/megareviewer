@@ -11,6 +11,14 @@ export interface FixCheckHunk {
   readonly interdiff: readonly DiffLine[] | null;
 }
 
+export interface FixCheckFile {
+  readonly path: string;
+  /** Null when it's left out: the input says so, so the model knows it hasn't seen it. */
+  readonly content: string | null;
+  /** Why it's left out; null when it's in. A file is in whole or not at all. */
+  readonly leftOut: "unreadable" | "too-large" | null;
+}
+
 /**
  * What every thread's check shares, first in each call so the later ones read it from the cache:
  * the PR's words, what changed since the last review, and the files the threads are on.
@@ -18,8 +26,8 @@ export interface FixCheckHunk {
 export interface FixCheckInput {
   readonly pullRequest: { readonly title: string; readonly description: string };
   readonly hunks: readonly FixCheckHunk[];
-  /** The files the threads are on, at the head; `content` null for one that couldn't be read. */
-  readonly files: readonly { readonly path: string; readonly content: string | null }[];
+  /** The files the threads are on, at the head, each whole or left out and why. */
+  readonly files: readonly FixCheckFile[];
 }
 
 /** One comment of a thread: its words are data, the reviewer's as much as the author's. */

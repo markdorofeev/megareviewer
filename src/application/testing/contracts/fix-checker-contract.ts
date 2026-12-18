@@ -12,7 +12,7 @@ export interface FixCheckerContractSetup {
 export const FIX_CHECK_CONTRACT_INPUT: FixCheckInput = {
   pullRequest: { title: "Refuse empty charges", description: "Fixes the review's comment." },
   hunks: [],
-  files: [{ path: "src/charge.ts", content: "export const charge = () => 1;\n" }],
+  files: [{ path: "src/charge.ts", content: "export const charge = () => 1;\n", leftOut: null }],
 };
 
 export const FIX_CHECK_CONTRACT_THREAD: CheckedThread = {
