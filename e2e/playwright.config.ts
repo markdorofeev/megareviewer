@@ -39,6 +39,7 @@ export default defineConfig({
         "clarifications.spec.ts",
         "comment-editor.spec.ts",
         "line-history.spec.ts",
+        "since.spec.ts",
       ],
       use: {
         ...devices["Desktop Chrome"],

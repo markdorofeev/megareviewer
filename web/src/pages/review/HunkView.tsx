@@ -88,7 +88,7 @@ const AGAINST: readonly { value: Against; label: string; Icon: LucideIcon }[] = 
 ];
 
 /** Above a hunk the reviewer saw: seen, or the choice of what a changed one is read against. */
-const SinceRow = ({ since }: { readonly since: SincePart }) => (
+export const SinceRow = ({ since }: { readonly since: SincePart }) => (
   <div
     data-slot="since-row"
     className="flex h-8 items-center gap-2 border-b bg-diff-hunk-bg px-3 text-caption text-diff-hunk-fg"

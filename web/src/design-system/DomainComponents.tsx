@@ -61,6 +61,7 @@ import {
 } from "./fixtures.ts";
 import { LandingDemo } from "./LandingDemo.tsx";
 import { ReviewBarStates } from "./ReviewBarDemo.tsx";
+import { SinceDemo } from "./SinceDemo.tsx";
 
 const DENSITIES: readonly Density[] = ["compact", "default", "comfy"];
 
@@ -233,6 +234,10 @@ export const DomainComponents = () => {
 
       <Group title="The review bar: Claude, the stepper through its points, the layout and Submit review">
         <ReviewBarStates />
+      </Group>
+
+      <Group title="Since your review: the switch, your comments, a seen, a changed and a gone hunk">
+        <SinceDemo />
       </Group>
 
       <Group title="Claude's run landing: Play reads for a moment, then lands">

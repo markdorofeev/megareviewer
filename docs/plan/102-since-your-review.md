@@ -65,13 +65,13 @@ One agent, one PR per step, each passing `pnpm check`:
 
 ## Definition of done
 
-- [ ] `deltaSince` never answers *seen* for a hunk with a line the last review's diff hasn't, on its adversarial tests.
-- [ ] The last review is found on GitHub from a review submitted here and from one submitted on github.com, and on Bitbucket from an approval and from a comment alone; both by the contract suite, live where credentials allow.
-- [ ] A rebase that changed nothing of the PR shows no switch.
-- [ ] Switching keeps the current hunk, or lands on the nearest one; reload and Back keep the view.
-- [ ] Your comments, the changed hunk's two diffs and the gone hunks in light, dark and the color-blind palette, WCAG 2.2 AA.
-- [ ] `docs/architecture/re-review.md` written, with the alternatives this doc names; `ui-review-page.md`, `git-hosts.md` and ARCHITECTURE.md's table point to it.
-- [ ] `pnpm check` and `pnpm e2e` pass.
+- [x] `deltaSince` never answers *seen* for a hunk with a line the last review's diff hasn't, on its adversarial tests.
+- [x] The last review is found on GitHub from a review submitted here and from one submitted on github.com, and on Bitbucket from an approval and from a comment alone; both by the contract suite, live where credentials allow. Bitbucket's activity is recorded from public PRs; GitHub's reviews are synthetic, and neither host was checked live on a scratch PR (see Open issues).
+- [x] A rebase that changed nothing of the PR shows no switch.
+- [x] Switching keeps the current hunk, or lands on the nearest one; reload and Back keep the view.
+- [x] Your comments, the changed hunk's two diffs and the gone hunks in light, dark and the color-blind palette, WCAG 2.2 AA: on the design-system page, by its accessibility checks in the four combinations.
+- [x] `docs/architecture/re-review.md` written, with the alternatives this doc names; `ui-review-page.md`, `git-hosts.md` and ARCHITECTURE.md's table point to it.
+- [x] `pnpm check` and `pnpm e2e` pass, but for two things of this container: `scripts/install.test.ts`'s unwritable prefix, which root can write, and the design-system focus walk in dark and cb-light, cut short when the suite runs in parallel here and passing on its own.
 
 ## Out of scope
 
@@ -88,6 +88,13 @@ One agent, one PR per step, each passing `pnpm check`:
 - **The copy can't give the diff.** Stage 66's copy holds one commit, fetched with `--depth=1`, so `git diff base...head` has no merge base in it. `CheckoutDiffs` runs it in whichever repository `lookUpCheckout` finds with the head, the reviewer's clones first; in practice it's their clones that answer.
 - **Bitbucket's activity names commits by 12 characters.** The adapter looks the commit up for its full hash, in the PR's repository and then the fork's the activity names: a fork's commit isn't found by its short hash in the destination (atlassian/aws-s3-deploy#36).
 - **Bitbucket's docs list `update`, `approval` and `comment` activity entries;** `changes_requested` comes from a live answer. Without the activity, the commits' `date` and the participant's `participated_on` stand in.
+
+- **`?view=since` is a fourth value of the layout's `view`,** meaning the Code layout in Since your review; All writes `view=code`.
+- **The view keeps the tree's path order.** The design says the changed code, then the new; putting a file's changed hunks before another file's new ones would make the tree and the cards disagree, and the tree walks files in path order. A changed hunk reads differently anyway, against the last review.
+- **The hunk's header is a row of its own.** File cards draw no `@@` header, so a hunk the view shows that the reviewer saw has a row over it in the hunk header's colors: Seen, or Changed with the two-way control. Read against the last review, a changed hunk is drawn once, on its first part, read-only: its lines aren't the PR's diff.
+- **A thread the diff no longer places keeps its file's first hunk in the view,** so its card shows it under Earlier comments, and Your comments can go to it.
+- **The switch's kept place is `inert`** while the delta is read: the design-system page's focus walk found its buttons reachable inside `aria-hidden`.
+- **Locally, the e2e and design-system specs need the installed Chromium** (`launchOptions.executablePath: /opt/pw-browsers/chromium`) where the pinned Playwright's isn't there; the config wasn't changed.
 
 ## Open issues
 

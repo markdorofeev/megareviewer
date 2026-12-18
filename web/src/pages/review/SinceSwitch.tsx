@@ -20,7 +20,8 @@ export const SinceSwitch = ({
   <fieldset
     data-slot="since-switch"
     data-arrived={count !== null || undefined}
-    aria-hidden={count === null || undefined}
+    // Kept in place while it's read: nothing in it can be reached.
+    inert={count === null}
     className={cn(
       "flex shrink-0 items-center gap-0.5 rounded-md border border-input p-0.5",
       count === null && "invisible",
@@ -33,7 +34,6 @@ export const SinceSwitch = ({
         size="sm"
         className="h-6"
         pressed={view === value}
-        disabled={count === null}
         onPressedChange={(pressed) => {
           if (pressed) onChange(value);
         }}

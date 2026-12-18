@@ -91,6 +91,7 @@ Each part of the system is described in a file of its own under `docs/architectu
 | [ui-layouts.md](docs/architecture/ui-layouts.md) | The map and its file tree, calls opening their code, the tour, the overview and its forms |
 | [ui-points.md](docs/architecture/ui-points.md) | Findings on the code, guidance marks, Claude's run landing on the page, and asking Claude about a point |
 | [ui-publishing.md](docs/architecture/ui-publishing.md) | Approve, Revoke approval, Submit review, line comments and Comment now |
+| [re-review.md](docs/architecture/re-review.md) | Since your review: the last review, the delta and where its diff comes from, the route, the switch and the view |
 | [ui-threads.md](docs/architecture/ui-threads.md) | The PR's review threads, going round them, and how comment bodies are read |
 | [ui-design-system.md](docs/architecture/ui-design-system.md) | Indigo Calm, the review components, syntax colors, fonts, the keymap and accessibility checks |
 
