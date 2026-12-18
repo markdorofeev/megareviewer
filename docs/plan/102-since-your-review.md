@@ -98,6 +98,8 @@ One agent, one PR per step, each passing `pnpm check`:
 - **The switch's kept place is `inert`** while the delta is read: the design-system page's focus walk found its buttons reachable inside `aria-hidden`.
 - **Locally, the e2e and design-system specs need the installed Chromium** (`launchOptions.executablePath: /opt/pw-browsers/chromium`) where the pinned Playwright's isn't there; the config wasn't changed.
 
+- **The switch's look is "segmented with a thumb",** which the user picked after the stage was accepted: a muted track, a card thumb that slides, a count pill in both states. `Segmented.tsx` isn't what the layouts' switch is built on, but the two sit side by side in the bar, so both are now on `ThumbTrack`; the verdict's `Segmented` keeps its look. The design-system screenshot baselines are macOS's, so they couldn't be updated here: CI's macOS job, or a Mac, has to run `playwright test --update-snapshots` for the design-system project.
+
 ## Open issues
 
 - **No live check on a scratch PR.** There were no GitHub or Bitbucket credentials: GitHub's reviews are synthetic (`pull-request-history.synthetic.ts`, with `record-pull-request-history.ts` left to record them), and a review submitted here then on github.com, push, and the delta read, is still to try. Bitbucket's activity, commit lookups and diff are recorded from public PRs anonymously; who the credentials belong to is synthetic.

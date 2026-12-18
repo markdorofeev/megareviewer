@@ -44,7 +44,7 @@ test("since your review shows what a push changed, and switching keeps the place
 
   const config = card(page, "config/app.yaml");
   const receipts = card(page, "src/services/receipts.ts");
-  const since = bar.getByRole("button", { name: /^Since your review ?1$/ });
+  const since = bar.getByRole("button", { name: "Since your review, 1 change" });
   const all = bar
     .getByRole("group", { name: "Changes shown" })
     .getByRole("button", { name: "All" });

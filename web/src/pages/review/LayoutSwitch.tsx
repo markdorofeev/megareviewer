@@ -5,6 +5,7 @@ import { Button } from "../../ui/button.tsx";
 import { Toggle } from "../../ui/toggle.tsx";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../../ui/tooltip.tsx";
 import type { Layout } from "./model.ts";
+import { THUMB_OPTION, ThumbTrack } from "./ThumbTrack.tsx";
 
 /**
  * Where the tour is: there to switch to, still being written, from the run's start, or nothing,
@@ -66,12 +67,9 @@ export const LayoutSwitch = ({
     ...(tour === null ? [] : [{ value: "tour" as const, label: "Tour", Icon: RouteIcon }]),
   ];
   return (
-    // One segmented control, so its options read as one choice rather than as buttons each.
-    <fieldset
-      data-slot="layout-switch"
-      className="flex shrink-0 items-center gap-0.5 rounded-md border border-input p-0.5"
-    >
-      <legend className="sr-only">Layout</legend>
+    // One segmented control, so its options read as one choice rather than as buttons each, on
+    // the same track as All and Since your review, which can sit beside it.
+    <ThumbTrack legend="Layout" slot="layout-switch">
       {options.map(({ value, label, Icon }) => {
         const disabled = value === "tour" && tour === "writing";
         return (
@@ -89,14 +87,15 @@ export const LayoutSwitch = ({
                     focusableWhenDisabled
                     aria-describedby={writingId}
                     className={cn(
-                      "h-6 aria-disabled:cursor-progress aria-disabled:opacity-100",
+                      THUMB_OPTION,
+                      "aria-disabled:cursor-progress aria-disabled:opacity-100",
                       AI_TINT,
                     )}
                   />
                 ) : (
                   <Toggle
                     size="sm"
-                    className={cn("h-6", value === "tour" && AI_TINT)}
+                    className={cn(THUMB_OPTION, value === "tour" && AI_TINT)}
                     data-arrived={
                       (value === "tour" && seen.arrived && tour === "ready") || undefined
                     }
@@ -152,6 +151,6 @@ export const LayoutSwitch = ({
           {seen.arrived && tour === "ready" ? "The tour is ready" : ""}
         </span>
       )}
-    </fieldset>
+    </ThumbTrack>
   );
 };

@@ -88,6 +88,13 @@ const PAIRS = [
   ["Body text", "foreground", "background", 4.5],
   ["Secondary text", "muted-foreground", "background", 4.5],
   ["Secondary on muted", "muted-foreground", "muted", 4.5],
+  // A segmented control's track and thumb: the layouts' switch, All and Since your review.
+  ["Segmented option on its track", "muted-foreground", "muted", 4.5],
+  ["Segmented choice on its thumb", "foreground", "card", 4.5],
+  ["Segmented thumb's ring on its track (non-text)", "muted-foreground", "muted", 3],
+  ["Count pill's number", "background", "foreground", 4.5],
+  ["Count pill on the track (non-text)", "foreground", "muted", 3],
+  ["Count pill on the thumb (non-text)", "foreground", "card", 3],
   ["Primary button", "primary-foreground", "primary", 4.5],
   ["Link / accent text", "primary", "background", 4.5],
   ["Code on added line", "foreground", "diff-add-bg", 4.5],

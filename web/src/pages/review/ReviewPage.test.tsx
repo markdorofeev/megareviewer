@@ -3943,7 +3943,7 @@ describe("since your review", () => {
   };
   const withDelta = (answer: unknown) => (request: RecordedRequest) =>
     request.url === deltaPath ? jsonResponse(200, { delta: answer }) : undefined;
-  const sinceButton = () => screen.findByRole("button", { name: /^Since your review ?2$/ });
+  const sinceButton = () => screen.findByRole("button", { name: "Since your review, 2 changes" });
 
   it("shows only the changed and new hunks, in the address, and all of them again", async () => {
     const user = userEvent.setup();
