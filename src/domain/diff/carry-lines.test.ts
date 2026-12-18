@@ -76,6 +76,14 @@ describe("carryPlace", () => {
     });
   });
 
+  it("follows a file back to its name before a rename", () => {
+    const renamed = parse(fileDiff("b.ts", [{ old: 10, new: 12, lines: total }], "a.ts"));
+    expect(carryPlace(on(13, { path: "b.ts" }), renamed, from)).toMatchObject({
+      path: "a.ts",
+      line: 11,
+    });
+  });
+
   it("has no place for lines that changed, any of a range's included", () => {
     const changed = total.map((line) => line.replace("sum(items)", "sum(items, tax)"));
     const to = parse(fileDiff("a.ts", [{ old: 10, new: 10, lines: changed }]));

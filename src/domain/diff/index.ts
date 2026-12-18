@@ -6,6 +6,14 @@ export {
 } from "./call-graph.ts";
 export { type CarriedPlace, carryPlace, type DiffPlace, textAt } from "./carry-lines.ts";
 export { buildDefinitionCalls } from "./definition-calls.ts";
+export {
+  type Delta,
+  DeltaClass,
+  DeltaHunk,
+  deltaSince,
+  interdiff,
+  MAX_INTERDIFF_CELLS,
+} from "./delta.ts";
 export { FileLink, fileLinks } from "./file-links.ts";
 export { findFormattingProofs } from "./formatting.ts";
 export { type GeneratedAttribute, parseGitattributes } from "./gitattributes.ts";

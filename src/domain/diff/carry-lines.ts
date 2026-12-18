@@ -55,10 +55,11 @@ const sameFrom = (
   return count;
 };
 
-/** The file in `to` that `file` is now: under its path, or renamed since. */
+/** The file in `to` that `file` is now: under its path, renamed since, or under its name before a rename. */
 const sameFile = (file: FileChange, to: readonly FileChange[]): FileChange | undefined =>
   to.find((one) => one.path === file.path) ??
-  to.find((one) => one.oldPath !== null && one.oldPath === (file.oldPath ?? file.path));
+  to.find((one) => one.oldPath !== null && one.oldPath === (file.oldPath ?? file.path)) ??
+  to.find((one) => file.oldPath !== null && one.path === file.oldPath);
 
 /**
  * Where lines of one diff of a PR are in another, or null when they can't be told for certain:
