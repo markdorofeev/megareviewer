@@ -1,0 +1,2227 @@
+{
+ "project": "gitlab-org/gitlab-vscode-extension",
+ "iid": "3386",
+ "title": "feat: open GitLab Duo in the Secondary Side Bar",
+ "description": "## Description\n\n<!---\nThis MR needs to produce conventional commit(s) in the main branch.\nEnsure one of the following:\n- the MR title is a conventional commit message and the MR is set to squash\n- the MR is not set to squash and all MR commits have valid conventional commit messages\n\nDocs: https://gitlab.com/gitlab-org/gitlab-vscode-extension/blob/main/docs/developer/commits.md?plain=0#commit-conventions-->\n\n<!--- Describe your changes in detail-->\n\nMoves the Duo Agent Platform view container to the VS Code Secondary Side Bar and adds recent chats to the **GitLab** panel.\n\n* **Secondary Side Bar:** The Duo Agent Platform panel now opens in the Secondary Side Bar (requires VS Code 1.106). One-time notice is shown to users about the move.\n* **Recent chats:** The three most recent chats are listed under **Recent GitLab Duo Chats** in the **GitLab** panel. Selecting one opens the Duo Agent Platform directly in the Secondary Side Bar. When there's no recent chat, **Open GitLab Duo** button will be shown instead.\n* New command in the command palette: `Open GitLab Duo Agent Platform`\n\n:warning: This MR needs to be merged after https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4327 is merged and released.\n\n## Related Issues\n\n<!--- This project only accepts merge requests related to open issues\nIf suggesting a new feature or change, please discuss it in an issue first\nIf fixing a bug, there should be an issue describing it with steps to reproduce-->\n\nResolves #2327\n\n## How has this been tested?\n\n<!--- Please describe in detail how you tested your changes.-->\n\n<!--- Include details of your testing environment, and the tests you ran to-->\n\n<!--- see how your change affects other areas of the code, etc.-->\n\n- [ ] If `src/browser` or `src/common` has been modified, please consider interoperability with the Web IDE. See [Running the Extension in WebIDE.](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/blob/main/CONTRIBUTING.md?ref_type=heads#step---5--running-the-extension-in-webide)\n- [ ] Consider an [end-to-end test](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/blob/main/test/e2e/README.md) for significant new features that aren't covered by integration tests.\n\n1. Link this MR with counterpart [LSP MR](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4327)\n2. Once you run the extension locally, verify you see the new notification, \"GItLab Duo now opens in...\"\n3. Click the GitLab logo and navigate around the section \"GitLab Duo\"\n4. Most recent 3 chats should appear, followed by **Open GitLab Duo** button which opens the Duo Agent Platform (DAP)\n5. Close DAP panel. Open command palette and select \"Open GitLab Duo Agent Platform\". It should open the DAP panel.\n\n**How to reset the notification**\n\n1. Put a breakpoint on the first line of `registerDuoAgentPlatformNotice` (`src/desktop/duo_agent_platform_notice.ts`) and start **Run Extension**.\n2. When it stops there, run `globalState.update('message-duoAgentPlatformInSecondarySideBar', undefined)` in the **Debug Console**\n3. Continue. Notification should appear.\n\n## Screenshots (if appropriate)\n\n| DAP UI V2 (New Layout _default_) | DAP UI V1 (Classic Layout) |\n|----------------------------------|----------------------------|\n| ![New Layout.gif](/uploads/a53adcbb20ece6b0c5027dada01a3e33/New_Layout.gif){width=\"733\" height=\"600\"} | ![2026-10-09 15.58.35.gif](/uploads/47cbf915a7ba5454b57c47f8e5f0701d/2026-10-09_15.58.35.gif){width=\"733\" height=\"600\"} |\n\n### What CHANGELOG entry will this MR create?\n\n<!--- What types of changes does your code introduce? Put an `x` in all the boxes that apply:-->\n\n- [ ] `fix: `Bug fix fixes - a user-facing issue in production - included in changelog\n- [x] `feat: `New feature - a user-facing change which adds functionality - included in changelog\n- [ ] `BREAKING CHANGE:` (fix or feature that would cause existing functionality to change) - should bump major version, mentioned in the changelog\n- [ ] None - other non-user-facing changes",
+ "createdAt": "2026-10-06T04:17:30Z",
+ "mergedAt": "2026-11-10T00:43:10Z",
+ "webUrl": "https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_requests/3386",
+ "author": {
+  "username": "juhee.lee"
+ },
+ "diffRefs": {
+  "baseSha": "18da5a00e3a7c79e72babbd34a313693ae0cb52e",
+  "headSha": "0d09592756746c79b0d9f81d1e576ecd69195f8d",
+  "startSha": "5e660a6cc8f9aee750ed5df1d598c898bb940820"
+ },
+ "diffStatsSummary": {
+  "additions": 909,
+  "deletions": 21,
+  "fileCount": 34
+ },
+ "approvedBy": {
+  "nodes": [
+   {
+    "username": "ychen16"
+   },
+   {
+    "username": "GitLabDuo"
+   },
+   {
+    "username": "dbernardi"
+   }
+  ]
+ },
+ "commits": {
+  "nodes": [
+   {
+    "sha": "0d09592756746c79b0d9f81d1e576ecd69195f8d",
+    "committedDate": "2026-11-02T14:37:31-07:00",
+    "authoredDate": "2026-11-02T14:37:31-07:00"
+   },
+   {
+    "sha": "f5361ca6258d83a4b3d9f50a4001fa27cbea2b58",
+    "committedDate": "2026-11-02T14:37:31-07:00",
+    "authoredDate": "2026-11-02T14:37:31-07:00"
+   },
+   {
+    "sha": "796054c3c8263d331be3c4212e9b58990a0552cb",
+    "committedDate": "2026-11-02T14:37:24-07:00",
+    "authoredDate": "2026-11-02T14:37:24-07:00"
+   },
+   {
+    "sha": "16bdc0c68cde92441d97ee3fda06d6b525bf79dc",
+    "committedDate": "2026-10-29T13:32:03-07:00",
+    "authoredDate": "2026-10-09T21:11:29-07:00"
+   },
+   {
+    "sha": "da538feb56f90ceb47f657115341bae9712cd01f",
+    "committedDate": "2026-10-29T13:32:03-07:00",
+    "authoredDate": "2026-10-08T14:05:19-07:00"
+   },
+   {
+    "sha": "74ae0b438e3e4e4d76d760110d9f88dc0c182ff6",
+    "committedDate": "2026-10-29T13:32:03-07:00",
+    "authoredDate": "2026-10-07T21:30:56-07:00"
+   },
+   {
+    "sha": "5705b024c53167dd1ddf5ae12a0f8cedcf3ead61",
+    "committedDate": "2026-10-29T13:32:03-07:00",
+    "authoredDate": "2026-10-02T15:51:00-07:00"
+   },
+   {
+    "sha": "18d7b10b7b807b4bb075dd8ba45a508aaa2e2adc",
+    "committedDate": "2026-10-29T13:32:03-07:00",
+    "authoredDate": "2026-10-02T15:21:59-07:00"
+   }
+  ]
+ },
+ "discussions": [
+  {
+   "id": "gid://gitlab/Discussion/03327fd2aaba46c7c2a5cd7da8308d95a1b6fdd6",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/3959754413",
+      "body": "assigned to @juhee.lee",
+      "createdAt": "2026-10-06T04:17:31Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/0cec0052a6d0f21ad0b5628ff8116501a80c223d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/3959759434",
+      "body": "<table>\n  <thead>\n    <tr>\n      <th width=\"5%\"></th>\n      <th width=\"95%\" data-danger-table=\"true\" data-kind=\"Message\">\n          1 Message\n      </th>\n     </tr>\n  </thead>\n  <tbody>\n    <tr>\n      <td>:book:</td>\n      <td data-sticky=\"false\">This merge request adds or changes files that affect GraphQL queries, mutations, or subscriptions.<br />\nBefore you request a maintainer review, see the <strong>GraphQL schema review</strong> advice below.</td>\n    </tr>\n  </tbody>\n</table>\n\n## GraphQL schema review\n\nThese files require a maintainer review:\n\n- `src/common/feature_flags/instance_feature_flag_service.ts`\n\nIf you added or changed a GraphQL operation, this merge request should:\n\n1. Include fallback behavior for when the GraphQL operation or field is unavailable in certain conditions:\n   - Does the operation use fields available only to Enterprise Edition users?\n   - Which GitLab release was the field introduced in?\n   - What feature flags should be checked before attempting the operation?\n1. Skip sending unsupported operations if a fallback behavior can be provided.\n1. Omit unsupported fields when submitting GraphQL operations.\n1. _Not_ introduce an excessive number of requests each time the operation is invoked.\n1. Add new test coverage which addresses the expected questions, based on the answers to these questions.\n\nFor more information, see our [API compatibility documentation](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/blob/main/docs/developer/testing-strategy.md?ref_type=heads#graphql-operations).\n\n\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-vscode-extension)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nin the area of the merge request.\n\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@dmishunov` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/dmishunov) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/dmishunov.png){width=12} (UTC+1, 8 hours ahead of author) | `@viktomas` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/viktomas) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/viktomas.png){width=12} (UTC+1, 8 hours ahead of author) |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n**If needed, you can retry the [🔁 `danger-review` job](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/jobs/17679809725) that generated this comment.**\n\n<p align=\"right\" data-meta=\"generated_by_b5b81a\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+      "createdAt": "2026-10-06T04:18:36Z",
+      "system": false,
+      "author": {
+       "username": "ghost1",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3d02f3579f47f3b32ca54ded66b0eb9ed915634c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/3959785283",
+      "body": "marked this merge request as **ready**",
+      "createdAt": "2026-10-06T04:29:22Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/d5356dd7e709748fa2cc04a8ac09a9290291c016",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/3959785284",
+      "body": "changed the description",
+      "createdAt": "2026-10-06T04:29:22Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/573efbe01b253e6af24bd877b43fc17a06888edf",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/3959785286",
+      "body": "changed target branch from `main` to `jl/bump-vscode-engine-1.106.0`",
+      "createdAt": "2026-10-06T04:29:22Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c19a077d61f795f3f51bd2baa0eee60eab075930",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/3959785333",
+      "body": "requested review from @GitLabDuo",
+      "createdAt": "2026-10-06T04:29:23Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b2eea04608fca5decb15f14a505f4247ded20a91",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-11-06T16:59:26Z",
+   "resolvedBy": {
+    "username": "juhee.lee"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiscussionNote/3959789226",
+      "body": "@ychen16 :waves: Can you please do a design review on this? I followed the design from the issue but some of the icons and button are different.",
+      "createdAt": "2026-10-06T04:30:59Z",
+      "system": false,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/3964135438",
+      "body": "1. Let's make the section title more explicit `Recent GitLab Duo Chats` \n2. For the recent chats, let's make sure the timestamp doesn't get truncated\n\n![image.png](/uploads/aa1e8923dfa9c6d0dfd93de1c3576e80/image.png){width=302 height=177}\n\n3. In terms of the open chat icon, if we don't have the chat-plus icon, we can use the same plus icon in the top right of the chat panel\n4. For the `Open GitLab Duo` button at the bottom of the list, now it looks like one of the recent chats and the top right icon button is always visible when you hover over the section anyway. I'm thinking we can only show it when there's no recent chat to show.\n   1. same icon in (3) applied here too\n5. In terms of the notification, it goes away pretty quickly for me (I didn't get to read it because there were other notifications stacked there😅) and it's not retrievable in the notification panel. Is there a way for it to persist until user dismisses it?",
+      "createdAt": "2026-10-06T15:40:40Z",
+      "system": false,
+      "author": {
+       "username": "ychen16",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/3964183634",
+      "body": "(oops I pressed enter too quickly) @juhee.lee Looks good overall! Thanks for working on this. Some notes above. The notification is the highest priority in the list IMO.",
+      "createdAt": "2026-10-06T15:46:09Z",
+      "system": false,
+      "author": {
+       "username": "ychen16",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/3966431041",
+      "body": "also if there's not yet an issue to update the docs, we should create one :)",
+      "createdAt": "2026-10-06T22:29:19Z",
+      "system": false,
+      "author": {
+       "username": "ychen16",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/3974020345",
+      "body": "@ychen16 Thank you for the feedbacks! I've addressed your feedbacks. Please take another look.\n\nI've updated the notification so it now appears after every restart and stays in the notification panel until the user dismisses it by clicking one of its buttons. We can't control how long it stays visible on screen, unless we switch to one of these alternatives:\n\n1. A modal (covers the entire window)\n2. An error notification\n3. A progress notification\n\n<details>\n<summary>For testing purpose, follow this to reset the dismissal state</summary>\n\n1. Put a breakpoint on the first line of `showDuoAgentPlatformNotice` (src/desktop/duo_agent_platform_notice.ts) and start **Run Extension**.\n2. When it stops there, run this in the **Debug Console** - `globalState.update('message-duoAgentPlatformInSecondarySideBar', undefined)`\n3. Continue. Notification should appear.\n\n   ![2026-10-07 21.53.18.mp4](/uploads/9756f666b9f9a7ee182a2bbccb44bf75/2026-10-07_21.53.18.mp4)\n\n</details>\n\n---\n\nOne question I forgot to ask: for the **Open GitLab Duo** button, what should the intended behavior be? Should it **open the chat** (restoring whatever state it was last in, e.g. resuming a previous chat session), or should it **start a new chat** (always opening a fresh chat view regardless of previous state)? Because you specifically designed for chat-plus icon, I was wondering this.",
+      "createdAt": "2026-10-07T22:43:53Z",
+      "system": false,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/3979066760",
+      "body": "@juhee.lee The icon button is intended for opening a new chat regardless of previous state.\n\nThe notification change looks good 👍",
+      "createdAt": "2026-10-08T16:06:42Z",
+      "system": false,
+      "author": {
+       "username": "ychen16",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/3979214414",
+      "body": "I also tweaked the icon a bit, so with that and opening a new chat from the button, we should be good! I'll click approve now. No need for re-review from me 👍",
+      "createdAt": "2026-10-08T16:28:05Z",
+      "system": false,
+      "author": {
+       "username": "ychen16",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/1ec6e593f87bbfdff9addff66da1f1df8b9667f8",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/3959789395",
+      "body": "requested review from @ychen16",
+      "createdAt": "2026-10-06T04:31:04Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b825ebf8ba1aa70639783bbc94938b609690efde",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/3959789983",
+      "body": "I reviewed the Secondary Side Bar move, the recent-chats tree provider, the experiment-features and new-UI state mirrors, the one-time notice, and the new commands. The logic and error handling looked sound, and the new code has good test coverage. I left one low-confidence compatibility note: `secondarySidebar` needs VS Code 1.106 while `engines.vscode` is still ^1.92.2, so the MR depends on the separate version-bump MR landing first. I expect little work: confirm the merge order, or gate the notice on the VS Code version.\n\n1 finding (1 minor) across 1 file:\n\n**Minor**\n- compatibility: `desktop.package.json:953`",
+      "createdAt": "2026-10-06T04:31:19Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/403331463753806612209c9914652f3497041b85",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-10-08T04:57:45Z",
+   "resolvedBy": {
+    "username": "juhee.lee"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/3959790006",
+      "body": "**[Minor] compatibility**\n\nThe `secondarySidebar` view container needs VS Code 1.106, but `package.json` still declares `engines.vscode: ^1.92.2`. The description says a separate MR bumps this, but I couldn't confirm that it merges first. If this MR lands first, users on older versions would get these results:\n- VS Code ignores the unknown contribution point, so the `gitlab-agent-platform` container and its views are never registered.\n- The new `workbench.view.extension.gitlab-agent-platform` command in `open_duo_agent_platform.ts` then does nothing useful.\n- The \"GitLab Duo now opens in the Secondary Side Bar\" notice still appears, and its \"Open GitLab Duo\" button leads nowhere.\n\nBefore merging, either confirm !3382 lands first or gate the notice and entry point on the VS Code version.",
+      "createdAt": "2026-10-06T04:31:20Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 962,
+       "oldLine": null,
+       "newPath": "desktop.package.json",
+       "oldPath": "desktop.package.json",
+       "diffRefs": {
+        "baseSha": "18da5a00e3a7c79e72babbd34a313693ae0cb52e",
+        "headSha": "0d09592756746c79b0d9f81d1e576ecd69195f8d",
+        "startSha": "5e660a6cc8f9aee750ed5df1d598c898bb940820"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/3975013201",
+      "body": "It's merged and just rebased",
+      "createdAt": "2026-10-08T04:57:45Z",
+      "system": false,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 962,
+       "oldLine": null,
+       "newPath": "desktop.package.json",
+       "oldPath": "desktop.package.json",
+       "diffRefs": {
+        "baseSha": "18da5a00e3a7c79e72babbd34a313693ae0cb52e",
+        "headSha": "0d09592756746c79b0d9f81d1e576ecd69195f8d",
+        "startSha": "5e660a6cc8f9aee750ed5df1d598c898bb940820"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c41e984a6c20a5a053271931667a66a52bbc1331",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/3974965946",
+      "body": "added 1 commit\n\n<ul><li>054db8a4 - feat: address design feedbacks</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3386/diffs?diff_id=2085928287&start_sha=4f267f57ae44485db200f9f35ded2a7200e75d64)",
+      "createdAt": "2026-10-08T04:41:12Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/519784c337d12ed30b975a5c5ed89031d6c05785",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/3974967544",
+      "body": "I reviewed the changes since my last review and found no new issues. Previous findings:\n\n- **Still outstanding:** `desktop.package.json`: The `secondarySidebar` contribution still ships while `engines.vscode` stays at ^1.92.2, and the notice is not gated on VS Code version; the change depends on !3382 merging first.",
+      "createdAt": "2026-10-08T04:42:04Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a2e21b56ab6e0866b8381cbce23f89fb0cb859ae",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/3975012767",
+      "body": "added 19 commits\n\n<ul><li>054db8a4...c6d8bf7c - 16 commits from branch <code>main</code></li><li>b3f4ac8d - feat: open GitLab Duo in the Secondary Side Bar</li><li>c953ef29 - feat: list recent chats in the GitLab Duo section</li><li>966e48d0 - feat: address design feedbacks</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3386/diffs?diff_id=2085951113&start_sha=054db8a493896a0b544d18b839d41a30660768df)",
+      "createdAt": "2026-10-08T04:57:33Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/1a46aeec878e9a5e805c5e1100235538ec285ff2",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-11-06T16:59:08Z",
+   "resolvedBy": {
+    "username": "juhee.lee"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/3979192234",
+      "body": "I tweaked the icon a bit to better match the style in other sections (thinner line and doesn't touch the hover border)\n\n```suggestion:-0+0\n<svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M7 11H5.707l-2.853 2.854A.5.5 0 0 1 2 13.5v-9A2.5 2.5 0 0 1 4.5 2h7A2.5 2.5 0 0 1 14 4.5V7a.5.5 0 0 1-1 0V4.5A1.5 1.5 0 0 0 11.5 3h-7A1.5 1.5 0 0 0 3 4.5v7.793l2.146-2.147A.5.5 0 0 1 5.5 10H7a.5.5 0 0 1 0 1Zm5-1.5V11h1.5a.5.5 0 0 1 0 1H12v1.5a.5.5 0 0 1-1 0V12H9.5a.5.5 0 0 1 0-1H11V9.5a.5.5 0 0 1 1 0Z\" fill=\"#000\"/></svg>\n```",
+      "createdAt": "2026-10-08T16:25:12Z",
+      "system": false,
+      "author": {
+       "username": "ychen16",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 1,
+       "oldLine": null,
+       "newPath": "src/assets/icons/gitlab-duo-chat-new.svg",
+       "oldPath": "src/assets/icons/gitlab-duo-chat-new.svg",
+       "diffRefs": {
+        "baseSha": "ce071a9a354e5e08674151c61f2823e72e2dc4ff",
+        "headSha": "d80fafcf4f4097e5f7a4efea35932a9e9c67c79e",
+        "startSha": "ce071a9a354e5e08674151c61f2823e72e2dc4ff"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4053693448",
+      "body": "changed this line in [version 9 of the diff](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3386/diffs?diff_id=2121798211&start_sha=d80fafcf4f4097e5f7a4efea35932a9e9c67c79e#ddea48dcf30c0e029d2380f2d950d4364f8cdd27_1_1)",
+      "createdAt": "2026-10-20T20:32:04Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 1,
+       "oldLine": null,
+       "newPath": "src/assets/icons/gitlab-duo-chat-new.svg",
+       "oldPath": "src/assets/icons/gitlab-duo-chat-new.svg",
+       "diffRefs": {
+        "baseSha": "ce071a9a354e5e08674151c61f2823e72e2dc4ff",
+        "headSha": "d80fafcf4f4097e5f7a4efea35932a9e9c67c79e",
+        "startSha": "ce071a9a354e5e08674151c61f2823e72e2dc4ff"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4145313803",
+      "body": "Applied your updated icon.\n\nChanged in 796054c3c.",
+      "createdAt": "2026-11-02T21:46:47Z",
+      "system": false,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 1,
+       "oldLine": null,
+       "newPath": "src/assets/icons/gitlab-duo-chat-new.svg",
+       "oldPath": "src/assets/icons/gitlab-duo-chat-new.svg",
+       "diffRefs": {
+        "baseSha": "ce071a9a354e5e08674151c61f2823e72e2dc4ff",
+        "headSha": "d80fafcf4f4097e5f7a4efea35932a9e9c67c79e",
+        "startSha": "ce071a9a354e5e08674151c61f2823e72e2dc4ff"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/8a20ab0704ee30d33d2a74517d5d916d84921039",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/3979215109",
+      "body": "approved this merge request",
+      "createdAt": "2026-10-08T16:28:10Z",
+      "system": true,
+      "author": {
+       "username": "ychen16",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a61cf5c2377fb78ba5a5c048113dde45f29d2a16",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/3980823251",
+      "body": "added 1 commit\n\n<ul><li>d50dd704 - feat: update open chat button to start new chat</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3386/diffs?diff_id=2088759186&start_sha=966e48d0f1f2b564ef41eaf2f892afa3aa20dd5d)",
+      "createdAt": "2026-10-08T21:05:27Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/54812f46344f147957a00625b0a8d13d35b53dbb",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/3980830112",
+      "body": "The change is mostly sound, but the command wiring between `command_names.ts` and `desktop.package.json` is inconsistent, and that needs a small fix. The earlier VS Code version concern is fixed: `package.json` now requires `^1.106.0`.\n\n1 finding (1 major) across 1 file:\n\n**Major**\n- missing-command-contribution: `src/desktop/command_names.ts:82`",
+      "createdAt": "2026-10-08T21:07:00Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/7dca62209d5c2f9e42ae627312eb9a5b73be9218",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-11-09T23:16:46Z",
+   "resolvedBy": {
+    "username": "dbernardi"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/3980830182",
+      "body": "**[Major] missing-command-contribution**\n\n`gl.duoAgentPlatform.open` is in `USER_COMMANDS` but `desktop.package.json` never contributes it. `command_names.test.ts` requires the package.json commands and `USER_COMMANDS` values to match exactly, so that unit test now fails. The same test also fails the other way: `gl.duoAgentPlatform.newChat` is contributed in package.json but lives in `PROGRAMMATIC_COMMANDS`. The e2e helper runs the palette command 'GitLab: Open GitLab Duo', and that entry does not exist, so the e2e flow can't open the panel. Should you add an `Open GitLab Duo` entry for `gl.duoAgentPlatform.open` to `contributes.commands`, and move `newChat` into `USER_COMMANDS` or drop its contribution?",
+      "createdAt": "2026-10-08T21:07:01Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 82,
+       "oldLine": null,
+       "newPath": "src/desktop/command_names.ts",
+       "oldPath": "src/desktop/command_names.ts",
+       "diffRefs": {
+        "baseSha": "18da5a00e3a7c79e72babbd34a313693ae0cb52e",
+        "headSha": "0d09592756746c79b0d9f81d1e576ecd69195f8d",
+        "startSha": "5e660a6cc8f9aee750ed5df1d598c898bb940820"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4145314420",
+      "body": "Fixed. `gl.duoAgentPlatform.open` is contributed as **GitLab: Open GitLab Duo**, and `gl.duoAgentPlatform.newChat` is in `USER_COMMANDS`, so the command lists match again and the e2e helper's palette command exists.\n\nChanged in 16bdc0c68.",
+      "createdAt": "2026-11-02T21:46:49Z",
+      "system": false,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 82,
+       "oldLine": null,
+       "newPath": "src/desktop/command_names.ts",
+       "oldPath": "src/desktop/command_names.ts",
+       "diffRefs": {
+        "baseSha": "18da5a00e3a7c79e72babbd34a313693ae0cb52e",
+        "headSha": "0d09592756746c79b0d9f81d1e576ecd69195f8d",
+        "startSha": "5e660a6cc8f9aee750ed5df1d598c898bb940820"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/5971060b78431919fc75b763c97560eb4fb99514",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/3981483894",
+      "body": "mentioned in merge request gitlab-org/editor-extensions/gitlab-lsp!4327",
+      "createdAt": "2026-10-09T00:13:33Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/0350136438f32136225fac483b2de48fbcf98890",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/3987826964",
+      "body": "changed the description",
+      "createdAt": "2026-10-09T22:55:03Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/6ab0f8f3b3174a23d52501bb6bb737a704de2281",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/3988409316",
+      "body": "marked this merge request as **draft**",
+      "createdAt": "2026-10-10T04:10:39Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3fe230e5f618acc37b38a753273a1ea2f6bbc5f4",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/3988409319",
+      "body": "changed the description",
+      "createdAt": "2026-10-10T04:10:39Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/0c4d2e77d95937db2251899ddaa4a4a4c5e3b5b5",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/3988423420",
+      "body": "added 18 commits\n\n<ul><li>d50dd704...ce071a9a - 13 commits from branch <code>main</code></li><li>c3bfadfc - feat: open GitLab Duo in the Secondary Side Bar</li><li>12571f29 - feat: list recent chats in the GitLab Duo section</li><li>63447807 - feat: address design feedbacks</li><li>5df726c3 - feat: update open chat button to start new chat</li><li>03598989 - feat: add command to open Duo Agent Platform</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3386/diffs?diff_id=2092370691&start_sha=d50dd7040833c2a5d393f9a5c946339be159e0f9)",
+      "createdAt": "2026-10-10T04:18:37Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/943affbf5cedd8b0e8ce849e55f6c9b10544329f",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/3988423678",
+      "body": "requested review from @GitLabDuo",
+      "createdAt": "2026-10-10T04:18:48Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9833895c1efbec2f4c0030b72132ee8b708674e5",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/3988425738",
+      "body": "The change is mostly sound. I found one behavior mismatch to settle, and it should be a one-line fix once you decide what you intended.\n\n- Both earlier threads look fixed: the `USER_COMMANDS` and `desktop.package.json` command lists now match, and the VS Code version bump is merged.\n- I checked the `USER_COMMANDS` and contributed-command match, the notice and user-message dismissal logic, the new UI and experiment-features state handling, and the data provider's error handling. None of them showed a defect.\n- The open question is whether the tree should keep \"Open GitLab Duo\" when recent chats exist. The description says it should; the code drops it.\n\n1 finding (1 major) across 1 file:\n\n**Major**\n- behavior-mismatch: `src/desktop/tree_view/duo_agent_platform_data_provider.ts:62`",
+      "createdAt": "2026-10-10T04:20:25Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/13904cd90585272c7f07eee7f217f962b5a242f8",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-10-10T04:38:49Z",
+   "resolvedBy": {
+    "username": "juhee.lee"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/3988425744",
+      "body": "**[Major] behavior-mismatch**\n\nWhen recent chats exist, `getChildren` returns only the chat items and drops the \"Open GitLab Duo\" entry. The MR description says the chats appear below \"Open GitLab Duo\", and the test steps expect the button after the three chats. Users who already have chats cannot open GitLab Duo on a new chat from the tree. The only other path is the `view/title` button. Is dropping the entry intended, or should it always be listed alongside the chats?\n```suggestion:-0+0\n    return [new OpenDuoAgentPlatformItem(), ...chats.map(chat => new DuoAgentPlatformChatItem(chat))];\n```",
+      "createdAt": "2026-10-10T04:20:25Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 72,
+       "oldLine": null,
+       "newPath": "src/desktop/tree_view/duo_agent_platform_data_provider.ts",
+       "oldPath": "src/desktop/tree_view/duo_agent_platform_data_provider.ts",
+       "diffRefs": {
+        "baseSha": "18da5a00e3a7c79e72babbd34a313693ae0cb52e",
+        "headSha": "0d09592756746c79b0d9f81d1e576ecd69195f8d",
+        "startSha": "5e660a6cc8f9aee750ed5df1d598c898bb940820"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/3988448322",
+      "body": "@GitLabDuo Description was outdated. Updated and Open GitLab Duo should only be visible when there's no recent chats.",
+      "createdAt": "2026-10-10T04:37:53Z",
+      "system": false,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 72,
+       "oldLine": null,
+       "newPath": "src/desktop/tree_view/duo_agent_platform_data_provider.ts",
+       "oldPath": "src/desktop/tree_view/duo_agent_platform_data_provider.ts",
+       "diffRefs": {
+        "baseSha": "18da5a00e3a7c79e72babbd34a313693ae0cb52e",
+        "headSha": "0d09592756746c79b0d9f81d1e576ecd69195f8d",
+        "startSha": "5e660a6cc8f9aee750ed5df1d598c898bb940820"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/3988449330",
+      "body": "Understood. With the updated description, the current `getChildren` behavior is correct. It returns `OpenDuoAgentPlatformItem` only when `chats.length === 0`, and otherwise returns just the chat items. Please disregard my earlier suggestion.\n\nUsers with existing chats can still start a new one from the `view/title` button, as I noted before. If you want to make that clearer, you could add a test that covers both cases:\n- no chats returns a single `OpenDuoAgentPlatformItem`\n- chats exist returns only `DuoAgentPlatformChatItem`s\n\nI didn't check whether such a test already exists in this MR.\n\n[View session](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/9283402)",
+      "createdAt": "2026-10-10T04:38:49Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 72,
+       "oldLine": null,
+       "newPath": "src/desktop/tree_view/duo_agent_platform_data_provider.ts",
+       "oldPath": "src/desktop/tree_view/duo_agent_platform_data_provider.ts",
+       "diffRefs": {
+        "baseSha": "18da5a00e3a7c79e72babbd34a313693ae0cb52e",
+        "headSha": "0d09592756746c79b0d9f81d1e576ecd69195f8d",
+        "startSha": "5e660a6cc8f9aee750ed5df1d598c898bb940820"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/14d8cef321555c9df156ed35610f699d859225c4",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/3988442220",
+      "body": "changed the description",
+      "createdAt": "2026-10-10T04:32:54Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2c9be0781bfdeb64cbd7f82545dbfbb73af1b1de",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/3988447921",
+      "body": "changed the description",
+      "createdAt": "2026-10-10T04:37:22Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4c8fe926cb6c06912f6b3e5e0741d24195cec654",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-11-10T00:01:46Z",
+   "resolvedBy": {
+    "username": "juhee.lee"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiscussionNote/3988458062",
+      "body": "Hi @uchandran :wave: Could you review the user-facing text in this MR? If you are unavailable, can you please find another TW for the review?\n\nIt moves the GitLab Duo Agent Platform panel to VS Code's Secondary Side Bar and adds a \"Recent GitLab Duo Chats\" section to the GitLab panel. The GIFs in the description show it in context.\n\n**New or changed text**\n\n<table>\n<tr>\n<th>Where</th>\n<th>Text</th>\n</tr>\n<tr>\n<td>One-time notification after the update</td>\n<td>GitLab Duo now opens in the Secondary Side Bar. You can also open it from the GitLab panel.</td>\n</tr>\n<tr>\n<td>Notification buttons</td>\n<td>\n\n`Open GitLab Duo` · `Don't show again` (the second is our existing shared dismissal text)\n</td>\n</tr>\n<tr>\n<td>Secondary Side Bar container and panel title</td>\n<td>\n\n`GitLab Duo` (was `GitLab Duo Agent Platform`)\n\n* Intentionally updated to GitLab Duo for compact name https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/work_items/2327#note_3684520228\n</td>\n</tr>\n<tr>\n<td>New section header in the GitLab panel</td>\n<td>\n\n`Recent GitLab Duo Chats`\n</td>\n</tr>\n<tr>\n<td>Section item, shown when there are no recent chats or the classic layout is on</td>\n<td>\n\n`Open GitLab Duo`\n</td>\n</tr>\n<tr>\n<td>Recent chat items</td>\n<td>\n\n`<chat title>` with a relative time, like \"2 hours ago\"\n</td>\n</tr>\n<tr>\n<td>Section toolbar button tooltip, and in the Command Palette</td>\n<td>\n\n`Start New Chat` (`GitLab: Start New Chat` in the palette)\n</td>\n</tr>\n<tr>\n<td>Command Palette</td>\n<td>\n\n`GitLab: Open GitLab Duo`\n</td>\n</tr>\n</table>\n\n**Questions**\n\n1. **\"GitLab panel\":** Is this the right term for the GitLab view in the activity bar, or do our docs call it something else?\n2. **\"Secondary Side Bar\":** This follows VS Code's capitalization. Is that OK for our UI text?\n3. **Case:** The new strings use title case (\"Start New Chat\", \"Recent GitLab Duo Chats\"), and the existing commands are mixed (for example, \"Use classic layout\"). Which should we use?\n4. **\"Start New Chat\":** Should this mention Duo, so it can't be confused with other chat commands in the palette?",
+      "createdAt": "2026-10-10T04:44:59Z",
+      "system": false,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4015698713",
+      "body": "@juhee.lee sorry I didn't get to this so far. I'll take a look tomorrow, if that's ok?",
+      "createdAt": "2026-10-14T21:17:15Z",
+      "system": false,
+      "author": {
+       "username": "uchandran",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4015915249",
+      "body": "@uchandran Juhee is OOO this week, so no rush! Also cc @lyspin who just joined AI Clients. Lysanne, let us know if you feel ready/comfortable to review :)",
+      "createdAt": "2026-10-14T21:57:16Z",
+      "system": false,
+      "author": {
+       "username": "ychen16",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4021299591",
+      "body": "Ah, this is exciting. And will require a few docs updates, so I'm glad you've tagged @lyspin as well :slight_smile: \n\nHere are my answers but Lysanne may want to chime in:\n\n1. **\"GitLab panel\":** Is this the right term for the GitLab view in the activity bar, or do our docs call it something else?\n   - Yes, that's correct. In our docs, we do use the term `panel` as a catch-all for all of the surfaces we add to the IDE. For example: https://docs.gitlab.com/editor_extensions/visual_studio_code/#gitlab-extension-panels\n   - I tried to dig into why I used that term but can't find any explicit notes on the MR :sweat_smile: It's possible it was a pre-existing term in the docs.\n   - Looking at [the VS Code docs](https://code.visualstudio.com/api/ux-guidelines/views), maybe `view` is the better term. But I'm still not sure that covers all of our use cases. Might be worth just sticking with `panel` for now.\n\n2. **\"Secondary Side Bar\":** This follows VS Code's capitalization. Is that OK for our UI text?\n   - Yes, since we're referring to the VS Code element, I'd match their casing.\n\n3. **Case:** The new strings use title case (\"Start New Chat\", \"Recent GitLab Duo Chats\"), and the existing commands are mixed (for example, \"Use classic layout\"). Which should we use?\n   - :thinking: For the most part, I think we tried to match VS Code's casing for settings and section titles, which is title case. I don't love title case personally but I suppose it's better to be consistent. \n   - However, maybe we could use sentence case _within_ a view/panel. For example: `Recent GitLab Duo chats`. Do you know what the split is, approximately, of title vs sentence case? \n\n4. **\"Start New Chat\":** Should this mention Duo, so it can't be confused with other chat commands in the palette?\n   - My first instinct was to say yes but I don't think we need to if we show this within the context of GitLab views/commands. \n     - So for the command palette, it'll be prepended with `GitLab`, like `GitLab: Start New Chat`. \n     - For the toolbar, it'll be in the panel right?\n   - If we want to say `Duo`, we have to use the full name `GitLab Duo` - which seems repetitive in the command palette context. Plus you'd have `GitLab: Open GitLab Duo` and `GitLab: Open GitLab Duo Chat`, and a user may not understand the difference :thinking:",
+      "createdAt": "2026-10-15T14:19:11Z",
+      "system": false,
+      "author": {
+       "username": "uchandran",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4053360537",
+      "body": "@uchandran Thank you for the thorough answers!\n\n> 3. However, maybe we could use sentence case _within_ a view/panel. For example: `Recent GitLab Duo chats`. Do you know what the split is, approximately, of title vs sentence case?\n\nIt's roughly an even split for Duo Agent Platform. Also, looks like VSCode defaults to title case for headers even if we set it to something else :lolsob:. Given that **Use new/classic layout** is within the panel, we are good to use the sentence case?\n\n<table>\n<tr>\n<th>Title case</th>\n<th>Sentence case</th>\n</tr>\n<tr>\n<td>\n\n`Recent GitLab Duo Chats`: section header _(this MR)_\n\n![image.png](/-/project/5261717/uploads/edcd4c02ec5d8e5246ab0248a13f3a6a/image.png){width=\"285\" height=\"281\"}\n</td>\n<td>\n\n`Use new layout`: button in the GitLab Duo Agent Platform toolbar (same place as Use classic layout)\n</td>\n</tr>\n<tr>\n<td>\n\n`Start New Chat`: palette command and section button tooltip _(this MR)_\n</td>\n<td>\n\n`Use classic layout`: button in the GitLab Duo Agent Platform toolbar\n\n![image.png](/uploads/a308739bec8a535bfdfeb4ec8c2afeae/image.png){width=245 height=273}\n</td>\n</tr>\n<tr>\n<td>\n\n`Chat History`: palette command\n</td>\n<td>\n\nDiagnostics heading: `GitLab Duo Agent Platform settings`\n</td>\n</tr>\n<tr>\n<td>\n\n`Add New Chat`: palette command\n</td>\n<td></td>\n</tr>\n</table>\n\n> 4. My first instinct was to say yes but I don't think we need to if we show this within the context of GitLab views/commands.\n>    * So for the command palette, it'll be prepended with `GitLab`, like `GitLab: Start New Chat`.\n>    * For the toolbar, it'll be in the panel right?\n\nFor the toolbar, it's in the panel but shows in the tooltip only upon hovering the button. Like you said, they are all within the context of GitLab (in the GitLab panel, webview, GitLab prepended palette commands). I will keep it as it is and not mention Duo.",
+      "createdAt": "2026-10-20T19:40:40Z",
+      "system": false,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/df21e76ebe3b8b070c0319b8365db8f2c0bd9e49",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/3988461153",
+      "body": "added 1 commit\n\n<ul><li>d80fafcf - feat: add command to open Duo Agent Platform</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3386/diffs?diff_id=2092387740&start_sha=03598989f11335535a03b0b2d8cf97ddbfe639d3)",
+      "createdAt": "2026-10-10T04:47:20Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/0d03a086e8b00e79c37eaa33cacde43808aadc2a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/3988468509",
+      "body": "@ychen16 One thing I forgot to demo is when classic layout is enabled. We don't show recents chats and redirection to the classic layout as they will eventually be deprecated by V2. Please checkout the updated screenshots.\n\n@dbernardi Can you please review this MR along with the counterpart LS MR? LS MR should be merged and released before merging this one :slight_smile: I'm OOO next week, so please keep it low in your priority list for the week :bow:",
+      "createdAt": "2026-10-10T04:53:50Z",
+      "system": false,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c70f6abdf865ebdf72c8d57d5b4b1b566197d031",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/3988468659",
+      "body": "requested review from @dbernardi",
+      "createdAt": "2026-10-10T04:53:56Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/5c329c67aafddc843df3bb8437b6b069d5cdbde4",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-11-04T01:55:53Z",
+   "resolvedBy": {
+    "username": "dbernardi"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4045480265",
+      "body": "**issue (blocking):** this gates the recent chats list on `isExperimentFeaturesEnabled()`, but `d5d5db2f` (already on `main`) removed `gitlab:experimentFeaturesEnabled` from the `gl.webview.root.duoAgentPlatform` `when` clause, so the new UI now renders without experiment features.\n\nFor any user whose default Duo namespace doesn't have experiment features on (or who has no default namespace, where the LS never notifies), the new layout shows in the Secondary Side Bar but `#getRecentChats()` returns `[]` without sending `getRecentChats`. The tree then only ever shows **Open GitLab Duo**.\n\nThe comment above (\"only renders when experiment features are on as well (see the view `when` clauses)\") is also out of date for the same reason.\n\n```ts\nexport const isDuoAgentPlatformNewUiActive = (): boolean => newUiEnabled;\n```\n\nIf you go this way, the `onDidChangeExperimentFeaturesEnabled` subscription in `DuoAgentPlatformDataProvider` and possibly `experiment_features_context.ts` are no longer needed, and the table in `duo_agent_platform_new_ui_context.test.ts` needs updating.",
+      "createdAt": "2026-10-19T20:00:42Z",
+      "system": false,
+      "author": {
+       "username": "dbernardi",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 21,
+       "oldLine": null,
+       "newPath": "src/common/feature_flags/duo_agent_platform_new_ui_context.ts",
+       "oldPath": "src/common/feature_flags/duo_agent_platform_new_ui_context.ts",
+       "diffRefs": {
+        "baseSha": "ce071a9a354e5e08674151c61f2823e72e2dc4ff",
+        "headSha": "d80fafcf4f4097e5f7a4efea35932a9e9c67c79e",
+        "startSha": "ce071a9a354e5e08674151c61f2823e72e2dc4ff"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4053137684",
+      "body": "These changes were made in parallel while experimental feature gate was being removed. Cleaning up!",
+      "createdAt": "2026-10-20T19:07:15Z",
+      "system": false,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 21,
+       "oldLine": null,
+       "newPath": "src/common/feature_flags/duo_agent_platform_new_ui_context.ts",
+       "oldPath": "src/common/feature_flags/duo_agent_platform_new_ui_context.ts",
+       "diffRefs": {
+        "baseSha": "ce071a9a354e5e08674151c61f2823e72e2dc4ff",
+        "headSha": "d80fafcf4f4097e5f7a4efea35932a9e9c67c79e",
+        "startSha": "ce071a9a354e5e08674151c61f2823e72e2dc4ff"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4053693493",
+      "body": "changed this line in [version 9 of the diff](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3386/diffs?diff_id=2121798211&start_sha=d80fafcf4f4097e5f7a4efea35932a9e9c67c79e#c73fa4b0e50e82314fc9a1d010d85310b3ce6ee6_21_17)",
+      "createdAt": "2026-10-20T20:32:04Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 21,
+       "oldLine": null,
+       "newPath": "src/common/feature_flags/duo_agent_platform_new_ui_context.ts",
+       "oldPath": "src/common/feature_flags/duo_agent_platform_new_ui_context.ts",
+       "diffRefs": {
+        "baseSha": "ce071a9a354e5e08674151c61f2823e72e2dc4ff",
+        "headSha": "d80fafcf4f4097e5f7a4efea35932a9e9c67c79e",
+        "startSha": "ce071a9a354e5e08674151c61f2823e72e2dc4ff"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4145314055",
+      "body": "Done. Recent chats now only depend on the layout (`isDuoAgentPlatformNewUiEnabled()`):\n\n- Removed `experiment_features_context.ts` and the experiment-features subscription in `DuoAgentPlatformDataProvider`.\n- Fixed the outdated comment and updated the `duo_agent_platform_new_ui_context.test.ts` table.\n\nChanged in 796054c3c.",
+      "createdAt": "2026-11-02T21:46:48Z",
+      "system": false,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 21,
+       "oldLine": null,
+       "newPath": "src/common/feature_flags/duo_agent_platform_new_ui_context.ts",
+       "oldPath": "src/common/feature_flags/duo_agent_platform_new_ui_context.ts",
+       "diffRefs": {
+        "baseSha": "ce071a9a354e5e08674151c61f2823e72e2dc4ff",
+        "headSha": "d80fafcf4f4097e5f7a4efea35932a9e9c67c79e",
+        "startSha": "ce071a9a354e5e08674151c61f2823e72e2dc4ff"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/1cde6b76e041052a39f4cfecf8d4471755e90aef",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-11-04T01:58:09Z",
+   "resolvedBy": {
+    "username": "dbernardi"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4045480330",
+      "body": "**question:** **Start New Chat** (here, the `gitlabDuo` view title button, and the **Open GitLab Duo** tree item) isn't gated on `gitlab:duoAgentPlatformNewUI`. In the classic layout nothing listens for `newChat` on `root/duoAgentPlatform`, so it silently degrades to just revealing the container.\n\nShould this be `... && gitlab:duoAgentPlatformNewUI`, or is the degradation intended?",
+      "createdAt": "2026-10-19T20:00:43Z",
+      "system": false,
+      "author": {
+       "username": "dbernardi",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 711,
+       "oldLine": null,
+       "newPath": "desktop.package.json",
+       "oldPath": "desktop.package.json",
+       "diffRefs": {
+        "baseSha": "18da5a00e3a7c79e72babbd34a313693ae0cb52e",
+        "headSha": "0d09592756746c79b0d9f81d1e576ecd69195f8d",
+        "startSha": "5e660a6cc8f9aee750ed5df1d598c898bb940820"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4053139545",
+      "body": "Good catch. It wasn't intended. Let's gate it.",
+      "createdAt": "2026-10-20T19:07:32Z",
+      "system": false,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 711,
+       "oldLine": null,
+       "newPath": "desktop.package.json",
+       "oldPath": "desktop.package.json",
+       "diffRefs": {
+        "baseSha": "18da5a00e3a7c79e72babbd34a313693ae0cb52e",
+        "headSha": "0d09592756746c79b0d9f81d1e576ecd69195f8d",
+        "startSha": "5e660a6cc8f9aee750ed5df1d598c898bb940820"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4145313953",
+      "body": "Done. **Start New Chat** in the Command Palette and in the `gitlabDuo` view title now requires `gitlab:duoAgentPlatformNewUI`. In the classic layout, the **Open GitLab Duo** tree item now runs `gl.duoAgentPlatform.open`, which only opens the panel, instead of `newChat`.\n\n![2026-11-02 13.50.57.gif](/uploads/04aa668858daa7af21d79ffe11baf5a4/2026-11-02_13.50.57.gif){width=733 height=600}\n\nChanged in 796054c3c.",
+      "createdAt": "2026-11-02T21:46:48Z",
+      "system": false,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 711,
+       "oldLine": null,
+       "newPath": "desktop.package.json",
+       "oldPath": "desktop.package.json",
+       "diffRefs": {
+        "baseSha": "18da5a00e3a7c79e72babbd34a313693ae0cb52e",
+        "headSha": "0d09592756746c79b0d9f81d1e576ecd69195f8d",
+        "startSha": "5e660a6cc8f9aee750ed5df1d598c898bb940820"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/5d44de4af150c50ea4a20aca7d4dd15fe42ebea6",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-11-09T22:50:54Z",
+   "resolvedBy": {
+    "username": "dbernardi"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4045480362",
+      "body": "**nitpick (non-blocking):** `webviewMessageRegistry.onNotification()` returns `void`, so `dispose()` can't unregister this handler and it keeps a reference to the provider (calling `refresh()` on a disposed `EventEmitter` if a notification lands after disposal). Only reachable at deactivation today since the registry lives for the extension's lifetime, so fine to leave, but the \"stops listening once disposed\" test only covers the two `onDidChange*` listeners.",
+      "createdAt": "2026-10-19T20:00:43Z",
+      "system": false,
+      "author": {
+       "username": "dbernardi",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 40,
+       "oldLine": null,
+       "newPath": "src/desktop/tree_view/duo_agent_platform_data_provider.ts",
+       "oldPath": "src/desktop/tree_view/duo_agent_platform_data_provider.ts",
+       "diffRefs": {
+        "baseSha": "75052908f3b437fb81b2f172c52189e98fd6a34f",
+        "headSha": "5052aed2f2e4e8b3dc907cf0558008e9f6b6753b",
+        "startSha": "75052908f3b437fb81b2f172c52189e98fd6a34f"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4145241064",
+      "body": "changed this line in [version 10 of the diff](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3386/diffs?diff_id=2162894773&start_sha=5052aed2f2e4e8b3dc907cf0558008e9f6b6753b#afe793bd059fa5029d9408e539ccfc40e9ca5fbb_40_41)",
+      "createdAt": "2026-11-02T21:42:17Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 40,
+       "oldLine": null,
+       "newPath": "src/desktop/tree_view/duo_agent_platform_data_provider.ts",
+       "oldPath": "src/desktop/tree_view/duo_agent_platform_data_provider.ts",
+       "diffRefs": {
+        "baseSha": "75052908f3b437fb81b2f172c52189e98fd6a34f",
+        "headSha": "5052aed2f2e4e8b3dc907cf0558008e9f6b6753b",
+        "startSha": "75052908f3b437fb81b2f172c52189e98fd6a34f"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4145314142",
+      "body": "`onNotification` now returns a `Disposable`, and `DuoAgentPlatformDataProvider` disposes it with its other subscriptions. The registry keeps one handler per message, so disposing only removes the handler if a later registration hasn't replaced it.\n\nChanged in 796054c3c.",
+      "createdAt": "2026-11-02T21:46:48Z",
+      "system": false,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 40,
+       "oldLine": null,
+       "newPath": "src/desktop/tree_view/duo_agent_platform_data_provider.ts",
+       "oldPath": "src/desktop/tree_view/duo_agent_platform_data_provider.ts",
+       "diffRefs": {
+        "baseSha": "75052908f3b437fb81b2f172c52189e98fd6a34f",
+        "headSha": "5052aed2f2e4e8b3dc907cf0558008e9f6b6753b",
+        "startSha": "75052908f3b437fb81b2f172c52189e98fd6a34f"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/7b9f0efc79b4cf371089c6196680fd0dbcfd2fc0",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-11-04T01:58:22Z",
+   "resolvedBy": {
+    "username": "dbernardi"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4045480392",
+      "body": "**suggestion (non-blocking):** `updatedAt` is only checked to be a string, so `\"\"` or a malformed value passes and `dayjs(chat.updatedAt).fromNow()` renders `Invalid Date`. Something like `dayjs(chat.updatedAt).isValid()` here would treat it as a malformed response like the other cases.",
+      "createdAt": "2026-10-19T20:00:43Z",
+      "system": false,
+      "author": {
+       "username": "dbernardi",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 22,
+       "oldLine": null,
+       "newPath": "src/desktop/tree_view/duo_agent_platform_data_provider.ts",
+       "oldPath": "src/desktop/tree_view/duo_agent_platform_data_provider.ts",
+       "diffRefs": {
+        "baseSha": "ce071a9a354e5e08674151c61f2823e72e2dc4ff",
+        "headSha": "d80fafcf4f4097e5f7a4efea35932a9e9c67c79e",
+        "startSha": "ce071a9a354e5e08674151c61f2823e72e2dc4ff"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4053693521",
+      "body": "changed this line in [version 9 of the diff](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3386/diffs?diff_id=2121798211&start_sha=d80fafcf4f4097e5f7a4efea35932a9e9c67c79e#afe793bd059fa5029d9408e539ccfc40e9ca5fbb_22_22)",
+      "createdAt": "2026-10-20T20:32:05Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 22,
+       "oldLine": null,
+       "newPath": "src/desktop/tree_view/duo_agent_platform_data_provider.ts",
+       "oldPath": "src/desktop/tree_view/duo_agent_platform_data_provider.ts",
+       "diffRefs": {
+        "baseSha": "ce071a9a354e5e08674151c61f2823e72e2dc4ff",
+        "headSha": "d80fafcf4f4097e5f7a4efea35932a9e9c67c79e",
+        "startSha": "ce071a9a354e5e08674151c61f2823e72e2dc4ff"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4145314337",
+      "body": "Added `dayjs(chat.updatedAt).isValid()` to `isRecentChat`, so an empty or malformed timestamp is treated as a malformed response. The data provider tests cover `''` and `'yesterday'`.\n\nChanged in 796054c3c.",
+      "createdAt": "2026-11-02T21:46:49Z",
+      "system": false,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 22,
+       "oldLine": null,
+       "newPath": "src/desktop/tree_view/duo_agent_platform_data_provider.ts",
+       "oldPath": "src/desktop/tree_view/duo_agent_platform_data_provider.ts",
+       "diffRefs": {
+        "baseSha": "ce071a9a354e5e08674151c61f2823e72e2dc4ff",
+        "headSha": "d80fafcf4f4097e5f7a4efea35932a9e9c67c79e",
+        "startSha": "ce071a9a354e5e08674151c61f2823e72e2dc4ff"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b187a522987c077628a86c989c530f437662b775",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-11-04T01:58:19Z",
+   "resolvedBy": {
+    "username": "dbernardi"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4045480407",
+      "body": "**nitpick (non-blocking):** since this runs inside the LS `try` block and reads flags once right after `instanceFeatureFlagService.init()`, the notice is skipped for the session if the LS fails to start or there's no active account at activation (user signs in later). It comes back next session, so it's a delay rather than a loss. Just flagging in case that's not intended.",
+      "createdAt": "2026-10-19T20:00:44Z",
+      "system": false,
+      "author": {
+       "username": "dbernardi",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 586,
+       "oldLine": null,
+       "newPath": "src/desktop/extension.ts",
+       "oldPath": "src/desktop/extension.ts",
+       "diffRefs": {
+        "baseSha": "75052908f3b437fb81b2f172c52189e98fd6a34f",
+        "headSha": "5052aed2f2e4e8b3dc907cf0558008e9f6b6753b",
+        "startSha": "75052908f3b437fb81b2f172c52189e98fd6a34f"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4145241131",
+      "body": "changed this line in [version 10 of the diff](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3386/diffs?diff_id=2162894773&start_sha=5052aed2f2e4e8b3dc907cf0558008e9f6b6753b#4d7446dddb92e5eb496378adf9c8aaea9a2bbc68_586_585)",
+      "createdAt": "2026-11-02T21:42:17Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 586,
+       "oldLine": null,
+       "newPath": "src/desktop/extension.ts",
+       "oldPath": "src/desktop/extension.ts",
+       "diffRefs": {
+        "baseSha": "75052908f3b437fb81b2f172c52189e98fd6a34f",
+        "headSha": "5052aed2f2e4e8b3dc907cf0558008e9f6b6753b",
+        "startSha": "75052908f3b437fb81b2f172c52189e98fd6a34f"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4145314541",
+      "body": "The no-account case wasn't intended. The notice now checks again whenever the instance feature flags change (`InstanceFeatureFlagService.onChange`, which fires when an account change refetches different flags), so it shows up once the user signs in. It still shows at most once per session.\n\nSkipping it when the LS fails to start is intended. The panel is served by the LS, so the notice would point to a broken view.\n\nChanged in f5361ca62.",
+      "createdAt": "2026-11-02T21:46:50Z",
+      "system": false,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 586,
+       "oldLine": null,
+       "newPath": "src/desktop/extension.ts",
+       "oldPath": "src/desktop/extension.ts",
+       "diffRefs": {
+        "baseSha": "75052908f3b437fb81b2f172c52189e98fd6a34f",
+        "headSha": "5052aed2f2e4e8b3dc907cf0558008e9f6b6753b",
+        "startSha": "75052908f3b437fb81b2f172c52189e98fd6a34f"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/fe6e640472bf67c05ed7655e0126cb12e4761ffa",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-11-04T01:58:24Z",
+   "resolvedBy": {
+    "username": "dbernardi"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4045480439",
+      "body": "**suggestion (non-blocking):** the `createTreeView` mock in `src/__mocks__/vscode.js` doesn't have `onDidChangeVisibility`, and nothing covers this wiring (visibility refresh, command registration). Worth adding `onDidChangeVisibility` to the mock so a future `extension.test.ts` doesn't throw here.",
+      "createdAt": "2026-10-19T20:00:44Z",
+      "system": false,
+      "author": {
+       "username": "dbernardi",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 454,
+       "oldLine": null,
+       "newPath": "src/desktop/extension.ts",
+       "oldPath": "src/desktop/extension.ts",
+       "diffRefs": {
+        "baseSha": "18da5a00e3a7c79e72babbd34a313693ae0cb52e",
+        "headSha": "0d09592756746c79b0d9f81d1e576ecd69195f8d",
+        "startSha": "5e660a6cc8f9aee750ed5df1d598c898bb940820"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4145314779",
+      "body": "Added `onDidChangeVisibility` to the `createTreeView` mock. There's still no `extension.test.ts`, so the wiring itself isn't covered yet.\n\nChanged in 796054c3c.",
+      "createdAt": "2026-11-02T21:46:50Z",
+      "system": false,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 454,
+       "oldLine": null,
+       "newPath": "src/desktop/extension.ts",
+       "oldPath": "src/desktop/extension.ts",
+       "diffRefs": {
+        "baseSha": "18da5a00e3a7c79e72babbd34a313693ae0cb52e",
+        "headSha": "0d09592756746c79b0d9f81d1e576ecd69195f8d",
+        "startSha": "5e660a6cc8f9aee750ed5df1d598c898bb940820"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/67309bc4357f9a9ca648d2c907b18da2e5bd8855",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-11-04T01:58:35Z",
+   "resolvedBy": {
+    "username": "dbernardi"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4045480456",
+      "body": "**nitpick (non-blocking):** `.agents/skills/ui-feature-testing/SKILL.md` (line 378) still documents `openAgentPlatformChat()` as executing `Gitlab: Show Duo Agent Platform`. Could you update it to match this?",
+      "createdAt": "2026-10-19T20:00:44Z",
+      "system": false,
+      "author": {
+       "username": "dbernardi",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 23,
+       "oldLine": null,
+       "newPath": "test/e2e/helpers/duo_workflow_helpers.js",
+       "oldPath": "test/e2e/helpers/duo_workflow_helpers.js",
+       "diffRefs": {
+        "baseSha": "18da5a00e3a7c79e72babbd34a313693ae0cb52e",
+        "headSha": "0d09592756746c79b0d9f81d1e576ecd69195f8d",
+        "startSha": "5e660a6cc8f9aee750ed5df1d598c898bb940820"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4145314218",
+      "body": "Updated `SKILL.md` to `GitLab: Open GitLab Duo`.\n\nChanged in 0d0959275.",
+      "createdAt": "2026-11-02T21:46:49Z",
+      "system": false,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 23,
+       "oldLine": null,
+       "newPath": "test/e2e/helpers/duo_workflow_helpers.js",
+       "oldPath": "test/e2e/helpers/duo_workflow_helpers.js",
+       "diffRefs": {
+        "baseSha": "18da5a00e3a7c79e72babbd34a313693ae0cb52e",
+        "headSha": "0d09592756746c79b0d9f81d1e576ecd69195f8d",
+        "startSha": "5e660a6cc8f9aee750ed5df1d598c898bb940820"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e8bdbf6bda801fed3b3128e0ac9e58a8616b68bc",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-11-04T01:58:38Z",
+   "resolvedBy": {
+    "username": "dbernardi"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4045480493",
+      "body": "**suggestion (non-blocking):** this re-implements the `when` clause availability check (`config.gitlab.duoAgentPlatform.enabled && (duo_agentic_chat || duo_workflow)`). A small `isDuoAgentPlatformAvailable(flags)` helper would help keep the two in sync.",
+      "createdAt": "2026-10-19T20:00:44Z",
+      "system": false,
+      "author": {
+       "username": "dbernardi",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 14,
+       "oldLine": null,
+       "newPath": "src/desktop/duo_agent_platform_notice.ts",
+       "oldPath": "src/desktop/duo_agent_platform_notice.ts",
+       "diffRefs": {
+        "baseSha": "75052908f3b437fb81b2f172c52189e98fd6a34f",
+        "headSha": "5052aed2f2e4e8b3dc907cf0558008e9f6b6753b",
+        "startSha": "75052908f3b437fb81b2f172c52189e98fd6a34f"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4145241218",
+      "body": "changed this line in [version 10 of the diff](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3386/diffs?diff_id=2162894773&start_sha=5052aed2f2e4e8b3dc907cf0558008e9f6b6753b#043e4434d567fc2b897d370fce360f2641b288e5_14_13)",
+      "createdAt": "2026-11-02T21:42:17Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 14,
+       "oldLine": null,
+       "newPath": "src/desktop/duo_agent_platform_notice.ts",
+       "oldPath": "src/desktop/duo_agent_platform_notice.ts",
+       "diffRefs": {
+        "baseSha": "75052908f3b437fb81b2f172c52189e98fd6a34f",
+        "headSha": "5052aed2f2e4e8b3dc907cf0558008e9f6b6753b",
+        "startSha": "75052908f3b437fb81b2f172c52189e98fd6a34f"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4145314657",
+      "body": "Added `isDuoAgentPlatformAvailable(flags)` in `src/desktop/duo_agent_platform_availability.ts`, with a comment pointing to the `when` clauses it has to match. The notice uses it now.\n\nChanged in f5361ca62.",
+      "createdAt": "2026-11-02T21:46:50Z",
+      "system": false,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 14,
+       "oldLine": null,
+       "newPath": "src/desktop/duo_agent_platform_notice.ts",
+       "oldPath": "src/desktop/duo_agent_platform_notice.ts",
+       "diffRefs": {
+        "baseSha": "75052908f3b437fb81b2f172c52189e98fd6a34f",
+        "headSha": "5052aed2f2e4e8b3dc907cf0558008e9f6b6753b",
+        "startSha": "75052908f3b437fb81b2f172c52189e98fd6a34f"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f7923ddda718d960fc6c40c6de7792f79f83830e",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-11-04T01:58:43Z",
+   "resolvedBy": {
+    "username": "dbernardi"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiscussionNote/4045480505",
+      "body": "**question:** this depends on LS messages (`getRecentChats`, `recentChatsChanged`, `openChat`, `newChat`) that I can only find on the `gitlab-lsp` branch `2327/support-recent-chats`. `package.json` still pins `@gitlab-org/gitlab-lsp` at `^9.28.1`, and with a released LS the tree always falls back to **Open GitLab Duo** and clicking a chat only reveals the container.\n\nIs the plan to merge this after the LS release, with a version bump in this MR?",
+      "createdAt": "2026-10-19T20:00:45Z",
+      "system": false,
+      "author": {
+       "username": "dbernardi",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4053138619",
+      "body": "Yes, that's correct. This MR is blocked on the gitlab-org/editor-extensions/gitlab-lsp!4327",
+      "createdAt": "2026-10-20T19:07:24Z",
+      "system": false,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/db3be909502526424460382961d5d4cc17b59436",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-11-04T01:59:03Z",
+   "resolvedBy": {
+    "username": "dbernardi"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiscussionNote/4045480553",
+      "body": "@juhee.lee I am curious to hear on the experimental gating before approving this. I am currently testing locally :rocket:\n\n---\n\nTested locally and this works as expected. One thing would be just noting that the old Duo Chat icon still exists as a separate icon, is there plans to deprecate that or fold that into the secondary sidebar approach?",
+      "createdAt": "2026-10-19T20:00:45Z",
+      "system": false,
+      "author": {
+       "username": "dbernardi",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4119163118",
+      "body": "@dbernardi It will eventually be deprecated but I'm not sure if we have any specific timeline. Good that you pointed out because it makes it look like it's the only chat at a glance :thinking: I will leave a question on this in the issue.\n\n![image.png](/uploads/11c01f6a692f6e643099ef041b629390/image.png){width=\"204\" height=\"600\"}",
+      "createdAt": "2026-10-29T18:12:06Z",
+      "system": false,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4145314834",
+      "body": "As we discussed in https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/work_items/2327#note_4119239177, we will move the non-agentic chat into the secondary sidebar as well. Thank you for pointing this out!",
+      "createdAt": "2026-11-02T21:46:51Z",
+      "system": false,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2a2e8a04925ea9975dcb488d2d3394d44ee86888",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4045480569",
+      "body": "left review comments",
+      "createdAt": "2026-10-19T20:00:45Z",
+      "system": true,
+      "author": {
+       "username": "dbernardi",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/47d62640aeddaaf1cc94b05e20979fa1635dd92b",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4053693575",
+      "body": "added 32 commits\n\n<ul><li>d80fafcf4f4097e5f7a4efea35932a9e9c67c79e...75052908f3b437fb81b2f172c52189e98fd6a34f - 26 commits from branch <code>main</code></li><li>d429d0183ca6b8e16b369425757af7bd96ba3c09 - feat: open GitLab Duo in the Secondary Side Bar</li><li>2dbb11284ac4079a1b1f89110a4eec645efd1211 - feat: list recent chats in the GitLab Duo section</li><li>c0b7b2ef7b85c4f9e98e52e09efd2526e1f15703 - feat: address design feedbacks</li><li>efa54c4c07e4696ab0db5e9975b515258f14c54a - feat: update open chat button to start new chat</li><li>567bb029b69185b32537d68af3c67cf5b8539920 - feat: add command to open Duo Agent Platform</li><li>5052aed2f2e4e8b3dc907cf0558008e9f6b6753b - feat: address review feedback</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3386/diffs?diff_id=2121798211&start_sha=d80fafcf4f4097e5f7a4efea35932a9e9c67c79e)",
+      "createdAt": "2026-10-20T20:32:05Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/0284ab0c99d64d53db6f6dc5905d74ffa0e63fdf",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4145241387",
+      "body": "added 63 commits\n\n<ul><li>5052aed2f2e4e8b3dc907cf0558008e9f6b6753b...18da5a00e3a7c79e72babbd34a313693ae0cb52e - 55 commits from branch <code>main</code></li><li>18d7b10b7b807b4bb075dd8ba45a508aaa2e2adc - feat: open GitLab Duo in the Secondary Side Bar</li><li>5705b024c53167dd1ddf5ae12a0f8cedcf3ead61 - feat: list recent chats in the GitLab Duo section</li><li>74ae0b438e3e4e4d76d760110d9f88dc0c182ff6 - feat: address design feedbacks</li><li>da538feb56f90ceb47f657115341bae9712cd01f - feat: update open chat button to start new chat</li><li>16bdc0c68cde92441d97ee3fda06d6b525bf79dc - feat: add command to open Duo Agent Platform</li><li>796054c3c8263d331be3c4212e9b58990a0552cb - feat: tie recent chats and Start New Chat to the new layout</li><li>f5361ca6258d83a4b3d9f50a4001fa27cbea2b58 - feat: show the GitLab Duo notice once the user signs in</li><li>0d09592756746c79b0d9f81d1e576ecd69195f8d - docs: use Open GitLab Duo in the UI feature testing skill</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3386/diffs?diff_id=2162894773&start_sha=5052aed2f2e4e8b3dc907cf0558008e9f6b6753b)",
+      "createdAt": "2026-11-02T21:42:18Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/239a73425e8f87bd1141852eac8377fb141be978",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-11-09T23:16:38Z",
+   "resolvedBy": {
+    "username": "dbernardi"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiscussionNote/4145314878",
+      "body": "@dbernardi This is finally ready for another review! :danceduck: Can you please take a look at it?\n\nJust one thing, please hold off from merging this. I think this should land and release altogether with non-agentic chat and documentation changes drafted at least in gitlab docs.\n\nCurrent plan is:\n\n1. Get this into ready to merge state\n2. Create an MR in `gitlab-lsp` to update the non-agentic chat greeting copy\n3. Create an MR in `gitlab-vscode-extension` for non-agentic chat secondary sidebar migration\n4. Create a documentation MR to document updated flows",
+      "createdAt": "2026-11-02T21:46:51Z",
+      "system": false,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4146237902",
+      "body": "~~Adding this to my list of to-dos for tomorrow~~ :smile:\n\nSeeing the status of the other MRs, going to delay my review on this by one day. Taking a closer look tomorrow when I can test locally and ensure things are running smoothly :rocket:",
+      "createdAt": "2026-11-03T01:24:53Z",
+      "system": false,
+      "author": {
+       "username": "dbernardi",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4171250485",
+      "body": "@dbernardi Other MRs are either approved or initial review completed. Can you please take a look at this MR? :thank_you:",
+      "createdAt": "2026-11-05T17:22:09Z",
+      "system": false,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4197373054",
+      "body": "LGTM :rocket:",
+      "createdAt": "2026-11-09T23:16:37Z",
+      "system": false,
+      "author": {
+       "username": "dbernardi",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ada77e7a3589bdb18e337124eb89b1122811cef6",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4145314970",
+      "body": "left review comments",
+      "createdAt": "2026-11-02T21:46:51Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/bff54544ae564d08cd61b4fea9a7d305708681c5",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4145316064",
+      "body": "requested review from @dbernardi",
+      "createdAt": "2026-11-02T21:46:55Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/d2151a4730b250883fe9aa1abbcb1f73913a96fd",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4145322171",
+      "body": "requested review from @GitLabDuo",
+      "createdAt": "2026-11-02T21:47:19Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/db72bcf8a862856af4a35aad6f43260ad23e0d10",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4145353326",
+      "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- Tree provider behaviour matches the updated description: the open item shows with no chats, and chat items show otherwise. Listeners are disposed.\n- `command_names.ts` and the `desktop.package.json` commands and `when` clauses now line up, so the e2e palette command exists.\n- Notice dismissal, handler disposal, title overrides and the feature-flag change event look correct. No GraphQL operations changed.",
+      "createdAt": "2026-11-02T21:49:30Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/542264daf9e81064b42b8caf076154e9d4b0bfa3",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4145353428",
+      "body": "approved this merge request",
+      "createdAt": "2026-11-02T21:49:31Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2358ee74a22176b460eef1d71785675145e300df",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4145803171",
+      "body": "mentioned in merge request !3480",
+      "createdAt": "2026-11-02T23:18:55Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/dc436d0de73dc9dc91f94d955824ae4c509f29e4",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4146140242",
+      "body": "marked this merge request as **ready**",
+      "createdAt": "2026-11-03T00:52:56Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/5e04c2adc4dc4a9653c172ff73c746268fd504dd",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4146153383",
+      "body": "mentioned in issue #2327",
+      "createdAt": "2026-11-03T00:57:53Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/0f2b3f0740101003cd3e14e3aa82f8ee8adb478c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4153633135",
+      "body": "changed the description",
+      "createdAt": "2026-11-03T18:44:35Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/799e0e401478e0c8edfb13bdabec4b9e1399b7f0",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4197374318",
+      "body": "approved this merge request",
+      "createdAt": "2026-11-09T23:16:44Z",
+      "system": true,
+      "author": {
+       "username": "dbernardi",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/7f8f6233a810f33b218ddd38aa6d01b1dd3150fa",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4197544589",
+      "body": "resolved all threads",
+      "createdAt": "2026-11-10T00:01:46Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c12fe84d5cef6f7ec6bf68aa760d34682488a623",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4197545066",
+      "body": "started a [merge train](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_trains)",
+      "createdAt": "2026-11-10T00:01:51Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/7648061d101498a63975c3b504ef882f17ea8f28",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4197550542",
+      "body": "<table>\n  <thead>\n    <tr>\n      <th width=\"5%\"></th>\n      <th width=\"95%\" data-danger-table=\"true\" data-kind=\"Message\">\n          1 Message\n      </th>\n     </tr>\n  </thead>\n  <tbody>\n    <tr>\n      <td>:book:</td>\n      <td data-sticky=\"false\">This merge request adds or changes files that affect GraphQL queries, mutations, or subscriptions.<br />\nBefore you request a maintainer review, see the <strong>GraphQL schema review</strong> advice below.</td>\n    </tr>\n  </tbody>\n</table>\n\n## GraphQL schema review\n\nThese files require a maintainer review:\n\n- `src/common/feature_flags/instance_feature_flag_service.ts`\n\nIf you added or changed a GraphQL operation, this merge request should:\n\n1. Include fallback behavior for when the GraphQL operation or field is unavailable in certain conditions:\n   - Does the operation use fields available only to Enterprise Edition users?\n   - Which GitLab release was the field introduced in?\n   - What feature flags should be checked before attempting the operation?\n1. Skip sending unsupported operations if a fallback behavior can be provided.\n1. Omit unsupported fields when submitting GraphQL operations.\n1. _Not_ introduce an excessive number of requests each time the operation is invoked.\n1. Add new test coverage which addresses the expected questions, based on the answers to these questions.\n\nFor more information, see our [API compatibility documentation](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/blob/main/docs/developer/testing-strategy.md?ref_type=heads#graphql-operations).\n\n\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-vscode-extension)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nin the area of the merge request.\n\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@kjamoralin` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/kjamoralin) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/kjamoralin.png){width=12} (UTC-7, same timezone as author) | `@jerasmus` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/jerasmus) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/jerasmus.png){width=12} (UTC+1, 8 hours ahead of author) |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n**If needed, you can retry the [🔁 `danger-review` job](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/jobs/17881564608) that generated this comment.**\n\n<p align=\"right\" data-meta=\"generated_by_2103af\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+      "createdAt": "2026-11-10T00:03:05Z",
+      "system": false,
+      "author": {
+       "username": "project_5261717_bot_59560e41cd0a4ba97938776cdeb1c38a",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/6ff2fb5e201fef4b12e0daf53a3cf4b0e902f721",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4197711964",
+      "body": "mentioned in commit 2333ccb1861ff8c5a69e9c4408f5478d8f70cf98",
+      "createdAt": "2026-11-10T00:43:11Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/7d7627770cb3e3390cf855a5ca35f26f73d5ad7c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4200681510",
+      "body": ":tada: This MR is included in version 7.5.0 :tada:\n\nThe release is available on [GitLab release](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/releases/v7.5.0).\n\nYour **[semantic-release](https://github.com/semantic-release/semantic-release)** bot :package: :rocket:",
+      "createdAt": "2026-11-10T11:03:51Z",
+      "system": false,
+      "author": {
+       "username": "project_5261717_bot_f2d536c610247c20bf43799289fac78a",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  }
+ ]
+}

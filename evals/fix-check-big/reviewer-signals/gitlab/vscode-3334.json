@@ -1,0 +1,306 @@
+{
+ "project": "gitlab-org/gitlab-vscode-extension",
+ "iid": "3334",
+ "title": "chore: replace Babel with esbuild",
+ "description": "Babel earns its keep in exactly two places in this repo, neither of which touches production code: `babel-jest` transforms a handful of ESM-only `node_modules` for unit tests, and `@babel/cli` transpiles three of them to CommonJS so the CJS integration tests can `require()` them. `esbuild`, which already builds the whole extension, does both jobs — so this MR removes `@babel/cli`, `@babel/core` and `@babel/preset-env` and deletes `babel.config.js`. The lockfile loses **99 packages** and **no new dependency is added** (`esbuild` and `glob` were already devDependencies).\n\nThe trigger was https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_requests/3259+, the Renovate MR bumping `@babel/preset-env` to v8. Making that one green needed a `@babel/core` v8 bump, a `ts-jest` peer dependency `override`, a `babel.config.js` change (Babel 8 no longer transforms ES modules to CommonJS by default), and a ~4.5k-line lockfile diff — all to keep a dev-only tool alive. Removing Babel instead makes that MR, and every future Babel MR, unnecessary.\n\n## What changed\n\n- **`jest_esm_transformer.js` (new)** — a 15-line Jest transformer calling `esbuild.transformSync({ format: 'cjs' })`, following the existing `jest_html_transformer.js` pattern. `jest.config.js` points the ESM `node_modules` pattern at it instead of `babel-jest`.\n- **`scripts/transpile_es_to_cjs_for_integration_tests.mjs`** — the `babel` CLI call is replaced by a per-file `esbuild.transform` that keeps the directory layout. Per-file rather than bundling, because these packages have relative imports between files and deep entry points (e.g. `uuid/dist/esm/*`) that the integration test workspace resolves directly.\n- **`package.json` / `package-lock.json`** — the three `@babel/*` devDependencies are gone; 2281 → 2182 lockfile packages.\n- **`.eslintrc.json`** — allow devDependency imports from `jest_*.js`, same as the existing allowance for `scripts/**`.\n\n`@babel/*` still appears in the lockfile transitively, via `jest` (`babel-jest`, `babel-plugin-istanbul`) and `@sentry/vite-plugin`. Those are not ours to remove. `webviews/vue2` keeps its own Babel setup and is untouched.\n\n## How has this been tested\n\nAll of the following were run locally on this branch:\n\n- `npm run test:unit` — 293 suites, 2518 tests pass. (One suite intermittently reports `FAIL` with zero failing tests, the pre-existing \"worker process failed to exit gracefully\" flake; it passes when run alone.)\n- `npm run build:desktop` — succeeds.\n- `npm run build:transpile-es-to-cjs-for-integration-tests` — succeeds, and the output is genuinely CommonJS: `rg \"^export |^import \"` over `dist-desktop/node_modules/{nanoevents,@anycable/core,uuid}` finds nothing, and I `require()`d each transpiled package from Node and called into it.\n- `npm run test:integration` — ran against the real VS Code 1.92.2: 61 passing, 1 pending, exit 0.\n- `npm run lint` and `prettier --check` — no errors on the touched files.\n- Lockfile validity — `npm ci --ignore-scripts` from a clean directory with both npm 10.9.2 (the npm bundled with the node 22.14.0 we pin in `.tool-versions` and use in CI) and npm 11.\n\n<details>\n<summary>Lockfile diff audit</summary>\n\nI diffed the `.packages` key sets of the old and new lockfile rather than eyeballing 2.6k lines:\n\n- 99 entries removed, 0 added\n- every removed entry is Babel-only: `@babel/*`, `regexpu-core`, `unicode-*`, `regenerate*`, `regjs*`, the `browserslist`/`caniuse-lite`/`electron-to-chromium`/`node-releases` data packages, plus `@babel/cli`'s `@nicolo-ribaudo/chokidar-2`, `fs-readdir-recursive` and `lodash.debounce`\n- no non-Babel package changed version\n\n</details>\n\n<details>\n<summary>Why esbuild and not @swc/jest</summary>\n\n`@swc/jest` would work too, but `esbuild` is already a direct devDependency and already the build tool for the extension, the browser build and the integration-test transpile. Using it keeps the toolchain to one transpiler and adds nothing to the dependency tree.\n\n</details>",
+ "createdAt": "2026-09-01T12:47:52Z",
+ "mergedAt": "2026-09-03T11:44:16Z",
+ "webUrl": "https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_requests/3334",
+ "author": {
+  "username": "viktomas"
+ },
+ "diffRefs": {
+  "baseSha": "d1c440fab31d0b2f0fbb773447ebcccb0041159c",
+  "headSha": "ee095772260696052b74058d58bb7adf2b1aead9",
+  "startSha": "d1c440fab31d0b2f0fbb773447ebcccb0041159c"
+ },
+ "diffStatsSummary": {
+  "additions": 252,
+  "deletions": 2826,
+  "fileCount": 7
+ },
+ "approvedBy": {
+  "nodes": [
+   {
+    "username": "ohoral"
+   }
+  ]
+ },
+ "commits": {
+  "nodes": [
+   {
+    "sha": "ee095772260696052b74058d58bb7adf2b1aead9",
+    "committedDate": "2026-09-01T14:46:49+02:00",
+    "authoredDate": "2026-09-01T14:46:49+02:00"
+   }
+  ]
+ },
+ "discussions": [
+  {
+   "id": "gid://gitlab/Discussion/77d7296b4ac2fabbe68e48e3d20dfa55102b7a7f",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/3769281795",
+      "body": "requested review from @GitLabDuo",
+      "createdAt": "2026-09-01T12:47:52Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a5fecec9f7434ebab6b83b794c0b73570ba0ecf8",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/3769281804",
+      "body": "assigned to @viktomas",
+      "createdAt": "2026-09-01T12:47:52Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/460d1bd75faded497d45513004019fe63fcfd3a9",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/3769283047",
+      "body": "mentioned in merge request !3259",
+      "createdAt": "2026-09-01T12:48:08Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e53487e56b272070ff4342b55c7c458209ee507a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/3769290010",
+      "body": "\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-vscode-extension)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nin the area of the merge request.\n\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@mosumah` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/mosumah) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/mosumah.png){width=12} (UTC-4, 6 hours behind author) | `@dmishunov` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/dmishunov) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/dmishunov.png){width=12} (UTC+2, same timezone as author) |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n**If needed, you can retry the [🔁 `danger-review` job](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/jobs/16280715085) that generated this comment.**\n\n<p align=\"right\" data-meta=\"generated_by_b5b81a\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+      "createdAt": "2026-09-01T12:49:07Z",
+      "system": false,
+      "author": {
+       "username": "ghost1",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a0dddd9e5dfad09f94230a9853411e424dc914c9",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/3769300203",
+      "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- The per-file `esbuild.transform` replacement for the `babel` CLI call correctly preserves directory layout, which is necessary given the relative imports and deep entry points (e.g. `uuid/dist/esm/*`) called out in the description.\n- `jest_esm_transformer.js` follows the existing `jest_html_transformer.js` convention and correctly returns `{ code, map }` per Jest's custom transformer API.\n- The `.eslintrc.json` change cleanly extends the existing devDependency-import allowlist pattern to cover the new `jest_*.js` transformer files.\n- `@babel/cli`, `@babel/core`, `@babel/preset-env`, and `babel.config.js` are fully removed with no dangling references left in the diff.\n- The described testing (unit, integration, lockfile package-set diff audit, and `rg` verification that no `export`/`import` syntax remains in transpiled output) is thorough and mitigates the main risks of this kind of toolchain swap.",
+      "createdAt": "2026-09-01T12:51:02Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e8384b1a216f23288abdaf6d55462613f4046de5",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-09-03T10:58:56Z",
+   "resolvedBy": {
+    "username": "gitlab-bot"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiscussionNote/3769313362",
+      "body": "<details>\n<summary markdown=\"span\">Proper labels assigned to this merge request. Please ignore me.</summary>\n\n<!-- triage-serverless TypeLabelNudger -->\n:wave: `@viktomas` - please see the [following guidance](https://handbook.gitlab.com/handbook/product/groups/product-analysis/engineering/metrics/#work-type-classification)\nor try [using AI](https://contributors.gitlab.com/manage-merge-request?action=label&projectId=5261717&mergeRequestIid=3334)\nto update this merge request.\n| | 1 Error |\n| -------- | -------- |\n| :x: | Please add ~\"type::bug\" ~\"type::feature\", or ~\"type::maintenance\" label to this merge request. |\n</details>",
+      "createdAt": "2026-09-01T12:53:03Z",
+      "system": false,
+      "author": {
+       "username": "gitlab-bot",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/5c82a7651c4f778995772fc7440bc4d11546a357",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/3775786227",
+      "body": "approved this merge request",
+      "createdAt": "2026-09-02T13:49:41Z",
+      "system": true,
+      "author": {
+       "username": "ohoral",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b66d20f459a7dfc22b45ab7dee185cb1e8f4e00e",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/3781109644",
+      "body": "resolved all threads",
+      "createdAt": "2026-09-03T10:58:56Z",
+      "system": true,
+      "author": {
+       "username": "gitlab-bot",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b344ba76c704f730538a04e69bc3bf21f813f977",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/3781112228",
+      "body": "started a [merge train](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_trains)",
+      "createdAt": "2026-09-03T10:59:07Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2d4bd24029d5a79ab9121ce29e1eb708bd653d32",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/3781465092",
+      "body": "mentioned in commit 0f39054506159d78e1499b9444cf4787d556ca71",
+      "createdAt": "2026-09-03T11:44:17Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/d830dbe21b0b8bfe9eab2fd084cb2b924309cb01",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/3784882399",
+      "body": "mentioned in merge request !3330",
+      "createdAt": "2026-09-03T22:55:44Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/7c32ad6ca52f9cfa0efcc13b0fa049c13ee6c22b",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/3787011276",
+      "body": ":tada: This MR is included in version 6.90.1 :tada:\n\nThe release is available on [GitLab release](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/releases/v6.90.1).\n\nYour **[semantic-release](https://github.com/semantic-release/semantic-release)** bot :package: :rocket:",
+      "createdAt": "2026-09-04T10:13:58Z",
+      "system": false,
+      "author": {
+       "username": "ghost1",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  }
+ ]
+}

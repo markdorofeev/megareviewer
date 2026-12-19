@@ -1,0 +1,1598 @@
+{
+ "project": "gitlab-org/cli",
+ "iid": "4694",
+ "title": "feat(df): route Maven through its own proxy in the job proxy",
+ "description": "## Description\n\nIn a CI/CD job that uses `glab dependency-firewall job-proxy start`, a corporate proxy set in the global `conf/settings.xml` of the `mvn` on `PATH` stopped applying to Maven. `job-proxy start` writes a settings file that merges glab's proxy into those global settings, ahead of the `<proxy>` entries already there, so Maven always picks glab's. npm, Yarn, pip and Cargo each get a listener of their own that leaves through the proxy they would have used, but Maven had none. Its traffic reached the default listener, which uses `HTTPS_PROXY` and `HTTP_PROXY`, and Maven itself ignores those. On a network without direct egress, Maven downloads failed.\n\nMaven is now a proxy group, next to npm, Yarn, pip and Cargo. The daemon resolves Maven's proxy with the per-command resolver through `pm.JobUpstreamProxyOptions`, from `~/.m2/settings.xml` and the global settings of the `mvn` on `PATH`. When that proxy differs from the default, the daemon starts a `maven` listener. `JVMTrustEnv` then points the generated `settings.xml` at that listener instead of the default one, and `job-proxy start` prints which settings it used, as it does for the other groups.\n\nA `<proxy>` in the user settings (`~/.m2/settings.xml`, or the file a job's `-s` names) is handled by its protocol, because Maven takes the first active proxy per protocol and reads user settings ahead of glab's `df-http` and `df-https` entries. A proxy counts as active as Maven 3.9's `SettingsXpp3Reader` reads `<active>`: the value is trimmed, a missing or empty one (`<active></active>`, `<active/>`) takes the default, true, and any other value is active only when it is `true` in any case, so `<active>yes</active>` is inactive. glab read an empty `<active>` as inactive before, which also dropped that proxy from the per-command `glab dependency-firewall mvn` and `mvnw` runs.\n\n- An active `https` proxy without `nonProxyHosts` takes all of Maven's downloads from https repositories, so they bypass the firewall. The daemon starts no `maven` listener and prints no notice for it, because that listener would receive no Maven traffic. `job-proxy start` warns that downloads from https repositories go through that proxy instead of the firewall.\n- An active `https` proxy with `nonProxyHosts` takes those downloads except for the hosts it lists. maven-resolver's `DefaultProxySelector` takes, per protocol, the first active proxy that doesn't exclude the host, so a listed host, such as an internal Nexus, falls through to `df-https` and reaches the job proxy. The daemon therefore skips the `maven` listener only when some active user `https` proxy has no `nonProxyHosts`, so that no host is left for the job proxy. Otherwise the listener starts and sends those hosts where Maven would have, and `job-proxy start` warns that downloads from https repositories go through that proxy instead of the firewall, except for hosts in its `nonProxyHosts`. With several such proxies, only a host that every one lists reaches `df-https`, so the warning says \"except for hosts that all of them list in nonProxyHosts\". The listener then starts even when no host is in all of the lists, which is harmless; glab doesn't intersect wildcard patterns.\n- An active `http` proxy (the default protocol) and no `https` one loses to `df-https` for https repositories. That traffic reaches the `maven` listener, which leaves through the proxy Maven would have picked for https: an `https` proxy from the user or global settings if there is one, otherwise the user's `http` proxy. The daemon prints its notice, and `job-proxy start` warns only that plain-HTTP repositories bypass the firewall.\n- With no active user proxy there is no warning.\n\nThe user-settings check falls back to \"no user proxy\" when Maven has no user home, or the file is missing, unreadable or malformed. Each of those now goes to the debug log, because the result decides whether the listener starts. A parse error is logged through `mavenSettingsError`, so the log can't quote a password.\n\nA Maven proxy that has `nonProxyHosts` now gets its own listener even when its URL equals `HTTPS_PROXY`. Before, `matchesEnvironment` treated it as the default and its non-proxy hosts went through `HTTPS_PROXY`. Fallback proxies count against the default only when a request can reach them: `proxyFunc` tries a fallback only for a host the first proxy skips through `nonProxyHosts` or `NO_PROXY`, and a Maven route never has a `NO_PROXY`. A common global `settings.xml` with an `http` and an `https` proxy on the corporate host that `HTTPS_PROXY` also names therefore matches the default, and starts no redundant `maven` listener or notice. The `maven` listener's notice names the fallbacks a request can reach as well as the first proxy: each one after a proxy that skips hosts, up to the first that skips none. A user `https` proxy that lists Central in `nonProxyHosts`, with a global `http` proxy, is reported as `maven traffic uses the proxy settings in <user settings> (proxy u), <global settings> (proxy corp)`, because Central's downloads leave through the global one.\n\nGradle gets no group. Its resolver only finds a proxy in `gradle.properties` when nothing is passed on the command line, and a `systemProp.https.proxyHost` there outranks the `GRADLE_OPTS` that route Gradle through the job-level proxy. A Gradle listener would therefore never receive any traffic. RubyGems is left out too: it uses `HTTP(S)_PROXY`, which already reach the default listener.\n\nThe `job-proxy` help names Maven and describes the two user-proxy cases: an `https` proxy takes https repositories around the firewall, except for hosts in its `nonProxyHosts`, and an `http` proxy takes only plain-HTTP repositories while https traffic goes through the job-level proxy, which then uses the proxy Maven would have picked for https. `docs/source/` is regenerated.\n\n:robot: Written with an AI coding agent (Claude).\n\n## Related Issues\n\nRelated to gitlab-org/gitlab#608590<br>\nRelated to gitlab-org&24327\n\n## How has this been tested?\n\n<details><summary>Unit tests and checks</summary>\n\nThe branch is rebased on `c9ce3974e`. These checks ran on commit `8e29ffb98`, with `CI`, `GL_HOST`, `VISUAL`, `EDITOR`, `PAGER` and every `GITLAB_*`, `GLAB_*` and `CI_*` variable unset:\n\n- `go build ./...` passes.\n- `go test ./internal/dependencyfirewall/pm/ ./internal/dependencyfirewall/session/ ./internal/commands/df/jobproxy/... ./internal/commands/df/dfcmd/` passes.\n- `golangci-lint run` on the changed packages reports 0 issues.\n- `gofmt -l` lists no files.\n- `go run ./scripts/comment-overlap -threshold 1.0 -max-findings 0` reports 0 findings across the changed Go files.\n- `make gen-docs` regenerated `docs/source/dependency-firewall/job-proxy/_index.md`, which is part of the commits, and no line in it exceeds 800 characters.\n\n`TestJVMTrustEnvPointsMavenAtItsListener` checks that the generated `settings.xml` names the `maven` listener's port and that Gradle stays on the default listener. The Maven cases of `TestJobUpstreamProxyOptions` check that:\n\n- An `http` proxy in `~/.m2/settings.xml` gets a listener and is reported with its source.\n- An `https` proxy in `~/.m2/settings.xml` gets no listener and no source.\n- An `https` proxy in the global settings still gets a listener.\n- A proxy equal to `HTTPS_PROXY` matches the default.\n- The same proxy with `nonProxyHosts` does not match the default.\n- An `https` proxy with `nonProxyHosts` in `~/.m2/settings.xml` gets a listener and is reported with its source.\n- Global `https` and `http` proxies on the host `HTTPS_PROXY` names match the default, because the `http` fallback is never reached.\n- A user `https` proxy that lists Central, with a global `http` proxy, reports both sources.\n- A fallback without `nonProxyHosts` ends the reported sources: the proxy after it is not named.\n\n`mavenActiveCases` lists the `<active>` values and how Maven reads them: no element, `<active></active>`, `<active/>`, whitespace only, `true`, ` TRUE ` (active), and `yes`, `false` (inactive). `TestMavenJobArgsEnvWarnsAboutUserSettingsProxies` checks the exact warning for a user `https` proxy with each of those, an `http` proxy only, both, one `https` proxy with `nonProxyHosts` (alone and with an `http` proxy), two `https` proxies that each list different hosts (the plural wording), and no proxy. `TestMavenJobUserProxies` checks each `<active>` value too, and the protocol reading: the `http` default, a protocol from `${env.NAME}`, no proxies, a missing file, an `https` proxy with `nonProxyHosts`, and a later `https` proxy without them that takes the hosts an earlier one skips. `TestMavenUpstreamProxyFromSettings` checks that the per-command resolver uses a proxy with a whitespace-only `<active>`. `TestMavenJobUserProxiesWithoutAUserHome` checks that, with no user home, a `.m2/settings.xml` in the working directory is not read as the user settings.\n\n`TestServeRoutesMavenThroughItsListener`, written by @hbakergitlab in her review, starts the daemon with an `http` proxy in `~/.m2/settings.xml` and checks that the `maven` listener exists, that the notice names that proxy, and that a request through the listener reaches it. It passes with the `maven` group in `session/groups.go` and fails without it. Its upstream is a local recording proxy that refuses every CONNECT, so it needs no network; it also passed under `sandbox-exec` with outbound connections denied except to localhost.\n\nNo CI/CD job or real Maven run was tried by the author. @hbakergitlab ran `job-proxy start` and `mvn validate` with Maven 3.9.12 and 3.9.16 on `80d570fb2`; see her review.\n\n</details>\n\n## Checklist\n\n- [ ] This merge request meets the [merge request expectations](https://gitlab.com/gitlab-org/cli/-/blob/main/CONTRIBUTING.md#merge-request-expectations): I am the author, it links an agreed issue I am assigned to (unless it is a trivial fix), it is small and focused, it adds tests for new behavior, it shows that it works, I ran `make check`, and I disclosed any AI-generated content.",
+ "createdAt": "2026-12-09T07:43:09Z",
+ "mergedAt": "2026-12-11T13:07:45Z",
+ "webUrl": "https://gitlab.com/gitlab-org/cli/-/merge_requests/4694",
+ "author": {
+  "username": "arpitgogia"
+ },
+ "diffRefs": {
+  "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+  "headSha": "8e29ffb98cdbc5425f6f260676d12413384a4327",
+  "startSha": "0532878fbace9d0c89582a31f7b6954a574831bd"
+ },
+ "diffStatsSummary": {
+  "additions": 461,
+  "deletions": 88,
+  "fileCount": 14
+ },
+ "approvedBy": {
+  "nodes": [
+   {
+    "username": "hbakergitlab"
+   },
+   {
+    "username": "GitLabDuo"
+   }
+  ]
+ },
+ "commits": {
+  "nodes": [
+   {
+    "sha": "8e29ffb98cdbc5425f6f260676d12413384a4327",
+    "committedDate": "2026-12-11T11:21:15+05:30",
+    "authoredDate": "2026-12-11T11:18:15+05:30"
+   },
+   {
+    "sha": "80d570fb26be0b913b237334ab62f23737e81168",
+    "committedDate": "2026-12-10T22:00:48+05:30",
+    "authoredDate": "2026-12-10T22:00:48+05:30"
+   },
+   {
+    "sha": "1372f5c4205370454a0f656ce52a3e79639aec2e",
+    "committedDate": "2026-12-10T19:12:36+05:30",
+    "authoredDate": "2026-12-10T19:12:36+05:30"
+   },
+   {
+    "sha": "f3f57b85a087550c7417ff6f86805874e8fa32fa",
+    "committedDate": "2026-12-10T19:06:36+05:30",
+    "authoredDate": "2026-12-09T12:55:38+05:30"
+   }
+  ]
+ },
+ "discussions": [
+  {
+   "id": "gid://gitlab/Discussion/5667a8fadb02b157a26f0b9f056f47b61055de60",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4434079264",
+      "body": "assigned to @arpitgogia",
+      "createdAt": "2026-12-09T07:43:09Z",
+      "system": true,
+      "author": {
+       "username": "arpitgogia",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/21d9d7ffb7a2835a8828dcaa304de6b27287e019",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4434079940",
+      "body": "started session [12988490](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12988490) triggered by @arpitgogia",
+      "createdAt": "2026-12-09T07:43:16Z",
+      "system": true,
+      "author": {
+       "username": "duo-recommend-reviewers-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4d9f50fe39a4d240133387ca471d2676dd068d86",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4434080741",
+      "body": "completed session [12988490](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12988490)",
+      "createdAt": "2026-12-09T07:43:25Z",
+      "system": true,
+      "author": {
+       "username": "duo-recommend-reviewers-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/7e1de846ef25b6453150755662af37fb0638acd8",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4448415014",
+      "body": "requested review from @GitLabDuo",
+      "createdAt": "2026-12-10T13:07:42Z",
+      "system": true,
+      "author": {
+       "username": "arpitgogia",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/cecea0756bff423af04f758b31996b7f0cdfb24a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4448673379",
+      "body": "My comment is about how the new Maven listener group in `groups.go` works with the job-log notice and the help text in `jobproxy.go` when a user's `settings.xml` sets its own proxy.",
+      "createdAt": "2026-12-10T13:33:34Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c4cbbfb60c7c0a06615ce1fe42cbcbdb6ebfcae3",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-10T13:51:32Z",
+   "resolvedBy": {
+    "username": "arpitgogia"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4448673302",
+      "body": "If `~/.m2/settings.xml` has an active `<proxy>` with `<protocol>https</protocol>`, the job log now prints two messages that contradict each other. One says \"maven traffic uses the proxy settings in …/.m2/settings.xml (proxy p)\". The other, from `MavenJobArgsEnv`, says \"mvn may bypass the firewall\". The cause: `pm.Maven()`'s resolver reads user settings, so the daemon starts a `maven` listener for that proxy. Maven, though, picks the user's https proxy ahead of glab's `df-https` entry in `-gs`, so it never reaches that listener. The new help sentence in `jobproxy.go` agrees with that. The help sentence is also too broad. A user proxy with the default `http` protocol loses to glab's `df-https` for https repositories, so the new listener does carry that traffic. The new test case for the user file uses `https`, which is the case where the listener gets no traffic. Should the notice (or the help text) tell these cases apart, for example by skipping the notice when the user settings hold an active https proxy?",
+      "createdAt": "2026-12-10T13:33:34Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 52,
+       "oldLine": null,
+       "newPath": "internal/dependencyfirewall/session/groups.go",
+       "oldPath": "internal/dependencyfirewall/session/groups.go",
+       "diffRefs": {
+        "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+        "headSha": "8e29ffb98cdbc5425f6f260676d12413384a4327",
+        "startSha": "0532878fbace9d0c89582a31f7b6954a574831bd"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4448873229",
+      "body": "[:robot: :claude:]\n\n> Should the notice (or the help text) tell these cases apart, for example by skipping the notice when the user settings hold an active https proxy?\n\nYes, and now they do, in 1372f5c42:\n\n- **Active `https` proxy in the user settings:** the daemon starts no `maven` listener and prints no notice, since Maven sends https downloads to that proxy and the listener would get nothing. The warning says downloads from https repositories go through that proxy instead of the firewall.\n- **Active `http` proxy only:** the listener and its notice stay, because `df-https` wins for https repositories and that traffic reaches the listener. The warning says only plain-HTTP repositories bypass the firewall.\n- **No active user proxy:** no warning, as before.\n\nBoth checks use one helper, `mavenJobUserProxies`, which reads the active proxies by protocol and replaces `mavenUserSettingsHasActiveProxy`. The help text now describes both cases. The tests cover an `http` user proxy (listener and notice), an `https` one (neither), and the exact warning for https, http-only and none.",
+      "createdAt": "2026-12-10T13:51:30Z",
+      "system": false,
+      "author": {
+       "username": "arpitgogia",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 52,
+       "oldLine": null,
+       "newPath": "internal/dependencyfirewall/session/groups.go",
+       "oldPath": "internal/dependencyfirewall/session/groups.go",
+       "diffRefs": {
+        "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+        "headSha": "8e29ffb98cdbc5425f6f260676d12413384a4327",
+        "startSha": "0532878fbace9d0c89582a31f7b6954a574831bd"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/8607033f1d6f7604a5e753140394295db3cd9da6",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4448673480",
+      "body": "requested changes",
+      "createdAt": "2026-12-10T13:33:35Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/7de2976873ce5e3bd84364eceea89072fe07d0ac",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4448872947",
+      "body": "added 29 commits\n\n<ul><li>6efd819e0d1c05996cde5d38d1d7ea1324257f22...c9ce3974ef8265b255edd764618aeed4a42a64f0 - 27 commits from branch <code>main</code></li><li>f3f57b85a087550c7417ff6f86805874e8fa32fa - feat(df): route Maven through its own proxy in the job proxy</li><li>1372f5c4205370454a0f656ce52a3e79639aec2e - fix(df): tell Maven user proxies apart by protocol in the job proxy</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4694/diffs?diff_id=2270118826&start_sha=6efd819e0d1c05996cde5d38d1d7ea1324257f22)",
+      "createdAt": "2026-12-10T13:51:28Z",
+      "system": true,
+      "author": {
+       "username": "arpitgogia",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3952a6b61fb4aa286671f17df37ae6735e241a78",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4448872991",
+      "body": "changed the description",
+      "createdAt": "2026-12-10T13:51:28Z",
+      "system": true,
+      "author": {
+       "username": "arpitgogia",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9d7612a1f9aaad6d55cb5f6949b6cfe722a82a2f",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4448873503",
+      "body": "resolved all threads",
+      "createdAt": "2026-12-10T13:51:32Z",
+      "system": true,
+      "author": {
+       "username": "arpitgogia",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e77fc1009f93e3059aecdabe771f299d3cceaf03",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4450193596",
+      "body": "requested review from @GitLabDuo",
+      "createdAt": "2026-12-10T15:51:15Z",
+      "system": true,
+      "author": {
+       "username": "arpitgogia",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ee8484876b2ca4dfd7d27df8a3dd776d03eabd74",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4450195079",
+      "body": "marked this merge request as **ready**",
+      "createdAt": "2026-12-10T15:51:25Z",
+      "system": true,
+      "author": {
+       "username": "arpitgogia",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/193f10f2f90bda4a27bb9501dc8da87a3381c0e0",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4450195431",
+      "body": "started session [13127520](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13127520) triggered by @gitlab-bot",
+      "createdAt": "2026-12-10T15:51:27Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2be1aba1902a60107f029944607ce0fcdaaf95fb",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4450208786",
+      "body": "completed session [13127520](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13127520)",
+      "createdAt": "2026-12-10T15:52:35Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b245259ead3f6f68bc3d9e6294ae2851954ef783",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4450224353",
+      "body": "@hbakergitlab could you help review this MR?\n\nThis is similar to Ryan's https://gitlab.com/gitlab-org/cli/-/merge_requests/4671+s",
+      "createdAt": "2026-12-10T15:54:06Z",
+      "system": false,
+      "author": {
+       "username": "arpitgogia",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c04b14c5ce1a2ac9492f55e0baa8d6318ff9cd22",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4450224417",
+      "body": "requested review from @hbakergitlab",
+      "createdAt": "2026-12-10T15:54:07Z",
+      "system": true,
+      "author": {
+       "username": "arpitgogia",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9f1e7e469c6b75204c084b5e8a8c9885bfe71438",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4450378340",
+      "body": "My comments are about when the daemon skips or starts the `maven` listener in `maven.go` and `upstream.go`, and about how the help text describes Maven's proxy order.\n\nSince my last review, a user `https` proxy no longer gets a `maven` listener or notice, and the help text and tests now cover the `http` and `https` cases separately. That earlier thread is fixed.",
+      "createdAt": "2026-12-10T16:08:04Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/baff4ee27afde91fe7877c429319a82d2e977018",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-10T16:49:57Z",
+   "resolvedBy": {
+    "username": "arpitgogia"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4450378029",
+      "body": "\"Maven's https traffic goes through the job-level proxy and then that proxy\" is wrong when the global settings also hold an active `https` proxy. `mavenUpstreamProxyFor` puts every `https` proxy from the user and global files ahead of the `http` ones. In that case the `maven` listener sends https traffic through the global `https` proxy, not the user's `http` one. The code matches Maven's own order, so only the help text and the regenerated `_index.md` line 29 overstate it. The MR description repeats the same claim.",
+      "createdAt": "2026-12-10T16:08:05Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 35,
+       "oldLine": null,
+       "newPath": "internal/commands/df/jobproxy/jobproxy.go",
+       "oldPath": "internal/commands/df/jobproxy/jobproxy.go",
+       "diffRefs": {
+        "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+        "headSha": "1372f5c4205370454a0f656ce52a3e79639aec2e",
+        "startSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4450801997",
+      "body": "changed this line in [version 3 of the diff](/gitlab-org/cli/-/merge_requests/4694/diffs?diff_id=2270649786&start_sha=1372f5c4205370454a0f656ce52a3e79639aec2e#8e06f645951fbfe6573d6145435c2e1521fec4f8_35_35)",
+      "createdAt": "2026-12-10T16:47:47Z",
+      "system": true,
+      "author": {
+       "username": "arpitgogia",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 35,
+       "oldLine": null,
+       "newPath": "internal/commands/df/jobproxy/jobproxy.go",
+       "oldPath": "internal/commands/df/jobproxy/jobproxy.go",
+       "diffRefs": {
+        "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+        "headSha": "1372f5c4205370454a0f656ce52a3e79639aec2e",
+        "startSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4450822512",
+      "body": "[:robot: :claude:]\n\n> \"Maven's https traffic goes through the job-level proxy and then that proxy\" is wrong when the global settings also hold an active `https` proxy.\n\nFixed in 80d570fb2. The help now says the job-level proxy then uses the proxy Maven would have picked for https: an `https` proxy from the user or global settings if there is one, otherwise that `http` proxy. The regenerated `_index.md` and the MR description say the same.",
+      "createdAt": "2026-12-10T16:49:55Z",
+      "system": false,
+      "author": {
+       "username": "arpitgogia",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 35,
+       "oldLine": null,
+       "newPath": "internal/commands/df/jobproxy/jobproxy.go",
+       "oldPath": "internal/commands/df/jobproxy/jobproxy.go",
+       "diffRefs": {
+        "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+        "headSha": "1372f5c4205370454a0f656ce52a3e79639aec2e",
+        "startSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/5a6242d7db516d6bb07e32454e495969801b26c0",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-10T16:50:01Z",
+   "resolvedBy": {
+    "username": "arpitgogia"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4450378087",
+      "body": "An active user `https` proxy with `nonProxyHosts` (such as an internal Nexus) still makes this return true, so the daemon starts no `maven` listener. Maven skips that proxy for the listed hosts and moves on to glab's `df-https` in `-gs`, so those downloads do reach the job-level proxy. The upstream.go comment says such a listener \"would receive none\", which is wrong here. Without a listener, that traffic hits the default listener and leaves through `HTTPS_PROXY`. Maven itself would have gone direct or used the next proxy. The `maven` listener's resolver would get this right, because it skips the host and tries the fallbacks. If `NO_PROXY` doesn't list the host and the corporate proxy can't reach it, these downloads fail. The MR's `matchesEnvironment` change targets exactly this `nonProxyHosts` case, but this early return keeps the old behavior for user `https` proxies. The warning also claims every https repository bypasses the firewall. Should the bypass apply only when the active user `https` proxy has no `nonProxyHosts`?",
+      "createdAt": "2026-12-10T16:08:05Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 446,
+       "oldLine": null,
+       "newPath": "internal/dependencyfirewall/pm/maven.go",
+       "oldPath": "internal/dependencyfirewall/pm/maven.go",
+       "diffRefs": {
+        "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+        "headSha": "8e29ffb98cdbc5425f6f260676d12413384a4327",
+        "startSha": "0532878fbace9d0c89582a31f7b6954a574831bd"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4450823222",
+      "body": "[:robot: :claude:]\n\n> Maven skips that proxy for the listed hosts and moves on to glab's `df-https` in `-gs`, so those downloads do reach the job-level proxy.\n\nFixed in 80d570fb2. Following maven-resolver's `DefaultProxySelector`, the daemon now skips the `maven` listener only when some active user `https` proxy has no `nonProxyHosts`, because only then does no host fall through to `df-https`; with `nonProxyHosts` on every one, the listener starts and the warning adds \"except for hosts in its nonProxyHosts\". The `jobProxyBypasser` comment now says it reports whether all of the traffic goes around, and new cases in `TestJobUpstreamProxyOptions`, `TestMavenJobUserProxies` and `TestMavenJobArgsEnvWarnsAboutUserSettingsProxies` cover the listener and the warning.",
+      "createdAt": "2026-12-10T16:49:59Z",
+      "system": false,
+      "author": {
+       "username": "arpitgogia",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 446,
+       "oldLine": null,
+       "newPath": "internal/dependencyfirewall/pm/maven.go",
+       "oldPath": "internal/dependencyfirewall/pm/maven.go",
+       "diffRefs": {
+        "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+        "headSha": "8e29ffb98cdbc5425f6f260676d12413384a4327",
+        "startSha": "0532878fbace9d0c89582a31f7b6954a574831bd"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/fe9e649014c2162cc57c875e5adcc29501f249db",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-10T16:50:05Z",
+   "resolvedBy": {
+    "username": "arpitgogia"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4450378149",
+      "body": "The comment says the result only drives notices. It doesn't anymore: `bypassesJobProxy` calls this function, and `JobUpstreamProxyOptions` uses that to decide whether the daemon starts a `maven` listener. A later editor could relax the parsing, trusting the comment, and change routing without meaning to. The godoc should say that the result also controls the listener.",
+      "createdAt": "2026-12-10T16:08:05Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 380,
+       "oldLine": null,
+       "newPath": "internal/dependencyfirewall/pm/maven.go",
+       "oldPath": "internal/dependencyfirewall/pm/maven.go",
+       "diffRefs": {
+        "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+        "headSha": "1372f5c4205370454a0f656ce52a3e79639aec2e",
+        "startSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4450802027",
+      "body": "changed this line in [version 3 of the diff](/gitlab-org/cli/-/merge_requests/4694/diffs?diff_id=2270649786&start_sha=1372f5c4205370454a0f656ce52a3e79639aec2e#08d3c3931fdbecdfbae8ddcf49910deaf2f44bd3_380_376)",
+      "createdAt": "2026-12-10T16:47:47Z",
+      "system": true,
+      "author": {
+       "username": "arpitgogia",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 380,
+       "oldLine": null,
+       "newPath": "internal/dependencyfirewall/pm/maven.go",
+       "oldPath": "internal/dependencyfirewall/pm/maven.go",
+       "diffRefs": {
+        "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+        "headSha": "1372f5c4205370454a0f656ce52a3e79639aec2e",
+        "startSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4450823790",
+      "body": "[:robot: :claude:]\n\n> The godoc should say that the result also controls the listener.\n\nFixed in 80d570fb2. The `mavenJobUserProxies` godoc now says the https result drives the warnings and also decides whether the daemon starts a `maven` listener.",
+      "createdAt": "2026-12-10T16:50:03Z",
+      "system": false,
+      "author": {
+       "username": "arpitgogia",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 380,
+       "oldLine": null,
+       "newPath": "internal/dependencyfirewall/pm/maven.go",
+       "oldPath": "internal/dependencyfirewall/pm/maven.go",
+       "diffRefs": {
+        "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+        "headSha": "1372f5c4205370454a0f656ce52a3e79639aec2e",
+        "startSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a471ebf0a46c01064bc7317f4e39074e3dc717b1",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-10T16:50:08Z",
+   "resolvedBy": {
+    "username": "arpitgogia"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4450378207",
+      "body": "According to custom instructions in 'Error handling': A read error here, a parse error from `mavenProxiesIn` at line 392, and the discarded result of `mavenUserSettingsFile` all fall back to `false, false` without logging. That result now decides whether the daemon starts a `maven` listener, not just whether a warning prints. When a job ends up on the wrong listener, nothing in the debug log explains why. Log the error with `dbg.Debugf` before returning, as other fallbacks in this package do. Use `mavenSettingsError` for parse errors so the log can't quote a password.",
+      "createdAt": "2026-12-10T16:08:06Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 388,
+       "oldLine": null,
+       "newPath": "internal/dependencyfirewall/pm/maven.go",
+       "oldPath": "internal/dependencyfirewall/pm/maven.go",
+       "diffRefs": {
+        "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+        "headSha": "1372f5c4205370454a0f656ce52a3e79639aec2e",
+        "startSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4450802045",
+      "body": "changed this line in [version 3 of the diff](/gitlab-org/cli/-/merge_requests/4694/diffs?diff_id=2270649786&start_sha=1372f5c4205370454a0f656ce52a3e79639aec2e#08d3c3931fdbecdfbae8ddcf49910deaf2f44bd3_388_414)",
+      "createdAt": "2026-12-10T16:47:47Z",
+      "system": true,
+      "author": {
+       "username": "arpitgogia",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 388,
+       "oldLine": null,
+       "newPath": "internal/dependencyfirewall/pm/maven.go",
+       "oldPath": "internal/dependencyfirewall/pm/maven.go",
+       "diffRefs": {
+        "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+        "headSha": "1372f5c4205370454a0f656ce52a3e79639aec2e",
+        "startSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4450824301",
+      "body": "[:robot: :claude:]\n\n> Log the error with `dbg.Debugf` before returning, as other fallbacks in this package do.\n\nFixed in 80d570fb2. `mavenJobUserProxies` now logs each fallback with `dbg.Debugf`: no user home (the empty path from `mavenUserSettingsFile`), a read error, and a parse error, which goes through `mavenSettingsError` so the log can't quote a password.",
+      "createdAt": "2026-12-10T16:50:06Z",
+      "system": false,
+      "author": {
+       "username": "arpitgogia",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 388,
+       "oldLine": null,
+       "newPath": "internal/dependencyfirewall/pm/maven.go",
+       "oldPath": "internal/dependencyfirewall/pm/maven.go",
+       "diffRefs": {
+        "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+        "headSha": "1372f5c4205370454a0f656ce52a3e79639aec2e",
+        "startSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/cceb750ace82f22ca328e3d224144a7b10e40d0a",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-10T16:50:12Z",
+   "resolvedBy": {
+    "username": "arpitgogia"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4450378241",
+      "body": "With `len(r.upstream.Fallbacks) == 0`, a Maven route with fallbacks never matches the default, even when no request can reach them. `proxyFunc` only tries a fallback when the first proxy skips a host, through `NonProxyHosts` or `NoProxy`. Maven routes always have an empty `NoProxy`. So if the first proxy has no `NonProxyHosts`, the fallbacks are dead. A common global `settings.xml` defines both an `http` and an `https` proxy for the same corporate host. When `HTTPS_PROXY` points at that host too, the daemon now starts a redundant `maven` listener and prints a notice. Traffic goes the same way, so this costs only noise. The fallbacks only matter when the first proxy has `NonProxyHosts` or a non-empty `NoProxy`.",
+      "createdAt": "2026-12-10T16:08:06Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 231,
+       "oldLine": null,
+       "newPath": "internal/dependencyfirewall/pm/upstream.go",
+       "oldPath": "internal/dependencyfirewall/pm/upstream.go",
+       "diffRefs": {
+        "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+        "headSha": "1372f5c4205370454a0f656ce52a3e79639aec2e",
+        "startSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4450802062",
+      "body": "changed this line in [version 3 of the diff](/gitlab-org/cli/-/merge_requests/4694/diffs?diff_id=2270649786&start_sha=1372f5c4205370454a0f656ce52a3e79639aec2e#b322667633303bdf42f5ada2a2f167cf6e6745ba_231_234)",
+      "createdAt": "2026-12-10T16:47:47Z",
+      "system": true,
+      "author": {
+       "username": "arpitgogia",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 231,
+       "oldLine": null,
+       "newPath": "internal/dependencyfirewall/pm/upstream.go",
+       "oldPath": "internal/dependencyfirewall/pm/upstream.go",
+       "diffRefs": {
+        "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+        "headSha": "1372f5c4205370454a0f656ce52a3e79639aec2e",
+        "startSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4450824840",
+      "body": "[:robot: :claude:]\n\n> So if the first proxy has no `NonProxyHosts`, the fallbacks are dead.\n\nFixed in 80d570fb2. `matchesEnvironment` now counts fallbacks only when a request can reach them, that is when the first proxy has `NonProxyHosts` or a non-empty `NoProxy`. A new `TestJobUpstreamProxyOptions` case with global `https` and `http` proxies on the host `HTTPS_PROXY` names checks that no listener starts.",
+      "createdAt": "2026-12-10T16:50:10Z",
+      "system": false,
+      "author": {
+       "username": "arpitgogia",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 231,
+       "oldLine": null,
+       "newPath": "internal/dependencyfirewall/pm/upstream.go",
+       "oldPath": "internal/dependencyfirewall/pm/upstream.go",
+       "diffRefs": {
+        "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+        "headSha": "1372f5c4205370454a0f656ce52a3e79639aec2e",
+        "startSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3d340401fd6d92cf05f0aacb29de86e10d455db4",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4450378445",
+      "body": "requested changes",
+      "createdAt": "2026-12-10T16:08:07Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ace549565bc9708a338f03c2899deda0733bf554",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4450397736",
+      "body": "mentioned in merge request !4721",
+      "createdAt": "2026-12-10T16:09:57Z",
+      "system": true,
+      "author": {
+       "username": "arpitgogia",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ead1820e43e7706ebe8129e61c0c0e23c9477471",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4450424614",
+      "body": "mentioned in merge request !4722",
+      "createdAt": "2026-12-10T16:12:20Z",
+      "system": true,
+      "author": {
+       "username": "arpitgogia",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f2398bd48a9965b243b426d3d561ad18d4e81f1a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4450802177",
+      "body": "added 1 commit\n\n<ul><li>80d570fb26be0b913b237334ab62f23737e81168 - fix(df): start the Maven job-proxy listener when a user proxy skips hosts</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4694/diffs?diff_id=2270649786&start_sha=1372f5c4205370454a0f656ce52a3e79639aec2e)",
+      "createdAt": "2026-12-10T16:47:48Z",
+      "system": true,
+      "author": {
+       "username": "arpitgogia",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/7d795ce0f2a3e7a0b3446dc57db08b35275e3080",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4450802515",
+      "body": "started session [13133522](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13133522) triggered by @gitlab-bot",
+      "createdAt": "2026-12-10T16:47:50Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/343a0fa22c55c7029f531468ce392d2086bf98ad",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4450818890",
+      "body": "completed session [13133522](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13133522)",
+      "createdAt": "2026-12-10T16:49:29Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9fa189e26860176335c0374c26e7b204e3c74dc9",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4450821790",
+      "body": "changed the description",
+      "createdAt": "2026-12-10T16:49:49Z",
+      "system": true,
+      "author": {
+       "username": "arpitgogia",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/da97631c885721c84a5d586473d647cbf2350d65",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4450825158",
+      "body": "resolved all threads",
+      "createdAt": "2026-12-10T16:50:12Z",
+      "system": true,
+      "author": {
+       "username": "arpitgogia",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9ca16ef8337f3d237f3a8ee51d95384b5b7bd120",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4451076865",
+      "body": "I reviewed the changes since my last review and found no new issues. Previous findings:\n\n- **Fixed:** `internal/dependencyfirewall/pm/maven.go`: `bypassesJobProxy` now returns true only for `mavenUserProxyAllHosts`. The interface godoc and the warning now mention `nonProxyHosts`.\n- **Fixed:** `internal/dependencyfirewall/pm/maven.go`: The `mavenJobUserProxies` godoc now says the https result also decides whether the daemon starts a maven listener.\n- **Fixed:** `internal/dependencyfirewall/pm/maven.go`: A missing home, a read error and a parse error each log through `dbg.Debugf` now, and the parse error goes through `mavenSettingsError`.\n- **Fixed:** `internal/dependencyfirewall/pm/upstream.go`: `reachesFallbacks` now counts fallbacks only when the first proxy can skip a host. A new test covers `https` plus `http` proxies equal to `HTTPS_PROXY`.\n- **Partially fixed:** `internal/commands/df/jobproxy/jobproxy.go`: The help text and `_index.md` now say the listener uses an `https` proxy from the user or global settings first. The MR description still says https traffic leaves through the user's `http` proxy.\n\n1 resolved thread is not listed.",
+      "createdAt": "2026-12-10T17:15:36Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f8b8f5ad2795924beefd849062d605fe7667e9a6",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-11T12:53:46Z",
+   "resolvedBy": {
+    "username": "hbakergitlab"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4453437074",
+      "body": "**issue (blocking):** when I gave the user `https` proxy an empty `<active></active>` (or `<active/>`), `job-proxy start` printed no warning, although Maven 3.9.12 and 3.9.16 both still used the proxy, so those downloads skipped the firewall silently. On `main` the same file gets the \"may bypass the firewall\" line. Could `active()` count an empty value as active, the way Maven's settings reader does?\n\n```plaintext\n<active> on the user proxy    Maven uses the proxy    main warns    this MR warns\n(no element)                  yes                     yes           yes\n<active></active>             yes                     yes           no\n<active/>                     yes                     yes           no\n<active>true</active>         yes                     yes           yes\n<active>yes</active>          no                      yes           no\n<active>false</active>        no                      no            no\n```\n\nThe `yes` row is a false alarm on `main` that this MR fixes. Something like this brought the warning back for me, and the `pm`, `session` and `jobproxy` tests still passed:\n\n```go\nreturn p.Active == nil || *p.Active == \"\" || strings.EqualFold(*p.Active, \"true\")\n```\n\n<details><summary>How I got the table</summary>\n\nReal `job-proxy start` and `mvn validate` runs on both builds, with a logging proxy as the user proxy. The Maven column also matches `SettingsXpp3Reader` in `maven-settings-3.9.12.jar` and `maven-settings-3.9.16.jar`, which gives an empty `<active>` its default, `true`.\n\n</details>",
+      "createdAt": "2026-12-10T21:57:33Z",
+      "system": false,
+      "author": {
+       "username": "hbakergitlab",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 429,
+       "oldLine": null,
+       "newPath": "internal/dependencyfirewall/pm/maven.go",
+       "oldPath": "internal/dependencyfirewall/pm/maven.go",
+       "diffRefs": {
+        "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+        "headSha": "8e29ffb98cdbc5425f6f260676d12413384a4327",
+        "startSha": "0532878fbace9d0c89582a31f7b6954a574831bd"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4455691081",
+      "body": "[:robot: :claude:]\n\n> Could `active()` count an empty value as active, the way Maven's settings reader does?\n\nFixed in 8e29ffb98. `active()` now reads `<active>` as `SettingsXpp3Reader` in maven-settings 3.9.12 and 3.9.16 does: the value is trimmed, an empty one takes the default, true, and anything else is active only for `true` in any case, so `yes` stays inactive. Every row of your table is a case in `TestMavenJobUserProxies` and in the warning test, and since the per-command resolver shares `active()`, an empty `<active>` no longer drops the proxy from `glab dependency-firewall mvn` either.",
+      "createdAt": "2026-12-11T06:00:47Z",
+      "system": false,
+      "author": {
+       "username": "arpitgogia",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 429,
+       "oldLine": null,
+       "newPath": "internal/dependencyfirewall/pm/maven.go",
+       "oldPath": "internal/dependencyfirewall/pm/maven.go",
+       "diffRefs": {
+        "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+        "headSha": "8e29ffb98cdbc5425f6f260676d12413384a4327",
+        "startSha": "0532878fbace9d0c89582a31f7b6954a574831bd"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/6624753a08dc031e9ac134eb3cea5b9bbc1c324b",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-11T06:00:51Z",
+   "resolvedBy": {
+    "username": "arpitgogia"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4453437171",
+      "body": "**suggestion (non-blocking):** I deleted this line and every test under `internal/dependencyfirewall/...` and `internal/commands/df/...` still passed, so no test would notice if the `maven` group went missing. Deleting the `pip` line fails six. Could we add a Maven case next to `TestServeRoutesAManagersOwnProxyThroughItsListener`?\n\n<details><summary>A test that fails without this line</summary>\n\n```go\n// Not parallel: it sets the variables Serve reads from its environment.\nfunc TestServeRoutesMavenThroughItsListener(t *testing.T) {\n\tfor _, v := range []string{\n\t\t\"GITLAB_CI\", \"HTTPS_PROXY\", \"https_proxy\", \"HTTP_PROXY\", \"http_proxy\", \"NO_PROXY\", \"no_proxy\", \"PIP_CONFIG_FILE\", \"MAVEN_ARGS\",\n\t} {\n\t\tt.Setenv(v, \"\")\n\t}\n\thome := t.TempDir()\n\tt.Setenv(\"HOME\", home)\n\tt.Setenv(\"XDG_CONFIG_HOME\", filepath.Join(home, \".config\"))\n\tt.Setenv(\"PATH\", t.TempDir())\n\tt.Setenv(\"MAVEN_OPTS\", \"-Duser.home=\"+home)\n\tt.Setenv(\"GLAB_DF_FAKE_DEFAULT\", \"allow\")\n\tcorporate := &recordingProxy{}\n\tserver := httptest.NewServer(corporate)\n\tt.Cleanup(server.Close)\n\tcorporateURL, err := url.Parse(server.URL)\n\trequire.NoError(t, err)\n\trequire.NoError(t, os.MkdirAll(filepath.Join(home, \".m2\"), 0o700))\n\tsettings := \"<settings><proxies><proxy><id>corp</id><host>\" + corporateURL.Hostname() + \"</host><port>\" + corporateURL.Port() + \"</port></proxy></proxies></settings>\"\n\trequire.NoError(t, os.WriteFile(filepath.Join(home, \".m2\", \"settings.xml\"), []byte(settings), 0o600))\n\n\tp := startServe(t, t.TempDir())\n\n\trequire.Contains(t, p.listeners, \"maven\")\n\tassert.Contains(t, strings.Join(p.notices, \"\\n\"), \".m2/settings.xml (proxy corp)\")\n\tlistenerURL, err := url.Parse(p.listeners[\"maven\"])\n\trequire.NoError(t, err)\n\tclient := &http.Client{Timeout: 10 * time.Second, Transport: &http.Transport{\n\t\tProxy:           http.ProxyURL(listenerURL),\n\t\tTLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: true}, //nolint:gosec // client -> inspection proxy hop only\n\t}}\n\tif resp, err := client.Get(\"https://repo.maven.apache.org/maven2/org/junit/junit-bom/5.11.4/junit-bom-5.11.4.pom\"); err == nil {\n\t\tresp.Body.Close()\n\t}\n\tclient.CloseIdleConnections()\n\tp.stop()\n\n\tassert.Equal(t, []string{\"repo.maven.apache.org:443\"}, corporate.Targets())\n}\n```\n\nIt passes on `80d570fb2` and fails with the line removed.\n\n</details>",
+      "createdAt": "2026-12-10T21:57:33Z",
+      "system": false,
+      "author": {
+       "username": "hbakergitlab",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 52,
+       "oldLine": null,
+       "newPath": "internal/dependencyfirewall/session/groups.go",
+       "oldPath": "internal/dependencyfirewall/session/groups.go",
+       "diffRefs": {
+        "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+        "headSha": "8e29ffb98cdbc5425f6f260676d12413384a4327",
+        "startSha": "0532878fbace9d0c89582a31f7b6954a574831bd"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4455691166",
+      "body": "[:robot: :claude:]\n\n> Could we add a Maven case next to `TestServeRoutesAManagersOwnProxyThroughItsListener`?\n\nAdded your `TestServeRoutesMavenThroughItsListener` in 8e29ffb98, with only the notice path built with `filepath.Join`. It passes with the `maven` group line and fails without it, and since `recordingProxy` answers every CONNECT with 403, it also passed with outbound network denied except to localhost.",
+      "createdAt": "2026-12-11T06:00:49Z",
+      "system": false,
+      "author": {
+       "username": "arpitgogia",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 52,
+       "oldLine": null,
+       "newPath": "internal/dependencyfirewall/session/groups.go",
+       "oldPath": "internal/dependencyfirewall/session/groups.go",
+       "diffRefs": {
+        "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+        "headSha": "8e29ffb98cdbc5425f6f260676d12413384a4327",
+        "startSha": "0532878fbace9d0c89582a31f7b6954a574831bd"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/76df974b60cc70a77ab3365d0867b3ddcf024493",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-11T06:01:00Z",
+   "resolvedBy": {
+    "username": "arpitgogia"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiscussionNote/4453437215",
+      "body": "Hi @arpitgogia! I ran this with real Maven 3.9.12 and 3.9.16 and it does the job: a proxy named only in `conf/settings.xml` now carries Maven's downloads, and the firewall still checks them. :tada: Your reading of `DefaultProxySelector` held up too, since plain `mvn` picked the same proxy as the `maven` listener in every run. I left two things inline: one case loses its warning, and no test starts the daemon with a Maven proxy yet, which is where I'd trust it least.\n\n<details><summary>What I ran</summary>\n\nEach run did `eval \"$(glab dependency-firewall job-proxy start)\"` and then `mvn -B -N validate` on a POM that imports `org.junit:junit-bom:5.11.4`, with an empty local repository and `GLAB_DF_FAKE_WARN=maven:org.junit:junit-bom`. Three logging CONNECT proxies on localhost stood in for the user-settings proxy, the global-settings proxy and `HTTPS_PROXY`. `main` is `c9ce3974e`, this MR is `80d570fb2`. Maven 3.9.12 and 3.9.16 gave the same result in every row (macOS arm64, Java 25.0.2).\n\n| Proxies in the Maven settings | `main` | This MR |\n|---|---|---|\n| none | checked, leaves direct | same |\n| global `http` | checked, leaves direct | checked, leaves through the global proxy |\n| global `https` | checked, leaves direct | checked, leaves through the global proxy |\n| global `http`, package blocked | blocked | blocked |\n| global `http`, `HTTPS_PROXY` names another proxy | checked, leaves through `HTTPS_PROXY` | checked, leaves through the global proxy |\n| global proxy equal to `HTTPS_PROXY` | checked, leaves through `HTTPS_PROXY` | same, no `maven` listener |\n| user `https` | not checked, \"may bypass\" warning | not checked, https warning, no `maven` listener |\n| user `http`, global `https` | checked, leaves direct | checked, leaves through the global `https` proxy |\n| user `http` only | checked, leaves direct | checked, leaves through the user proxy |\n| user `https` with Central in `nonProxyHosts`, global `http` | checked, leaves direct | checked, leaves through the global proxy |\n| user `https` with another host in `nonProxyHosts` | not checked | not checked, \"except for hosts in its nonProxyHosts\" warning |\n\n\"Checked\" means `ci-log.json` recorded the warning for `org.junit:junit-bom`. \"Not checked\" means Maven's own CONNECT reached the user proxy and `ci-log.json` had no entry. In the three rows where the listener chooses between proxies, plain `mvn` without glab chose the same one.\n\nThe user settings came from `-s` in `MAVEN_ARGS`. On 3.9.12 I repeated the user `https` and user `http` rows with `~/.m2/settings.xml` under `-Duser.home`, with the same result. I didn't run a CI/CD job, Linux, or a plain-HTTP repository.\n\n</details>",
+      "createdAt": "2026-12-10T21:57:34Z",
+      "system": false,
+      "author": {
+       "username": "hbakergitlab",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4455690210",
+      "body": "Thanks @hbakergitlab I have followed up on your feedback :bow:",
+      "createdAt": "2026-12-11T06:00:33Z",
+      "system": false,
+      "author": {
+       "username": "arpitgogia",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4455691850",
+      "body": "[:robot: :claude:]\n\n> I left two things inline: one case loses its warning, and no test starts the daemon with a Maven proxy yet, which is where I'd trust it least.\n\nThanks for the real-Maven matrix on 3.9.12 and 3.9.16. Both inline points are addressed in 8e29ffb98: an empty `<active>` now counts as active, so the warning is back, and your Serve test is in.",
+      "createdAt": "2026-12-11T06:00:59Z",
+      "system": false,
+      "author": {
+       "username": "arpitgogia",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3df3d6ae376419f0c60e82bab6b1fb74c3417122",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-11T06:00:55Z",
+   "resolvedBy": {
+    "username": "arpitgogia"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4453437246",
+      "body": "**nitpick (non-blocking):** with a user `https` proxy that lists Central in `nonProxyHosts` and a global `http` proxy, the job log named the user proxy, but the download left through the global one. Could the notice also name the fallbacks a request can reach?\n\n```plaintext\njob log    dependency firewall: maven traffic uses the proxy settings in <user settings> (proxy u)\nwhat left  CONNECT repo.maven.apache.org:443 through <global settings> (proxy corp)\nwanted     dependency firewall: maven traffic uses the proxy settings in <user settings> (proxy u), <global settings> (proxy corp)\n```\n\nor something to that effect.",
+      "createdAt": "2026-12-10T21:57:34Z",
+      "system": false,
+      "author": {
+       "username": "hbakergitlab",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 144,
+       "oldLine": 140,
+       "newPath": "internal/dependencyfirewall/pm/upstream.go",
+       "oldPath": "internal/dependencyfirewall/pm/upstream.go",
+       "diffRefs": {
+        "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+        "headSha": "80d570fb26be0b913b237334ab62f23737e81168",
+        "startSha": "0ab4a3694acd4890cf054d611b9f37cd861745b4"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4455681704",
+      "body": "changed this line in [version 4 of the diff](/gitlab-org/cli/-/merge_requests/4694/diffs?diff_id=2272008979&start_sha=80d570fb26be0b913b237334ab62f23737e81168#b322667633303bdf42f5ada2a2f167cf6e6745ba_144_145)",
+      "createdAt": "2026-12-11T05:58:36Z",
+      "system": true,
+      "author": {
+       "username": "arpitgogia",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 144,
+       "oldLine": 140,
+       "newPath": "internal/dependencyfirewall/pm/upstream.go",
+       "oldPath": "internal/dependencyfirewall/pm/upstream.go",
+       "diffRefs": {
+        "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+        "headSha": "80d570fb26be0b913b237334ab62f23737e81168",
+        "startSha": "0ab4a3694acd4890cf054d611b9f37cd861745b4"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4455691419",
+      "body": "[:robot: :claude:]\n\n> Could the notice also name the fallbacks a request can reach?\n\nDone in 8e29ffb98. The notice now names each fallback a request can reach, using the same rule as `reachesFallbacks`: after a proxy that skips hosts, up to the first fallback that skips none. Your case now reads `... in <user settings> (proxy u), <global settings> (proxy corp)`, and two new `TestJobUpstreamProxyOptions` cases cover it and the cut-off.",
+      "createdAt": "2026-12-11T06:00:53Z",
+      "system": false,
+      "author": {
+       "username": "arpitgogia",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 144,
+       "oldLine": 140,
+       "newPath": "internal/dependencyfirewall/pm/upstream.go",
+       "oldPath": "internal/dependencyfirewall/pm/upstream.go",
+       "diffRefs": {
+        "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+        "headSha": "80d570fb26be0b913b237334ab62f23737e81168",
+        "startSha": "0ab4a3694acd4890cf054d611b9f37cd861745b4"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f88ed0602976f84e9b8d81d1e42adb46b06e0a15",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-11T06:00:58Z",
+   "resolvedBy": {
+    "username": "arpitgogia"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4453437273",
+      "body": "**nitpick (non-blocking):** with two user `https` proxies that list different hosts, I got the \"except\" wording although Maven sent Central through the second proxy, so nothing reached the firewall. Could the warning say that only hosts every proxy lists are left out?\n\n```plaintext\nproxy a  nonProxyHosts repo.maven.apache.org\nproxy b  nonProxyHosts nexus.internal\ntoday    ... instead of the firewall, except for hosts in its nonProxyHosts\nwanted   ... instead of the firewall, except for hosts that all of them list in nonProxyHosts\n```\n\nor something to that effect.",
+      "createdAt": "2026-12-10T21:57:34Z",
+      "system": false,
+      "author": {
+       "username": "hbakergitlab",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 397,
+       "oldLine": null,
+       "newPath": "internal/dependencyfirewall/pm/maven.go",
+       "oldPath": "internal/dependencyfirewall/pm/maven.go",
+       "diffRefs": {
+        "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+        "headSha": "8e29ffb98cdbc5425f6f260676d12413384a4327",
+        "startSha": "0532878fbace9d0c89582a31f7b6954a574831bd"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4455691654",
+      "body": "[:robot: :claude:]\n\n> Could the warning say that only hosts every proxy lists are left out?\n\nDone in 8e29ffb98. With one user `https` proxy the warning still ends \"except for hosts in its nonProxyHosts\", and with several it ends \"except for hosts that all of them list in nonProxyHosts\". The listener still starts when those lists share no host, which is harmless, so glab doesn't try to intersect wildcard patterns.",
+      "createdAt": "2026-12-11T06:00:56Z",
+      "system": false,
+      "author": {
+       "username": "arpitgogia",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 397,
+       "oldLine": null,
+       "newPath": "internal/dependencyfirewall/pm/maven.go",
+       "oldPath": "internal/dependencyfirewall/pm/maven.go",
+       "diffRefs": {
+        "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+        "headSha": "8e29ffb98cdbc5425f6f260676d12413384a4327",
+        "startSha": "0532878fbace9d0c89582a31f7b6954a574831bd"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b9f867bc2b2dffb4640a8542b5460ab506857c92",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4453437366",
+      "body": "left review comments",
+      "createdAt": "2026-12-10T21:57:35Z",
+      "system": true,
+      "author": {
+       "username": "hbakergitlab",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b26c19545800f09e5a6d1cba452aaa258e9d2a26",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4455681857",
+      "body": "added 1 commit\n\n<ul><li>8e29ffb98cdbc5425f6f260676d12413384a4327 - fix(df): read an empty Maven &lt;active&gt; as true and name reachable fallbacks</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4694/diffs?diff_id=2272008979&start_sha=80d570fb26be0b913b237334ab62f23737e81168)",
+      "createdAt": "2026-12-11T05:58:38Z",
+      "system": true,
+      "author": {
+       "username": "arpitgogia",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/97debcf4792b9489cb4b0b675cfd26e1e42a4283",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4455681985",
+      "body": "started session [13182430](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13182430) triggered by @gitlab-bot",
+      "createdAt": "2026-12-11T05:58:40Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2179103a053e46e9e0ee08eb59a56120623d3e76",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4455686998",
+      "body": "completed session [13182430](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13182430)",
+      "createdAt": "2026-12-11T05:59:48Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/aab72e13d333131087146563036cf61d639b681c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4455689013",
+      "body": "requested review from @hbakergitlab",
+      "createdAt": "2026-12-11T06:00:18Z",
+      "system": true,
+      "author": {
+       "username": "arpitgogia",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9d8ab5928324fa1e751804284c15771e80c256e6",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4455690824",
+      "body": "changed the description",
+      "createdAt": "2026-12-11T06:00:43Z",
+      "system": true,
+      "author": {
+       "username": "arpitgogia",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/34a3e85718dc5d14170b69e6d2f3adb52ebaad07",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4455793541",
+      "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nSince my last review, all earlier threads are fixed: the `https` proxy handling, help text, docs, godoc and debug logging. None still stand.\n\n- `allHosts` matches `DefaultProxySelector`: the first active proxy per protocol that doesn't exclude the host wins.\n- `active()` treats a trimmed empty or self-closed `<active>` as true, like `SettingsXpp3Reader` does.\n- `reachableSources` and `reachesFallbacks` reach fallbacks only where `proxyFunc` can, through skipped hosts.",
+      "createdAt": "2026-12-11T06:23:32Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/538adf4e2426a545a15290e333052ba4f5da8e47",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4455793565",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-11T06:23:33Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/79214a3e4ebaf603a1795c03bc4072adfc5bc8a3",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4458867214",
+      "body": "resolved all threads",
+      "createdAt": "2026-12-11T12:53:46Z",
+      "system": true,
+      "author": {
+       "username": "hbakergitlab",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/8c0fb9f1565851a532dbbe3afd343e0a3b52259b",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4458888009",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-11T12:56:09Z",
+      "system": true,
+      "author": {
+       "username": "hbakergitlab",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/838bea502208189c5c63bbbbb1c2dc21402224ba",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4458890371",
+      "body": "started a [merge train](https://gitlab.com/gitlab-org/cli/-/merge_trains)",
+      "createdAt": "2026-12-11T12:56:26Z",
+      "system": true,
+      "author": {
+       "username": "hbakergitlab",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/6469478a33f3b4dcfc428274da720c87bc26cc92",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4459014813",
+      "body": "mentioned in commit 127512fa9951d065f39aa830c0347bd55f19bd0b",
+      "createdAt": "2026-12-11T13:07:44Z",
+      "system": true,
+      "author": {
+       "username": "hbakergitlab",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  }
+ ]
+}

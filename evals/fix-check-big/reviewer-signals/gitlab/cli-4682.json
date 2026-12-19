@@ -1,0 +1,1066 @@
+{
+ "project": "gitlab-org/cli",
+ "iid": "4682",
+ "title": "feat(api): add --jq to filter JSON responses",
+ "description": "## Description\n\n`glab api` now takes `--jq`, the flag other glab commands already have. The expression runs on successful JSON responses. Its output goes through the same lazy pager writer as the rest of the `glab api` output (!4648), so the pager starts only when there is something to print.\n\nHow it behaves:\n\n- Each result is printed on its own line: strings without quotes, other values as compact JSON. This matches the other `--jq` commands. Output is not colorized, even on a terminal.\n- These responses are printed unfiltered, exactly as today: responses that are not JSON, error responses (any status outside 2xx), and GraphQL responses that contain `errors`. Exit codes are unchanged too: error responses and GraphQL errors still exit non-zero.\n- With `--paginate`, the expression runs once per page, as agreed in the issue. `length` and similar expressions count per page; `--paginate --jq '.[].title'` gives one flat list across pages. For totals, `--output ndjson | jq -s` still works. The help text and generated docs say this.\n- An empty body (for example `-X HEAD`) prints nothing and exits 0.\n- A body that has a JSON content type but is not valid JSON is an error, not a silent fallback to the raw body.\n- `--jq` requires `--output json` (existing `AddJQFlag` check), so `--output ndjson --jq` fails before any request is sent. `--silent --jq` prints nothing, but a jq runtime error still fails the command.\n\n### Number precision (affects every `--jq` command)\n\n`JQFilter.Apply` decoded its input with `json.Unmarshal`, so integers above 2^53 lost precision: `18446744073709551615` came out as `18446744073709552000`. This is the problem !3594 fixed for `--output ndjson` (#8462). As [agreed on the issue](https://gitlab.com/gitlab-org/cli/-/work_items/8796#note_4351301572), the fix is in this MR as its own commit:\n\n- New `JQFilter.FilterJSON(w, data []byte)` decodes with `json.Decoder.UseNumber`. It takes the raw body, so `glab api` does not decode and re-encode it. It rejects data after the JSON value.\n- `Apply` keeps its signature: it marshals the value and calls `FilterJSON`.\n\nValues passed through unchanged keep the server's literal (`1.10` stays `1.10`). Computed values follow gojq: `. + 1` on `18446744073709551615` gives `18446744073709551616`.\n\nBoth commits are Conventional Commits. If you merge without squash, the `fix(iostreams)` commit gets its own changelog entry; with squash, only the title does. Your call.\n\n### Tests\n\nThe new tests in `internal/commands/api/api_jq_test.go` use `cmdtest.SetupCmdForTest`, because `runAPIArgv` discards stdout and stderr.\n\n## Related Issues\n\nResolves #8796\n\n## How has this been tested?\n\nOn `main` (`585c35311`):\n\n```console\n$ glab api user --jq .username\n   ERROR\n  unknown flag: --jq.\n  Try --help for usage.\nexit=1\n```\n\nThe new `Apply` unit test, run against `main`'s `jq_filter.go`:\n\n```text\nexpected: \"18446744073709551615\\n\"\nactual  : \"18446744073709552000\\n\"\n```\n\nOn this branch, built binary against gitlab.com (read-only requests):\n\n```console\n$ glab api user --jq .username\nbuuketcoban\n$ glab api projects/gitlab-org%2Fcli --jq '.id, .name'\n34675721\ncli\n$ glab api \"projects/gitlab-org%2Fcli/issues?per_page=2&state=opened\" --paginate --jq length\n2\n2\n2\n(truncated)\n$ glab api projects/0 --jq .id\n{\"message\":\"404 Project Not Found\"}glab: 404 Project Not Found (HTTP 404)\nexit=1\n$ glab api user --output ndjson --jq .\n   ERROR\n  using --jq requires --output=json (got \"ndjson\").\nexit=1\n$ glab api -X HEAD user --jq .\nexit=0\n$ glab api graphql -f query='query{currentUser{username}}' --jq .data.currentUser.username\nbuuketcoban\n$ glab api graphql -f query='query{nope}' --jq .data\n{\"errors\":[{\"message\":\"Field 'nope' doesn't exist on type 'Query' (Did you mean `note`?)\", ...}]}glab: Field 'nope' doesn't exist on type 'Query' (Did you mean `note`?)\nexit=1\n```\n\nThe missing newline before `glab:` on error responses is existing behavior; `main` prints the same.\n\nChecks on the branch: `make check` passes (`DONE 12138 tests, 20 skipped`, lint `0 issues`), and `go test -race` passes for `internal/commands/api`, `internal/iostreams` and `internal/cmdutils`. `lefthook run pre-push` passes; vale and markdownlint needed a re-run on their own, because they race with the hook's `make gen-docs`.\n\n## Checklist\n\n- [x] This merge request meets the [merge request expectations](https://gitlab.com/gitlab-org/cli/-/blob/main/CONTRIBUTING.md#merge-request-expectations): I am the author, it links an agreed issue I am assigned to (unless it is a trivial fix), it is small and focused, it adds tests for new behavior, it shows that it works, I ran `make check`, and I disclosed any AI-generated content.\n\n### AI disclosure\n\nThis merge request was prepared with an AI coding agent: the code, the tests, the commit messages, and this description were generated under my direction. I have read and reviewed every change, I can explain it, and I take responsibility for it. The command output above comes from real runs on my machine with my account.",
+ "createdAt": "2026-12-08T08:22:38Z",
+ "mergedAt": "2026-12-11T04:44:04Z",
+ "webUrl": "https://gitlab.com/gitlab-org/cli/-/merge_requests/4682",
+ "author": {
+  "username": "buuketcoban"
+ },
+ "diffRefs": {
+  "baseSha": "585c3531151dff5b4e5aeb49ce5676601002c30d",
+  "headSha": "cb6734e34037c018b65285d40cf8bae02770dcf7",
+  "startSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0"
+ },
+ "diffStatsSummary": {
+  "additions": 525,
+  "deletions": 20,
+  "fileCount": 7
+ },
+ "approvedBy": {
+  "nodes": [
+   {
+    "username": "GitLabDuo"
+   },
+   {
+    "username": "jay_mccure"
+   },
+   {
+    "username": "ck3g"
+   }
+  ]
+ },
+ "commits": {
+  "nodes": [
+   {
+    "sha": "cb6734e34037c018b65285d40cf8bae02770dcf7",
+    "committedDate": "2026-12-10T13:03:18+03:00",
+    "authoredDate": "2026-12-10T13:02:37+03:00"
+   },
+   {
+    "sha": "b2997c20244b821f54c0231292a3a3b5320cf74a",
+    "committedDate": "2026-12-08T14:54:13+03:00",
+    "authoredDate": "2026-12-08T14:53:19+03:00"
+   },
+   {
+    "sha": "ceaec7e5db2ac127fbc5942891d093ebe228a477",
+    "committedDate": "2026-12-08T13:56:09+03:00",
+    "authoredDate": "2026-12-08T13:53:49+03:00"
+   },
+   {
+    "sha": "937a57a1e09100828d7a56ab81192e67d80a35a8",
+    "committedDate": "2026-12-08T11:38:31+03:00",
+    "authoredDate": "2026-12-08T11:38:31+03:00"
+   },
+   {
+    "sha": "b4ffd9f82f30c9d44a89bd3dcddaa0f131c0bdce",
+    "committedDate": "2026-12-08T11:38:30+03:00",
+    "authoredDate": "2026-12-08T11:38:30+03:00"
+   }
+  ]
+ },
+ "discussions": [
+  {
+   "id": "gid://gitlab/Discussion/77d95ad345278ca3c7458babc09115fe034dcf65",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4423488890",
+      "body": "assigned to @buuketcoban",
+      "createdAt": "2026-12-08T08:22:45Z",
+      "system": true,
+      "author": {
+       "username": "gitlab-bot",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/6124ccfff9cb3e5524c2b0ba1dd01539735f024d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4423488943",
+      "body": "<!-- triage-serverless ThankContribution -->\nThanks for your contribution to GitLab @buuketcoban! :tada:\n\n* Request a review, help or apply labels by [clicking here](https://contributors.gitlab.com/manage-merge-request?projectId=34675721&mergeRequestIid=4682) or come say hi on [Discord](https://discord.gg/gitlab).\n* We welcome AI-generated contributions and offer [complimentary access to GitLab Duo](https://gitlab.com/gitlab-community/meta#gitlab-duo)!\n\n*This message was [generated automatically](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations).\n[Improve it](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/triage/processor/community/thank_contribution.rb)\nor [delete it](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations/#reactive-delete_bot_comment-command).*\n\n<!-- triage-serverless ContributionImpact -->\n<details>\n<summary markdown=\"span\">Contribution impact: Low</summary>\n\n| Issue | Issue impact | Delivered |\n| --- | --- | --- |\n| https://gitlab.com/gitlab-org/cli/-/work_items/8796+ | Low | Full |\n</details>",
+      "createdAt": "2026-12-08T08:22:45Z",
+      "system": false,
+      "author": {
+       "username": "gitlab-bot",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/16de31c387591a0b57b76d9af9d52a917ea1b264",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4424144441",
+      "body": "added 2 commits\n\n<ul><li>b4ffd9f82f30c9d44a89bd3dcddaa0f131c0bdce - fix(iostreams): preserve large numbers in --jq filtering</li><li>937a57a1e09100828d7a56ab81192e67d80a35a8 - feat(api): add --jq to filter JSON responses</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4682/diffs?diff_id=2263597476&start_sha=f19d6cc03a2679f60fcee3d593f656c408d7e30c)",
+      "createdAt": "2026-12-08T09:42:37Z",
+      "system": true,
+      "author": {
+       "username": "buuketcoban",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3b98fcff5ddc0cae308062bb769050b0e11ba4be",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4424147354",
+      "body": "changed the description",
+      "createdAt": "2026-12-08T09:42:55Z",
+      "system": true,
+      "author": {
+       "username": "buuketcoban",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/6fb2dae8336908697880c1278a2edfae3cd0502d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4424213861",
+      "body": "marked this merge request as **ready**",
+      "createdAt": "2026-12-08T09:50:33Z",
+      "system": true,
+      "author": {
+       "username": "buuketcoban",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/fe51f6f61cc9b2cc21d8734e3f086ec6195b2f5b",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4424686779",
+      "body": "@gitlab-bot ready",
+      "createdAt": "2026-12-08T10:37:56Z",
+      "system": false,
+      "author": {
+       "username": "buuketcoban",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/677cdb88f06d53db06294d03dde923aea9933edc",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-08T13:42:11Z",
+   "resolvedBy": {
+    "username": "buuketcoban"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiscussionNote/4424688751",
+      "body": "Hey @buuketcoban, thanks for requesting a review!\n\nPlease review all feedback from `@GitLabDuo`: apply the suggestions you're confident about, and leave a note on any you are unsure or disagree with. Then, come back to the [merge request management page](https://contributors.gitlab.com/manage-merge-request?projectId=34675721&mergeRequestIid=4682) to request a human review.\n\n\n<!--\n@gitlab-bot ready @GitLabDuo\n-->\n\n\n\n_Posted via [contributors.gitlab.com](https://contributors.gitlab.com)._",
+      "createdAt": "2026-12-08T10:38:10Z",
+      "system": false,
+      "author": {
+       "username": "contributors.gitlab.com",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2d71a8212effda7d3a63501dc47f59143948e863",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4424690361",
+      "body": "requested review from @GitLabDuo",
+      "createdAt": "2026-12-08T10:38:20Z",
+      "system": true,
+      "author": {
+       "username": "gitlab-bot",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9f0188dafa90a25be81f8bc27882271ee1f0c26e",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4424820660",
+      "body": "My comment is about how the new `--jq` filter reports trailing data after the JSON value in `internal/iostreams/jq_filter.go`.",
+      "createdAt": "2026-12-08T10:51:37Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9baa18856138fe738d29a8be7f2a34f2c1978238",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-08T10:59:51Z",
+   "resolvedBy": {
+    "username": "buuketcoban"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4424820572",
+      "body": "The trailing-data check throws away the decoder error. A body like `{\"id\":1}}` reports only \"unexpected data after the JSON value\", without the decoder's \"invalid character '}'\" detail or where it happened. The same check in `magicFieldValue` in `api.go` keeps that error on purpose. Its comment says the decoder error locates the offending character, so it should not be flattened. Wrapping the error keeps the existing message, so the tests that check it still pass.\n```suggestion:-0+2\n\tif _, err := dec.Token(); !errors.Is(err, io.EOF) {\n\t\tif err == nil {\n\t\t\terr = errors.New(\"more than one JSON value\")\n\t\t}\n\t\treturn fmt.Errorf(\"--jq input has unexpected data after the JSON value: %w\", err)\n\t}\n```",
+      "createdAt": "2026-12-08T10:51:37Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 72,
+       "oldLine": null,
+       "newPath": "internal/iostreams/jq_filter.go",
+       "oldPath": "internal/iostreams/jq_filter.go",
+       "diffRefs": {
+        "baseSha": "585c3531151dff5b4e5aeb49ce5676601002c30d",
+        "headSha": "cb6734e34037c018b65285d40cf8bae02770dcf7",
+        "startSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4424898396",
+      "body": "Applied in ceaec7e5d. The trailing-data error now wraps the decoder error, as `magicFieldValue` does, and the two trailing-data tests also check the wrapped detail.",
+      "createdAt": "2026-12-08T10:59:49Z",
+      "system": false,
+      "author": {
+       "username": "buuketcoban",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 72,
+       "oldLine": null,
+       "newPath": "internal/iostreams/jq_filter.go",
+       "oldPath": "internal/iostreams/jq_filter.go",
+       "diffRefs": {
+        "baseSha": "585c3531151dff5b4e5aeb49ce5676601002c30d",
+        "headSha": "cb6734e34037c018b65285d40cf8bae02770dcf7",
+        "startSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9f0a14df675def47a739a0f12b691b0821dde81f",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4424820743",
+      "body": "requested changes",
+      "createdAt": "2026-12-08T10:51:38Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c14884d6f9885fd735a592e4699400daa59c014c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4424897311",
+      "body": "added 1 commit\n\n<ul><li>ceaec7e5db2ac127fbc5942891d093ebe228a477 - fix(iostreams): keep the decoder error for trailing --jq input</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4682/diffs?diff_id=2263796004&start_sha=937a57a1e09100828d7a56ab81192e67d80a35a8)",
+      "createdAt": "2026-12-08T10:59:42Z",
+      "system": true,
+      "author": {
+       "username": "buuketcoban",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a63385ca9161b39de6786c7052b8f4a101d66fea",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4425000967",
+      "body": "@gitlab-bot ready",
+      "createdAt": "2026-12-08T11:12:04Z",
+      "system": false,
+      "author": {
+       "username": "buuketcoban",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9a4958d39af27ebaed29382cfaf91073d01b1fde",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-08T13:42:12Z",
+   "resolvedBy": {
+    "username": "buuketcoban"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiscussionNote/4425001864",
+      "body": "Hey @buuketcoban, thanks for requesting a review!\n\nHey @ck3g :wave:\n\n- Do you have capacity and domain expertise to review this? If not, find one or more [reviewers](https://gitlab-org.gitlab.io/gitlab-roulette/) and assign to them.\n- If you've reviewed it, add the ~\"workflow::in dev\" label if these changes need more work before the next review.\n- Please ensure the group's Product Manager has validated the linked issue.\n\n\n\n_Posted via [contributors.gitlab.com](https://contributors.gitlab.com)._",
+      "createdAt": "2026-12-08T11:12:11Z",
+      "system": false,
+      "author": {
+       "username": "contributors.gitlab.com",
+       "bot": true
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4425603344",
+      "body": "LGTM :thumbsup: \n\n@jay_mccure could you please do a maintainer review? Thanks",
+      "createdAt": "2026-12-08T12:21:54Z",
+      "system": false,
+      "author": {
+       "username": "ck3g",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/bf2b26b1b7ff7552d2e4b73b5f3dc4e0dc5997f7",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4425001941",
+      "body": "requested review from @ck3g",
+      "createdAt": "2026-12-08T11:12:12Z",
+      "system": true,
+      "author": {
+       "username": "contributors.gitlab.com",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/83cd33a7759536edbf689025532ca5fbdbddbe8e",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-08T13:42:14Z",
+   "resolvedBy": {
+    "username": "buuketcoban"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4425290419",
+      "body": "**suggestion (non-blocking):** This help paragraph has six separate rules in one block of text: the output format, which responses skip the filter, the per-page behavior, the `jq -s` workaround, and the `--output json` requirement. The [command documentation rules](https://gitlab.com/gitlab-org/cli/-/blob/ceaec7e5db2ac127fbc5942891d093ebe228a477/.gitlab/duo/mr-review-instructions.yaml#L234) ask for a list in cases like this. Could you split it into a short intro line and a bullet list, then run `make gen-docs`? See [api.go line 238](https://gitlab.com/gitlab-org/cli/-/blob/ceaec7e5db2ac127fbc5942891d093ebe228a477/internal/commands/api/api.go#L238).",
+      "createdAt": "2026-12-08T11:47:24Z",
+      "system": false,
+      "author": {
+       "username": "ck3g",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 238,
+       "oldLine": null,
+       "newPath": "internal/commands/api/api.go",
+       "oldPath": "internal/commands/api/api.go",
+       "diffRefs": {
+        "baseSha": "585c3531151dff5b4e5aeb49ce5676601002c30d",
+        "headSha": "ceaec7e5db2ac127fbc5942891d093ebe228a477",
+        "startSha": "bf1be9739f45835bad0e65799f879eb4bdb41625"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4425400454",
+      "body": "changed this line in [version 4 of the diff](/gitlab-org/cli/-/merge_requests/4682/diffs?diff_id=2263942332&start_sha=ceaec7e5db2ac127fbc5942891d093ebe228a477#3a3f1de8f5c282a3f81b34af1bbf1eaa3e728241_238_238)",
+      "createdAt": "2026-12-08T12:00:21Z",
+      "system": true,
+      "author": {
+       "username": "buuketcoban",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 238,
+       "oldLine": null,
+       "newPath": "internal/commands/api/api.go",
+       "oldPath": "internal/commands/api/api.go",
+       "diffRefs": {
+        "baseSha": "585c3531151dff5b4e5aeb49ce5676601002c30d",
+        "headSha": "ceaec7e5db2ac127fbc5942891d093ebe228a477",
+        "startSha": "bf1be9739f45835bad0e65799f879eb4bdb41625"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4425401689",
+      "body": "Thanks, done in b2997c202: the `--jq` paragraph is now an intro line and a bullet list, and the docs are regenerated.",
+      "createdAt": "2026-12-08T12:00:28Z",
+      "system": false,
+      "author": {
+       "username": "buuketcoban",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 238,
+       "oldLine": null,
+       "newPath": "internal/commands/api/api.go",
+       "oldPath": "internal/commands/api/api.go",
+       "diffRefs": {
+        "baseSha": "585c3531151dff5b4e5aeb49ce5676601002c30d",
+        "headSha": "ceaec7e5db2ac127fbc5942891d093ebe228a477",
+        "startSha": "bf1be9739f45835bad0e65799f879eb4bdb41625"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e7419a3f289d82b5cddb583e3354577efc85cc2e",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4425290464",
+      "body": "left review comments",
+      "createdAt": "2026-12-08T11:47:24Z",
+      "system": true,
+      "author": {
+       "username": "ck3g",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e5cdc6ee6114f2969c68dded5ce510ec992b132a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4425400498",
+      "body": "added 1 commit\n\n<ul><li>b2997c20244b821f54c0231292a3a3b5320cf74a - docs(api): list the --jq rules in the help text</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4682/diffs?diff_id=2263942332&start_sha=ceaec7e5db2ac127fbc5942891d093ebe228a477)",
+      "createdAt": "2026-12-08T12:00:21Z",
+      "system": true,
+      "author": {
+       "username": "buuketcoban",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/bf9aca657d4a581fc5ebb72b39df72c1420ab89e",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4425535418",
+      "body": "requested review from @ck3g",
+      "createdAt": "2026-12-08T12:15:10Z",
+      "system": true,
+      "author": {
+       "username": "buuketcoban",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/45dbd675859968fa56dcaf7da869f722e81bb17d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4425585189",
+      "body": "requested review from @GitLabDuo",
+      "createdAt": "2026-12-08T12:19:49Z",
+      "system": true,
+      "author": {
+       "username": "ck3g",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4a6fe4a263e33b4d86814740d4492ed344c133b5",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4425603353",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-08T12:21:54Z",
+      "system": true,
+      "author": {
+       "username": "ck3g",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/180fce2a85f596ed95b460d1514afe7ee14ed5b6",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4425603383",
+      "body": "requested review from @jay_mccure",
+      "createdAt": "2026-12-08T12:21:54Z",
+      "system": true,
+      "author": {
+       "username": "ck3g",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/6af9f43b9d47046e2bfffd0878e28dda84ffcd31",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4425610809",
+      "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nSince my last review, `FilterJSON` now wraps the underlying error in the trailing-data error, and both tests check that detail.\n\n- The new `--jq` help text and docs match `processResponse`: only successful, error-free JSON responses get filtered.\n- The new `Long` lines use `%[1]s` for backticks in `heredoc.Docf` and keep each paragraph on one line.\n- The updated tests expect the same strings Go's `json.Decoder` returns for `{\"id\":1}}` and `{\"id\":1} {\"id\":2}`.",
+      "createdAt": "2026-12-08T12:22:42Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4a6a4894735416b52b12f8f1473cbfb535eb7b4e",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4425611366",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-08T12:22:44Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/cc7b39bbbf6a1ca50453824244ae5ee39fb6ceed",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4426427796",
+      "body": "resolved all threads",
+      "createdAt": "2026-12-08T13:42:14Z",
+      "system": true,
+      "author": {
+       "username": "buuketcoban",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ae90ea6d949d4a8f35df1788bf56bdc97c2e4367",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4431946134",
+      "body": "We've attempted to automatically add labels to this merge request.\nFurther tweak labels using our [community merge request management UI](https://contributors.gitlab.com/manage-merge-request?action=label&projectId=34675721&mergeRequestIid=4682).\n\nTeam members, please indicate any mistakes by adding the `automation:ml wrong` label.\n\n<details><summary>View AI response JSON</summary>\n\n```json\n{\n  \"group\": {\n    \"existing\": null,\n    \"deduced\": \"group::developer clients\",\n    \"confidence\": 55\n  },\n  \"category\": {\n    \"existing\": null,\n    \"deduced\": \"category:gitlab cli\",\n    \"confidence\": 55\n  },\n  \"type\": {\n    \"existing\": null,\n    \"deduced\": \"type::feature\",\n    \"confidence\": 90\n  },\n  \"subtype\": {\n    \"existing\": null,\n    \"deduced\": \"feature::addition\",\n    \"confidence\": 85\n  },\n  \"areas\": {\n    \"existing\": [\n      \"documentation\"\n    ],\n    \"deduced\": [\n      \"backend\",\n      \"documentation\"\n    ],\n    \"confidence\": 85\n  }\n}\n```\n</details>\n\n---\n\n[This message was generated automatically using AI](https://gitlab.com/gitlab-community/gitlab-org/quality/triage-ops/-/blob/master/policies/stages/report/community-contribution-report.yml).",
+      "createdAt": "2026-12-09T00:15:01Z",
+      "system": false,
+      "author": {
+       "username": "gitlab-bot",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/7cd27d88158557e3da63bae2d57711c62ec62776",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4431957242",
+      "body": "mentioned in issue gitlab-org/quality/triage-reports#34287",
+      "createdAt": "2026-12-09T00:16:48Z",
+      "system": true,
+      "author": {
+       "username": "gitlab-bot",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/30b48a7c25c158ff3c284eab5b0a3ee24e144b3f",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4437345527",
+      "body": "<!-- triage-ops plan-mr-review-nudge-jay_mccure info -->\n`jay_mccure` currently has 7 active review requests — response may be delayed. Consider reassigning to a different reviewer.\n\n---\n_[Improve this message](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/lib/mr_reviewer_response_helper.rb)_",
+      "createdAt": "2026-12-09T13:36:34Z",
+      "system": false,
+      "author": {
+       "username": "gitlab-bot",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/bacdfdde59a0e42c948e56151e89bd0620bc69eb",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4443136556",
+      "body": "mentioned in issue gitlab-org/quality/triage-reports#34288",
+      "createdAt": "2026-12-10T00:15:51Z",
+      "system": true,
+      "author": {
+       "username": "gitlab-bot",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ce157a7532b5edcc2e70e55ce74b3761c41689fb",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-10T11:17:52Z",
+   "resolvedBy": {
+    "username": "buuketcoban"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4443962673",
+      "body": "Thanks for the contribution, @buuketcoban. This is a really thorough MR, and the number-precision fix is a nice catch.\n\nOne thing on the compact JSON output: non-string results go through `json.Marshal(result)` further down, which escapes HTML characters. So `{\"s\":\"<a&b>\"}` with `--jq '{s}'` prints `{\"s\":\"<a&b>\"}`, where `jq -c` prints `<a&b>`. Bare strings are fine because they skip the marshal.\n\nThis already happens in every `--jq` command, but it shows up more in `glab api`. `--jq .` will be a common way to get compact raw responses, and GitLab descriptions and notes often contain `<`, `>`, and `&`. The output is still valid JSON, just noisier and different from jq.\n\nCould you encode with a `json.Encoder` that has `SetEscapeHTML(false)` (its `Encode` adds the newline), and add a test with `<&>` inside an object?",
+      "createdAt": "2026-12-10T03:16:54Z",
+      "system": false,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 58,
+       "oldLine": null,
+       "newPath": "internal/iostreams/jq_filter.go",
+       "oldPath": "internal/iostreams/jq_filter.go",
+       "diffRefs": {
+        "baseSha": "585c3531151dff5b4e5aeb49ce5676601002c30d",
+        "headSha": "cb6734e34037c018b65285d40cf8bae02770dcf7",
+        "startSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4447293206",
+      "body": "Thanks for catching this. Done in cb6734e34: `FilterJSON` now encodes non-string results with a `json.Encoder` that has `SetEscapeHTML(false)`, so the output matches `jq -c`. Bare strings are unchanged.\n\nI added `TestJQFilter_FilterJSONKeepsHTMLCharacters` and `TestJQFilter_ApplyKeepsHTMLCharacters`, both with `<&>` inside an object. The second one goes through `Apply`, which the other `--jq` commands use.\n\nBefore and after, on your note:\n\n```shell\nglab api projects/gitlab-org%2Fcli/merge_requests/4682/notes/4443962673 --jq '[.body | scan(\"<a&b>\")][0] | {s: .}'\n```\n\n```plaintext\nbefore (b2997c202): {\"s\":\"\\u003ca\\u0026b\\u003e\"}\nafter  (cb6734e34): {\"s\":\"<a&b>\"}\njq -c:              {\"s\":\"<a&b>\"}\n```",
+      "createdAt": "2026-12-10T11:17:40Z",
+      "system": false,
+      "author": {
+       "username": "buuketcoban",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 58,
+       "oldLine": null,
+       "newPath": "internal/iostreams/jq_filter.go",
+       "oldPath": "internal/iostreams/jq_filter.go",
+       "diffRefs": {
+        "baseSha": "585c3531151dff5b4e5aeb49ce5676601002c30d",
+        "headSha": "cb6734e34037c018b65285d40cf8bae02770dcf7",
+        "startSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/159c872efb94eb3805ab092f458bdede7041e060",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4447158326",
+      "body": "added 1 commit\n\n<ul><li>cb6734e34037c018b65285d40cf8bae02770dcf7 - fix(iostreams): do not escape HTML characters in --jq output</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4682/diffs?diff_id=2269662101&start_sha=b2997c20244b821f54c0231292a3a3b5320cf74a)",
+      "createdAt": "2026-12-10T11:03:54Z",
+      "system": true,
+      "author": {
+       "username": "buuketcoban",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/d2167b1096406cb0a52decb6cf3bb277b8803c16",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4447295042",
+      "body": "resolved all threads",
+      "createdAt": "2026-12-10T11:17:52Z",
+      "system": true,
+      "author": {
+       "username": "buuketcoban",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f9b3686faaf095e4f11dfab5c5790a21bd0c7e92",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4455309198",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-11T04:26:21Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/755cb15d42e3b74b657b29b8f23d06e742e6fc18",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4455309209",
+      "body": "Nice contribution @buuketcoban, approved and merging! :bow: :rocket: :tada:",
+      "createdAt": "2026-12-11T04:26:21Z",
+      "system": false,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/7490b357bfd9eb00bb2ddac1bc1399303fad602d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4455309230",
+      "body": "started a [merge train](https://gitlab.com/gitlab-org/cli/-/merge_trains)",
+      "createdAt": "2026-12-11T04:26:21Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/467c4f1fbcfc3589f78a2eadfcb3a41ee51c3071",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4455309948",
+      "body": "mentioned in issue #8855",
+      "createdAt": "2026-12-11T04:26:32Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4d00e3b59c38044252535f80d947557777e7f3ad",
+   "resolvable": true,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiscussionNote/4455311258",
+      "body": "While reviewing this, I found a bug that already exists on `main`: if you quit the pager (`q`) during `glab api --paginate`, glab keeps fetching pages and then fails with `io: read/write on closed pipe` (exit 1). It happens with or without `--jq`, so it doesn't block this MR. I've filed it as https://gitlab.com/gitlab-org/cli/-/work_items/8855.\n\nIt will probably come up more once this lands, though. Filtering with `--jq` keeps stdout on the terminal, so the pager starts, which never happened with `--output ndjson | jq`. The new help example `glab api issues --paginate --jq '.[].title'` hits it too.",
+      "createdAt": "2026-12-11T04:26:52Z",
+      "system": false,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/12511667a64673ac05cba1dc11c928567a323403",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4455368596",
+      "body": "mentioned in commit 0532878fbace9d0c89582a31f7b6954a574831bd",
+      "createdAt": "2026-12-11T04:44:04Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c8eb11d34b25ca694fae476d3079270b96a5e72d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4455368702",
+      "body": "<!-- triage-serverless CodeReviewExperienceFeedback -->\nHi @buuketcoban :wave:\n\n🎉 See where you rank! Check your spot on the [contributor leaderboard](https://contributors.gitlab.com/leaderboard/buuketcoban) and unlock rewards.\n\n---\n\nHow was your experience with this merge request? Please tell us how we can continue to [iterate](https://handbook.gitlab.com/handbook/values/#iteration) and improve:\n\n1. React with a :thumbsup: or a :thumbsdown: on this comment to describe your experience.\n1. Create a new comment starting with `@gitlab-bot feedback` below, and leave any additional feedback you have for us in the comment.\n\nAs a community contributor, you have complimentary access to [GitLab Duo Agent Platform](https://docs.gitlab.com/user/duo_agent_platform/): an AI teammate for understanding unfamiliar code, investigating a failed pipeline, and preparing a merge request for review.\n\nThanks for your help! :heart:\n\n*This message was [generated automatically](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations).\n[Improve it](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/triage/processor/community/code_review_experience_feedback.rb)\nor [delete it](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations/#reactive-delete_bot_comment-command).*",
+      "createdAt": "2026-12-11T04:44:06Z",
+      "system": false,
+      "author": {
+       "username": "gitlab-bot",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  }
+ ]
+}

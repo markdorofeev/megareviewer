@@ -1,0 +1,971 @@
+{
+ "project": "gitlab-org/gitlab-vscode-extension",
+ "iid": "3644",
+ "title": "chore: add Duo Agent Platform e2e tests using ExTester",
+ "description": "## Description\n\n<!---\nThis MR needs to produce conventional commit(s) in the main branch.\nEnsure one of the following:\n- the MR title is a conventional commit message and the MR is set to squash\n- the MR is not set to squash and all MR commits have valid conventional commit messages\n\nDocs: https://gitlab.com/gitlab-org/gitlab-vscode-extension/blob/main/docs/developer/commits.md?plain=0#commit-conventions-->\n\n<!--- Describe your changes in detail-->\n\nSets up [ExTester](https://github.com/redhat-developer/vscode-extension-tester) end-to-end tests in `test/extester` and runs them in a new `test-e2e-extester` CI job.\n\nThe first test covers the GitLab Duo Agent Platform happy path. It opens GitLab Duo, sends a prompt, waits for the answer, and checks that the reply isn't empty.\n\nOnce we merge these changes, I will follow-up with more test coverages (https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/work_items/2404)\n\n**Known limits:**\n\n- ExTester supports the three latest minor VS Code versions (1.146 to 1.148 today) which is the default. It could support up to `1.90.0` but support is not guaranteed. Our existing tests only check against the latest stable anyways.\n\n## Related Issues\n\n<!--- This project only accepts merge requests related to open issues\nIf suggesting a new feature or change, please discuss it in an issue first\nIf fixing a bug, there should be an issue describing it with steps to reproduce-->\n\nRelates #2336\n\n## How has this been tested?\n\n<!--- Please describe in detail how you tested your changes.-->\n\n<!--- Include details of your testing environment, and the tests you ran to-->\n\n<!--- see how your change affects other areas of the code, etc.-->\n\n- [ ] If `src/browser` or `src/common` has been modified, please consider interoperability with the Web IDE. See [Running the Extension in WebIDE.](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/blob/main/CONTRIBUTING.md?ref_type=heads#step---5--running-the-extension-in-webide)\n- [ ] Consider an [end-to-end test](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/blob/main/test/e2e/README.md) for significant new features that aren't covered by integration tests.\n\n## Screenshots (if appropriate)\n\n### What CHANGELOG entry will this MR create?\n\n<!--- What types of changes does your code introduce? Put an `x` in all the boxes that apply:-->\n\n- [ ] `fix: `Bug fix fixes - a user-facing issue in production - included in changelog\n- [ ] `feat: `New feature - a user-facing change which adds functionality - included in changelog\n- [ ] `BREAKING CHANGE:` (fix or feature that would cause existing functionality to change) - should bump major version, mentioned in the changelog\n- [x] None - other non-user-facing changes",
+ "createdAt": "2026-12-16T22:52:27Z",
+ "mergedAt": "2026-12-18T11:20:11Z",
+ "webUrl": "https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_requests/3644",
+ "author": {
+  "username": "juhee.lee"
+ },
+ "diffRefs": {
+  "baseSha": "01f6ab0f65ee7998f31856b64d71695af86c6e0d",
+  "headSha": "008617dafe5f67595eb6801c8c3097dd7dbf3efb",
+  "startSha": "a0093ed2f6382d2e53c723d4573f0fe78a700b11"
+ },
+ "diffStatsSummary": {
+  "additions": 4808,
+  "deletions": 2,
+  "fileCount": 11
+ },
+ "approvedBy": {
+  "nodes": [
+   {
+    "username": "GitLabDuo"
+   },
+   {
+    "username": "tristan.read"
+   }
+  ]
+ },
+ "commits": {
+  "nodes": [
+   {
+    "sha": "008617dafe5f67595eb6801c8c3097dd7dbf3efb",
+    "committedDate": "2026-12-17T15:32:13-08:00",
+    "authoredDate": "2026-12-17T15:32:13-08:00"
+   },
+   {
+    "sha": "20529ce9ee8488a29456f19467ab2667fb89cbf5",
+    "committedDate": "2026-12-17T15:51:10-07:00",
+    "authoredDate": "2026-12-17T15:51:10-07:00"
+   }
+  ]
+ },
+ "discussions": [
+  {
+   "id": "gid://gitlab/Discussion/c5e1b2f051ccdec3ca4369323549925f42f15578",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4505404676",
+      "body": "assigned to @juhee.lee",
+      "createdAt": "2026-12-16T22:52:27Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a037c1d1600e98090002a3eea95ddad5d529f3ef",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4505404832",
+      "body": "started session [13566295](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/13566295) triggered by @juhee.lee",
+      "createdAt": "2026-12-16T22:52:29Z",
+      "system": true,
+      "author": {
+       "username": "duo-recommend-reviewers-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2fdd42d817618e9b2e76f2f343fbb7da0ea71c98",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4505405407",
+      "body": "completed session [13566295](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/13566295)",
+      "createdAt": "2026-12-16T22:52:35Z",
+      "system": true,
+      "author": {
+       "username": "duo-recommend-reviewers-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c8b5b86398b6f36a2e06b049a23829334fd9ff33",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4505411278",
+      "body": "\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-vscode-extension)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nin the area of the merge request.\n\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@peterhegman` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/peterhegman) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/peterhegman.png){width=12} (UTC-8, 1 hour behind author) | `@dbernardi` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/dbernardi) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/dbernardi.png){width=12} (UTC-8, 1 hour behind author) |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n**If needed, you can retry the [🔁 `danger-review` job](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/jobs/19113421097) that generated this comment.**\n\n<p align=\"right\" data-meta=\"generated_by_2103af\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+      "createdAt": "2026-12-16T22:53:45Z",
+      "system": false,
+      "author": {
+       "username": "project_5261717_bot_59560e41cd0a4ba97938776cdeb1c38a",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/eb85bb67741376552f77d7542551d10636b4eade",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4513711012",
+      "body": "started session [13635301](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/13635301) triggered by @juhee.lee",
+      "createdAt": "2026-12-17T17:45:23Z",
+      "system": true,
+      "author": {
+       "username": "duo-fix-ci-cd-pipeline-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/0c5589c8272049ba76ba790b6ad19c445f7e1a08",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4513737070",
+      "body": "completed session [13635301](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/13635301)",
+      "createdAt": "2026-12-17T17:48:23Z",
+      "system": true,
+      "author": {
+       "username": "duo-fix-ci-cd-pipeline-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3307c7eac5a44bc624491c832e295a8935932120",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4515771034",
+      "body": "added 1 commit\n\n<ul><li>f845054705b55c4d6f3d68103e582053db090080 - chore: add Duo Agent Platform e2e tests using ExTester</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3644/diffs?diff_id=2287854887&start_sha=5c14be3f901812bb20507b631f79582a22eee61f)",
+      "createdAt": "2026-12-17T22:16:56Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/de08f95b392ffef8fbdf31fc7afc3ad15d3b3bbe",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4515880505",
+      "body": "changed the description",
+      "createdAt": "2026-12-17T22:34:32Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/df6fbe7b574a3083efc7f5416c74a7dff3abfbfc",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4515881830",
+      "body": "marked this merge request as **ready**",
+      "createdAt": "2026-12-17T22:34:41Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/021ed9b17207fdda6e16f366e2bdcd0277471864",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4515881843",
+      "body": "requested review from @GitLabDuo",
+      "createdAt": "2026-12-17T22:34:41Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/1caed3447ceea91364faf306513048e478de9e98",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4515882194",
+      "body": "started session [13657263](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/13657263) triggered by @gitlab-bot",
+      "createdAt": "2026-12-17T22:34:44Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4413a6dd8563a7125468c6531a945906af61273d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4515903554",
+      "body": "completed session [13657263](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/13657263)",
+      "createdAt": "2026-12-17T22:37:50Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/7f5a62f99b143ec51bb6e6b841dc1a32f6d73054",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4516002825",
+      "body": "added 1 commit\n\n<ul><li>20529ce9ee8488a29456f19467ab2667fb89cbf5 - chore: add Duo Agent Platform e2e tests using ExTester</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3644/diffs?diff_id=2287910810&start_sha=f845054705b55c4d6f3d68103e582053db090080)",
+      "createdAt": "2026-12-17T22:51:21Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/6e547e183afb83869ba992a46853b42aa8313c1c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4516002971",
+      "body": "started session [13658021](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/13658021) triggered by @gitlab-bot",
+      "createdAt": "2026-12-17T22:51:23Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/45c1507ff2543ed6ccc81953a5b41930af1542fb",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4516019883",
+      "body": "resolved all threads",
+      "createdAt": "2026-12-17T22:53:48Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/03854aa7088fd595dd8462c082ea484d3449c133",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4516020015",
+      "body": "completed session [13658021](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/13658021)",
+      "createdAt": "2026-12-17T22:53:49Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/5faa1667599553bee432ca4716e44315f1affc8a",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T10:35:02Z",
+   "resolvedBy": {
+    "username": "tristan.read"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4516036596",
+      "body": "Note: Allowing to pass on failure until we run the new e2e tests for sometime to see how stable they are.",
+      "createdAt": "2026-12-17T22:56:13Z",
+      "system": false,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 374,
+       "oldLine": null,
+       "newPath": ".gitlab-ci.yml",
+       "oldPath": ".gitlab-ci.yml",
+       "diffRefs": {
+        "baseSha": "01f6ab0f65ee7998f31856b64d71695af86c6e0d",
+        "headSha": "008617dafe5f67595eb6801c8c3097dd7dbf3efb",
+        "startSha": "a0093ed2f6382d2e53c723d4573f0fe78a700b11"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/fcc79de52fe30fb3d080cf6bb891c8dc5b02e953",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T10:35:05Z",
+   "resolvedBy": {
+    "username": "tristan.read"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiscussionNote/4516043695",
+      "body": "@tristan.read Can you please review this MR? This is the initial setup for `ExTester` e2e tests. Once this is merged, we can add more tests and also try migrating the existing e2e tests with software factory.",
+      "createdAt": "2026-12-17T22:57:09Z",
+      "system": false,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4519731648",
+      "body": "Nice work @juhee.lee, this is great!\n\nThis all looks good to me, no comments. So I'll approve and merge :rocket:",
+      "createdAt": "2026-12-18T10:34:21Z",
+      "system": false,
+      "author": {
+       "username": "tristan.read",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f90f73c8f06654591d929c4f215e4aa017969e22",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4516044493",
+      "body": "requested review from @tristan.read",
+      "createdAt": "2026-12-17T22:57:15Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/6453edb0f007e4cbf2d61f31e09a0c2587672376",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4516243560",
+      "body": "My comments cover three things: the credential guard in the new Duo Agent Platform spec, the Mocha timeout compared with the spec's waits, and the `allow_failure` setting on the new CI job.",
+      "createdAt": "2026-12-17T23:23:50Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9b30ea4d52d101d53c9907276a1c87eb0dde6add",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-17T23:32:16Z",
+   "resolvedBy": {
+    "username": "juhee.lee"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4516243459",
+      "body": "The guard only checks `GITLAB_WORKFLOW_TOKEN`, but the extension needs both variables to sign in. `getEnvCredentials` in `src/desktop/utils/environment_configuration.ts` returns `undefined` unless `GITLAB_WORKFLOW_INSTANCE_URL` is also set. If someone runs the suite with only the token, this guard passes, the command never shows up, and the hook fails 60 seconds later with \"Check the token has Duo Agent Platform access\". That message points at the wrong cause. Check both variables, as the assertion message already says.\n```suggestion:-0+0\n      process.env.GITLAB_WORKFLOW_INSTANCE_URL && process.env.GITLAB_WORKFLOW_TOKEN,\n```",
+      "createdAt": "2026-12-17T23:23:50Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 12,
+       "oldLine": null,
+       "newPath": "test/extester/specs/duo_agent_platform.test.js",
+       "oldPath": "test/extester/specs/duo_agent_platform.test.js",
+       "diffRefs": {
+        "baseSha": "01f6ab0f65ee7998f31856b64d71695af86c6e0d",
+        "headSha": "20529ce9ee8488a29456f19467ab2667fb89cbf5",
+        "startSha": "a0093ed2f6382d2e53c723d4573f0fe78a700b11"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4516300877",
+      "body": "changed this line in [version 4 of the diff](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3644/diffs?diff_id=2287977475&start_sha=20529ce9ee8488a29456f19467ab2667fb89cbf5#fcdfb63a3b92f9165951040aad4b67eddcdbfeff_12_12)",
+      "createdAt": "2026-12-17T23:32:16Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 12,
+       "oldLine": null,
+       "newPath": "test/extester/specs/duo_agent_platform.test.js",
+       "oldPath": "test/extester/specs/duo_agent_platform.test.js",
+       "diffRefs": {
+        "baseSha": "01f6ab0f65ee7998f31856b64d71695af86c6e0d",
+        "headSha": "20529ce9ee8488a29456f19467ab2667fb89cbf5",
+        "startSha": "a0093ed2f6382d2e53c723d4573f0fe78a700b11"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9039003823c653f56ba0d9cbd000395f7b52f220",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-17T23:32:16Z",
+   "resolvedBy": {
+    "username": "juhee.lee"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4516243469",
+      "body": "The Mocha timeout is shorter than the longest path through the waits in `answers a prompt`. That test waits up to 60 s for the input, then 30 s for it to be enabled, then 240 s for the reply, which adds up to 330 s. On a slow run, Mocha kills the test at 300 s with a generic \"Timeout of 300000ms exceeded\". You never see the clearer \"did not finish answering within 4 minutes\" or \"prompt input never appeared\" messages. Raise the Mocha timeout above the sum of the waits, or shorten the waits.\n```suggestion:-0+0\n  \"timeout\": 360000\n```",
+      "createdAt": "2026-12-17T23:23:51Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 2,
+       "oldLine": null,
+       "newPath": "test/extester/.mocharc.json",
+       "oldPath": "test/extester/.mocharc.json",
+       "diffRefs": {
+        "baseSha": "01f6ab0f65ee7998f31856b64d71695af86c6e0d",
+        "headSha": "20529ce9ee8488a29456f19467ab2667fb89cbf5",
+        "startSha": "a0093ed2f6382d2e53c723d4573f0fe78a700b11"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4516300885",
+      "body": "changed this line in [version 4 of the diff](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3644/diffs?diff_id=2287977475&start_sha=20529ce9ee8488a29456f19467ab2667fb89cbf5#6dfd77f2472c213827bd747e927f92466b962499_2_2)",
+      "createdAt": "2026-12-17T23:32:16Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 2,
+       "oldLine": null,
+       "newPath": "test/extester/.mocharc.json",
+       "oldPath": "test/extester/.mocharc.json",
+       "diffRefs": {
+        "baseSha": "01f6ab0f65ee7998f31856b64d71695af86c6e0d",
+        "headSha": "20529ce9ee8488a29456f19467ab2667fb89cbf5",
+        "startSha": "a0093ed2f6382d2e53c723d4573f0fe78a700b11"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/d34f3df222753e19da3243006c3a3b39aab0dceb",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T10:35:07Z",
+   "resolvedBy": {
+    "username": "tristan.read"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4516243490",
+      "body": "The new job starts out with `allow_failure: true`, and the MR doesn't explain why. AGENTS.md says not to add `allow_failure` to get a pipeline green. It also says: \"If a workaround can't be avoided, say so in the MR description and link the issue that removes it.\" A live end-to-end test against GitLab.com may well need this, like `test-e2e-chat`. Still, the description doesn't mention it or link a follow-up issue, so a red job can go unnoticed for a long time. Is this meant to be permanent, or is there an issue for making the job blocking once it is stable?",
+      "createdAt": "2026-12-17T23:23:51Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 374,
+       "oldLine": null,
+       "newPath": ".gitlab-ci.yml",
+       "oldPath": ".gitlab-ci.yml",
+       "diffRefs": {
+        "baseSha": "01f6ab0f65ee7998f31856b64d71695af86c6e0d",
+        "headSha": "008617dafe5f67595eb6801c8c3097dd7dbf3efb",
+        "startSha": "a0093ed2f6382d2e53c723d4573f0fe78a700b11"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4516299983",
+      "body": "We will introduce more tests and let it run to see how stable they are. Then we will remove `allow_failure: true`. I don't think we need a separate issue to make the job blocking.",
+      "createdAt": "2026-12-17T23:32:04Z",
+      "system": false,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 374,
+       "oldLine": null,
+       "newPath": ".gitlab-ci.yml",
+       "oldPath": ".gitlab-ci.yml",
+       "diffRefs": {
+        "baseSha": "01f6ab0f65ee7998f31856b64d71695af86c6e0d",
+        "headSha": "008617dafe5f67595eb6801c8c3097dd7dbf3efb",
+        "startSha": "a0093ed2f6382d2e53c723d4573f0fe78a700b11"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/bc0d06cc34272aad06667445afa13d1c28629e1f",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4516243582",
+      "body": "requested changes",
+      "createdAt": "2026-12-17T23:23:51Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/073675c688f93601f1ddfb8c5b82fca812b7c084",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4516270792",
+      "body": "mentioned in issue #2404",
+      "createdAt": "2026-12-17T23:27:09Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ebb78c85087426cca3aaa63837d7a34aee45f30e",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4516273522",
+      "body": "changed the description",
+      "createdAt": "2026-12-17T23:27:34Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f8aab5435035d5ef6f1b20439fc1a934a6227f9b",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4516300927",
+      "body": "added 1 commit\n\n<ul><li>008617dafe5f67595eb6801c8c3097dd7dbf3efb - chore: Apply 2 suggestion(s) to 2 file(s)</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3644/diffs?diff_id=2287977475&start_sha=20529ce9ee8488a29456f19467ab2667fb89cbf5)",
+      "createdAt": "2026-12-17T23:32:17Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/8fb1870d4f16c10f2de7de641c3a926cecf31ccb",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4516301049",
+      "body": "started session [13659914](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/13659914) triggered by @gitlab-bot",
+      "createdAt": "2026-12-17T23:32:18Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9e4e36f73ef26041add701de7906792d9195f68b",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4516315217",
+      "body": "completed session [13659914](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/13659914)",
+      "createdAt": "2026-12-17T23:34:57Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a922bf85575aa86b9c8a6b9293daa8787b65d6d6",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4516317894",
+      "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- The sign-in check now needs both the instance URL and token, as `getEnvCredentials` requires.\n- The 360 s Mocha timeout covers the 330 s of test waits and the 120 s before hook.\n- The CI job's screenshot path matches `TEST_RESOURCES`, so failure screenshots get uploaded.",
+      "createdAt": "2026-12-17T23:35:28Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a34648b328dffc91c304532ebc5833f2613034a3",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4516317936",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-17T23:35:28Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4826c21e4367524f5a4d9368c0d4c3f1dad24ad9",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4519731845",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-18T10:34:23Z",
+      "system": true,
+      "author": {
+       "username": "tristan.read",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3ebbcff1c6a359a7fdbe16ed921bb4f4528c0674",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4519734446",
+      "body": "enabled automatic add to merge train when checks pass",
+      "createdAt": "2026-12-18T10:34:39Z",
+      "system": true,
+      "author": {
+       "username": "tristan.read",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/1b1005ed59bd2c2c8450a9ea1e80f89ef14ca1f4",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4519740541",
+      "body": "resolved all threads",
+      "createdAt": "2026-12-18T10:35:07Z",
+      "system": true,
+      "author": {
+       "username": "tristan.read",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a9e65754ba8f3efa280a18781d5234d07054ab6a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4519746895",
+      "body": "started a [merge train](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_trains)",
+      "createdAt": "2026-12-18T10:35:58Z",
+      "system": true,
+      "author": {
+       "username": "tristan.read",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/97626140659ff066fa9751e9543b212d1faa8076",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4520129440",
+      "body": "mentioned in commit a7e8fadff494c897886ecba376bc706b11ef8135",
+      "createdAt": "2026-12-18T11:20:02Z",
+      "system": true,
+      "author": {
+       "username": "tristan.read",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  }
+ ]
+}

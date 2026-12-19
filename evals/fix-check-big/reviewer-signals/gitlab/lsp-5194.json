@@ -1,0 +1,2756 @@
+{
+ "project": "gitlab-org/editor-extensions/gitlab-lsp",
+ "iid": "5194",
+ "title": "refactor(workflow-executor): add a FileAccessBoundary and move list_dir onto it",
+ "description": ":robot: AI-generated\n\n## Description\n\nThis MR adds a `FileAccessBoundary` to the action context and moves one tool, `list_dir`, onto it. The other seven node file tools still apply their own checks and move in the follow-up MR (stacked on this one: !5206). It is the first half of a split of the original MR, which got too big to review.\n\nTrusted-folder mode ([!5193](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5193)) needs a second rule set beside the legacy one, because backends without the `file_access_policy` capability keep the legacy rules. With one interface, the second rule set is a new implementation, not a branch in every tool. This also answers the architecture review on !5193.\n\nThe boundary has two methods:\n\n- `resolve(path)` says what a requested path is and what the agent may do with it. It never throws, and returns one of:\n  - `workspace`: the workspace folder and the relative path, the resolved real path, and `canWrite` (`{ type: 'allowed' }` or `{ type: 'denied', reason }`).\n  - `global`: outside every workspace folder but readable (the global skill and Duo configuration directories). Never writable.\n  - `refused`: the error text.\n- `filterVisible(paths)` takes workspace-relative paths (directories end with `/`) and returns the ones the agent may see. `list_dir` passes its entries.\n\n`list_dir` accepts only a `workspace` location in its own workspace folder. No tool in this MR reads `canWrite` yet; the write tools do in the follow-up.\n\nThe legacy `resolve` keeps today's rules: relative paths are checked by `assertAccessibleFile` and are writable; absolute paths reach any open workspace folder or the global directories, read-only.\n\n`node_executor` builds one boundary per workflow, the sandbox worker one per request. A dependency-cruiser rule stops migrated tools from importing the path-rule modules, and an ESLint rule stops them from branching on `isAbsolute`. Both rules list the migrated tools by name, so today they cover `list_dir` only.\n\nBehaviour changes for `list_dir`. They are small, but this is not a pure refactor:\n\n- It accepts an absolute path inside its own workspace. Other workspace folders, global directories and paths outside every folder are still refused with `Path must be relative to the workspace root` (a TODO in `list_dir` marks this for when trusted folders decide how the boundary words that refusal). An absolute path into its own workspace that is denylisted gets the denylist text; one that escapes through a symlink resolves outside every folder and keeps the `Path must be relative to the workspace root` text.\n- It checks the denylist on the path as given as well as the resolved path, so it can only hide more entries. A symlink-aliased absolute request is re-expressed as workspace-relative.\n- Under `--respect-gitignore`, entries are checked against their own repository, in batches of 500 paths per `git check-ignore`.\n- Log lines from the access check carry the `[FileAccessBoundary]` prefix.\n\nI did not test this by hand in the CLI or an IDE.\n\n## Related Issues\n\nPart of https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/work_items/3986 (first MR of the stack; the tool migration follows, then !5193 is stacked on both).\n\n## How has this been tested?\n\n### What CHANGELOG entry will this MR create?\n\n- [ ] `fix: ` Bug fix fixes - a user-facing issue in production - included in changelog\n- [ ] `feature: ` New feature - a user-facing change which adds functionality - included in changelog\n- [ ] `BREAKING CHANGE:` (fix or feature that would cause existing functionality to change) - should bump major version, mentioned in the changelog\n- [x] other non-user-facing changes",
+ "createdAt": "2026-12-14T11:25:15Z",
+ "mergedAt": "2026-12-15T10:52:20Z",
+ "webUrl": "https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5194",
+ "author": {
+  "username": "viktomas"
+ },
+ "diffRefs": {
+  "baseSha": "30af0c058cfd44b8fb32bb1a42e77c7af746cc21",
+  "headSha": "16a9079ea52e07afd64e0efcc5121c3de680ff96",
+  "startSha": "930bd8524833dfa705acbb4ce2d7df41b5679c11"
+ },
+ "diffStatsSummary": {
+  "additions": 1379,
+  "deletions": 103,
+  "fileCount": 20
+ },
+ "approvedBy": {
+  "nodes": [
+   {
+    "username": "GitLabDuo"
+   },
+   {
+    "username": "ohoral"
+   }
+  ]
+ },
+ "commits": {
+  "nodes": [
+   {
+    "sha": "16a9079ea52e07afd64e0efcc5121c3de680ff96",
+    "committedDate": "2026-12-15T09:27:34+01:00",
+    "authoredDate": "2026-12-15T09:27:34+01:00"
+   },
+   {
+    "sha": "ff97a376ba7037a97314b6daa18034e724f73c7e",
+    "committedDate": "2026-12-14T18:15:58+01:00",
+    "authoredDate": "2026-12-14T18:15:58+01:00"
+   },
+   {
+    "sha": "2b9b05bbc76c49df1a6ac0c5041c971ee1702989",
+    "committedDate": "2026-12-14T17:30:20+01:00",
+    "authoredDate": "2026-12-14T17:30:20+01:00"
+   },
+   {
+    "sha": "7554a75acc807f7bee2ae443b9fb0d172509bca2",
+    "committedDate": "2026-12-14T16:18:28+01:00",
+    "authoredDate": "2026-12-14T16:18:28+01:00"
+   }
+  ]
+ },
+ "discussions": [
+  {
+   "id": "gid://gitlab/Discussion/e1aa31bf8a4b127af978ab15be81b2ad4ed5db8e",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4476224508",
+      "body": "requested review from @GitLabDuo",
+      "createdAt": "2026-12-14T11:25:16Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e98869dd318c7422ead27e04f787e1b30e91890a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4476224512",
+      "body": "assigned to @viktomas",
+      "createdAt": "2026-12-14T11:25:16Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f5c2ad62fea3e9052406a487ec56d28a283d0471",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4476225931",
+      "body": "✅ Architecture review flow has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13313886\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+      "createdAt": "2026-12-14T11:25:27Z",
+      "system": false,
+      "author": {
+       "username": "ai-architecture-review-flow-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/6f2d927e4e01911572548fffb02d4907049993ba",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4476227316",
+      "body": "started session [13313879](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13313879) triggered by @gitlab-bot",
+      "createdAt": "2026-12-14T11:25:38Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/09ac163425299477feea20ee710a660ed57a33c1",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4476229261",
+      "body": "started session [13313886](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13313886) triggered by @viktomas",
+      "createdAt": "2026-12-14T11:25:50Z",
+      "system": true,
+      "author": {
+       "username": "ai-architecture-review-flow-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/64cdb1bc44caeb314bdd477607eba6af81fbca19",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4476235639",
+      "body": "\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-lsp)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-lsp)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-lsp)\nin the area of the merge request.\n\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@ametke-jimenez` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/ametke-jimenez) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/ametke-jimenez.png){width=12} (UTC-5, 6 hours behind author) | `@mltheuser.gitlab` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/mltheuser.gitlab) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/mltheuser.gitlab.png){width=12} (UTC+1, same timezone as author) |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n<p align=\"right\" data-meta=\"generated_by_b66664\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+      "createdAt": "2026-12-14T11:26:34Z",
+      "system": false,
+      "author": {
+       "username": "project_46519181_bot_404a72b192875f3e63523aba0a06f408",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b1f8ecc9f877fa0605a24f03d36011e9e4517b17",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4476237305",
+      "body": "started session [13313960](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13313960) triggered by @viktomas",
+      "createdAt": "2026-12-14T11:26:43Z",
+      "system": true,
+      "author": {
+       "username": "duo-recommend-reviewers-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ae7a473276d19496cfa4077914986c97db5470f9",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4476238378",
+      "body": "✅ Duo CLI /whatsnew commit message has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13313974\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+      "createdAt": "2026-12-14T11:26:48Z",
+      "system": false,
+      "author": {
+       "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/09b41cb11b13612da506c66ba72a5cb11b531acf",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4476239474",
+      "body": "started session [13313974](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13313974) triggered by @viktomas",
+      "createdAt": "2026-12-14T11:26:54Z",
+      "system": true,
+      "author": {
+       "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/697b9cd7f326de51bc9b0c27b280e3d88f5acde0",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4476239527",
+      "body": "completed session [13313960](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13313960)",
+      "createdAt": "2026-12-14T11:26:54Z",
+      "system": true,
+      "author": {
+       "username": "duo-recommend-reviewers-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/7df8b7a666a12e43aed2ae7e48470913c413731e",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4476246066",
+      "body": "completed session [13313974](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13313974)",
+      "createdAt": "2026-12-14T11:27:23Z",
+      "system": true,
+      "author": {
+       "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e8493f86521655cc35b7194c8e352d35e8289fa4",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-14T15:35:34Z",
+   "resolvedBy": {
+    "username": "gitlab-bot"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiscussionNote/4476288550",
+      "body": "<details>\n<summary markdown=\"span\">Proper labels assigned to this merge request. Please ignore me.</summary>\n\n<!-- triage-serverless TypeLabelNudger -->\n:wave: `@viktomas` - please see the [following guidance](https://handbook.gitlab.com/handbook/product/groups/product-analysis/engineering/metrics/#work-type-classification)\nor try [using AI](https://contributors.gitlab.com/manage-merge-request?action=label&projectId=46519181&mergeRequestIid=5194)\nto update this merge request.\n| | 1 Error |\n| -------- | -------- |\n| :x: | Please add ~\"type::bug\" ~\"type::feature\", or ~\"type::maintenance\" label to this merge request. |\n</details>",
+      "createdAt": "2026-12-14T11:30:38Z",
+      "system": false,
+      "author": {
+       "username": "gitlab-bot",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2b7a03f11593da795bab807ba9e5269d45357388",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4476297759",
+      "body": "completed session [13313879](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13313879)",
+      "createdAt": "2026-12-14T11:31:30Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/450647fc55dc51c4bdedef7c1234edbe19b14816",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4476308159",
+      "body": "## Architecture review - ✅ No findings\n\nChecked against: `packages/ARCHITECTURE.md`, `packages/cli/ARCHITECTURE.md`, `packages/core/ARCHITECTURE.md`, `packages/cli/app/ARCHITECTURE.md`, `packages/core/workflow_executor/ARCHITECTURE.md`\n\nReviewed: 66d542a4d\n\n<details><summary>Details</summary>\n\n- The MR is a deliberate change to how the file tools enforce path rules, and it edits `packages/core/workflow_executor/ARCHITECTURE.md` in the same MR. That edit is the doc's headline, and the code matches it.\n- Each node file tool (`read_file`, `read_files`, `write_file`, `edit_file`, `mkdir`, `list_dir`, `grep`, `find_files`) now takes its paths from `context.fileAccess`. This is the new single entry point.\n- None of the tools imports `assertAccessibleFile`, `FileAccessPolicy`, `GitignorePolicy`, `workspace_folder_resolver` or `gitignore_filter` any more. Only `legacy_file_access_boundary.ts` uses them, plus `assert_accessible_file.ts` itself.\n- The new `file-access-only-through-boundary` dependency-cruiser rule enforces this. It adds no cross-layer dependency, and every changed file is in L2 or in the CLI's DI wiring.\n- Behaviour that the doc describes is still in place:\n  - `edit_file` keeps its extra editor-config refusal (\"a tool may refuse more than the boundary\").\n  - The `.gitignore` kill-switch (`GitignorePolicy`) stays behind the boundary. No new gitignore use was added.\n  - `RipgrepService` still excludes denylisted paths for search, as rule 2 describes.\n- The sandbox worker (`create_worker_handlers.ts`, `worker_main.ts`) builds a legacy boundary for each request and hands it over in the action context. This matches \"the sandbox worker builds its own legacy boundary for every request\" and \"must be wired there too\".\n- `DefaultFileAccessBoundaryFactory` is registered in `contributions.ts` and in the CLI's `di.ts`, and is injected into `DefaultNodeExecutor`. This is the \"executor builds one boundary\" wiring the doc describes. The factory has only a `legacy()` implementation, which matches \"Today it has one implementation\".\n\n</details>",
+      "createdAt": "2026-12-14T11:32:36Z",
+      "system": false,
+      "author": {
+       "username": "ai-architecture-review-flow-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/83fa8ae4879d957a01699faba41789fef2814c47",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4476309021",
+      "body": "completed session [13313886](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13313886)",
+      "createdAt": "2026-12-14T11:32:41Z",
+      "system": true,
+      "author": {
+       "username": "ai-architecture-review-flow-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e80f86a636fdf7f7dd8445c2545c82433e3a5bba",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4476486103",
+      "body": "My comments cover a stub comment in `create_worker_handlers.ts`, spy cleanup in `worker_main.test.ts`, and the handler tests for `find_files`, `list_dir` and `grep`.",
+      "createdAt": "2026-12-14T11:45:45Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/91c0c6f77ea5bf0309432370320fb88c07f0776a",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-14T13:53:04Z",
+   "resolvedBy": {
+    "username": "viktomas"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4476485801",
+      "body": "According to custom instructions in 'Comments match the changed behavior': This comment says `read_file` reads `workspaceFolders`, but it no longer does. `ReadFileActionHandler` lost its `ConfigService` dependency in this MR. The stub's no-key `get()` is now read by `DefaultFileAccessBoundaryFactory`, through `LegacyFileAccessBoundary.locateRead`. Someone tidying the stub could drop the `workspaceFolders` branch, thinking no handler needs it anymore.\n```suggestion:-0+0\n  // get() returns the whole config (the file access boundary reads workspaceFolders); get(key) stays undefined.\n```",
+      "createdAt": "2026-12-14T11:45:45Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 43,
+       "oldLine": 38,
+       "newPath": "packages/core/sandbox/src/node/worker/create_worker_handlers.ts",
+       "oldPath": "packages/core/sandbox/src/node/worker/create_worker_handlers.ts",
+       "diffRefs": {
+        "baseSha": "6fee3a991a06ba313f3a08bc8726aa9e3c8acba7",
+        "headSha": "66d542a4db3668da64c2cbec74aceaa615d03a44",
+        "startSha": "400adaecc54c9b9e2374ec2a84df4ba005bd0bb6"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4477742983",
+      "body": "changed this line in [version 2 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5194/diffs?diff_id=2277581998&start_sha=66d542a4db3668da64c2cbec74aceaa615d03a44#bfd75e06f4898e49be66d8c5d94f4668ccd9644c_43_43)",
+      "createdAt": "2026-12-14T13:51:34Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 43,
+       "oldLine": 38,
+       "newPath": "packages/core/sandbox/src/node/worker/create_worker_handlers.ts",
+       "oldPath": "packages/core/sandbox/src/node/worker/create_worker_handlers.ts",
+       "diffRefs": {
+        "baseSha": "6fee3a991a06ba313f3a08bc8726aa9e3c8acba7",
+        "headSha": "66d542a4db3668da64c2cbec74aceaa615d03a44",
+        "startSha": "400adaecc54c9b9e2374ec2a84df4ba005bd0bb6"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c82974804589bef79279b18071a043f3c4b4a2fb",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-14T13:53:05Z",
+   "resolvedBy": {
+    "username": "viktomas"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4476485898",
+      "body": "According to custom instructions in 'Restore test state in teardown': If an assertion above throws, this restore never runs, and `DirectActionExecutor.prototype.execute` stays mocked for the rest of the file. This test uses `mockResolvedValue` (not `Once`), so the later file-state tests would all get `{ response: 'ok' }` and fail with confusing errors. The root Jest config only sets `clearMocks`, which does not restore spies. The new test at line 186 has the same pattern. Move the restore into an `afterEach` (or `try/finally`).",
+      "createdAt": "2026-12-14T11:45:45Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 218,
+       "oldLine": null,
+       "newPath": "packages/core/sandbox/src/node/worker/worker_main.test.ts",
+       "oldPath": "packages/core/sandbox/src/node/worker/worker_main.test.ts",
+       "diffRefs": {
+        "baseSha": "6fee3a991a06ba313f3a08bc8726aa9e3c8acba7",
+        "headSha": "66d542a4db3668da64c2cbec74aceaa615d03a44",
+        "startSha": "400adaecc54c9b9e2374ec2a84df4ba005bd0bb6"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4477743027",
+      "body": "changed this line in [version 2 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5194/diffs?diff_id=2277581998&start_sha=66d542a4db3668da64c2cbec74aceaa615d03a44#7febd3e2169f8d0bec9ef6f4121bf5af8eb1852f_218_179)",
+      "createdAt": "2026-12-14T13:51:34Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 218,
+       "oldLine": null,
+       "newPath": "packages/core/sandbox/src/node/worker/worker_main.test.ts",
+       "oldPath": "packages/core/sandbox/src/node/worker/worker_main.test.ts",
+       "diffRefs": {
+        "baseSha": "6fee3a991a06ba313f3a08bc8726aa9e3c8acba7",
+        "headSha": "66d542a4db3668da64c2cbec74aceaa615d03a44",
+        "startSha": "400adaecc54c9b9e2374ec2a84df4ba005bd0bb6"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/990268ab3cc0212cdab551de833ae3ab95612732",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-14T13:53:07Z",
+   "resolvedBy": {
+    "username": "viktomas"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4476485972",
+      "body": "According to custom instructions in 'Tests fail without the change': The handler tests only use the legacy boundary, and its hooks return their input unchanged. So these tests would still pass if `find_files` stopped calling `scopeEnumeratedPaths`. The same goes for `list_dir` dropping `entryPrefix` and `grep` skipping `locateDirectory`. That wiring is what the trusted boundary in !5193 will depend on. A small stub boundary that changes paths (filters a result, adds a prefix, maps a directory) would pin each handler to the hook it must call. Should that test land here, with the refactor?",
+      "createdAt": "2026-12-14T11:45:46Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 48,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/node/executors/actions/find_files.test.ts",
+       "oldPath": "packages/core/workflow_executor/src/node/executors/actions/find_files.test.ts",
+       "diffRefs": {
+        "baseSha": "6fee3a991a06ba313f3a08bc8726aa9e3c8acba7",
+        "headSha": "e3b48c21afcf66466b82dce2b64525c9ce3f4aa4",
+        "startSha": "30af0c058cfd44b8fb32bb1a42e77c7af746cc21"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4478847082",
+      "body": "changed this line in [version 4 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5194/diffs?diff_id=2277868848&start_sha=e3b48c21afcf66466b82dce2b64525c9ce3f4aa4#4eca01bf25592bf957e6c092523053c5a50cd090_48_46)",
+      "createdAt": "2026-12-14T15:23:13Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 48,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/node/executors/actions/find_files.test.ts",
+       "oldPath": "packages/core/workflow_executor/src/node/executors/actions/find_files.test.ts",
+       "diffRefs": {
+        "baseSha": "6fee3a991a06ba313f3a08bc8726aa9e3c8acba7",
+        "headSha": "e3b48c21afcf66466b82dce2b64525c9ce3f4aa4",
+        "startSha": "30af0c058cfd44b8fb32bb1a42e77c7af746cc21"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f059df41e77dc206204796f9f48e49b6e874f01d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4476486155",
+      "body": "requested changes",
+      "createdAt": "2026-12-14T11:45:46Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/bf3092145c229a100677de7d2ebea56c8175a89a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4476983481",
+      "body": "mentioned in merge request !5193",
+      "createdAt": "2026-12-14T12:37:43Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/6691bd91be63bf39b67c4ec0b6eac5984552ca43",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-14T13:53:09Z",
+   "resolvedBy": {
+    "username": "viktomas"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4477022018",
+      "body": "I don't believe this is necessary, this goes into implementation details",
+      "createdAt": "2026-12-14T12:41:55Z",
+      "system": false,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 40,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/ARCHITECTURE.md",
+       "oldPath": "packages/core/workflow_executor/ARCHITECTURE.md",
+       "diffRefs": {
+        "baseSha": "6fee3a991a06ba313f3a08bc8726aa9e3c8acba7",
+        "headSha": "66d542a4db3668da64c2cbec74aceaa615d03a44",
+        "startSha": "400adaecc54c9b9e2374ec2a84df4ba005bd0bb6"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4477743060",
+      "body": "changed this line in [version 2 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5194/diffs?diff_id=2277581998&start_sha=66d542a4db3668da64c2cbec74aceaa615d03a44#d9672553fe4bc84f919c00b6a79c29abe203d979_40_37)",
+      "createdAt": "2026-12-14T13:51:34Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 40,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/ARCHITECTURE.md",
+       "oldPath": "packages/core/workflow_executor/ARCHITECTURE.md",
+       "diffRefs": {
+        "baseSha": "6fee3a991a06ba313f3a08bc8726aa9e3c8acba7",
+        "headSha": "66d542a4db3668da64c2cbec74aceaa615d03a44",
+        "startSha": "400adaecc54c9b9e2374ec2a84df4ba005bd0bb6"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b6704a140b6ee4cda3f47a268cf18a6fec3c37ad",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-14T13:53:11Z",
+   "resolvedBy": {
+    "username": "viktomas"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4477031109",
+      "body": "Let's remove this, it's not necessary, if agent goes it will check existing tools when creating new tools",
+      "createdAt": "2026-12-14T12:42:52Z",
+      "system": false,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 45,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/ARCHITECTURE.md",
+       "oldPath": "packages/core/workflow_executor/ARCHITECTURE.md",
+       "diffRefs": {
+        "baseSha": "6fee3a991a06ba313f3a08bc8726aa9e3c8acba7",
+        "headSha": "66d542a4db3668da64c2cbec74aceaa615d03a44",
+        "startSha": "400adaecc54c9b9e2374ec2a84df4ba005bd0bb6"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4477743089",
+      "body": "changed this line in [version 2 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5194/diffs?diff_id=2277581998&start_sha=66d542a4db3668da64c2cbec74aceaa615d03a44#d9672553fe4bc84f919c00b6a79c29abe203d979_45_37)",
+      "createdAt": "2026-12-14T13:51:34Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 45,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/ARCHITECTURE.md",
+       "oldPath": "packages/core/workflow_executor/ARCHITECTURE.md",
+       "diffRefs": {
+        "baseSha": "6fee3a991a06ba313f3a08bc8726aa9e3c8acba7",
+        "headSha": "66d542a4db3668da64c2cbec74aceaa615d03a44",
+        "startSha": "400adaecc54c9b9e2374ec2a84df4ba005bd0bb6"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e16dcf003838dbab30c1ed8c883dc0de8a249d65",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4477611393",
+      "body": "changed the description",
+      "createdAt": "2026-12-14T13:39:23Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/43dca03d213aa3bd2f0941032e1f82d86bae960a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4477743158",
+      "body": "added 2 commits\n\n<ul><li>33c03edd5bf8260fba3d5ba3b05c203be8679974 - refactor(workflow-executor): address FileAccessBoundary review feedback</li><li>65b4e69a10cde05d606a0c6269ce77f8b06f7a97 - refactor(workflow-executor): shrink FileAccessBoundary to resolve and filterVisible</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5194/diffs?diff_id=2277581998&start_sha=66d542a4db3668da64c2cbec74aceaa615d03a44)",
+      "createdAt": "2026-12-14T13:51:35Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c4760b406a44d65687d91a336f4a0d666b9fae6f",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4477743524",
+      "body": "started session [13326279](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13326279) triggered by @gitlab-bot",
+      "createdAt": "2026-12-14T13:51:37Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/dec444726c6d1cf4b04eac0cf4d100f212089242",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4477784420",
+      "body": "completed session [13326279](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13326279)",
+      "createdAt": "2026-12-14T13:55:26Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a4c0229b4d064765b0032efe45bed76c74b98e3d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4478211734",
+      "body": "My comments are about the file access boundary in `legacy_file_access_boundary.ts` and the lint rules for the file tools in `eslint.config.js`.\n\nSince my last review, the `find_files` tests now tie each tool to the boundary hooks it uses, and my two other threads check out. Nothing from that review is still open.",
+      "createdAt": "2026-12-14T14:33:29Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/0fffaf47c2971352040e16fb8a207a1ea63be315",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-14T15:39:18Z",
+   "resolvedBy": {
+    "username": "viktomas"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4478211561",
+      "body": "`list_dir` silently returns an empty listing when the agent spells its own workspace another way. Example: the workspace is `/tmp/ws` and the agent asks for `/private/tmp/ws/src` (macOS `/tmp`, a symlinked home, `pwd -P` output). `findContainingWorkspaceFolder` matches on realpaths, but this line takes the lexical `relative` of the configured path, so `target.path` becomes `../../private/tmp/ws/src`. `assertAccessibleFile` accepts it, because the joined realpath is inside the workspace. `list_dir` then builds entries as `join(target.path, name)`. `filterVisible` sees `lexicalRel` start with `..` and drops every entry, so the response is `''` with no error. Reads still work, but `FileTarget.path` and the `filterVisible` contract both assume a workspace-relative path. Could the boundary fall back to the path relative to the real workspace folder when the lexical one escapes?",
+      "createdAt": "2026-12-14T14:33:29Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 127,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/node/executors/actions/legacy_file_access_boundary.ts",
+       "oldPath": "packages/core/workflow_executor/src/node/executors/actions/legacy_file_access_boundary.ts",
+       "diffRefs": {
+        "baseSha": "6fee3a991a06ba313f3a08bc8726aa9e3c8acba7",
+        "headSha": "65b4e69a10cde05d606a0c6269ce77f8b06f7a97",
+        "startSha": "ec7adf92d80ce24f78e4a18327ac66d4978aaaf7"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4478659367",
+      "body": "changed this line in [version 3 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5194/diffs?diff_id=2277827933&start_sha=65b4e69a10cde05d606a0c6269ce77f8b06f7a97#aa9629f6b132bf286bf2d317f556837951c1a320_127_132)",
+      "createdAt": "2026-12-14T15:09:44Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 127,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/node/executors/actions/legacy_file_access_boundary.ts",
+       "oldPath": "packages/core/workflow_executor/src/node/executors/actions/legacy_file_access_boundary.ts",
+       "diffRefs": {
+        "baseSha": "6fee3a991a06ba313f3a08bc8726aa9e3c8acba7",
+        "headSha": "65b4e69a10cde05d606a0c6269ce77f8b06f7a97",
+        "startSha": "ec7adf92d80ce24f78e4a18327ac66d4978aaaf7"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4479067296",
+      "body": "Fixed: `resolve()` now re-expresses a symlink-aliased absolute request as workspace-relative (`#workspaceRelativePath`), pinned by a `list_directory.test.ts` case.",
+      "createdAt": "2026-12-14T15:39:17Z",
+      "system": false,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 127,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/node/executors/actions/legacy_file_access_boundary.ts",
+       "oldPath": "packages/core/workflow_executor/src/node/executors/actions/legacy_file_access_boundary.ts",
+       "diffRefs": {
+        "baseSha": "6fee3a991a06ba313f3a08bc8726aa9e3c8acba7",
+        "headSha": "65b4e69a10cde05d606a0c6269ce77f8b06f7a97",
+        "startSha": "ec7adf92d80ce24f78e4a18327ac66d4978aaaf7"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/d849803f5466eed45434b43896d5077bbc3de63a",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-14T15:39:20Z",
+   "resolvedBy": {
+    "username": "viktomas"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4478211623",
+      "body": "Grouping paths by repository copies the whole array for every path, so the cost grows with the square of the path count. Under `--respect-gitignore`, `find_files` sends every ripgrep result through `filterVisible` before the 1,000-result cap. A repo with tens of thousands of files means billions of element copies, and the tool can stall for seconds. Pushing onto one array per repository root keeps it linear. Order inside a group does not matter, because the result is a `Set`.\n```suggestion:-0+2\n      if (repoRoot !== undefined) {\n        const group = pathsByRepoRoot.get(repoRoot);\n        if (group) {\n          group.push(absPath);\n        } else {\n          pathsByRepoRoot.set(repoRoot, [absPath]);\n        }\n      }\n```",
+      "createdAt": "2026-12-14T14:33:30Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 72,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/node/executors/actions/legacy_file_access_boundary.ts",
+       "oldPath": "packages/core/workflow_executor/src/node/executors/actions/legacy_file_access_boundary.ts",
+       "diffRefs": {
+        "baseSha": "30af0c058cfd44b8fb32bb1a42e77c7af746cc21",
+        "headSha": "16a9079ea52e07afd64e0efcc5121c3de680ff96",
+        "startSha": "930bd8524833dfa705acbb4ce2d7df41b5679c11"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4479067686",
+      "body": "Fixed: paths are pushed onto one array per repository root, so the grouping is linear.",
+      "createdAt": "2026-12-14T15:39:19Z",
+      "system": false,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 72,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/node/executors/actions/legacy_file_access_boundary.ts",
+       "oldPath": "packages/core/workflow_executor/src/node/executors/actions/legacy_file_access_boundary.ts",
+       "diffRefs": {
+        "baseSha": "30af0c058cfd44b8fb32bb1a42e77c7af746cc21",
+        "headSha": "16a9079ea52e07afd64e0efcc5121c3de680ff96",
+        "startSha": "930bd8524833dfa705acbb4ce2d7df41b5679c11"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/235a8cbb7465057e91cbdf82106db23322269bff",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-14T15:39:22Z",
+   "resolvedBy": {
+    "username": "viktomas"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4478211682",
+      "body": "This block turns off the GitLab preset's `no-restricted-properties` entries (`arguments.callee`, global `isNaN`/`isFinite`, `Math.pow`, `__defineGetter__`, ...) in the eight file tools. A flat-config rule entry replaces earlier options instead of merging them. The comment at the top of this file says so, and `gitlabRestrictedProperties` exists for this case. The CLI block spreads it in, but this block does not.\n```suggestion:-0+3\n      'no-restricted-properties': [\n        'error',\n        ...gitlabRestrictedProperties,\n        { object: 'path', property: 'isAbsolute', message: boundaryPathRuleMessage },\n      ],\n```",
+      "createdAt": "2026-12-14T14:33:30Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 305,
+       "oldLine": null,
+       "newPath": "eslint.config.js",
+       "oldPath": "eslint.config.js",
+       "diffRefs": {
+        "baseSha": "30af0c058cfd44b8fb32bb1a42e77c7af746cc21",
+        "headSha": "16a9079ea52e07afd64e0efcc5121c3de680ff96",
+        "startSha": "930bd8524833dfa705acbb4ce2d7df41b5679c11"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4479068103",
+      "body": "Fixed: the block spreads `gitlabRestrictedProperties` again.",
+      "createdAt": "2026-12-14T15:39:21Z",
+      "system": false,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 305,
+       "oldLine": null,
+       "newPath": "eslint.config.js",
+       "oldPath": "eslint.config.js",
+       "diffRefs": {
+        "baseSha": "30af0c058cfd44b8fb32bb1a42e77c7af746cc21",
+        "headSha": "16a9079ea52e07afd64e0efcc5121c3de680ff96",
+        "startSha": "930bd8524833dfa705acbb4ce2d7df41b5679c11"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/98c7e3a4631f44ab47684b3cd2849280c62f06d5",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4478211761",
+      "body": "requested changes",
+      "createdAt": "2026-12-14T14:33:31Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/85dee8953c441a2617b24b23dc2a40eeace6b5d6",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-14T15:39:24Z",
+   "resolvedBy": {
+    "username": "viktomas"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4478484704",
+      "body": "this branch in logic makes me think it's overfitted on the legacy path, and not really useful for all writeable target.. this won't work for the trusted workspaces where global path might be allowed",
+      "createdAt": "2026-12-14T14:56:37Z",
+      "system": false,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 45,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/node/executors/actions/file_access_boundary.ts",
+       "oldPath": "packages/core/workflow_executor/src/node/executors/actions/file_access_boundary.ts",
+       "diffRefs": {
+        "baseSha": "6fee3a991a06ba313f3a08bc8726aa9e3c8acba7",
+        "headSha": "65b4e69a10cde05d606a0c6269ce77f8b06f7a97",
+        "startSha": "ec7adf92d80ce24f78e4a18327ac66d4978aaaf7"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4478659444",
+      "body": "changed this line in [version 3 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5194/diffs?diff_id=2277827933&start_sha=65b4e69a10cde05d606a0c6269ce77f8b06f7a97#c4124d93ffde0072f1549cff85825c45df5cae48_45_51)",
+      "createdAt": "2026-12-14T15:09:44Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 45,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/node/executors/actions/file_access_boundary.ts",
+       "oldPath": "packages/core/workflow_executor/src/node/executors/actions/file_access_boundary.ts",
+       "diffRefs": {
+        "baseSha": "6fee3a991a06ba313f3a08bc8726aa9e3c8acba7",
+        "headSha": "65b4e69a10cde05d606a0c6269ce77f8b06f7a97",
+        "startSha": "ec7adf92d80ce24f78e4a18327ac66d4978aaaf7"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4479068486",
+      "body": "`writableTarget` and the write tools are not part of this MR any more (split out into !5206). There it gates on `canWrite` alone, so an allowed global write works. Resolving here.",
+      "createdAt": "2026-12-14T15:39:23Z",
+      "system": false,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 45,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/node/executors/actions/file_access_boundary.ts",
+       "oldPath": "packages/core/workflow_executor/src/node/executors/actions/file_access_boundary.ts",
+       "diffRefs": {
+        "baseSha": "6fee3a991a06ba313f3a08bc8726aa9e3c8acba7",
+        "headSha": "65b4e69a10cde05d606a0c6269ce77f8b06f7a97",
+        "startSha": "ec7adf92d80ce24f78e4a18327ac66d4978aaaf7"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/79822357a19ab3cb878a14401f5c1d90b9d80486",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4478659669",
+      "body": "added 2 commits\n\n<ul><li>03aa4bec440d60cdfc10758e934cd74d894d3ea0 - docs(workflow-executor): trim the file-access intro to the boundary&#39;s role</li><li>e3b48c21afcf66466b82dce2b64525c9ce3f4aa4 - refactor(workflow-executor): address boundary review feedback</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5194/diffs?diff_id=2277827933&start_sha=65b4e69a10cde05d606a0c6269ce77f8b06f7a97)",
+      "createdAt": "2026-12-14T15:09:45Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/54aae19b7c5a90dbdbd4f4cea660079517d13d99",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4478660328",
+      "body": "started session [13335124](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13335124) triggered by @gitlab-bot",
+      "createdAt": "2026-12-14T15:09:47Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/25babffdac2dc1d0810f3bd59c61202bd3ae5183",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4478723793",
+      "body": "completed session [13335124](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13335124)",
+      "createdAt": "2026-12-14T15:14:32Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/cc09dd6cc716362e9898f792240957f55c08aaf0",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4478822395",
+      "body": "My comment is about how `write_file` and `mkdir` pick the target path for global writes when the parent folder does not exist yet.\n\nSince my last review, you fixed the symlinked workspace path in `#workspaceRelativePath`, the linear grouping per repository root, and the eslint block that now spreads `gitlabRestrictedProperties`. I also confirmed the stub comment, the `afterEach` mock restore, and the `boundaryWithHooksForTest` stubs. None of my earlier threads are still open.",
+      "createdAt": "2026-12-14T15:21:27Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/623308df7a3705f7a3df04c6edf3f19ac48b9b19",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-14T15:39:26Z",
+   "resolvedBy": {
+    "username": "viktomas"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4478822341",
+      "body": "A global write to a path whose parent directory does not exist yet goes to the wrong place. Example: a new skill at `<skills>/new-skill/SKILL.md`. `locateTrustedFile` takes `realPath` from `FsFileAccessService.realPath`. For a missing path, that function returns the ENOENT `error.path`, and Node's `realpathSync` sets it to the first missing component. So `writable.realPath` becomes `<skills>/new-skill`. `write_file` would then write the skill's contents to a file named `new-skill`. `mkdir.ts` line 69 has the same flaw: for `a/b/c`, it creates only `a` and still reports `Directory created successfully: \"…/a/b/c\"`. The legacy boundary always denies global writes, so nothing triggers this today. But this code exists for the trusted-folder boundary in !5193, and the tests mock `resolve` with a full `realPath`, so they cannot catch it. The comment in `#workspaceRelativePath` already notes this truncation. Should the boundary promise a full path for a missing global target (realpath of the deepest existing ancestor plus the rest of the path), or should the write tools write to the normalised requested path?",
+      "createdAt": "2026-12-14T15:21:27Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 95,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/node/executors/actions/write_file.ts",
+       "oldPath": "packages/core/workflow_executor/src/node/executors/actions/write_file.ts",
+       "diffRefs": {
+        "baseSha": "6fee3a991a06ba313f3a08bc8726aa9e3c8acba7",
+        "headSha": "e3b48c21afcf66466b82dce2b64525c9ce3f4aa4",
+        "startSha": "30af0c058cfd44b8fb32bb1a42e77c7af746cc21"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4478847161",
+      "body": "changed this line in [version 4 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5194/diffs?diff_id=2277868848&start_sha=e3b48c21afcf66466b82dce2b64525c9ce3f4aa4#7775abdc5badbebf8feadeb2c65e684697096e74_95_104)",
+      "createdAt": "2026-12-14T15:23:13Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 95,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/node/executors/actions/write_file.ts",
+       "oldPath": "packages/core/workflow_executor/src/node/executors/actions/write_file.ts",
+       "diffRefs": {
+        "baseSha": "6fee3a991a06ba313f3a08bc8726aa9e3c8acba7",
+        "headSha": "e3b48c21afcf66466b82dce2b64525c9ce3f4aa4",
+        "startSha": "30af0c058cfd44b8fb32bb1a42e77c7af746cc21"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4479069117",
+      "body": "`write_file` and `mkdir` are migrated in !5206, not here. Resolving here; I'll check the missing-parent case there.",
+      "createdAt": "2026-12-14T15:39:25Z",
+      "system": false,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 95,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/node/executors/actions/write_file.ts",
+       "oldPath": "packages/core/workflow_executor/src/node/executors/actions/write_file.ts",
+       "diffRefs": {
+        "baseSha": "6fee3a991a06ba313f3a08bc8726aa9e3c8acba7",
+        "headSha": "e3b48c21afcf66466b82dce2b64525c9ce3f4aa4",
+        "startSha": "30af0c058cfd44b8fb32bb1a42e77c7af746cc21"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f71796c20e99734ebacfc3b918a72aa4927b1cbc",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4478822432",
+      "body": "requested changes",
+      "createdAt": "2026-12-14T15:21:28Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a3b56962ad903622ec093d5c8cfc16c229c49c49",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4478847311",
+      "body": "added 21 commits\n\n<ul><li>e3b48c21afcf66466b82dce2b64525c9ce3f4aa4...30af0c058cfd44b8fb32bb1a42e77c7af746cc21 - 20 commits from branch <code>main</code></li><li>7554a75acc807f7bee2ae443b9fb0d172509bca2 - refactor(workflow-executor): add a FileAccessBoundary and move list_dir onto it</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5194/diffs?diff_id=2277868848&start_sha=e3b48c21afcf66466b82dce2b64525c9ce3f4aa4)",
+      "createdAt": "2026-12-14T15:23:13Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3f18de4c65300d08e4abb9680b4c94f18007b530",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4478847754",
+      "body": "started session [13336782](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13336782) triggered by @gitlab-bot",
+      "createdAt": "2026-12-14T15:23:16Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/1de75c723a7ed9dfce75487801db1dd23434e5a8",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4478853341",
+      "body": "<p>changed title from <code class=\"idiff\">refactor(workflow-executor): <span class=\"idiff left right deletion\">route file tools through a FileAccessBoundary</span></code> to <code class=\"idiff\">refactor(workflow-executor): <span class=\"idiff left right addition\">add a FileAccessBoundary and move list_dir onto it</span></code></p>",
+      "createdAt": "2026-12-14T15:23:39Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/76e4aec226d5aba7e68f9ffe1056c3da069c70e4",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4478853360",
+      "body": "changed the description",
+      "createdAt": "2026-12-14T15:23:39Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/286552cc8e8172791f14b9353eb49bf250ada6b7",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4478855150",
+      "body": "changed the description",
+      "createdAt": "2026-12-14T15:23:47Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3b41a5e12fc58370ea5cfbe7d3cea30610ee498f",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4478855749",
+      "body": "mentioned in merge request !5206",
+      "createdAt": "2026-12-14T15:23:49Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9cbcf609a77530e8918e5c2e0040dba9e3f3473d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4478907758",
+      "body": "completed session [13336782](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13336782)",
+      "createdAt": "2026-12-14T15:27:29Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/915e66224ac3542d26f33d45c10c9847c2c598c4",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-15T09:00:47Z",
+   "resolvedBy": {
+    "username": "viktomas"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiscussionNote/4479058812",
+      "body": "@ametke-jimenez sorry for dropping such a large MR on you, would you please have a look? :pray: it might be worth to point your review agent to https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5206 as well which will give it the full picture\n\nTL;DR: I'm changing which files we can and can't access and for that I need to extract the file access behind the boundary interface. This and the next MRs are doing just that with changing as little of the current production logic as possible.",
+      "createdAt": "2026-12-14T15:38:32Z",
+      "system": false,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4481225404",
+      "body": "@viktomas no worries! LGTM :rocket: Just left you some non-blocking comments for your consideration.",
+      "createdAt": "2026-12-14T18:34:42Z",
+      "system": false,
+      "author": {
+       "username": "ametke-jimenez",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4486838844",
+      "body": "Thank you for the review @ametke-jimenez :bow:",
+      "createdAt": "2026-12-15T09:00:47Z",
+      "system": false,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ccf5142efed809bf27937488e1c7c685489f5135",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4479058849",
+      "body": "requested review from @ametke-jimenez",
+      "createdAt": "2026-12-14T15:38:32Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/d85bee727c06cd418e994c038ee3516231b96707",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4479069285",
+      "body": "resolved all threads",
+      "createdAt": "2026-12-14T15:39:26Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/163efd9b2dc29795cff7c35b98ec4cba6c6b9960",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4479149833",
+      "body": "marked this merge request as blocking !5206",
+      "createdAt": "2026-12-14T15:45:40Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/7c51f44e871668d596fa1c8be129a98a84e35c65",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4479534174",
+      "body": "My comments are about how `list_dir` handles absolute paths outside every folder, and about the realpath fallback in the legacy file access boundary when the target does not exist yet.\n\nSince my last review, you fixed the folder path when the configured spelling escapes the real location, the linear-time grouping by repository root, and the restricted properties in `eslint.config.js`. The comment in `create_worker_handlers.ts` and the spy cleanup in `worker_main.test.ts` both hold up.",
+      "createdAt": "2026-12-14T16:19:06Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/629814ca7ce246ba90d80d7790eec56edb663a24",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-14T16:30:54Z",
+   "resolvedBy": {
+    "username": "viktomas"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4479533768",
+      "body": "This fallback cuts the target path short when the file does not exist yet. For a missing path, `FsFileAccessService.realPath` returns the ENOENT `error.path`, which is the first missing component. So a request for `<other-symlink>/ws/missing/x.ts` resolves to `target.path` = `missing`, not `missing/x.ts`. The comment above already notes this truncation and avoids it in the spelled branch, but this branch still has it. Today it only affects error text, such as `list_dir` naming the wrong directory, because the legacy rules refuse absolute writes. The trusted-folder boundary in !5193 may allow absolute writes, and then contents would go to `missing`. Could this branch use the realpath of the deepest existing ancestor plus the rest of the path?",
+      "createdAt": "2026-12-14T16:19:06Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 160,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/node/executors/actions/legacy_file_access_boundary.ts",
+       "oldPath": "packages/core/workflow_executor/src/node/executors/actions/legacy_file_access_boundary.ts",
+       "diffRefs": {
+        "baseSha": "30af0c058cfd44b8fb32bb1a42e77c7af746cc21",
+        "headSha": "7554a75acc807f7bee2ae443b9fb0d172509bca2",
+        "startSha": "7f5bfdff0777657933ce8ce726a6becda35192f0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4479659683",
+      "body": "changed this line in [version 5 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5194/diffs?diff_id=2278057223&start_sha=7554a75acc807f7bee2ae443b9fb0d172509bca2#aa9629f6b132bf286bf2d317f556837951c1a320_160_167)",
+      "createdAt": "2026-12-14T16:30:35Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 160,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/node/executors/actions/legacy_file_access_boundary.ts",
+       "oldPath": "packages/core/workflow_executor/src/node/executors/actions/legacy_file_access_boundary.ts",
+       "diffRefs": {
+        "baseSha": "30af0c058cfd44b8fb32bb1a42e77c7af746cc21",
+        "headSha": "7554a75acc807f7bee2ae443b9fb0d172509bca2",
+        "startSha": "7f5bfdff0777657933ce8ce726a6becda35192f0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4479662245",
+      "body": "Fixed in 2b9b05bbc: the fallback now resolves the deepest existing ancestor and re-appends the missing tail (`#realPathKeepingMissingTail`), pinned by a test with a second symlink spelling of the folder. The same truncation in the global-directory locator is handled in !5206.",
+      "createdAt": "2026-12-14T16:30:52Z",
+      "system": false,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 160,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/node/executors/actions/legacy_file_access_boundary.ts",
+       "oldPath": "packages/core/workflow_executor/src/node/executors/actions/legacy_file_access_boundary.ts",
+       "diffRefs": {
+        "baseSha": "30af0c058cfd44b8fb32bb1a42e77c7af746cc21",
+        "headSha": "7554a75acc807f7bee2ae443b9fb0d172509bca2",
+        "startSha": "7f5bfdff0777657933ce8ce726a6becda35192f0"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/fc6c4199cdd09c3a7bb60f63cda48bf84c7694cc",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-14T16:30:56Z",
+   "resolvedBy": {
+    "username": "viktomas"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4479533899",
+      "body": "An absolute path outside every folder, such as `/etc`, now gives a different `list_dir` error than the description promises. `resolve` falls through to `locateTrustedFile`, so the agent gets `Access denied: \"/etc\" is outside the repository and not in a trusted directory` instead of `Path must be relative to the workspace root`. The new text hints that a trusted directory could be listed, but line 72 refuses those too. It also logs a `warn` saying `Denied read of untrusted absolute path` for a listing. An absolute path into another folder that is denylisted or escapes through a symlink also shows that refusal text, not the \"must be relative\" one. No `list_dir` test covers an absolute path outside every folder. Is this change intended? If so, could the description list it and a test pin it?",
+      "createdAt": "2026-12-14T16:19:07Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 65,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/node/executors/actions/list_directory.ts",
+       "oldPath": "packages/core/workflow_executor/src/node/executors/actions/list_directory.ts",
+       "diffRefs": {
+        "baseSha": "30af0c058cfd44b8fb32bb1a42e77c7af746cc21",
+        "headSha": "7554a75acc807f7bee2ae443b9fb0d172509bca2",
+        "startSha": "7f5bfdff0777657933ce8ce726a6becda35192f0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4479659713",
+      "body": "changed this line in [version 5 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5194/diffs?diff_id=2278057223&start_sha=7554a75acc807f7bee2ae443b9fb0d172509bca2#51d454ae3724b6c2a5d32b42a06e4735f99a12c1_65_65)",
+      "createdAt": "2026-12-14T16:30:35Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 65,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/node/executors/actions/list_directory.ts",
+       "oldPath": "packages/core/workflow_executor/src/node/executors/actions/list_directory.ts",
+       "diffRefs": {
+        "baseSha": "30af0c058cfd44b8fb32bb1a42e77c7af746cc21",
+        "headSha": "7554a75acc807f7bee2ae443b9fb0d172509bca2",
+        "startSha": "7f5bfdff0777657933ce8ce726a6becda35192f0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4479662712",
+      "body": "Not intended. `list_dir` keeps its original `Path must be relative to the workspace root` for a path outside every folder: the boundary marks that refusal (`outsideWorkspaces`) and `list_dir` maps it, with a TODO for when trusted folders decide the wording. Pinned by a new test; description updated. Fixed in 2b9b05bbc.",
+      "createdAt": "2026-12-14T16:30:55Z",
+      "system": false,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 65,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/node/executors/actions/list_directory.ts",
+       "oldPath": "packages/core/workflow_executor/src/node/executors/actions/list_directory.ts",
+       "diffRefs": {
+        "baseSha": "30af0c058cfd44b8fb32bb1a42e77c7af746cc21",
+        "headSha": "7554a75acc807f7bee2ae443b9fb0d172509bca2",
+        "startSha": "7f5bfdff0777657933ce8ce726a6becda35192f0"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b588d677a8113e1d0a04eac4e10526fd2eb96374",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4479534206",
+      "body": "requested changes",
+      "createdAt": "2026-12-14T16:19:09Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/34fed45e9cfd57f589b4559595303676af4d6bb3",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4479659801",
+      "body": "added 1 commit\n\n<ul><li>2b9b05bbc76c49df1a6ac0c5041c971ee1702989 - fix(workflow-executor): keep a missing path whole and list_dir&#39;s refusal text</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5194/diffs?diff_id=2278057223&start_sha=7554a75acc807f7bee2ae443b9fb0d172509bca2)",
+      "createdAt": "2026-12-14T16:30:36Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e3f0d644b7952a8de7b31d09bd8029b7a9a91e32",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4479660166",
+      "body": "started session [13344225](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13344225) triggered by @gitlab-bot",
+      "createdAt": "2026-12-14T16:30:38Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/31177993e4ab7f4a9f3f4acf1cfe108f8a1eedc5",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4479662037",
+      "body": "changed the description",
+      "createdAt": "2026-12-14T16:30:51Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f4c39f00e4ecc99304d686ab6a640c416ba3124d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4479662894",
+      "body": "resolved all threads",
+      "createdAt": "2026-12-14T16:30:56Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e160b525195c609e57c6fed8980cd3999379ff0d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4479712237",
+      "body": "completed session [13344225](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13344225)",
+      "createdAt": "2026-12-14T16:35:07Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/cd433d815a5e44eb974f8ff42a672b4a811d231d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4479822266",
+      "body": "My comment is about how `list_dir` words its refusal for absolute paths that point into another workspace folder.\n\nSince my last review, the comment on the worker stub, the spy restores, the symlink-aliased paths, the grouping by repository root, the ESLint block and the realpath fallback are all fixed. The `list_dir` error text is only partly fixed: paths outside every folder now say \"must be relative\", but paths into another workspace folder still get the boundary's own text, and the warn log still fires for listings.\n\n**Previous findings**\n- **Partially fixed:** `packages/core/workflow_executor/src/node/executors/actions/list_directory.ts`: Paths outside every folder now keep the \"must be relative\" text. Denylisted or symlink-escaping absolute paths in another workspace folder still get the boundary's text, and the warn log still fires for a listing.\n\n6 resolved threads are not listed.",
+      "createdAt": "2026-12-14T16:45:31Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/5609c9232f89d001e47ec0fa7c72cf1f122ed18f",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-14T18:26:27Z",
+   "resolvedBy": {
+    "username": "viktomas"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4479822213",
+      "body": "The earlier fix works: an absolute path outside every folder keeps the \"must be relative\" text, and a test pins it. One point from that thread still stands. An absolute path into another configured workspace folder still gets the boundary's own text when that path is denylisted, gitignored under the kill-switch, or escapes through a symlink. Example: `/other-ws/.env` matches `other-ws`, so `assertAccessibleFile('.env', '/other-ws', …)` throws. The refusal has no `outsideWorkspaces`, so this line returns `Cannot access \".env\": it matches a Duo context exclusion pattern…`. That message names a relative `.env`, which the agent may take for a file in its own workspace. The MR description says other workspace folders are still refused with `Path must be relative to the workspace root`, and no test covers this case. `locateTrustedFile` also still logs a `warn` saying `Denied read of untrusted absolute path` when the request was a listing. Could the refusal carry the workspace folder it was checked against, so `list_dir` can map refusals from other folders too?",
+      "createdAt": "2026-12-14T16:45:31Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 68,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/node/executors/actions/list_directory.ts",
+       "oldPath": "packages/core/workflow_executor/src/node/executors/actions/list_directory.ts",
+       "diffRefs": {
+        "baseSha": "30af0c058cfd44b8fb32bb1a42e77c7af746cc21",
+        "headSha": "2b9b05bbc76c49df1a6ac0c5041c971ee1702989",
+        "startSha": "7f5bfdff0777657933ce8ce726a6becda35192f0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4480176636",
+      "body": "changed this line in [version 6 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5194/diffs?diff_id=2278196303&start_sha=2b9b05bbc76c49df1a6ac0c5041c971ee1702989#51d454ae3724b6c2a5d32b42a06e4735f99a12c1_68_65)",
+      "createdAt": "2026-12-14T17:16:12Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 68,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/node/executors/actions/list_directory.ts",
+       "oldPath": "packages/core/workflow_executor/src/node/executors/actions/list_directory.ts",
+       "diffRefs": {
+        "baseSha": "30af0c058cfd44b8fb32bb1a42e77c7af746cc21",
+        "headSha": "2b9b05bbc76c49df1a6ac0c5041c971ee1702989",
+        "startSha": "7f5bfdff0777657933ce8ce726a6becda35192f0"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/af5528b3f40fa4a6e6127f6279bac9ae9929aaf3",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4479822285",
+      "body": "requested changes",
+      "createdAt": "2026-12-14T16:45:32Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/1e64b1c01a5fbbe9a55d7c5093fe9382932d5ddd",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4479919104",
+      "body": "mentioned in issue #3994",
+      "createdAt": "2026-12-14T16:53:48Z",
+      "system": true,
+      "author": {
+       "username": "mltheuser.gitlab",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e8c886d3bdd5d348bd197054676971ccd55a3def",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4480176689",
+      "body": "added 1 commit\n\n<ul><li>ff97a376ba7037a97314b6daa18034e724f73c7e - fix(workflow-executor): keep list_dir&#39;s refusal text for other workspace folders</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5194/diffs?diff_id=2278196303&start_sha=2b9b05bbc76c49df1a6ac0c5041c971ee1702989)",
+      "createdAt": "2026-12-14T17:16:13Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3fdb482e3a03cfd9eced3ef5fa5a81cef61f3116",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4480177030",
+      "body": "started session [13348646](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13348646) triggered by @gitlab-bot",
+      "createdAt": "2026-12-14T17:16:15Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4204b7c1e643ceb056b364afde3fb50eff96acc2",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4480242988",
+      "body": "completed session [13348646](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13348646)",
+      "createdAt": "2026-12-14T17:22:46Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3bc953190dbdefbf2a5068b1540738b14ea9e276",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4480354008",
+      "body": "mentioned in merge request !5119",
+      "createdAt": "2026-12-14T17:31:25Z",
+      "system": true,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ce1b8a7d47e649f1c777506904807e9b382997b5",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4480368559",
+      "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nSince my last review, all my earlier threads have been fixed or confirmed, including the refusal messages in `list_directory.ts`, and none are still open.\n\n- A refusal inside a workspace folder carries that folder's URI, and the active folder is tried first.\n- The new `list_dir` test fails without the mapping, because the other folder's `.env` refusal would pass through.\n- `node_executor` and the sandbox worker build the boundary from the same URI they put on the context.",
+      "createdAt": "2026-12-14T17:32:55Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/294f437c8bb7265599b1f21b7e208c76c971faf5",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4480369743",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-14T17:33:01Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a13abbf984f07d287ed9843a5570aae871bb614c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4481101848",
+      "body": "resolved all threads",
+      "createdAt": "2026-12-14T18:26:27Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/deb3a863ac7a403b6c4461ebfab4f4802025bc69",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-15T09:00:28Z",
+   "resolvedBy": {
+    "username": "viktomas"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4481169034",
+      "body": "**issue (non-blocking):** A relative request that leaves the workspace lexically and re-enters it through a symlink resolves as an allowed workspace location, but filterVisible then drops every entry, so `list_dir` returns an empty listing without an error.\n\n**suggested fix**: In `resolve`, after `assertAccessibleFile` succeeds for a relative request whose normalised path is outside the folder, re-express `target.path` with `#workspaceRelativePath(workspaceFolderPath, join(workspaceFolderPath, requestedPath))`, still passing the original spelling to `assertAccessibleFile`. Add a `list_dir test` with a sibling symlink back to the workspace.",
+      "createdAt": "2026-12-14T18:31:09Z",
+      "system": false,
+      "author": {
+       "username": "ametke-jimenez",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 111,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/node/executors/actions/legacy_file_access_boundary.ts",
+       "oldPath": "packages/core/workflow_executor/src/node/executors/actions/legacy_file_access_boundary.ts",
+       "diffRefs": {
+        "baseSha": "30af0c058cfd44b8fb32bb1a42e77c7af746cc21",
+        "headSha": "ff97a376ba7037a97314b6daa18034e724f73c7e",
+        "startSha": "7f5bfdff0777657933ce8ce726a6becda35192f0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4486830106",
+      "body": "changed this line in [version 7 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5194/diffs?diff_id=2279886812&start_sha=ff97a376ba7037a97314b6daa18034e724f73c7e#aa9629f6b132bf286bf2d317f556837951c1a320_111_109)",
+      "createdAt": "2026-12-15T08:59:35Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 111,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/node/executors/actions/legacy_file_access_boundary.ts",
+       "oldPath": "packages/core/workflow_executor/src/node/executors/actions/legacy_file_access_boundary.ts",
+       "diffRefs": {
+        "baseSha": "30af0c058cfd44b8fb32bb1a42e77c7af746cc21",
+        "headSha": "ff97a376ba7037a97314b6daa18034e724f73c7e",
+        "startSha": "7f5bfdff0777657933ce8ce726a6becda35192f0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4486831322",
+      "body": ":robot: AI-generated\n\nFixed in `16a9079ea`. A relative request that passes the access check but leaves the folder lexically (`../link-to-ws/src`) now gets its `target.path` re-expressed inside the folder. The check still runs on the original spelling. New tests in `legacy_file_access_boundary.test.ts` and `list_directory.test.ts` cover a sibling symlink back to the workspace.",
+      "createdAt": "2026-12-15T08:59:45Z",
+      "system": false,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 111,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/node/executors/actions/legacy_file_access_boundary.ts",
+       "oldPath": "packages/core/workflow_executor/src/node/executors/actions/legacy_file_access_boundary.ts",
+       "diffRefs": {
+        "baseSha": "30af0c058cfd44b8fb32bb1a42e77c7af746cc21",
+        "headSha": "ff97a376ba7037a97314b6daa18034e724f73c7e",
+        "startSha": "7f5bfdff0777657933ce8ce726a6becda35192f0"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/5925dba9da3c0ffb7a6e6d9413980b8fab0824d7",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-15T09:00:26Z",
+   "resolvedBy": {
+    "username": "viktomas"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4481196159",
+      "body": "**nit:** An absolute path into the own workspace that escapes through a symlink is refused with the must-be-relative text, not the outside-workspace text the MR description promises, and no test covers the case.\n\n**suggested fix:** Either correct the MR description and add an absolute-path variant of the escaping-symlink `list_dir` test that pins the must-be-relative text, or, if the outside-workspace text is intended, route a request that is lexically inside the own folder but whose realpath leaves every folder through `#locateInWorkspace` so `assertAccessibleFile` words the refusal.",
+      "createdAt": "2026-12-14T18:32:38Z",
+      "system": false,
+      "author": {
+       "username": "ametke-jimenez",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 126,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/node/executors/actions/legacy_file_access_boundary.ts",
+       "oldPath": "packages/core/workflow_executor/src/node/executors/actions/legacy_file_access_boundary.ts",
+       "diffRefs": {
+        "baseSha": "30af0c058cfd44b8fb32bb1a42e77c7af746cc21",
+        "headSha": "16a9079ea52e07afd64e0efcc5121c3de680ff96",
+        "startSha": "930bd8524833dfa705acbb4ce2d7df41b5679c11"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4486831344",
+      "body": ":robot: AI-generated\n\nYou're right. The realpath leaves every folder, so the boundary checks the global trusted directories and `list_dir` answers with the must-be-relative text, the same text it gave every absolute path before this MR. I kept that behaviour and pinned it with a `list_dir` test in `16a9079ea`. The MR description will be corrected to: \"An absolute path into its own workspace that is denylisted gets the denylist text; one that escapes through a symlink resolves outside every folder and keeps the must-be-relative text.\"",
+      "createdAt": "2026-12-15T08:59:45Z",
+      "system": false,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 126,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/node/executors/actions/legacy_file_access_boundary.ts",
+       "oldPath": "packages/core/workflow_executor/src/node/executors/actions/legacy_file_access_boundary.ts",
+       "diffRefs": {
+        "baseSha": "30af0c058cfd44b8fb32bb1a42e77c7af746cc21",
+        "headSha": "16a9079ea52e07afd64e0efcc5121c3de680ff96",
+        "startSha": "930bd8524833dfa705acbb4ce2d7df41b5679c11"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4176a317e81967cffbd04eabd6498c0a506ec37f",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-15T09:00:24Z",
+   "resolvedBy": {
+    "username": "viktomas"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4481210402",
+      "body": "**nit:** The test for more paths than one git call takes does not fail when the 500-path chunking is removed.\n\n**suggested fix:** Keep the result assertions and also spy on `DefaultStatelessRepository.prototype.checkIgnore`, asserting two calls with 500 and 100 paths.",
+      "createdAt": "2026-12-14T18:33:44Z",
+      "system": false,
+      "author": {
+       "username": "ametke-jimenez",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 302,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/node/executors/actions/legacy_file_access_boundary.test.ts",
+       "oldPath": "packages/core/workflow_executor/src/node/executors/actions/legacy_file_access_boundary.test.ts",
+       "diffRefs": {
+        "baseSha": "30af0c058cfd44b8fb32bb1a42e77c7af746cc21",
+        "headSha": "16a9079ea52e07afd64e0efcc5121c3de680ff96",
+        "startSha": "930bd8524833dfa705acbb4ce2d7df41b5679c11"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4486831377",
+      "body": ":robot: AI-generated\n\nFixed in `16a9079ea`. The test now spies on `DefaultStatelessRepository.prototype.checkIgnore` and asserts the chunk sizes `[500, 100]`. I checked that it fails when the chunking is removed.",
+      "createdAt": "2026-12-15T08:59:45Z",
+      "system": false,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 302,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/node/executors/actions/legacy_file_access_boundary.test.ts",
+       "oldPath": "packages/core/workflow_executor/src/node/executors/actions/legacy_file_access_boundary.test.ts",
+       "diffRefs": {
+        "baseSha": "30af0c058cfd44b8fb32bb1a42e77c7af746cc21",
+        "headSha": "16a9079ea52e07afd64e0efcc5121c3de680ff96",
+        "startSha": "930bd8524833dfa705acbb4ce2d7df41b5679c11"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e003dbf50e18b50f1f8bfdb17b0c5ef752199372",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4481226543",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-14T18:34:46Z",
+      "system": true,
+      "author": {
+       "username": "ametke-jimenez",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f9354ef6b18ed37f7ff78ed8fd3af8f11f0cbcfc",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4486830182",
+      "body": "added 1 commit\n\n<ul><li>16a9079ea52e07afd64e0efcc5121c3de680ff96 - fix(workflow-executor): keep a relative path re-entering through a symlink listable</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5194/diffs?diff_id=2279886812&start_sha=ff97a376ba7037a97314b6daa18034e724f73c7e)",
+      "createdAt": "2026-12-15T08:59:35Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/7fc6b3a401c484d2fd6f3b93307622c40146ea2d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4486830442",
+      "body": "started session [13398320](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13398320) triggered by @gitlab-bot",
+      "createdAt": "2026-12-15T08:59:38Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a50531113fcf0e10ff522e10a8da1255c7571acd",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4486830825",
+      "body": "changed the description",
+      "createdAt": "2026-12-15T08:59:41Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c7041a3c6e3dc687c7a3f34b4aea308b75dd9e89",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4486831688",
+      "body": "reset approvals from @ametke-jimenez by pushing to the branch",
+      "createdAt": "2026-12-15T08:59:48Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b0e429fb7184b1afce96bf21b9a8407ea13e4a01",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4486838870",
+      "body": "resolved all threads",
+      "createdAt": "2026-12-15T09:00:47Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/863710096b4e02b2abff1d0c4b6bd197fbdbeb5f",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4486874113",
+      "body": "completed session [13398320](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13398320)",
+      "createdAt": "2026-12-15T09:04:52Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/1755352769a40d68d3421ab20a0ad00642710af0",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4486948428",
+      "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nAll eight threads from my last review are fixed, and none are still open.\n\n- `list_dir` shows refusal text only for paths checked against its own workspace folder.\n- `#locateRelative` checks the path as written before re-expressing it inside the folder.\n- The `checkIgnore` spy test pins the 500/100 batches and restores the spy in `finally`.",
+      "createdAt": "2026-12-15T09:12:51Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/223cfb223e092838c31a0093724d143026632207",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4486948863",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-15T09:12:54Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/20603f93882ec9d42be932fee01cad516749f177",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4487255178",
+      "body": "enabled automatic add to merge train when checks pass",
+      "createdAt": "2026-12-15T09:42:50Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/d6d5558c417360c0cf37f0a29f5ab11b54bbf717",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4487758428",
+      "body": "requested review from @ohoral",
+      "createdAt": "2026-12-15T10:36:26Z",
+      "system": true,
+      "author": {
+       "username": "ohoral",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a885d6086865e74fcd3155d9daf85983f467d192",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4487758664",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-15T10:36:27Z",
+      "system": true,
+      "author": {
+       "username": "ohoral",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/bdaef9f5948f7162110e54a75cc84c204f894a21",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4487760828",
+      "body": "started a [merge train](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_trains)",
+      "createdAt": "2026-12-15T10:36:42Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f5697bfc19d27a3e9d701364e7fcb1e941cc28b9",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4487914947",
+      "body": "mentioned in commit fece1e98f42fb1fdd05a9be602a63cdfd347d405",
+      "createdAt": "2026-12-15T10:52:19Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2952bf802bfd4a593629b057f66c8ac124a6d222",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4521164805",
+      "body": "mentioned in issue #3839",
+      "createdAt": "2026-12-18T13:27:52Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/dc47a4758ca5b90461ec39c1e4a28a9c576f452d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4521179593",
+      "body": "mentioned in issue #3742",
+      "createdAt": "2026-12-18T13:29:38Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/366c67a6292c798450e8a1acad7fed532633b17b",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4521430269",
+      "body": ":tada: This MR is included in version 10.11.0 :tada:\n\nThe release is available on [GitLab release](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/releases/v10.11.0).\n\nYour **[semantic-release](https://github.com/semantic-release/semantic-release)** bot :package: :rocket:",
+      "createdAt": "2026-12-18T13:58:13Z",
+      "system": false,
+      "author": {
+       "username": "project_46519181_bot_ff7bba38e0eaf05d8bda03ad4a40d049",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,2444 @@
+{
+ "project": "gitlab-org/gitlab",
+ "iid": "283824",
+ "title": "Fix no-when-in-test-title in work item component specs",
+ "description": "## What does this MR do and why?\n\nFixes the `local-rules/no-when-in-test-title` violations in 40 Plan-stage Jest specs under `spec/frontend/work_items/components/` and removes them from `.eslint_todo/local-rules-no-when-in-test-title.mjs`. Part of gitlab-org&25561 (17/19). Test-only: no production code, behavior, tier or access changes.\n\nThe codemod (`scripts/frontend/codemods/no_when_in_test_title.mjs`) did the mechanical title splits, so reviewers can focus on the hand-written changes:\n\n- Setup that creates each condition moved into a `beforeEach` (`const` became `let` where the value is used by the `it`).\n- Residual codemod sites fixed by hand: `it.each` became `describe.each`, sequence tests reworded without \"when\", and `describe` wrappers whose condition only the parent's setup creates were removed, with the condition moved into the `it` title.\n- Moved comments that only restated the next line were removed.\n- No assertions were added, removed or changed. None of these specs have `__snapshots__` files, so no snapshot keys needed renaming.\n\n## Test results\n\n`yarn jest --ci` on the 40 files: 10 failures, all of which fail identically on `HEAD` (checked by swapping in the `HEAD` spec files). They are left alone:\n\n- `work_item_namespace_listbox_spec.js` (2), `work_item_groups_listbox_spec.js` (1), `work_item_projects_listbox_spec.js` (4): `select-*` events now emit an object instead of a path.\n- `work_item_assignees_spec.js` (1), `work_item_children_wrapper_spec.js` (1), `work_item_link_child_spec.js` (1).\n\n`npx eslint --rule '{\"local-rules/no-when-in-test-title\":\"error\"}'` and `yarn run lint:eslint` on the 40 files report no errors.\n\n## Deviations from the workplan\n\n- `.eslint_todo/local-rules-no-when-in-test-title.mjs`: regenerating it locally also dropped an unrelated file (`spec/frontend/vue_shared/issuable/list/components/issuable_milestone_spec.js`), because the GraphQL schema dump is not available in my environment. I reverted it and deleted the 40 lines by hand, so the diff only removes the 40 in-scope files.\n- `work_item_development_spec.js` (`when the queries are still loading`): the mount stays in the `it`, because the test checks the state before async work settles.\n\n## MR acceptance checklist\n\n- [x] Test-only change, no production code touched.\n\nCloses https://gitlab.com/gitlab-org/gitlab/-/work_items/647595",
+ "createdAt": "2026-12-17T17:17:39Z",
+ "mergedAt": "2026-12-18T19:04:49Z",
+ "webUrl": "https://gitlab.com/gitlab-org/gitlab/-/merge_requests/283824",
+ "author": {
+  "username": "kushalpandya"
+ },
+ "diffRefs": {
+  "baseSha": "1319e150b16aff6b559b636140296ad2d2de77ed",
+  "headSha": "bbfc4b90ff3bc6e0e2e49290315b7df0af7c2d44",
+  "startSha": "442b998eb4315de9c98cec617666ba08c3669912"
+ },
+ "diffStatsSummary": {
+  "additions": 3334,
+  "deletions": 2347,
+  "fileCount": 41
+ },
+ "approvedBy": {
+  "nodes": [
+   {
+    "username": "GitLabDuo"
+   },
+   {
+    "username": "fredericcaplette"
+   }
+  ]
+ },
+ "commits": {
+  "nodes": [
+   {
+    "sha": "bbfc4b90ff3bc6e0e2e49290315b7df0af7c2d44",
+    "committedDate": "2026-12-17T21:44:38+00:00",
+    "authoredDate": "2026-12-17T21:44:38+00:00"
+   },
+   {
+    "sha": "d8cde3be0ed9c05e91c76574de81d5b306f3564b",
+    "committedDate": "2026-12-17T21:00:34+00:00",
+    "authoredDate": "2026-12-17T21:00:34+00:00"
+   },
+   {
+    "sha": "c3bb1f8e4c2a6d51be1fba68e2c041f967165437",
+    "committedDate": "2026-12-17T19:36:57+00:00",
+    "authoredDate": "2026-12-17T19:36:57+00:00"
+   },
+   {
+    "sha": "2cd9602b5e63594410e2d5bbc59e6d5fd390e0c7",
+    "committedDate": "2026-12-17T17:16:00+00:00",
+    "authoredDate": "2026-12-17T17:16:00+00:00"
+   }
+  ]
+ },
+ "discussions": [
+  {
+   "id": "gid://gitlab/Discussion/dabced22bd60be6737c10535b337a8bc4169148d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4513439664",
+      "body": "assigned to @kushalpandya",
+      "createdAt": "2026-12-17T17:17:39Z",
+      "system": true,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/70db25a8eedc33c5fd8d65b290d0032ea3042c34",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4513441001",
+      "body": "mentioned in issue #647595",
+      "createdAt": "2026-12-17T17:17:48Z",
+      "system": true,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/818585ad0e310f9ce4e28c3514df49e9b5e26141",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4513441257",
+      "body": "started session [13632929](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13632929) triggered by @kushalpandya",
+      "createdAt": "2026-12-17T17:17:49Z",
+      "system": true,
+      "author": {
+       "username": "duo-recommend-reviewers-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/d49f8a162f7d305265efdb085e88b19b21db4eb1",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4513443447",
+      "body": "completed session [13632929](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13632929)",
+      "createdAt": "2026-12-17T17:18:01Z",
+      "system": true,
+      "author": {
+       "username": "duo-recommend-reviewers-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2fd0cccfe56501ea0fdc0623c2336ae83e6dc453",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4513511948",
+      "body": "<!-- test-result-summary -->\n\n## Test Result Summary\n\n<!-- section:msw -->\n### Frontend Integration Test Result Summary\n\n**jest-integration**: ✅ [job log](https://gitlab.com/gitlab-org/gitlab/-/jobs/19128332186)\n\n> ℹ️ No master baseline available yet — runtime delta omitted.\n\n<details><summary>Full suite stats</summary>\n\n|  | Tests | Passed | Failed | Skipped | Suites | Test duration | CI job duration |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| ✅ | 0 | 0 | 0 | 0 | 0 | 0s | 12s |\n\n</details>\n\n<!-- /section:msw -->\n\n<!-- section:rspec -->\n### RSpec Test Result Summary\n\n**rspec:test-summary**: ✅ [job log](https://gitlab.com/gitlab-org/gitlab/-/jobs/19128332273)\n\nNo changed RSpec spec files detected in this MR.\n\n<!-- /section:rspec -->",
+      "createdAt": "2026-12-17T17:25:23Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_8ecac3c468424b967455acc91bac2215",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4bb6146bce747d8bca8e9abf5f0e1b8c631f2a21",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4513529722",
+      "body": "<table>\n  <thead>\n    <tr>\n      <th width=\"5%\"></th>\n      <th width=\"95%\" data-danger-table=\"true\" data-kind=\"Warning\">\n          4 Warnings\n      </th>\n     </tr>\n  </thead>\n  <tbody>\n    <tr>\n      <td>:warning:</td>\n      <td data-sticky=\"false\">This merge request is definitely too big (5681 lines changed), please split it into multiple merge requests.</td>\n    </tr>\n    <tr>\n      <td>:warning:</td>\n      <td data-sticky=\"false\">c3bb1f8e4c2a6d51be1fba68e2c041f967165437: Commits that change 30 or more lines across at least 3 files should describe these changes in the commit body. For more information, take a look at our <a href=\"https://docs.gitlab.com/development/contributing/merge_request_workflow/#commit-messages-guidelines\">Commit message guidelines</a>.</td>\n    </tr>\n    <tr>\n      <td>:warning:</td>\n      <td data-sticky=\"false\">This merge request changed files with disabled eslint rules. Please consider fixing them.</td>\n    </tr>\n    <tr>\n      <td>:warning:</td>\n      <td data-sticky=\"false\">This merge request changed files with deprecated design tokens. Please consider replacing them with semantic design tokens.</td>\n    </tr>\n  </tbody>\n</table>\n\n\n\n## Disabled eslint rules\n\nThe following files have disabled `eslint` rules. Please consider fixing them:\n\n* `spec/frontend/work_items/components/work_item_detail_panel_spec.js`\n\nRun the following command for more details\n\n```\nnode_modules/.bin/eslint --report-unused-disable-directives --no-inline-config \\\n  'spec/frontend/work_items/components/work_item_detail_panel_spec.js'\n```\n\n\n## Deprecated design tokens\n\nThe following files use deprecated design tokens. Please use semantic design tokens instead:\n\n* `spec/frontend/work_items/components/work_item_links/work_item_link_child_spec.js` contains deprecated tokens: `bg`, `blue`\n\nSee https://design.gitlab.com/product-foundations/design-tokens#semantic-design-tokens for more information on semantic design tokens.\n\n\n## Reviewer roulette suggestions\n\n\n\n| Category | Maintainer |\n| -------- | ---------- |\n| ~\"frontend\" | `@glin5` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/glin5) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/glin5.png){width=12} (UTC-5, same timezone as author) (trainee maintainer) |\n\n### Trainee maintainer suggestions\n\nThe roulette suggests a trainee maintainer for the maintainer review when the MR risk is medium or higher,\nor when the risk is not known yet. This gives trainee maintainers more review practice\n([details](https://gitlab.com/gitlab-org/gitlab/-/work_items/639580)).\nA trainee maintainer cannot approve as a maintainer.\n\nIf you are the trainee maintainer, review the MR first. Then assign a maintainer of the same category to approve and merge it.\nUse the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/) to find an available maintainer.\n\n\n\n\nPlease refer to [documentation page](https://docs.gitlab.com/development/code_review/#reviewer-roulette)\nfor guidance on how you can benefit from the Reviewer Roulette, or use the\n[GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/)\nto find other available reviewers.\n\n\n\n**If needed, you can retry the [🔁 `danger-review` job](https://gitlab.com/gitlab-org/gitlab/-/jobs/19129541586) that generated this comment.**\n\n<p align=\"right\" data-meta=\"generated_by_480afa\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+      "createdAt": "2026-12-17T17:26:48Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ba69cc72dcd3c6814112c723e4c12f0991ea88df",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4514254748",
+      "body": "marked this merge request as **ready**",
+      "createdAt": "2026-12-17T18:53:03Z",
+      "system": true,
+      "author": {
+       "username": "kushalpandya",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/58f0e2bbe5c1a8575ede6dfd3b8a4bd6c0082bb1",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4514254754",
+      "body": "requested review from @GitLabDuo and @duo-security-review-gitlab-org",
+      "createdAt": "2026-12-17T18:53:03Z",
+      "system": true,
+      "author": {
+       "username": "kushalpandya",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/258f2490e14039ebd030dc3883cecee48c8488ee",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4514254951",
+      "body": "✅ Duo Security Review has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13640684\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+      "createdAt": "2026-12-17T18:53:05Z",
+      "system": false,
+      "author": {
+       "username": "duo-security-review-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/5a5b13dc8096ad801928bf71df60b6514d2b2478",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4514254983",
+      "body": "started session [13640684](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13640684) triggered by @kushalpandya",
+      "createdAt": "2026-12-17T18:53:05Z",
+      "system": true,
+      "author": {
+       "username": "duo-security-review-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e17eacaed2e6a3cbbd1439d222744ff131d81cbe",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4514255889",
+      "body": "started session [13640694](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13640694) triggered by @gitlab-bot",
+      "createdAt": "2026-12-17T18:53:11Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/19fa47883a19888a1110933e42ef90682de3092a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4514313839",
+      "body": "completed session [13640694](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13640694)",
+      "createdAt": "2026-12-17T19:00:44Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/1bf517acffbaad97b6d3bf1ef9388650b49aed4e",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4514332128",
+      "body": "left review comments",
+      "createdAt": "2026-12-17T19:02:42Z",
+      "system": true,
+      "author": {
+       "username": "duo-security-review-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f2c18302e91586cf287804cbaf28926c75af791f",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4514332649",
+      "body": "removed review request for @duo-security-review-gitlab-org",
+      "createdAt": "2026-12-17T19:02:46Z",
+      "system": true,
+      "author": {
+       "username": "duo-security-review-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/228930948c4e47ddaa09ea5d81102cbb0b3f561c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4514333971",
+      "body": "failed Security Review session [13640684](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13640684)",
+      "createdAt": "2026-12-17T19:02:54Z",
+      "system": true,
+      "author": {
+       "username": "duo-security-review-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2795420182f1142380c3d37ce9f1695783f52577",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4514505816",
+      "body": "My comments cover the new `describe` and `it` titles in the work items specs, a few `describe` wrappers that set nothing up, and a moved comment that repeats its assertion.",
+      "createdAt": "2026-12-17T19:23:31Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9563ef6bdf1fcf762445c1d7c04b48229cac020e",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-17T20:47:38Z",
+   "resolvedBy": {
+    "username": "kushalpandya"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4514505508",
+      "body": "This `describe` names the wrong condition. The setup passes `numberOfClosedItems: 1`, and the test expects the singular `Show 1 closed item`, so \"greater than 1\" and \"with plural text\" are both wrong. The original single `it` had the same mistake. Moving the condition into its own `describe` title makes it the first thing a reader sees, so this is a good time to fix it.\n```suggestion:-0+8\n  describe('when there is 1 closed item', () => {\n    let button;\n\n    beforeEach(() => {\n      createComponent({ numberOfClosedItems: 1 });\n      button = findShowClosedButton();\n    });\n\n    it('renders \"Show Closed\" button with singular text', () => {\n```",
+      "createdAt": "2026-12-17T19:23:31Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 18,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/shared/work_item_toggle_closed_items_spec.js",
+       "oldPath": "spec/frontend/work_items/components/shared/work_item_toggle_closed_items_spec.js",
+       "diffRefs": {
+        "baseSha": "d02af19cfc93b0bcbda7e00f1dda4fd19c49ea9a",
+        "headSha": "2cd9602b5e63594410e2d5bbc59e6d5fd390e0c7",
+        "startSha": "e603bbda2e92235bfa77fa226fd2fe0a881d2499"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4514625450",
+      "body": "changed this line in [version 2 of the diff](/gitlab-org/gitlab/-/merge_requests/283824/diffs?diff_id=2287526186&start_sha=2cd9602b5e63594410e2d5bbc59e6d5fd390e0c7#4e35c8a77fd514d5d3eb14e1e537fd51178c37c6_18_18)",
+      "createdAt": "2026-12-17T19:38:31Z",
+      "system": true,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 18,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/shared/work_item_toggle_closed_items_spec.js",
+       "oldPath": "spec/frontend/work_items/components/shared/work_item_toggle_closed_items_spec.js",
+       "diffRefs": {
+        "baseSha": "d02af19cfc93b0bcbda7e00f1dda4fd19c49ea9a",
+        "headSha": "2cd9602b5e63594410e2d5bbc59e6d5fd390e0c7",
+        "startSha": "e603bbda2e92235bfa77fa226fd2fe0a881d2499"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4514625656",
+      "body": "Applied. The `describe` is now `when there is 1 closed item` and the `it` says `singular text`.",
+      "createdAt": "2026-12-17T19:38:33Z",
+      "system": false,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 18,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/shared/work_item_toggle_closed_items_spec.js",
+       "oldPath": "spec/frontend/work_items/components/shared/work_item_toggle_closed_items_spec.js",
+       "diffRefs": {
+        "baseSha": "d02af19cfc93b0bcbda7e00f1dda4fd19c49ea9a",
+        "headSha": "2cd9602b5e63594410e2d5bbc59e6d5fd390e0c7",
+        "startSha": "e603bbda2e92235bfa77fa226fd2fe0a881d2499"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ffadb475d5a5e2b413599d68bf1edd0d1efff5e9",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-17T20:48:08Z",
+   "resolvedBy": {
+    "username": "kushalpandya"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4514505544",
+      "body": "This title still has a \"when\" condition. The rule only misses it because of the `textwhen` typo: `\\bwhen\\b` sees no word boundary between `text` and `when`. The file is now off the todo list, and this title still breaks the convention this MR enforces. If someone fixes the typo later, the lint error comes back.\n```suggestion:-0+0\n  it('renders \"Show Closed\" button with plural text for more than 1 closed item', () => {\n```",
+      "createdAt": "2026-12-17T19:23:32Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 32,
+       "oldLine": 26,
+       "newPath": "spec/frontend/work_items/components/shared/work_item_toggle_closed_items_spec.js",
+       "oldPath": "spec/frontend/work_items/components/shared/work_item_toggle_closed_items_spec.js",
+       "diffRefs": {
+        "baseSha": "d02af19cfc93b0bcbda7e00f1dda4fd19c49ea9a",
+        "headSha": "2cd9602b5e63594410e2d5bbc59e6d5fd390e0c7",
+        "startSha": "e603bbda2e92235bfa77fa226fd2fe0a881d2499"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4514625480",
+      "body": "changed this line in [version 2 of the diff](/gitlab-org/gitlab/-/merge_requests/283824/diffs?diff_id=2287526186&start_sha=2cd9602b5e63594410e2d5bbc59e6d5fd390e0c7#4e35c8a77fd514d5d3eb14e1e537fd51178c37c6_32_32)",
+      "createdAt": "2026-12-17T19:38:31Z",
+      "system": true,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 32,
+       "oldLine": 26,
+       "newPath": "spec/frontend/work_items/components/shared/work_item_toggle_closed_items_spec.js",
+       "oldPath": "spec/frontend/work_items/components/shared/work_item_toggle_closed_items_spec.js",
+       "diffRefs": {
+        "baseSha": "d02af19cfc93b0bcbda7e00f1dda4fd19c49ea9a",
+        "headSha": "2cd9602b5e63594410e2d5bbc59e6d5fd390e0c7",
+        "startSha": "e603bbda2e92235bfa77fa226fd2fe0a881d2499"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4514625753",
+      "body": "Applied. The title is now `... plural text for more than 1 closed item`.",
+      "createdAt": "2026-12-17T19:38:34Z",
+      "system": false,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 32,
+       "oldLine": 26,
+       "newPath": "spec/frontend/work_items/components/shared/work_item_toggle_closed_items_spec.js",
+       "oldPath": "spec/frontend/work_items/components/shared/work_item_toggle_closed_items_spec.js",
+       "diffRefs": {
+        "baseSha": "d02af19cfc93b0bcbda7e00f1dda4fd19c49ea9a",
+        "headSha": "2cd9602b5e63594410e2d5bbc59e6d5fd390e0c7",
+        "startSha": "e603bbda2e92235bfa77fa226fd2fe0a881d2499"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/fc15efd02d4b8f47e70309bf569e21d4d8fe8888",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-17T20:47:40Z",
+   "resolvedBy": {
+    "username": "kushalpandya"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4514505558",
+      "body": "This new `describe` title misspells \"inaccessible\" as \"inaccesible\". The typo came over from the old `it` title. Anyone searching the suite for \"inaccessible\" will not find this test.\n```suggestion:-0+0\n    describe('when item ancestors are inaccessible', () => {\n```",
+      "createdAt": "2026-12-17T19:23:32Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 50,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_ancestors/disclosure_hierarchy_item_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_ancestors/disclosure_hierarchy_item_spec.js",
+       "diffRefs": {
+        "baseSha": "d02af19cfc93b0bcbda7e00f1dda4fd19c49ea9a",
+        "headSha": "2cd9602b5e63594410e2d5bbc59e6d5fd390e0c7",
+        "startSha": "e603bbda2e92235bfa77fa226fd2fe0a881d2499"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4514625492",
+      "body": "changed this line in [version 2 of the diff](/gitlab-org/gitlab/-/merge_requests/283824/diffs?diff_id=2287526186&start_sha=2cd9602b5e63594410e2d5bbc59e6d5fd390e0c7#17d8e613dae326cece9f2be1a4ad78253490eb3a_50_50)",
+      "createdAt": "2026-12-17T19:38:31Z",
+      "system": true,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 50,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_ancestors/disclosure_hierarchy_item_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_ancestors/disclosure_hierarchy_item_spec.js",
+       "diffRefs": {
+        "baseSha": "d02af19cfc93b0bcbda7e00f1dda4fd19c49ea9a",
+        "headSha": "2cd9602b5e63594410e2d5bbc59e6d5fd390e0c7",
+        "startSha": "e603bbda2e92235bfa77fa226fd2fe0a881d2499"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4514625860",
+      "body": "Applied. Fixed the typo to `inaccessible`.",
+      "createdAt": "2026-12-17T19:38:35Z",
+      "system": false,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 50,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_ancestors/disclosure_hierarchy_item_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_ancestors/disclosure_hierarchy_item_spec.js",
+       "diffRefs": {
+        "baseSha": "d02af19cfc93b0bcbda7e00f1dda4fd19c49ea9a",
+        "headSha": "2cd9602b5e63594410e2d5bbc59e6d5fd390e0c7",
+        "startSha": "e603bbda2e92235bfa77fa226fd2fe0a881d2499"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/74490daa0f3e88c56957df35da26642728b86b5f",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-17T20:47:41Z",
+   "resolvedBy": {
+    "username": "kushalpandya"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4514505579",
+      "body": "This new `describe` title has a grammar typo: \"are have loaded\". The old `it` title had it too, but this line is being rewritten anyway.\n```suggestion:-0+0\n    describe('when the queries have loaded', () => {\n```",
+      "createdAt": "2026-12-17T19:23:32Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 167,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_development/work_item_development_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_development/work_item_development_spec.js",
+       "diffRefs": {
+        "baseSha": "d02af19cfc93b0bcbda7e00f1dda4fd19c49ea9a",
+        "headSha": "2cd9602b5e63594410e2d5bbc59e6d5fd390e0c7",
+        "startSha": "e603bbda2e92235bfa77fa226fd2fe0a881d2499"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4514625509",
+      "body": "changed this line in [version 2 of the diff](/gitlab-org/gitlab/-/merge_requests/283824/diffs?diff_id=2287526186&start_sha=2cd9602b5e63594410e2d5bbc59e6d5fd390e0c7#5fcd21a1cf74d6d03bd6aca8232c41a9ee384b7f_167_167)",
+      "createdAt": "2026-12-17T19:38:31Z",
+      "system": true,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 167,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_development/work_item_development_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_development/work_item_development_spec.js",
+       "diffRefs": {
+        "baseSha": "d02af19cfc93b0bcbda7e00f1dda4fd19c49ea9a",
+        "headSha": "2cd9602b5e63594410e2d5bbc59e6d5fd390e0c7",
+        "startSha": "e603bbda2e92235bfa77fa226fd2fe0a881d2499"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4514625952",
+      "body": "Applied. The title is now `when the queries have loaded`.",
+      "createdAt": "2026-12-17T19:38:36Z",
+      "system": false,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 167,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_development/work_item_development_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_development/work_item_development_spec.js",
+       "diffRefs": {
+        "baseSha": "d02af19cfc93b0bcbda7e00f1dda4fd19c49ea9a",
+        "headSha": "2cd9602b5e63594410e2d5bbc59e6d5fd390e0c7",
+        "startSha": "e603bbda2e92235bfa77fa226fd2fe0a881d2499"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4122102521c745502c1fff720f50233e978608ff",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-17T20:47:43Z",
+   "resolvedBy": {
+    "username": "kushalpandya"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4514505601",
+      "body": "This `describe` sets up nothing. Its `beforeEach` only calls a finder, and the parent `pagination` `beforeEach` creates `hasNextPage` and the expanded state. The MR description says wrappers like this were removed and the condition moved into the `it` title, but these were kept. The same pattern is in `work_item_links_spec.js` at line 296 (finder-only `beforeEach`) and `work_item_projects_listbox_spec.js` at line 173 (`beforeEach` only awaits `nextTick()`; line 140 is similar). A reader expects a `describe` with a `beforeEach` to create its condition, so these wrappers mislead and add indentation for nothing.\n```suggestion:-0+11\n      it('shows work-item-children-load-more component if hasNextPage is true and node is expanded', () => {\n        const loadMore = findWorkItemChildrenLoadMore();\n        expect(loadMore.exists()).toBe(true);\n        expect(loadMore.props('fetchNextPageInProgress')).toBe(false);\n      });\n```",
+      "createdAt": "2026-12-17T19:23:32Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 281,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_links/work_item_link_child_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_links/work_item_link_child_spec.js",
+       "diffRefs": {
+        "baseSha": "d02af19cfc93b0bcbda7e00f1dda4fd19c49ea9a",
+        "headSha": "2cd9602b5e63594410e2d5bbc59e6d5fd390e0c7",
+        "startSha": "e603bbda2e92235bfa77fa226fd2fe0a881d2499"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4514625525",
+      "body": "changed this line in [version 2 of the diff](/gitlab-org/gitlab/-/merge_requests/283824/diffs?diff_id=2287526186&start_sha=2cd9602b5e63594410e2d5bbc59e6d5fd390e0c7#9bd74ef2c73632a6278a571ebfd0d2cf993cdca2_281_281)",
+      "createdAt": "2026-12-17T19:38:32Z",
+      "system": true,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 281,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_links/work_item_link_child_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_links/work_item_link_child_spec.js",
+       "diffRefs": {
+        "baseSha": "d02af19cfc93b0bcbda7e00f1dda4fd19c49ea9a",
+        "headSha": "2cd9602b5e63594410e2d5bbc59e6d5fd390e0c7",
+        "startSha": "e603bbda2e92235bfa77fa226fd2fe0a881d2499"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4514626040",
+      "body": "Applied. The `describe` wrapper is gone and the condition is in the `it` title. I did the same in `work_item_links_spec.js` and in the `work_item_projects_listbox_spec.js` wrapper that only awaited `nextTick()` (`when the selected project is in the list of projects`). I left the `when there is no selectedProjectFullPath` one at line 140. Its `beforeEach` emits `shown` and awaits `nextTick()`, so it does set up the condition.",
+      "createdAt": "2026-12-17T19:38:37Z",
+      "system": false,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 281,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_links/work_item_link_child_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_links/work_item_link_child_spec.js",
+       "diffRefs": {
+        "baseSha": "d02af19cfc93b0bcbda7e00f1dda4fd19c49ea9a",
+        "headSha": "2cd9602b5e63594410e2d5bbc59e6d5fd390e0c7",
+        "startSha": "e603bbda2e92235bfa77fa226fd2fe0a881d2499"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/7f44597bb432cd9eae110e04ac2f854028440624",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-17T20:47:45Z",
+   "resolvedBy": {
+    "username": "kushalpandya"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4514505625",
+      "body": "According to custom instructions in 'Code Comments': This comment just repeats the assertion below it, and the `describe` title already states the pre-filled condition. The MR description says moved comments that only restate the next line were removed, but this one stayed. `work_item_description_rendered_spec.js` lines 151–152 are similar: \"Check if page loaded with hash present scrolls hash into view\" repeats the new `it` title.\n```suggestion:-0+1\n            expect(findDescriptionTemplateListbox().props('template')).toBeNull();\n```",
+      "createdAt": "2026-12-17T19:23:32Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 481,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_description_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_description_spec.js",
+       "diffRefs": {
+        "baseSha": "d02af19cfc93b0bcbda7e00f1dda4fd19c49ea9a",
+        "headSha": "2cd9602b5e63594410e2d5bbc59e6d5fd390e0c7",
+        "startSha": "e603bbda2e92235bfa77fa226fd2fe0a881d2499"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4514625547",
+      "body": "changed this line in [version 2 of the diff](/gitlab-org/gitlab/-/merge_requests/283824/diffs?diff_id=2287526186&start_sha=2cd9602b5e63594410e2d5bbc59e6d5fd390e0c7#11dd7b317cd281d3ddedde11428319e4c9c8f4ce_481_480)",
+      "createdAt": "2026-12-17T19:38:32Z",
+      "system": true,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 481,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_description_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_description_spec.js",
+       "diffRefs": {
+        "baseSha": "d02af19cfc93b0bcbda7e00f1dda4fd19c49ea9a",
+        "headSha": "2cd9602b5e63594410e2d5bbc59e6d5fd390e0c7",
+        "startSha": "e603bbda2e92235bfa77fa226fd2fe0a881d2499"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4514626187",
+      "body": "Applied. I removed the restating comment here. In `work_item_description_rendered_spec.js` I removed the first comment line that repeated the `it` title. I kept the second line, \"description must not have been truncated\", because it explains why the assertion holds.",
+      "createdAt": "2026-12-17T19:38:38Z",
+      "system": false,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 481,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_description_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_description_spec.js",
+       "diffRefs": {
+        "baseSha": "d02af19cfc93b0bcbda7e00f1dda4fd19c49ea9a",
+        "headSha": "2cd9602b5e63594410e2d5bbc59e6d5fd390e0c7",
+        "startSha": "e603bbda2e92235bfa77fa226fd2fe0a881d2499"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/7734206472ad84ceecfd036728ba522f4f582549",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-17T20:47:47Z",
+   "resolvedBy": {
+    "username": "kushalpandya"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4514505651",
+      "body": "The split left a pronoun that points at nothing. The noun `duo-question-answered` moved into the `it` title, so the `describe` reads \"when the notes widget emits it\". The same thing happens in other split titles:\n- `when it is first in list` (`work_item_description_template_listbox_spec.js` line 187)\n- `when they exist` (`work_item_created_updated_spec.js` line 111)\n- `when props passes` (`work_item_sidebar_dropdown_widget_spec.js` line 163)\n\nThese titles show up alone in Jest output and reports, and they no longer say what the condition is.\n```suggestion:-0+0\n    describe('when the notes widget emits `duo-question-answered`', () => {\n```",
+      "createdAt": "2026-12-17T19:23:33Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 1320,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_detail_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_detail_spec.js",
+       "diffRefs": {
+        "baseSha": "d02af19cfc93b0bcbda7e00f1dda4fd19c49ea9a",
+        "headSha": "2cd9602b5e63594410e2d5bbc59e6d5fd390e0c7",
+        "startSha": "e603bbda2e92235bfa77fa226fd2fe0a881d2499"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4514625564",
+      "body": "changed this line in [version 2 of the diff](/gitlab-org/gitlab/-/merge_requests/283824/diffs?diff_id=2287526186&start_sha=2cd9602b5e63594410e2d5bbc59e6d5fd390e0c7#9dd487ec8868c9bc2b5ddbc476cc511a7415cc8e_1320_1320)",
+      "createdAt": "2026-12-17T19:38:32Z",
+      "system": true,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 1320,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_detail_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_detail_spec.js",
+       "diffRefs": {
+        "baseSha": "d02af19cfc93b0bcbda7e00f1dda4fd19c49ea9a",
+        "headSha": "2cd9602b5e63594410e2d5bbc59e6d5fd390e0c7",
+        "startSha": "e603bbda2e92235bfa77fa226fd2fe0a881d2499"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4514626285",
+      "body": "Applied. The title is now `when the notes widget emits \\`duo-question-answered\\``. I also renamed the other three titles you listed: `when \"Default (Project Settings)\" is first in the list of templates`, `when \\`movedToWorkItemUrl\\` and \\`duplicatedToWorkItemUrl\\` exist`, and `when \\`clearSearchOnItemSelect\\` is true and an item is selected`.",
+      "createdAt": "2026-12-17T19:38:39Z",
+      "system": false,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 1320,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_detail_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_detail_spec.js",
+       "diffRefs": {
+        "baseSha": "d02af19cfc93b0bcbda7e00f1dda4fd19c49ea9a",
+        "headSha": "2cd9602b5e63594410e2d5bbc59e6d5fd390e0c7",
+        "startSha": "e603bbda2e92235bfa77fa226fd2fe0a881d2499"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/61ed51ad088c5e71c26378be691ff78c75463cc1",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-17T20:47:49Z",
+   "resolvedBy": {
+    "username": "kushalpandya"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4514505668",
+      "body": "This title leaves out the condition the setup creates. The `beforeEach` rejects `getAllowedWorkItemChildTypes`, so the case under test is a failed fetch, not any fetch. As written, the test reads as if every fetch hits an Apollo error.\n```suggestion:-0+0\n    describe('when fetching allowedChildTypes fails', () => {\n```",
+      "createdAt": "2026-12-17T19:23:33Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 365,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_detail_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_detail_spec.js",
+       "diffRefs": {
+        "baseSha": "d02af19cfc93b0bcbda7e00f1dda4fd19c49ea9a",
+        "headSha": "2cd9602b5e63594410e2d5bbc59e6d5fd390e0c7",
+        "startSha": "e603bbda2e92235bfa77fa226fd2fe0a881d2499"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4514625583",
+      "body": "changed this line in [version 2 of the diff](/gitlab-org/gitlab/-/merge_requests/283824/diffs?diff_id=2287526186&start_sha=2cd9602b5e63594410e2d5bbc59e6d5fd390e0c7#9dd487ec8868c9bc2b5ddbc476cc511a7415cc8e_365_365)",
+      "createdAt": "2026-12-17T19:38:32Z",
+      "system": true,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 365,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_detail_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_detail_spec.js",
+       "diffRefs": {
+        "baseSha": "d02af19cfc93b0bcbda7e00f1dda4fd19c49ea9a",
+        "headSha": "2cd9602b5e63594410e2d5bbc59e6d5fd390e0c7",
+        "startSha": "e603bbda2e92235bfa77fa226fd2fe0a881d2499"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4514626382",
+      "body": "Applied. The title is now `when fetching allowedChildTypes fails`.",
+      "createdAt": "2026-12-17T19:38:40Z",
+      "system": false,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 365,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_detail_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_detail_spec.js",
+       "diffRefs": {
+        "baseSha": "d02af19cfc93b0bcbda7e00f1dda4fd19c49ea9a",
+        "headSha": "2cd9602b5e63594410e2d5bbc59e6d5fd390e0c7",
+        "startSha": "e603bbda2e92235bfa77fa226fd2fe0a881d2499"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/fbbb757fc4dd8a96766a5d5ba71b5cd1e9170ee7",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-17T20:47:50Z",
+   "resolvedBy": {
+    "username": "kushalpandya"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4514505723",
+      "body": "This title says `close-drawer` is emitted, but the setup never emits it. It emits `select-child` twice with the same child, and the test expects that to toggle the drawer closed. The mismatch was already in the original `it` title; the split just made it a `describe` condition. Should the title describe selecting the same child again?",
+      "createdAt": "2026-12-17T19:23:33Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 1154,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_detail_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_detail_spec.js",
+       "diffRefs": {
+        "baseSha": "d02af19cfc93b0bcbda7e00f1dda4fd19c49ea9a",
+        "headSha": "2cd9602b5e63594410e2d5bbc59e6d5fd390e0c7",
+        "startSha": "e603bbda2e92235bfa77fa226fd2fe0a881d2499"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4514625594",
+      "body": "changed this line in [version 2 of the diff](/gitlab-org/gitlab/-/merge_requests/283824/diffs?diff_id=2287526186&start_sha=2cd9602b5e63594410e2d5bbc59e6d5fd390e0c7#9dd487ec8868c9bc2b5ddbc476cc511a7415cc8e_1154_1154)",
+      "createdAt": "2026-12-17T19:38:32Z",
+      "system": true,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 1154,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_detail_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_detail_spec.js",
+       "diffRefs": {
+        "baseSha": "d02af19cfc93b0bcbda7e00f1dda4fd19c49ea9a",
+        "headSha": "2cd9602b5e63594410e2d5bbc59e6d5fd390e0c7",
+        "startSha": "e603bbda2e92235bfa77fa226fd2fe0a881d2499"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4514626490",
+      "body": "Yes, the old title was wrong. The `describe` is now `when \\`select-child\\` is emitted twice for the same child`, which matches the setup. The `it` title, `closes the drawer`, still holds.",
+      "createdAt": "2026-12-17T19:38:41Z",
+      "system": false,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 1154,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_detail_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_detail_spec.js",
+       "diffRefs": {
+        "baseSha": "d02af19cfc93b0bcbda7e00f1dda4fd19c49ea9a",
+        "headSha": "2cd9602b5e63594410e2d5bbc59e6d5fd390e0c7",
+        "startSha": "e603bbda2e92235bfa77fa226fd2fe0a881d2499"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/aaaafa76045d1b9de5e9707857b286559cb82d62",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4514505846",
+      "body": "requested changes",
+      "createdAt": "2026-12-17T19:23:34Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/bed33e93e7218b03c130b311aac5572bf353f5b8",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4514507537",
+      "body": "✅ Duo Developer has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13643275\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+      "createdAt": "2026-12-17T19:23:49Z",
+      "system": false,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/8b02287434c974b177861ba1b828930d6f800dd0",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4514509930",
+      "body": "started session [13643275](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13643275) triggered by @kushalpandya",
+      "createdAt": "2026-12-17T19:24:11Z",
+      "system": true,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2178a869ad8137255317b184b4a3408e7d502cba",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4514625642",
+      "body": "added 1 commit\n\n<ul><li>c3bb1f8e4c2a6d51be1fba68e2c041f967165437 - Address review feedback on work item spec titles</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/283824/diffs?diff_id=2287526186&start_sha=2cd9602b5e63594410e2d5bbc59e6d5fd390e0c7)",
+      "createdAt": "2026-12-17T19:38:33Z",
+      "system": true,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/44420f94f61e56dd504706210bb84796f34a6225",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4514626179",
+      "body": "started session [13644356](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13644356) triggered by @gitlab-bot",
+      "createdAt": "2026-12-17T19:38:38Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/31473327b176f4f5ac41465605faa1c633be4970",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4514676780",
+      "body": "completed session [13644356](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13644356)",
+      "createdAt": "2026-12-17T19:45:23Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/40f8b3875807b27c97b42f4714dc2552621fa79d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4514708684",
+      "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nAll nine threads from my last review are fixed, and none are still open.\n\n- Each renamed `describe` title matches the condition its `beforeEach` sets up.\n- No remaining `it` title has a \"when\" that `no-when-in-test-title` would flag.\n- `beforeEach` setup around `it.skip` tests stays skipped, because Jest skips hooks for skipped tests.",
+      "createdAt": "2026-12-17T19:50:01Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/5ed46726e595bc81d62f71a99b851ec9d36a105d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4514708841",
+      "body": "@kushalpandya `GitLabDuo` approved this merge request after 1 fix run. The merge request is ready for the final review. [The pipeline](https://gitlab.com/gitlab-org/gitlab/-/pipelines/3214873854) still runs. If it fails, a note here tells you whether Duo Developer starts a fix run for the failed jobs.",
+      "createdAt": "2026-12-17T19:50:02Z",
+      "system": false,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a4c9df5749ca29619b675ab05915c94e886781a8",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4514709477",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-17T19:50:03Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a1b151f153bdc054a59e84f0bb594811559c7a2d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4515144346",
+      "body": "requested review from @gitlab-bot",
+      "createdAt": "2026-12-17T20:48:00Z",
+      "system": true,
+      "author": {
+       "username": "kushalpandya",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b0c20bc438b2d7799f94d9c82ab61b3101c99316",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4515145169",
+      "body": "resolved all threads",
+      "createdAt": "2026-12-17T20:48:08Z",
+      "system": true,
+      "author": {
+       "username": "kushalpandya",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/27d516c149fb142e32970270e754641ae766823d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4515182674",
+      "body": "✅ Duo Developer has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13650808\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+      "createdAt": "2026-12-17T20:53:03Z",
+      "system": false,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/376286961005fe690406da6e645999f4ab61c2ac",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4515182803",
+      "body": "started session [13650808](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13650808) triggered by @kushalpandya",
+      "createdAt": "2026-12-17T20:53:05Z",
+      "system": true,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2500586f9d877a8018a9152c0d020837599d5e22",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4515241198",
+      "body": "added 398 commits\n\n<ul><li>c3bb1f8e4c2a6d51be1fba68e2c041f967165437...1319e150b16aff6b559b636140296ad2d2de77ed - 397 commits from branch <code>master</code></li><li>d8cde3be0ed9c05e91c76574de81d5b306f3564b - Merge remote-tracking branch &#39;origin/master&#39; into...</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/283824/diffs?diff_id=2287706481&start_sha=c3bb1f8e4c2a6d51be1fba68e2c041f967165437)",
+      "createdAt": "2026-12-17T21:01:01Z",
+      "system": true,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4235eff48fc019501496140e26f23aa40d120366",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4515241495",
+      "body": "Resolved the merge conflict by merging `master` into the source branch (no rebase or force push).\n\nThere was one conflicting file: `.eslint_todo/local-rules-no-when-in-test-title.mjs`. Both sides edited the same list of spec paths. Master removed other work item specs that it had fixed in the meantime. This MR removes the work item component specs it fixes.\n\nI kept master's version of the list, so all of master's removals stay. The block of component specs that this MR removes stays removed. Nothing else was conflicting.\n\nBefore pushing I checked the MR diff against master. It touches the same 41 files and has the same added and removed lines as before the merge.",
+      "createdAt": "2026-12-17T21:01:04Z",
+      "system": false,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/fd7ea9cc0a304801092da1f013ac05a92ad5fc67",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4515241585",
+      "body": "started session [13651355](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13651355) triggered by @gitlab-bot",
+      "createdAt": "2026-12-17T21:01:05Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4328a7acf862a062cbed1f67a965c4d97870ebd2",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4515327620",
+      "body": "completed session [13651355](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13651355)",
+      "createdAt": "2026-12-17T21:13:18Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4ea02e194a1498087d9e40b796a5e58ac772b55e",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4515467567",
+      "body": "My comments are about test titles in the work item specs that no longer match their setup or assertions, plus one duplicated setup block and one leftover comment in `work_item_description_spec.js`.\n\nSince my last review, all nine earlier threads are fixed: the singular and plural titles, the spelling fixes, the finder-only wrappers, the restating comment, and the dangling pronouns in `work_item_detail_spec.js`. Some missed places with the same kinds of problems are still open in the new comments.",
+      "createdAt": "2026-12-17T21:33:35Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9319b450f818901ffb2dbdc186bb2c667d51df41",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-17T21:58:08Z",
+   "resolvedBy": {
+    "username": "kushalpandya"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4515467240",
+      "body": "This title says no children render, but the assertion expects 3. With `showClosed: false` only the closed child is hidden: the test above renders 4 children with the default props. The old title had the same wording, but now that it stands alone under the `describe`, it reads as the opposite of what the test checks.\n```suggestion:-0+0\n    it('does not render closed children', () => {\n```",
+      "createdAt": "2026-12-17T21:33:35Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 162,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_links/work_item_children_wrapper_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_links/work_item_children_wrapper_spec.js",
+       "diffRefs": {
+        "baseSha": "1319e150b16aff6b559b636140296ad2d2de77ed",
+        "headSha": "d8cde3be0ed9c05e91c76574de81d5b306f3564b",
+        "startSha": "1319e150b16aff6b559b636140296ad2d2de77ed"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4515561107",
+      "body": "changed this line in [version 4 of the diff](/gitlab-org/gitlab/-/merge_requests/283824/diffs?diff_id=2287796716&start_sha=d8cde3be0ed9c05e91c76574de81d5b306f3564b#303e13db54086ada2b5bc3e892c5cdf4166e1f90_162_162)",
+      "createdAt": "2026-12-17T21:46:00Z",
+      "system": true,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 162,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_links/work_item_children_wrapper_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_links/work_item_children_wrapper_spec.js",
+       "diffRefs": {
+        "baseSha": "1319e150b16aff6b559b636140296ad2d2de77ed",
+        "headSha": "d8cde3be0ed9c05e91c76574de81d5b306f3564b",
+        "startSha": "1319e150b16aff6b559b636140296ad2d2de77ed"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4515562377",
+      "body": "Applied. The title is now `does not render closed children`, which matches the 3 children the test expects with `showClosed: false`.",
+      "createdAt": "2026-12-17T21:46:11Z",
+      "system": false,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 162,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_links/work_item_children_wrapper_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_links/work_item_children_wrapper_spec.js",
+       "diffRefs": {
+        "baseSha": "1319e150b16aff6b559b636140296ad2d2de77ed",
+        "headSha": "d8cde3be0ed9c05e91c76574de81d5b306f3564b",
+        "startSha": "1319e150b16aff6b559b636140296ad2d2de77ed"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c4efa0a418dffce73b409545afa6b46f30f6e168",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-17T21:58:04Z",
+   "resolvedBy": {
+    "username": "kushalpandya"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4515467264",
+      "body": "This title names the wrong event. The test asserts `wrapper.emitted('click')`. For a nested child, `onClick` in `work_item_children_wrapper.vue` emits `click`, not `toggle-drawer`; `toggle-drawer` is the event the test fires at the child. The old title had the same mistake, and this line is being rewritten anyway.\n```suggestion:-0+0\n    it('emits `click` event', () => {\n```",
+      "createdAt": "2026-12-17T21:33:35Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 191,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_links/work_item_children_wrapper_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_links/work_item_children_wrapper_spec.js",
+       "diffRefs": {
+        "baseSha": "1319e150b16aff6b559b636140296ad2d2de77ed",
+        "headSha": "d8cde3be0ed9c05e91c76574de81d5b306f3564b",
+        "startSha": "1319e150b16aff6b559b636140296ad2d2de77ed"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4515561159",
+      "body": "changed this line in [version 4 of the diff](/gitlab-org/gitlab/-/merge_requests/283824/diffs?diff_id=2287796716&start_sha=d8cde3be0ed9c05e91c76574de81d5b306f3564b#303e13db54086ada2b5bc3e892c5cdf4166e1f90_191_191)",
+      "createdAt": "2026-12-17T21:46:01Z",
+      "system": true,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 191,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_links/work_item_children_wrapper_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_links/work_item_children_wrapper_spec.js",
+       "diffRefs": {
+        "baseSha": "1319e150b16aff6b559b636140296ad2d2de77ed",
+        "headSha": "d8cde3be0ed9c05e91c76574de81d5b306f3564b",
+        "startSha": "1319e150b16aff6b559b636140296ad2d2de77ed"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4515562474",
+      "body": "Applied. The title is now `emits \\`click\\` event`. `toggle-drawer` is only what the test fires at the child.",
+      "createdAt": "2026-12-17T21:46:12Z",
+      "system": false,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 191,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_links/work_item_children_wrapper_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_links/work_item_children_wrapper_spec.js",
+       "diffRefs": {
+        "baseSha": "1319e150b16aff6b559b636140296ad2d2de77ed",
+        "headSha": "d8cde3be0ed9c05e91c76574de81d5b306f3564b",
+        "startSha": "1319e150b16aff6b559b636140296ad2d2de77ed"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/95a95f6926a1376618911cf7e7b1e527ad36ef64",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-17T21:57:59Z",
+   "resolvedBy": {
+    "username": "kushalpandya"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4515467277",
+      "body": "This `describe` names a condition the setup never creates. The `beforeEach` passes `updateInProgress: true`, not `isConfidential: true`. The component shows this spinner only `v-if=\"updateInProgress\"` (`work_item_actions.vue` line 722). The old `it` title had the same mistake, but it is now the condition a reader sees first, as with the `close-drawer` title fixed last round.\n```suggestion:-0+0\n    describe('when an update is in progress', () => {\n```",
+      "createdAt": "2026-12-17T21:33:35Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 507,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_actions_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_actions_spec.js",
+       "diffRefs": {
+        "baseSha": "1319e150b16aff6b559b636140296ad2d2de77ed",
+        "headSha": "d8cde3be0ed9c05e91c76574de81d5b306f3564b",
+        "startSha": "1319e150b16aff6b559b636140296ad2d2de77ed"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4515561184",
+      "body": "changed this line in [version 4 of the diff](/gitlab-org/gitlab/-/merge_requests/283824/diffs?diff_id=2287796716&start_sha=d8cde3be0ed9c05e91c76574de81d5b306f3564b#aa850002562b2996529a157c8a3bfc63f01d5b40_507_507)",
+      "createdAt": "2026-12-17T21:46:01Z",
+      "system": true,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 507,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_actions_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_actions_spec.js",
+       "diffRefs": {
+        "baseSha": "1319e150b16aff6b559b636140296ad2d2de77ed",
+        "headSha": "d8cde3be0ed9c05e91c76574de81d5b306f3564b",
+        "startSha": "1319e150b16aff6b559b636140296ad2d2de77ed"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4515562576",
+      "body": "Applied. The `describe` is now `when an update is in progress`, which matches the `updateInProgress: true` setup.",
+      "createdAt": "2026-12-17T21:46:13Z",
+      "system": false,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 507,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_actions_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_actions_spec.js",
+       "diffRefs": {
+        "baseSha": "1319e150b16aff6b559b636140296ad2d2de77ed",
+        "headSha": "d8cde3be0ed9c05e91c76574de81d5b306f3564b",
+        "startSha": "1319e150b16aff6b559b636140296ad2d2de77ed"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/d9d739f8b19918632d6b5f8429a62270a13273ac",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-17T21:57:56Z",
+   "resolvedBy": {
+    "username": "kushalpandya"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4515467299",
+      "body": "These two `describe` blocks run the same `beforeEach`: click apply, then `nextTick()`. \"when the template is applied\" is the same condition worded differently. Keeping both doubles the mounts and suggests the two cases differ when they do not. One `describe` with two `it`s keeps the same assertions.\n```suggestion:-0+20\n        describe('when the apply button is clicked', () => {\n          beforeEach(async () => {\n            findApplyTemplate().vm.$emit('click');\n            await nextTick();\n          });\n\n          it('applies the template', () => {\n            expect(findMarkdownEditor().props('value')).toBe('A template');\n          });\n\n          it('hides the warning', () => {\n            expect(findDescriptionTemplateWarning().exists()).toBe(false);\n          });\n        });\n```",
+      "createdAt": "2026-12-17T21:33:36Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 490,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_description_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_description_spec.js",
+       "diffRefs": {
+        "baseSha": "1319e150b16aff6b559b636140296ad2d2de77ed",
+        "headSha": "bbfc4b90ff3bc6e0e2e49290315b7df0af7c2d44",
+        "startSha": "442b998eb4315de9c98cec617666ba08c3669912"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4515562672",
+      "body": "Applied. I merged the two blocks into `when the apply button is clicked` with two `it`s (`applies the template`, `hides the warning`). The assertions are unchanged, and the template is now mounted and applied once for both.",
+      "createdAt": "2026-12-17T21:46:14Z",
+      "system": false,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 490,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_description_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_description_spec.js",
+       "diffRefs": {
+        "baseSha": "1319e150b16aff6b559b636140296ad2d2de77ed",
+        "headSha": "bbfc4b90ff3bc6e0e2e49290315b7df0af7c2d44",
+        "startSha": "442b998eb4315de9c98cec617666ba08c3669912"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/de89a4e950cf56c5dcfcd0ddcef2f6b0930120a1",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-17T21:57:51Z",
+   "resolvedBy": {
+    "username": "kushalpandya"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4515467318",
+      "body": "According to custom instructions in 'Code Comments': This comment repeats the new `describe` title, \"when a description is pre-populated in create mode\", and the `createComponent` call below it. The MR description says moved comments that only restate the code were removed, but this one stayed.\n```suggestion:-0+1\n            await createComponent({\n```",
+      "createdAt": "2026-12-17T21:33:36Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 462,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_description_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_description_spec.js",
+       "diffRefs": {
+        "baseSha": "1319e150b16aff6b559b636140296ad2d2de77ed",
+        "headSha": "d8cde3be0ed9c05e91c76574de81d5b306f3564b",
+        "startSha": "1319e150b16aff6b559b636140296ad2d2de77ed"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4515561213",
+      "body": "changed this line in [version 4 of the diff](/gitlab-org/gitlab/-/merge_requests/283824/diffs?diff_id=2287796716&start_sha=d8cde3be0ed9c05e91c76574de81d5b306f3564b#11dd7b317cd281d3ddedde11428319e4c9c8f4ce_462_462)",
+      "createdAt": "2026-12-17T21:46:01Z",
+      "system": true,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 462,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_description_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_description_spec.js",
+       "diffRefs": {
+        "baseSha": "1319e150b16aff6b559b636140296ad2d2de77ed",
+        "headSha": "d8cde3be0ed9c05e91c76574de81d5b306f3564b",
+        "startSha": "1319e150b16aff6b559b636140296ad2d2de77ed"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4515562787",
+      "body": "Applied. I removed the restating comment.",
+      "createdAt": "2026-12-17T21:46:15Z",
+      "system": false,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 462,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_description_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_description_spec.js",
+       "diffRefs": {
+        "baseSha": "1319e150b16aff6b559b636140296ad2d2de77ed",
+        "headSha": "d8cde3be0ed9c05e91c76574de81d5b306f3564b",
+        "startSha": "1319e150b16aff6b559b636140296ad2d2de77ed"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/547f70a90db648148cc578579a484ebb8c1502e7",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-17T21:57:48Z",
+   "resolvedBy": {
+    "username": "kushalpandya"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4515467352",
+      "body": "The split left a pronoun with nothing to point to: the noun \"labels\" moved into the `it` title, so this reads \"when they are already present\". This is the same problem as the four titles fixed last round, in places that list missed:\n- `when provided` (`work_item_detail_spec.js` line 1921, subject was \"isGroup injection\")\n- `when it is dismissed` (`work_item_detail_spec.js` line 2264, \"it\" is the refetch alert)\n- `when it matches search` and `when it does not match search` (`work_item_groups_listbox_spec.js` lines 98 and 110, \"it\" is the group)\n\nJest prints these titles on their own, and they no longer say what the condition is.\n```suggestion:-0+0\n  describe('when the labels are already present', () => {\n```",
+      "createdAt": "2026-12-17T21:33:36Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 149,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_labels_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_labels_spec.js",
+       "diffRefs": {
+        "baseSha": "1319e150b16aff6b559b636140296ad2d2de77ed",
+        "headSha": "d8cde3be0ed9c05e91c76574de81d5b306f3564b",
+        "startSha": "1319e150b16aff6b559b636140296ad2d2de77ed"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4515561229",
+      "body": "changed this line in [version 4 of the diff](/gitlab-org/gitlab/-/merge_requests/283824/diffs?diff_id=2287796716&start_sha=d8cde3be0ed9c05e91c76574de81d5b306f3564b#18e62f3dd68514b1db9caea06f70c5966d8f42be_149_149)",
+      "createdAt": "2026-12-17T21:46:01Z",
+      "system": true,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 149,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_labels_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_labels_spec.js",
+       "diffRefs": {
+        "baseSha": "1319e150b16aff6b559b636140296ad2d2de77ed",
+        "headSha": "d8cde3be0ed9c05e91c76574de81d5b306f3564b",
+        "startSha": "1319e150b16aff6b559b636140296ad2d2de77ed"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4515562894",
+      "body": "Applied. The title is now `when the labels are already present`. I also fixed the other titles you listed: `when \\`isGroup\\` is provided` and `when the refetch alert is dismissed` in `work_item_detail_spec.js`, and `when the group matches the search` / `when the group does not match the search` in `work_item_groups_listbox_spec.js`.",
+      "createdAt": "2026-12-17T21:46:16Z",
+      "system": false,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 149,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_labels_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_labels_spec.js",
+       "diffRefs": {
+        "baseSha": "1319e150b16aff6b559b636140296ad2d2de77ed",
+        "headSha": "d8cde3be0ed9c05e91c76574de81d5b306f3564b",
+        "startSha": "1319e150b16aff6b559b636140296ad2d2de77ed"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ace32c18d74088f376e66261220157806dfab269",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-17T21:57:44Z",
+   "resolvedBy": {
+    "username": "kushalpandya"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4515467383",
+      "body": "Several rewritten titles kept grammar slips. In this file the sibling titles were changed to \"updates labels after…\", but this one still says `update labels`. Others on lines this MR rewrites:\n- `update items` (`work_item_crm_contacts_spec.js` line 214)\n- `do not displays expand button` (`work_item_link_child_spec.js` line 190)\n- `disables button ans shows validation error` and `doesnt include selected project` (`work_item_links_form_spec.js` lines 582 and 418)\n\nLast round, typos carried over from the old titles were fixed on rewritten lines, so these fall in the same scope.\n```suggestion:-0+0\n    it('updates labels', () => {\n```",
+      "createdAt": "2026-12-17T21:33:36Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 318,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_labels_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_labels_spec.js",
+       "diffRefs": {
+        "baseSha": "1319e150b16aff6b559b636140296ad2d2de77ed",
+        "headSha": "d8cde3be0ed9c05e91c76574de81d5b306f3564b",
+        "startSha": "1319e150b16aff6b559b636140296ad2d2de77ed"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4515561249",
+      "body": "changed this line in [version 4 of the diff](/gitlab-org/gitlab/-/merge_requests/283824/diffs?diff_id=2287796716&start_sha=d8cde3be0ed9c05e91c76574de81d5b306f3564b#18e62f3dd68514b1db9caea06f70c5966d8f42be_318_318)",
+      "createdAt": "2026-12-17T21:46:01Z",
+      "system": true,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 318,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_labels_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_labels_spec.js",
+       "diffRefs": {
+        "baseSha": "1319e150b16aff6b559b636140296ad2d2de77ed",
+        "headSha": "d8cde3be0ed9c05e91c76574de81d5b306f3564b",
+        "startSha": "1319e150b16aff6b559b636140296ad2d2de77ed"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4515563041",
+      "body": "Applied. `work_item_labels_spec.js` now says `updates labels`. I also fixed the others you listed: `updates items` (`work_item_crm_contacts_spec.js`), `does not display expand button` (`work_item_link_child_spec.js`), and `disables button and shows validation error` and `does not include selected project` (`work_item_links_form_spec.js`).",
+      "createdAt": "2026-12-17T21:46:17Z",
+      "system": false,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 318,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_labels_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_labels_spec.js",
+       "diffRefs": {
+        "baseSha": "1319e150b16aff6b559b636140296ad2d2de77ed",
+        "headSha": "d8cde3be0ed9c05e91c76574de81d5b306f3564b",
+        "startSha": "1319e150b16aff6b559b636140296ad2d2de77ed"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e095ea587fc6e4b502e715805ebf7ba63117cdce",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4515467611",
+      "body": "requested changes",
+      "createdAt": "2026-12-17T21:33:37Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ce47a9c983363185da6262036adbb16705fe514f",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4515467820",
+      "body": "✅ Duo Developer has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13653501\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+      "createdAt": "2026-12-17T21:33:39Z",
+      "system": false,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/0b6c9fc00e365209c4e57b32320655c364e83be7",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4515468505",
+      "body": "started session [13653501](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13653501) triggered by @kushalpandya",
+      "createdAt": "2026-12-17T21:33:45Z",
+      "system": true,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/6721b923b85d6ad8972bcbd45c2b21a5b8d6a9fe",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4515561355",
+      "body": "added 1 commit\n\n<ul><li>bbfc4b90ff3bc6e0e2e49290315b7df0af7c2d44 - Address review feedback on work item spec titles</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/283824/diffs?diff_id=2287796716&start_sha=d8cde3be0ed9c05e91c76574de81d5b306f3564b)",
+      "createdAt": "2026-12-17T21:46:02Z",
+      "system": true,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/beae11f031023b5bb7538856fbd7532e2a0ec975",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4515561935",
+      "body": "started session [13654368](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13654368) triggered by @gitlab-bot",
+      "createdAt": "2026-12-17T21:46:07Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/309e6b43449c01245cab1c1e1cb4223cfdb1f8fb",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4515614197",
+      "body": "completed session [13654368](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13654368)",
+      "createdAt": "2026-12-17T21:53:00Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/18e98ee8542c05a27a3a451acd4d5d5e6b686400",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4515637890",
+      "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- The 40 lines removed from the ESLint todo file match the 40 spec files changed here.\n- Each changed title fits its setup and assertion, including the `showClosed: false` case expecting 3 children.\n- The merged apply-template `describe` keeps both original assertions behind one shared `beforeEach`.",
+      "createdAt": "2026-12-17T21:56:12Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c01532d06e8be393a0b7576932cbfefa60d35cfb",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4515638043",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-17T21:56:13Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/711973d6bd97fc78e6735d76d80f116a9810f33a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4515638157",
+      "body": "@kushalpandya `GitLabDuo` approved this merge request after 1 fix run. The merge request is ready for the final review. [The pipeline](https://gitlab.com/gitlab-org/gitlab/-/pipelines/3215331139) still runs. If it fails, a note here tells you whether Duo Developer starts a fix run for the failed jobs.",
+      "createdAt": "2026-12-17T21:56:14Z",
+      "system": false,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/473437676ea6745dcab1faa9d77f4b2300020106",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4515651432",
+      "body": "resolved all threads",
+      "createdAt": "2026-12-17T21:58:08Z",
+      "system": true,
+      "author": {
+       "username": "kushalpandya",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/13a56e7b30acadce829a401b3e80e2f2c90e234e",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4515656723",
+      "body": "removed review request for @gitlab-bot",
+      "createdAt": "2026-12-17T21:58:59Z",
+      "system": true,
+      "author": {
+       "username": "kushalpandya",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e205b7a89d389b4c9153d3ac0f9d642c67234e7e",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4515659918",
+      "body": "requested review from @gitlab-bot",
+      "createdAt": "2026-12-17T21:59:31Z",
+      "system": true,
+      "author": {
+       "username": "kushalpandya",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4cb28604308a42c7892702ecb8a8cea436ef494b",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522572642",
+      "body": "@fredericcaplette Here's another MR similar to previous one I assigned you for review and merge. :slight_smile:",
+      "createdAt": "2026-12-18T16:01:20Z",
+      "system": false,
+      "author": {
+       "username": "kushalpandya",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/17497dd69bb50ddf433b79fbf9899d1654602e65",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522572684",
+      "body": "requested review from @fredericcaplette",
+      "createdAt": "2026-12-18T16:01:21Z",
+      "system": true,
+      "author": {
+       "username": "kushalpandya",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c4ad07f9db3b469b00d5339e8aeb0f1551cda73a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4523653320",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-18T18:13:12Z",
+      "system": true,
+      "author": {
+       "username": "fredericcaplette",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ad11a4bddec8acab2b16248ef1662dceb6816b8b",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4523660544",
+      "body": "enabled automatic add to merge train when checks pass",
+      "createdAt": "2026-12-18T18:13:48Z",
+      "system": true,
+      "author": {
+       "username": "fredericcaplette",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/6809e233b07d778f4c3cd0dc9c1ed32dfa2bc721",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4524069088",
+      "body": "added this merge request to the [merge train](https://gitlab.com/gitlab-org/gitlab/-/merge_trains) at position 4",
+      "createdAt": "2026-12-18T19:01:56Z",
+      "system": true,
+      "author": {
+       "username": "fredericcaplette",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/1196af3c23220f1d8d717a1bce710701114ff08c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4524091574",
+      "body": "mentioned in commit f8c999ea3a104d3c776c58c35915879dea41cc2c",
+      "createdAt": "2026-12-18T19:04:56Z",
+      "system": true,
+      "author": {
+       "username": "fredericcaplette",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,1818 @@
+{
+ "project": "gitlab-org/editor-extensions/gitlab-lsp",
+ "iid": "5177",
+ "title": "fix(cli): stop Ctrl+C in an editor or interactive plugin command from exiting the CLI",
+ "description": "## Description\n\nThe CLI hands the terminal to two kinds of child process: the external editor opened from `/mcp`, and interactive plugin commands. That handover was synchronous, which the OpenTUI renderer cannot support, because it can only give up and take back the terminal asynchronously. Ctrl+C typed into such a child also ended the CLI. Context: [#3488](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/work_items/3488).\n\n**What this MR does**\n\n- **One asynchronous call.** `TerminalHandover.lend(command, args, options)` starts the child itself and resolves with how it ended. Both callers await it, and their own `spawnSync` code is gone. A renderer attaches one function that suspends it and returns how to resume, which fits OpenTUI's `suspend()` and `resume()`.\n- **Ctrl+C stays with the child.** The terminal sends it to the CLI as well, and the exit handler now ignores it while a child has the terminal.\n- **One way in.** An ESLint guard rejects any other child process that inherits the terminal. A new \"Lending the terminal\" section in `packages/cli/ARCHITECTURE.md` states the rules and the limits.\n\n**Why the child still blocks the CLI.** Only the callers' contract had to become asynchronous. Letting the app run during a child would mean keeping Ink off the screen and the keyboard, holding back terminal writes, and ending the child on exit. Nothing needs that yet, and it can be added later inside `lend` without changing a caller.\n\n**Known limits**\n\n- The CLI cannot exit while a child has the terminal, as before.\n- Ctrl+C in a child that leaves it to the terminal as a signal also ends the local MCP servers. A follow-up work item is linked from #3573.\n- The OpenTUI renderer attaches nothing yet. That is [#3573](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/work_items/3573).\n- The Ctrl+C handling relies on Bun handling pending signals before `setImmediate` callbacks. No test fails if that wait becomes a timer.\n- I did not test on Windows. On my machine the existing `mcp` scenario, which covers the editor, fails with and without this change; it passes in CI.\n\n## Related Issues\n\nCloses https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/work_items/3488\n\n## How has this been tested?\n\nA new e2e scenario runs an interactive plugin command that reads a line. It types into the command, then presses Ctrl+C in a second run: the command ends and the prompt takes input again. On a build of `main` it fails at the Ctrl+C step, because the CLI exits there. From `packages/cli/app`:\n\n```shell\nmise exec -- bun run test:e2e test/e2e/scenarios/interactive_plugin_command.scenario.ts\n```\n\nFor the editor, start the binary that command built with a stand-in editor:\n\n```shell\nVISUAL='sh -c \"echo waiting for a line; read line\"' ./bin/duo-native\n```\n\nRun `/mcp`, select a config file and press Enter (a `Create:` row creates that file): \"waiting for a line\" appears. Press Ctrl+C: the MCP panel is back and the CLI still runs. Local MCP servers now show as failed, which is the limit above.\n\n### What CHANGELOG entry will this MR create?\n\n- [x] `fix: ` Bug fix fixes - a user-facing issue in production - included in changelog\n- [ ] `feature: ` New feature - a user-facing change which adds functionality - included in changelog\n- [ ] `BREAKING CHANGE:` (fix or feature that would cause existing functionality to change) - should bump major version, mentioned in the changelog\n- [ ] other non-user-facing changes",
+ "createdAt": "2026-12-11T09:37:25Z",
+ "mergedAt": "2026-12-14T15:02:07Z",
+ "webUrl": "https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5177",
+ "author": {
+  "username": "mltheuser.gitlab"
+ },
+ "diffRefs": {
+  "baseSha": "bd2824f7def1d23bca5a6852ec1280ace26c801c",
+  "headSha": "e04e3f4b26b89c9f421f44c30b849fbfdd45c646",
+  "startSha": "bd2824f7def1d23bca5a6852ec1280ace26c801c"
+ },
+ "diffStatsSummary": {
+  "additions": 505,
+  "deletions": 317,
+  "fileCount": 23
+ },
+ "approvedBy": {
+  "nodes": [
+   {
+    "username": "alexandergolubev"
+   },
+   {
+    "username": "GitLabDuo"
+   }
+  ]
+ },
+ "commits": {
+  "nodes": [
+   {
+    "sha": "e04e3f4b26b89c9f421f44c30b849fbfdd45c646",
+    "committedDate": "2026-12-14T14:37:44+01:00",
+    "authoredDate": "2026-12-14T09:49:45+01:00"
+   },
+   {
+    "sha": "fc4ab3e8745d22d1eb673d1b2a5f70522ffb4b45",
+    "committedDate": "2026-12-14T14:37:44+01:00",
+    "authoredDate": "2026-12-11T14:14:17+01:00"
+   },
+   {
+    "sha": "7ce3a57e849d0bce2f7beb1c4e9ddc43a88fe474",
+    "committedDate": "2026-12-14T14:37:44+01:00",
+    "authoredDate": "2026-12-11T11:09:41+01:00"
+   },
+   {
+    "sha": "c772aac94ead7ddf3e2d11ea670d788c7e7bebc9",
+    "committedDate": "2026-12-14T14:37:44+01:00",
+    "authoredDate": "2026-12-11T10:54:59+01:00"
+   },
+   {
+    "sha": "91502afc363822cb1675852616f4e1e258962738",
+    "committedDate": "2026-12-14T14:37:43+01:00",
+    "authoredDate": "2026-12-10T17:15:32+01:00"
+   }
+  ]
+ },
+ "discussions": [
+  {
+   "id": "gid://gitlab/Discussion/235c151cf1ba32390a8d2dd54fe6a38858b1c369",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4457028444",
+      "body": "assigned to @mltheuser.gitlab",
+      "createdAt": "2026-12-11T09:37:25Z",
+      "system": true,
+      "author": {
+       "username": "mltheuser.gitlab",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/bc76a6708bdb1016f21927e33a0da998ba115c2b",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4457028706",
+      "body": "started session [13193803](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13193803) triggered by @mltheuser.gitlab",
+      "createdAt": "2026-12-11T09:37:28Z",
+      "system": true,
+      "author": {
+       "username": "duo-recommend-reviewers-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/1944ebfbf18804585ed31745149cd1bc747b1e21",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4457028810",
+      "body": "✅ Duo CLI /whatsnew commit message has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13193805\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+      "createdAt": "2026-12-11T09:37:29Z",
+      "system": false,
+      "author": {
+       "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f442c5077b8f2f0310e66b427060e3a2c643871f",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4457028949",
+      "body": "started session [13193805](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13193805) triggered by @mltheuser.gitlab",
+      "createdAt": "2026-12-11T09:37:30Z",
+      "system": true,
+      "author": {
+       "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/42cfd8791056eaaf560a7601f05ec3ac1bb7ebc2",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4457029938",
+      "body": "completed session [13193803](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13193803)",
+      "createdAt": "2026-12-11T09:37:38Z",
+      "system": true,
+      "author": {
+       "username": "duo-recommend-reviewers-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3b50dbe0f3865b24309352e1156378ec13107808",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4457033428",
+      "body": "mentioned in issue #3978",
+      "createdAt": "2026-12-11T09:38:03Z",
+      "system": true,
+      "author": {
+       "username": "mltheuser.gitlab",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/5bded3dbfb58c89ddb0014071e2383d8560525c7",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4457035749",
+      "body": "## Duo CLI /whatsnew commit message\n\n`/whatsnew` is a Duo CLI command. It shows CLI users the `feat`\nand `fix` entries of each release, as written\n([rules](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/blob/main/docs/developer/commits.md#scopes-for-user-facing-duo-cli-changes)).\nThis is a suggestion only; nothing is blocked.\n\n**Change the MR title to:**\n\n```plaintext\nfix(cli): stop Ctrl+C in an editor or interactive plugin command from exiting the CLI\n```\n\nWhy: the scope is listed, but \"child process that has the terminal\" is implementation wording, while the diff shows that users no longer lose the CLI when they press Ctrl+C in the editor opened from `/mcp` or in an interactive plugin command.\n\n- Checked: `fix(cli): leave Ctrl+C to the child process that has the terminal`\n\nChanged the message? Mention\n`@ai-duo-cli-whatsnew-commit-message-gitlab-org` in a comment to\ncheck it again.",
+      "createdAt": "2026-12-11T09:38:21Z",
+      "system": false,
+      "author": {
+       "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9fec5202aa7a0a54102bc2701e6adddef7e43377",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4457036124",
+      "body": "completed session [13193805](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13193805)",
+      "createdAt": "2026-12-11T09:38:24Z",
+      "system": true,
+      "author": {
+       "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/19742a9374fdd06623bbdb1833092023cbbf4422",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4457038638",
+      "body": "\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-lsp)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-lsp)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-lsp)\nin the area of the merge request.\n\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@viktomas` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/viktomas) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/viktomas.png){width=12} (UTC+1, same timezone as author) | `@dbernardi` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/dbernardi) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/dbernardi.png){width=12} (UTC-8, 9 hours behind author) |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n<p align=\"right\" data-meta=\"generated_by_b66664\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+      "createdAt": "2026-12-11T09:38:42Z",
+      "system": false,
+      "author": {
+       "username": "project_46519181_bot_404a72b192875f3e63523aba0a06f408",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3094b539b4313eca933c9bc619a4c78f00396bb4",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4457040468",
+      "body": "mentioned in task #3573",
+      "createdAt": "2026-12-11T09:38:58Z",
+      "system": true,
+      "author": {
+       "username": "mltheuser.gitlab",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/912c6e29587d1ace0c8bdc90b8a72dd51b64ecfc",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4457171451",
+      "body": "added 1 commit\n\n<ul><li>80652a082fe26a079cdfc9e0cced24d42e338830 - docs(cli): bring the handover&#39;s comments and docs in line with the style rules</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5177/diffs?diff_id=2272428028&start_sha=5904ccb5132ae0d3e1911d0f57b1042b9c11954b)",
+      "createdAt": "2026-12-11T09:55:11Z",
+      "system": true,
+      "author": {
+       "username": "mltheuser.gitlab",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/02c808991dbca19c9095c1df19d36cefefd18c5e",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4457172803",
+      "body": "changed the description",
+      "createdAt": "2026-12-11T09:55:21Z",
+      "system": true,
+      "author": {
+       "username": "mltheuser.gitlab",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/bf90ae2e6f356d8a4a94be3888bc35c3993cf377",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4457300524",
+      "body": "added 1 commit\n\n<ul><li>c5f84a151d9f77d73fa6a706775c81198a0131cc - test(cli): align the handover tests with the testing guidelines</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5177/diffs?diff_id=2272464179&start_sha=80652a082fe26a079cdfc9e0cced24d42e338830)",
+      "createdAt": "2026-12-11T10:09:54Z",
+      "system": true,
+      "author": {
+       "username": "mltheuser.gitlab",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/05359a98e6d05caa08035f6d07cbb0495f7b8d5a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4457478013",
+      "body": "requested review from @alexandergolubev",
+      "createdAt": "2026-12-11T10:26:34Z",
+      "system": true,
+      "author": {
+       "username": "mltheuser.gitlab",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4b7f41cdcd5f380c78c92b8adcf1b26afec270df",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4457522199",
+      "body": "Hey @alexandergolubev, please review this :pray: The whole terminal handover topic is quite complicated with many edge cases to guard against.. Preferably I would just get rid of the nice-to-have features that require it (external editor, interactive plugins). But that is something to push for after migration. For now I just try to not completely over engineer it. There is also some complication with Ctrl + C and exit signals here, so I thought you might be interested :smile:",
+      "createdAt": "2026-12-11T10:31:14Z",
+      "system": false,
+      "author": {
+       "username": "mltheuser.gitlab",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f688039cbd865f1d531a9c116d77e750b4f17f72",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4457523556",
+      "body": "marked this merge request as **ready**",
+      "createdAt": "2026-12-11T10:31:22Z",
+      "system": true,
+      "author": {
+       "username": "mltheuser.gitlab",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/fb5bb82061ae825b56ff58b2f2631c63c31bcc4c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4457523733",
+      "body": "requested review from @GitLabDuo",
+      "createdAt": "2026-12-11T10:31:22Z",
+      "system": true,
+      "author": {
+       "username": "mltheuser.gitlab",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/fa3ceaab17b4ad9c005ca7171607ba98c016684c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4457523758",
+      "body": "✅ Architecture review flow has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13198558\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+      "createdAt": "2026-12-11T10:31:22Z",
+      "system": false,
+      "author": {
+       "username": "ai-architecture-review-flow-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9eeec690aee68a65f049e5199e228a5e5b08775c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4457523840",
+      "body": "started session [13198558](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13198558) triggered by @mltheuser.gitlab",
+      "createdAt": "2026-12-11T10:31:23Z",
+      "system": true,
+      "author": {
+       "username": "ai-architecture-review-flow-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2f61bb34f6e23154b69990b9ca86386c8732090d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4457524074",
+      "body": "✅ Duo CLI /whatsnew commit message has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13198560\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+      "createdAt": "2026-12-11T10:31:25Z",
+      "system": false,
+      "author": {
+       "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/0e945b090ca696f12cd6ba08de31c023a903672f",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4457524130",
+      "body": "started session [13198560](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13198560) triggered by @mltheuser.gitlab",
+      "createdAt": "2026-12-11T10:31:25Z",
+      "system": true,
+      "author": {
+       "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/23915c1c4d3d159cd26868bae5f87f48d877fcbf",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4457524200",
+      "body": "started session [13198561](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13198561) triggered by @gitlab-bot",
+      "createdAt": "2026-12-11T10:31:26Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/d0249feb849ed21d7c973565ded41ed5b77f1322",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4457527857",
+      "body": "completed session [13198560](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13198560)",
+      "createdAt": "2026-12-11T10:31:49Z",
+      "system": true,
+      "author": {
+       "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a9ecacc30d6950a044eeb4c76347def7b6a9c9ad",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4457568563",
+      "body": "completed session [13198561](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13198561)",
+      "createdAt": "2026-12-11T10:36:04Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a64e66b1ffe05c5e5faf2b74c3396ce4b279ec41",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4457588237",
+      "body": "## Architecture review - ✅ No findings\n\nChecked against: `packages/ARCHITECTURE.md`, `packages/cli/ARCHITECTURE.md`, `packages/core/ARCHITECTURE.md`, `packages/cli/app/ARCHITECTURE.md`, `packages/cli/tui/ARCHITECTURE.md`, `packages/core/duo_plugin_marketplace/ARCHITECTURE.md`\n\nReviewed: c5f84a151\n\n<details><summary>Details</summary>\n\n- **`packages/cli/ARCHITECTURE.md`**: The MR adds the \"Lending the terminal\" and \"Ctrl+C while the terminal is lent\" sections, and the code matches them.\n  - `TerminalHandover.lend()` is now the only way to start a child that gets the terminal. `external_editor.ts` and `plugin_command_runner.ts` both go through it.\n  - The new `cli-one-terminal-handover` ESLint guard enforces this. Its ignores are exactly the documented deviation: the `duo log` commands `editor.ts` and `last_log.ts`.\n  - `DefaultTerminalHandover` blocks the CLI with `spawnSync` while the child runs. It marks `isLent`, and `ExitHandler` ignores SIGINT while `isLent` is true. SIGTERM, SIGQUIT and SIGHUP take effect after the child ends. This is the documented behaviour and the documented known limits.\n  - `tui_opentui/` does not attach to the handover. That matches the known limit \"The OpenTUI TUI does not give up the terminal yet\".\n- **Renderer seam**: `renderers/ink.tsx` is the only place in `app/` that connects the TUI to the handover (`terminalHandover.attach(tuiHandle.suspendForChild)`). This follows \"Shared services that need the renderer at runtime get it through a seam the renderer fills when it starts, like `TerminalHandover`\". `tui/` stays free of domain logic, and the dependency direction is unchanged. `withSuspendedTty` is replaced by `suspendForChild` inside `tui/`.\n- **`packages/cli/app/ARCHITECTURE.md`, `packages/cli/tui/ARCHITECTURE.md`, `packages/core/ARCHITECTURE.md`, `packages/ARCHITECTURE.md`**: no rule is affected. No new package, dependency edge or layer crossing is introduced. `exit.ts` imports `TerminalHandover` from within the same `app/` package.\n- **`packages/core/duo_plugin_marketplace`**: only the README changes, with a warning for plugin authors. It matches the Ctrl+C table in the CLI doc. The package's `ARCHITECTURE.md` is unaffected.\n- Tests and e2e fixtures were not checked for architecture; they are out of scope.\n\n</details>",
+      "createdAt": "2026-12-11T10:38:02Z",
+      "system": false,
+      "author": {
+       "username": "ai-architecture-review-flow-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/6e0dff0c330a57f0cd71df3955e024c6a912461a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4457590449",
+      "body": "completed session [13198558](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13198558)",
+      "createdAt": "2026-12-11T10:38:19Z",
+      "system": true,
+      "author": {
+       "username": "ai-architecture-review-flow-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b4e846271617f62ecb78de9d2878d15c3099046f",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4458104309",
+      "body": ":warning: Something went wrong and the review request was stopped. Please request a new review.",
+      "createdAt": "2026-12-11T11:31:25Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/35cea2706c7dd957b9b93199213d1385dd760cf5",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-14T08:50:16Z",
+   "resolvedBy": {
+    "username": "mltheuser.gitlab"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiscussionNote/4458771260",
+      "body": "**nitpick (non-blocking):** Should this be `type::bug`? It's a `fix(cli):` that users notice: Ctrl+C in the editor or in an interactive plugin command no longer ends the CLI.",
+      "createdAt": "2026-12-11T12:42:45Z",
+      "system": false,
+      "author": {
+       "username": "alexandergolubev",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4459080305",
+      "body": "Agreed, switched to ~\"type::bug\". I also took the title the `/whatsnew` check suggested, so the changelog entry says what users notice.",
+      "createdAt": "2026-12-11T13:14:50Z",
+      "system": false,
+      "author": {
+       "username": "mltheuser.gitlab",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/318c85677f15a75d0f5956c467e142d1373d2261",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-14T08:50:15Z",
+   "resolvedBy": {
+    "username": "mltheuser.gitlab"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4458771581",
+      "body": "**suggestion (non-blocking):** Function names read better as short verbs: `howTheChildEnded` → `getChildExitResult`, and `signalsSentWhileTheChildRanAreHandled` → `processPendingSignals`.",
+      "createdAt": "2026-12-11T12:42:46Z",
+      "system": false,
+      "author": {
+       "username": "alexandergolubev",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 30,
+       "oldLine": null,
+       "newPath": "packages/cli/app/src/utils/terminal_handover.ts",
+       "oldPath": "packages/cli/app/src/utils/terminal_handover.ts",
+       "diffRefs": {
+        "baseSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+        "headSha": "c5f84a151d9f77d73fa6a706775c81198a0131cc",
+        "startSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4459077441",
+      "body": "changed this line in [version 4 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5177/diffs?diff_id=2272927062&start_sha=c5f84a151d9f77d73fa6a706775c81198a0131cc#bb4bff0169ec068ed460cc0217c00caad8ae28d9_30_30)",
+      "createdAt": "2026-12-11T13:14:26Z",
+      "system": true,
+      "author": {
+       "username": "mltheuser.gitlab",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 30,
+       "oldLine": null,
+       "newPath": "packages/cli/app/src/utils/terminal_handover.ts",
+       "oldPath": "packages/cli/app/src/utils/terminal_handover.ts",
+       "diffRefs": {
+        "baseSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+        "headSha": "c5f84a151d9f77d73fa6a706775c81198a0131cc",
+        "startSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4459080135",
+      "body": "Done in 0246a69f3, took both names as suggested. The push reset your approval, so could you approve again? Nothing else changed.",
+      "createdAt": "2026-12-11T13:14:49Z",
+      "system": false,
+      "author": {
+       "username": "mltheuser.gitlab",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 30,
+       "oldLine": null,
+       "newPath": "packages/cli/app/src/utils/terminal_handover.ts",
+       "oldPath": "packages/cli/app/src/utils/terminal_handover.ts",
+       "diffRefs": {
+        "baseSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db",
+        "headSha": "c5f84a151d9f77d73fa6a706775c81198a0131cc",
+        "startSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/179285d874c71a8cc97675db6abf5f37ec176485",
+   "resolvable": true,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiscussionNote/4458801075",
+      "body": "Just a couple of non-blocking suggestions, but LGTM.",
+      "createdAt": "2026-12-11T12:46:05Z",
+      "system": false,
+      "author": {
+       "username": "alexandergolubev",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4459091342",
+      "body": "@alexandergolubev  That was quick thanks! Worked through the findings. Please check back :ping_pong:",
+      "createdAt": "2026-12-11T13:16:13Z",
+      "system": false,
+      "author": {
+       "username": "mltheuser.gitlab",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/7703c952856636dd4937d99329c73eb175325444",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4458801119",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-11T12:46:06Z",
+      "system": true,
+      "author": {
+       "username": "alexandergolubev",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/572819058ff24606522f261650568ed1de232d13",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4459077377",
+      "body": "mentioned in commit 0246a69f3aaf3e236439c6ec4142049886a59db6",
+      "createdAt": "2026-12-11T13:14:26Z",
+      "system": true,
+      "author": {
+       "username": "mltheuser.gitlab",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/8d1d95e230089f09a219ce2503347969d5d6b30c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4459077526",
+      "body": "added 1 commit\n\n<ul><li>0246a69f3aaf3e236439c6ec4142049886a59db6 - refactor(cli): name the handover&#39;s helpers with short verbs</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5177/diffs?diff_id=2272927062&start_sha=c5f84a151d9f77d73fa6a706775c81198a0131cc)",
+      "createdAt": "2026-12-11T13:14:27Z",
+      "system": true,
+      "author": {
+       "username": "mltheuser.gitlab",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9612f0ef5f7c64c0a3a0c845dda8ef9444705704",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4459078245",
+      "body": "started session [13210715](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13210715) triggered by @gitlab-bot",
+      "createdAt": "2026-12-11T13:14:33Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/842fcd1ae15f1cc4b7f70b8f5dbd9d79f239ebc9",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4459078474",
+      "body": "<p>changed title from <code class=\"idiff\">fix(cli): <span class=\"idiff left deletion\">leave</span> Ctrl+C <span class=\"idiff deletion\">to the chil</span>d <span class=\"idiff deletion\">p</span>ro<span class=\"idiff right deletion\">cess that has the terminal</span></code> to <code class=\"idiff\">fix(cli): <span class=\"idiff left addition\">stop</span> Ctrl+C <span class=\"idiff addition\">in an editor or interactive plugin comman</span>d <span class=\"idiff addition\">f</span>ro<span class=\"idiff right addition\">m exiting the CLI</span></code></p>",
+      "createdAt": "2026-12-11T13:14:34Z",
+      "system": true,
+      "author": {
+       "username": "mltheuser.gitlab",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/d00e066c9703b37dd45aea40ca52b20870de4f5d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4459079191",
+      "body": "reset approvals from @alexandergolubev by pushing to the branch",
+      "createdAt": "2026-12-11T13:14:41Z",
+      "system": true,
+      "author": {
+       "username": "mltheuser.gitlab",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b9d92b1b386d725a57ff608579fb12c3736cc675",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4459091659",
+      "body": "requested review from @alexandergolubev",
+      "createdAt": "2026-12-11T13:16:16Z",
+      "system": true,
+      "author": {
+       "username": "mltheuser.gitlab",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/15d7aea4f64cfd757ff7f961b7c0e7eedb6f8387",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4459092246",
+      "body": "enabled automatic add to merge train when checks pass",
+      "createdAt": "2026-12-11T13:16:20Z",
+      "system": true,
+      "author": {
+       "username": "mltheuser.gitlab",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/96447701a9e056d39f86879ce572aa80bd755a97",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4459114332",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-11T13:19:08Z",
+      "system": true,
+      "author": {
+       "username": "alexandergolubev",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/0587daf5eef961f7864a29eb321c3d6d4108a713",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4459120349",
+      "body": "completed session [13210715](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13210715)",
+      "createdAt": "2026-12-11T13:19:52Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b8e1eff3bab49364efeaf57d6ee956725c12bef5",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4459555897",
+      "body": "My comment is about the new Windows skip on the terminal handover test suite in `terminal_handover.test.ts`.",
+      "createdAt": "2026-12-11T14:08:55Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/8363776148cc43e1167b85b7d5e5a601289532ee",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-14T08:50:13Z",
+   "resolvedBy": {
+    "username": "mltheuser.gitlab"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4459555835",
+      "body": "According to custom instructions in 'Tests fail without the change': This new conditional `describe.skip` has no comment saying where the suite does run. A reader on Windows sees the whole suite skipped with no reason given. `plugin_command_runner.test.ts` gives the same skip a comment: it spawns real `/bin/sh` processes and is Unix-only.\n```suggestion:-0+0\n// These tests spawn real /bin/sh processes and send POSIX signals; they run on Linux and macOS only.\nconst describeUnix = process.platform === 'win32' ? describe.skip : describe;\n```",
+      "createdAt": "2026-12-11T14:08:55Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 5,
+       "oldLine": null,
+       "newPath": "packages/cli/app/src/utils/terminal_handover.test.ts",
+       "oldPath": "packages/cli/app/src/utils/terminal_handover.test.ts",
+       "diffRefs": {
+        "baseSha": "bd2824f7def1d23bca5a6852ec1280ace26c801c",
+        "headSha": "e04e3f4b26b89c9f421f44c30b849fbfdd45c646",
+        "startSha": "bd2824f7def1d23bca5a6852ec1280ace26c801c"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4474638048",
+      "body": "Added a comment above `describeUnix` in `ce8122132` explaining why Windows is skipped and where the suite runs.",
+      "createdAt": "2026-12-14T08:50:11Z",
+      "system": false,
+      "author": {
+       "username": "mltheuser.gitlab",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 5,
+       "oldLine": null,
+       "newPath": "packages/cli/app/src/utils/terminal_handover.test.ts",
+       "oldPath": "packages/cli/app/src/utils/terminal_handover.test.ts",
+       "diffRefs": {
+        "baseSha": "bd2824f7def1d23bca5a6852ec1280ace26c801c",
+        "headSha": "e04e3f4b26b89c9f421f44c30b849fbfdd45c646",
+        "startSha": "bd2824f7def1d23bca5a6852ec1280ace26c801c"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c3271aa3eb0796ad5a7a509e5f53d4958f2c1568",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4459555947",
+      "body": "requested changes",
+      "createdAt": "2026-12-11T14:08:56Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/04dcb878c37e1c95833b9eb4de47131554e85aa3",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4461086761",
+      "body": "mentioned in merge request !5184",
+      "createdAt": "2026-12-11T16:58:57Z",
+      "system": true,
+      "author": {
+       "username": "mltheuser.gitlab",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/14ca3fd5ead6d3fe349d4667e3cea0756f88a3f8",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4474635691",
+      "body": "aborted automatic add to merge train because the source branch was updated. [Learn more](https://gitlab.com/help/ci/pipelines/merge_trains.md#merge-request-dropped-from-the-merge-train).",
+      "createdAt": "2026-12-14T08:49:55Z",
+      "system": true,
+      "author": {
+       "username": "mltheuser.gitlab",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/d88de5ef24a60eb7d9e66d1faf3958d8ccf7c1da",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4474635755",
+      "body": "added 1 commit\n\n<ul><li>ce8122132692558c42422c5d96f48255d737e853 - test(cli): document why terminal_handover.test.ts skips Windows</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5177/diffs?diff_id=2276719558&start_sha=0246a69f3aaf3e236439c6ec4142049886a59db6)",
+      "createdAt": "2026-12-14T08:49:55Z",
+      "system": true,
+      "author": {
+       "username": "mltheuser.gitlab",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/6fe937d7db29614327da6a324b4a2c494f366809",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4474636515",
+      "body": "started session [13301121](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13301121) triggered by @gitlab-bot",
+      "createdAt": "2026-12-14T08:49:58Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3ce09bf1cf257579989472254ff3f36c806f3a30",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4474637781",
+      "body": "reset approvals from @alexandergolubev by pushing to the branch",
+      "createdAt": "2026-12-14T08:50:09Z",
+      "system": true,
+      "author": {
+       "username": "mltheuser.gitlab",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e4d4c84906d2622a19b740738aedf3daf3b32b9d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4474677761",
+      "body": "completed session [13301121](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13301121)",
+      "createdAt": "2026-12-14T08:54:43Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/310f99c3ba9aa9721f9aa0dfdee18bf512f5d607",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4474684991",
+      "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- The new comment beside `describeUnix` says why Windows is skipped and where the suite runs.\n- `#lendNow` gives the terminal back to the TUI on every path, even when spawning rejects.\n- Containers without `TerminalHandover` keep the SIGINT handler on its normal exit path.",
+      "createdAt": "2026-12-14T08:55:27Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/82f9188f8ce51356a9f1fcd8b9617598e9ad0f72",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4474685075",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-14T08:55:27Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/08617375a7ca7df024de34df31dd6af94e86daa1",
+   "resolvable": true,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiscussionNote/4474689209",
+      "body": "@alexandergolubev Had to resolve conflicts. Please approve again :bow:",
+      "createdAt": "2026-12-14T08:55:58Z",
+      "system": false,
+      "author": {
+       "username": "mltheuser.gitlab",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4477650753",
+      "body": "@alexandergolubev Another conflict (had quite a few MRs blocked by the pin issue). Please approve one more time",
+      "createdAt": "2026-12-14T13:43:13Z",
+      "system": false,
+      "author": {
+       "username": "mltheuser.gitlab",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/03173f7a81be15602c3653a7fcbd1c76bcf95212",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4474692667",
+      "body": "requested review from @alexandergolubev",
+      "createdAt": "2026-12-14T08:56:18Z",
+      "system": true,
+      "author": {
+       "username": "mltheuser.gitlab",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4ec3ec7c6705d1c45a2dec32071ff8da4f63f182",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4474695720",
+      "body": "enabled automatic add to merge train when checks pass",
+      "createdAt": "2026-12-14T08:56:33Z",
+      "system": true,
+      "author": {
+       "username": "mltheuser.gitlab",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/fb750f67f6d8d9abaec1a2e85dece68f10673cf0",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4474703461",
+      "body": "mentioned in commit e97433c1dce6bfd26f3f0359d82e34186fae39dc",
+      "createdAt": "2026-12-14T08:57:05Z",
+      "system": true,
+      "author": {
+       "username": "mltheuser.gitlab",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/90ab1582308834dad4126b9d48feef17e77b7814",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4474703870",
+      "body": "aborted automatic add to merge train because the source branch was updated. [Learn more](https://gitlab.com/help/ci/pipelines/merge_trains.md#merge-request-dropped-from-the-merge-train).",
+      "createdAt": "2026-12-14T08:57:06Z",
+      "system": true,
+      "author": {
+       "username": "mltheuser.gitlab",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9e89229a9f896ad6fe6e1ea87275da067c1f0755",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4474703953",
+      "body": "added 12 commits\n\n<ul><li>ce8122132692558c42422c5d96f48255d737e853...47980602b8c1bead3638acfd9581fbbf38b2f3d5 - 7 commits from branch <code>main</code></li><li>b5560652099d30feba77cae96eba6f88cb0fab7c - fix(cli): leave Ctrl+C to the child process that has the terminal</li><li>5aef94e868a4671aa7adcec5012778aef088c311 - docs(cli): bring the handover&#39;s comments and docs in line with the style rules</li><li>3f336f9ccf3a235618f968418ebb87b19a0dda4b - test(cli): align the handover tests with the testing guidelines</li><li>e97433c1dce6bfd26f3f0359d82e34186fae39dc - refactor(cli): name the handover&#39;s helpers with short verbs</li><li>d9c5164ced95577dc4febbbde6de80870e4b5a92 - test(cli): document why terminal_handover.test.ts skips Windows</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5177/diffs?diff_id=2276738006&start_sha=ce8122132692558c42422c5d96f48255d737e853)",
+      "createdAt": "2026-12-14T08:57:07Z",
+      "system": true,
+      "author": {
+       "username": "mltheuser.gitlab",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/0e335e13d8da5a2fc1ae90f9854208f944b6f81c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4474704811",
+      "body": "started session [13301639](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13301639) triggered by @gitlab-bot",
+      "createdAt": "2026-12-14T08:57:10Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/dd07b095f069be8e74e133d31137a82fa9b10054",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4474767591",
+      "body": "completed session [13301639](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13301639)",
+      "createdAt": "2026-12-14T09:01:15Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c55d956ba2d81cfd5351322b52aaa57e85af45ee",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4477098505",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-14T12:49:35Z",
+      "system": true,
+      "author": {
+       "username": "alexandergolubev",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9ee1841d3f87887cf98a0057f5c792db115b937f",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4477427399",
+      "body": "added this merge request to the [merge train](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_trains) at position 3",
+      "createdAt": "2026-12-14T13:21:56Z",
+      "system": true,
+      "author": {
+       "username": "mltheuser.gitlab",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/0437fed867fd68555b439d23a4bd36cd123d9da2",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4477427681",
+      "body": "removed this merge request from the merge train because the merge train pipeline could not be prepared: merging commits: merge: there are conflicting files. Conflicts in: `packages/cli/app/docs/system-requirements.md`. [Learn more](https://gitlab.com/help/ci/pipelines/merge_trains.md#merge-request-dropped-from-the-merge-train).",
+      "createdAt": "2026-12-14T13:21:57Z",
+      "system": true,
+      "author": {
+       "username": "mltheuser.gitlab",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/1c758582cb9a166ef405d51a72e047adc47556af",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4477610603",
+      "body": "mentioned in commit fc4ab3e8745d22d1eb673d1b2a5f70522ffb4b45",
+      "createdAt": "2026-12-14T13:39:18Z",
+      "system": true,
+      "author": {
+       "username": "mltheuser.gitlab",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/09a28f611f74e1088bad12ccdba8f9820339a761",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4477610914",
+      "body": "added 21 commits\n\n<ul><li>d9c5164ced95577dc4febbbde6de80870e4b5a92...bd2824f7def1d23bca5a6852ec1280ace26c801c - 16 commits from branch <code>main</code></li><li>91502afc363822cb1675852616f4e1e258962738 - fix(cli): leave Ctrl+C to the child process that has the terminal</li><li>c772aac94ead7ddf3e2d11ea670d788c7e7bebc9 - docs(cli): bring the handover&#39;s comments and docs in line with the style rules</li><li>7ce3a57e849d0bce2f7beb1c4e9ddc43a88fe474 - test(cli): align the handover tests with the testing guidelines</li><li>fc4ab3e8745d22d1eb673d1b2a5f70522ffb4b45 - refactor(cli): name the handover&#39;s helpers with short verbs</li><li>e04e3f4b26b89c9f421f44c30b849fbfdd45c646 - test(cli): document why terminal_handover.test.ts skips Windows</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5177/diffs?diff_id=2277542873&start_sha=d9c5164ced95577dc4febbbde6de80870e4b5a92)",
+      "createdAt": "2026-12-14T13:39:20Z",
+      "system": true,
+      "author": {
+       "username": "mltheuser.gitlab",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/bcf8bc9166d1edc65aa8499f499646a7272adc18",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4477611253",
+      "body": "started session [13324955](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13324955) triggered by @gitlab-bot",
+      "createdAt": "2026-12-14T13:39:22Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/06a9a68215c419a19d4b1cdaa71f9fb251708375",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4477613415",
+      "body": "reset approvals from @alexandergolubev by pushing to the branch",
+      "createdAt": "2026-12-14T13:39:35Z",
+      "system": true,
+      "author": {
+       "username": "mltheuser.gitlab",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/186ef751e8df1f7ab000b0218ccea877fb44a12e",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4477634924",
+      "body": "failed MR Risk Labeler session [13324955](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13324955) · The CI job for the session failed",
+      "createdAt": "2026-12-14T13:41:38Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/8aec9b1d2b0d696f1cbf9da7911e968b462e4027",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4477645104",
+      "body": "requested review from @alexandergolubev",
+      "createdAt": "2026-12-14T13:42:40Z",
+      "system": true,
+      "author": {
+       "username": "mltheuser.gitlab",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c0d7bc44f0154a0fccff7d70c452b447432523c7",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4477718165",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-14T13:49:17Z",
+      "system": true,
+      "author": {
+       "username": "alexandergolubev",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/220582e23b9db3d50ec6503c72d1f4c4b9208442",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4478004977",
+      "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- I confirmed `ExitHandler` shares the runner's and MCP handler's `TerminalHandover` singleton, so `isLent` is reliable.\n- I confirmed `lend` runs concurrent callers one at a time via `#previousLend`, and failed lends don't block later ones.\n- I confirmed `launchExternalEditor` still maps ENOENT to `not_found`, other errors to `spawn_failed`, now that `lend` rejects.",
+      "createdAt": "2026-12-14T14:15:17Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/519e4a4e76c079d6b78a57fef432de7c9c0519f6",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4478005903",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-14T14:15:22Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2381b1bb6747a83b79682702dd914e2cf99dd7ee",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4478356391",
+      "body": "added this merge request to the [merge train](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_trains) at position 2",
+      "createdAt": "2026-12-14T14:46:00Z",
+      "system": true,
+      "author": {
+       "username": "mltheuser.gitlab",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/289e57de2fd5d8cf9f7a1bf1fa8c72f21d0019a0",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4478550750",
+      "body": "mentioned in commit 30af0c058cfd44b8fb32bb1a42e77c7af746cc21",
+      "createdAt": "2026-12-14T15:02:00Z",
+      "system": true,
+      "author": {
+       "username": "mltheuser.gitlab",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/da932814fbd3adaa2a9e22cd8aab596b17bdea26",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4521439578",
+      "body": ":tada: This MR is included in version 10.11.0 :tada:\n\nThe release is available on [GitLab release](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/releases/v10.11.0).\n\nYour **[semantic-release](https://github.com/semantic-release/semantic-release)** bot :package: :rocket:",
+      "createdAt": "2026-12-18T13:59:13Z",
+      "system": false,
+      "author": {
+       "username": "project_46519181_bot_ff7bba38e0eaf05d8bda03ad4a40d049",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,2521 @@
+{
+ "project": "gitlab-org/gitlab",
+ "iid": "283443",
+ "title": "Fix RuboCop todos: Conan, NuGet and other package formats",
+ "description": "## What does this MR do and why?\n\nFixes 94 RuboCop offenses in 17 package-format files so that their `.rubocop_todo/` entries can be removed in a separate final task (track 4 of https://gitlab.com/gitlab-org/gitlab/-/work_items/648969). The changes are layout-only, with no behaviour change:\n\n- `Style/ClassAndModuleChildren`: nested the compact classes (`Terraform::ServicesController`, `Packages::{Conan,Maven,Npm,Nuget,Pypi}::*Metadatum`). Every parent namespace (`Packages`, `Packages::Conan`, `Packages::Maven`, `Packages::Npm`, `Packages::Nuget`, `Packages::Pypi`, `Terraform`) is defined as a `module` in `app/models/`. A sibling-name check found no constant that nesting would shadow.\n- `Layout/ClassStructure`: in `Packages::Conan::Metadatum`, moved the class methods above the instance methods. This doesn't affect callbacks, validations or scopes.\n- `Gitlab/StrongMemoizeAttr`: converted the argument-less `user` and `project` in `Packages::Maven::Metadata::SyncWorker`, and `packages` in the Composer API helpers, to `strong_memoize_attr`. In `API::ComposerPackages`, I added `include Gitlab::Utils::StrongMemoize` to the `helpers` block, the same way `lib/api/npm_group_packages.rb` does.\n- `Layout/LineLength`: wrapped long lines in the Grape API files. Description strings are split with `' \\`, which gives the same string, and the `desc`/`params` option values are unchanged.\n- `Style/InlineDisableAnnotation`: `lib/api/helm_packages.rb` now has a reason on the `CodeReuse/Worker` disable. The trailing disable comment became a `disable`/`enable` pair around the call, because the line is too long to carry the reason inline.\n\n## References\n\n- Closes https://gitlab.com/gitlab-org/gitlab/-/work_items/648993\n- Parent: https://gitlab.com/gitlab-org/gitlab/-/work_items/648969\n\n## How to set up and validate locally\n\n```shell\nREVEAL_RUBOCOP_TODO=1 bundle exec rubocop \\\n  --only Style/ClassAndModuleChildren,Layout/ClassStructure,Gitlab/StrongMemoizeAttr,Layout/LineLength,Style/InlineDisableAnnotation \\\n  <files in this MR>\n```\n\nOutput (the cops are the union of every file's row):\n\n```plaintext\nInspecting 17 files\n.................\n\n17 files inspected, no offenses detected\n```\n\nThe plain `bundle exec rubocop` over the same 17 files, which the pre-commit hook also ran, reports no offenses.\n\nNot verified locally: specs were not run, as the plan says, and Rails would not boot in my sandbox, so I did not load the nested classes. The MR pipeline is the proof of no behaviour change.\n\n## MR acceptance checklist\n\nEvaluate this MR against the [MR acceptance checklist](https://docs.gitlab.com/development/code_review/#acceptance-checklist).\nIt helps you analyze changes to reduce risks in quality, performance, reliability, security, and maintainability.\n\nCloses https://gitlab.com/gitlab-org/gitlab/-/work_items/648993",
+ "createdAt": "2026-12-17T11:10:59Z",
+ "mergedAt": "2026-12-18T19:41:27Z",
+ "webUrl": "https://gitlab.com/gitlab-org/gitlab/-/merge_requests/283443",
+ "author": {
+  "username": "10io"
+ },
+ "diffRefs": {
+  "baseSha": "b5023ad387bbe8ed93c08bcfee8251222fec4d21",
+  "headSha": "d9e636c94fb1b920d4c167324abb37d65789cc37",
+  "startSha": "9e19640f3f47ca7958bc99d5dc9055cc1a98ad32"
+ },
+ "diffStatsSummary": {
+  "additions": 401,
+  "deletions": 283,
+  "fileCount": 17
+ },
+ "approvedBy": {
+  "nodes": [
+   {
+    "username": "GitLabDuo"
+   },
+   {
+    "username": "gitlab-bot"
+   }
+  ]
+ },
+ "commits": {
+  "nodes": [
+   {
+    "sha": "d9e636c94fb1b920d4c167324abb37d65789cc37",
+    "committedDate": "2026-12-17T11:08:28+00:00",
+    "authoredDate": "2026-12-17T11:08:28+00:00"
+   }
+  ]
+ },
+ "discussions": [
+  {
+   "id": "gid://gitlab/Discussion/01d89910495f0e1adcc78465f3ca6d88763bbd18",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4509778320",
+      "body": "assigned to @10io",
+      "createdAt": "2026-12-17T11:11:00Z",
+      "system": true,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/49b1a8e9597ddfb409a1f27a34c5b5fbfe0328b9",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4509779398",
+      "body": "changed the description",
+      "createdAt": "2026-12-17T11:11:08Z",
+      "system": true,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/33cd360ff80462142abeb94ae14018d866283e2a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4509780336",
+      "body": "mentioned in task #648993",
+      "createdAt": "2026-12-17T11:11:15Z",
+      "system": true,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2bc463cf231d21221a3d63fc973284b723f1aea5",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4509780687",
+      "body": "started session [13599361](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13599361) triggered by @10io",
+      "createdAt": "2026-12-17T11:11:16Z",
+      "system": true,
+      "author": {
+       "username": "duo-recommend-reviewers-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/fcc18a1cb3bb977b3ec4ddcb327de51cfb1dad14",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4509782860",
+      "body": "completed session [13599361](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13599361)",
+      "createdAt": "2026-12-17T11:11:31Z",
+      "system": true,
+      "author": {
+       "username": "duo-recommend-reviewers-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ab816c8bcb58735d2daf747b2b5060b07a441ce5",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4509786561",
+      "body": "marked this merge request as **ready**",
+      "createdAt": "2026-12-17T11:11:44Z",
+      "system": true,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9d070cd2941779e12aa32ca34555162fe2c16dd6",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4509788563",
+      "body": "requested review from @GitLabDuo and @duo-security-review-gitlab-org",
+      "createdAt": "2026-12-17T11:12:09Z",
+      "system": true,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/155a1dedbe103237e3a596edc570e87e6e46b6c1",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4509806420",
+      "body": "✅ Duo Security Review has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13599600\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+      "createdAt": "2026-12-17T11:13:59Z",
+      "system": false,
+      "author": {
+       "username": "duo-security-review-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/311ce6287345ed110f70efc084e78986d4cd2c1b",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4509812757",
+      "body": "started session [13599600](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13599600) triggered by @10io",
+      "createdAt": "2026-12-17T11:14:36Z",
+      "system": true,
+      "author": {
+       "username": "duo-security-review-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/385e55d82f6ee61110653b31ec87d4a71eee9e05",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4509815025",
+      "body": "started session [13599645](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13599645) triggered by @gitlab-bot",
+      "createdAt": "2026-12-17T11:14:52Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2af11153513eefbc2f0deb054db201553fe4b086",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:36:28Z",
+   "resolvedBy": {
+    "username": "10io"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4509842379",
+      "body": "\n\nDid you consider new validations can break existing records?\nPlease follow the [code quality guidelines about new model validations](https://docs.gitlab.com/development/code_review/#quality) when adding a new\nmodel validation.\n\nIf you're adding the validations to a model with no records you can ignore this warning.\n\n\n<!-- \"generated_by_480afa\" -->",
+      "createdAt": "2026-12-17T11:17:36Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 13,
+       "oldLine": null,
+       "newPath": "app/models/packages/conan/file_metadatum.rb",
+       "oldPath": "app/models/packages/conan/file_metadatum.rb",
+       "diffRefs": {
+        "baseSha": "b5023ad387bbe8ed93c08bcfee8251222fec4d21",
+        "headSha": "d9e636c94fb1b920d4c167324abb37d65789cc37",
+        "startSha": "9e19640f3f47ca7958bc99d5dc9055cc1a98ad32"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/90e71da19bbf72a31cd9a492c8f7c1d97be256e2",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:36:30Z",
+   "resolvedBy": {
+    "username": "10io"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4509842490",
+      "body": "\n\nDid you consider new validations can break existing records?\nPlease follow the [code quality guidelines about new model validations](https://docs.gitlab.com/development/code_review/#quality) when adding a new\nmodel validation.\n\nIf you're adding the validations to a model with no records you can ignore this warning.\n\n\n<!-- \"generated_by_480afa\" -->",
+      "createdAt": "2026-12-17T11:17:36Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 14,
+       "oldLine": null,
+       "newPath": "app/models/packages/conan/file_metadatum.rb",
+       "oldPath": "app/models/packages/conan/file_metadatum.rb",
+       "diffRefs": {
+        "baseSha": "b5023ad387bbe8ed93c08bcfee8251222fec4d21",
+        "headSha": "d9e636c94fb1b920d4c167324abb37d65789cc37",
+        "startSha": "9e19640f3f47ca7958bc99d5dc9055cc1a98ad32"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f60319f2f14bb75b24e883a8d0c12bb7ee97f8c5",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:36:31Z",
+   "resolvedBy": {
+    "username": "10io"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4509842614",
+      "body": "\n\nDid you consider new validations can break existing records?\nPlease follow the [code quality guidelines about new model validations](https://docs.gitlab.com/development/code_review/#quality) when adding a new\nmodel validation.\n\nIf you're adding the validations to a model with no records you can ignore this warning.\n\n\n<!-- \"generated_by_480afa\" -->",
+      "createdAt": "2026-12-17T11:17:37Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 15,
+       "oldLine": null,
+       "newPath": "app/models/packages/conan/file_metadatum.rb",
+       "oldPath": "app/models/packages/conan/file_metadatum.rb",
+       "diffRefs": {
+        "baseSha": "b5023ad387bbe8ed93c08bcfee8251222fec4d21",
+        "headSha": "d9e636c94fb1b920d4c167324abb37d65789cc37",
+        "startSha": "9e19640f3f47ca7958bc99d5dc9055cc1a98ad32"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/faa5f7ff2b72038997760eee9aa9c79aa0415b14",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:36:32Z",
+   "resolvedBy": {
+    "username": "10io"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4509842727",
+      "body": "\n\nDid you consider new validations can break existing records?\nPlease follow the [code quality guidelines about new model validations](https://docs.gitlab.com/development/code_review/#quality) when adding a new\nmodel validation.\n\nIf you're adding the validations to a model with no records you can ignore this warning.\n\n\n<!-- \"generated_by_480afa\" -->",
+      "createdAt": "2026-12-17T11:17:38Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 16,
+       "oldLine": null,
+       "newPath": "app/models/packages/conan/file_metadatum.rb",
+       "oldPath": "app/models/packages/conan/file_metadatum.rb",
+       "diffRefs": {
+        "baseSha": "b5023ad387bbe8ed93c08bcfee8251222fec4d21",
+        "headSha": "d9e636c94fb1b920d4c167324abb37d65789cc37",
+        "startSha": "9e19640f3f47ca7958bc99d5dc9055cc1a98ad32"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/756237ad645931a30fbbed52be10e88a250fdee9",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:36:33Z",
+   "resolvedBy": {
+    "username": "10io"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4509842833",
+      "body": "\n\nDid you consider new validations can break existing records?\nPlease follow the [code quality guidelines about new model validations](https://docs.gitlab.com/development/code_review/#quality) when adding a new\nmodel validation.\n\nIf you're adding the validations to a model with no records you can ignore this warning.\n\n\n<!-- \"generated_by_480afa\" -->",
+      "createdAt": "2026-12-17T11:17:39Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 17,
+       "oldLine": null,
+       "newPath": "app/models/packages/conan/file_metadatum.rb",
+       "oldPath": "app/models/packages/conan/file_metadatum.rb",
+       "diffRefs": {
+        "baseSha": "b5023ad387bbe8ed93c08bcfee8251222fec4d21",
+        "headSha": "d9e636c94fb1b920d4c167324abb37d65789cc37",
+        "startSha": "9e19640f3f47ca7958bc99d5dc9055cc1a98ad32"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/60ed9e25d99ddd3173c0c5e09e2b96fb49901d21",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:36:34Z",
+   "resolvedBy": {
+    "username": "10io"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4509843039",
+      "body": "\n\nDid you consider new validations can break existing records?\nPlease follow the [code quality guidelines about new model validations](https://docs.gitlab.com/development/code_review/#quality) when adding a new\nmodel validation.\n\nIf you're adding the validations to a model with no records you can ignore this warning.\n\n\n<!-- \"generated_by_480afa\" -->",
+      "createdAt": "2026-12-17T11:17:39Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 18,
+       "oldLine": null,
+       "newPath": "app/models/packages/conan/file_metadatum.rb",
+       "oldPath": "app/models/packages/conan/file_metadatum.rb",
+       "diffRefs": {
+        "baseSha": "b5023ad387bbe8ed93c08bcfee8251222fec4d21",
+        "headSha": "d9e636c94fb1b920d4c167324abb37d65789cc37",
+        "startSha": "9e19640f3f47ca7958bc99d5dc9055cc1a98ad32"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2ffa73395de58168a7bff0b5e2e9deeae4f38006",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:36:37Z",
+   "resolvedBy": {
+    "username": "10io"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4509843197",
+      "body": "\n\nDid you consider new validations can break existing records?\nPlease follow the [code quality guidelines about new model validations](https://docs.gitlab.com/development/code_review/#quality) when adding a new\nmodel validation.\n\nIf you're adding the validations to a model with no records you can ignore this warning.\n\n\n<!-- \"generated_by_480afa\" -->",
+      "createdAt": "2026-12-17T11:17:40Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 10,
+       "oldLine": null,
+       "newPath": "app/models/packages/conan/metadatum.rb",
+       "oldPath": "app/models/packages/conan/metadatum.rb",
+       "diffRefs": {
+        "baseSha": "b5023ad387bbe8ed93c08bcfee8251222fec4d21",
+        "headSha": "d9e636c94fb1b920d4c167324abb37d65789cc37",
+        "startSha": "9e19640f3f47ca7958bc99d5dc9055cc1a98ad32"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/96ec529624bdc7b6490b3d16dc0ff3fba06b3ebc",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:36:38Z",
+   "resolvedBy": {
+    "username": "10io"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4509843272",
+      "body": "\n\nDid you consider new validations can break existing records?\nPlease follow the [code quality guidelines about new model validations](https://docs.gitlab.com/development/code_review/#quality) when adding a new\nmodel validation.\n\nIf you're adding the validations to a model with no records you can ignore this warning.\n\n\n<!-- \"generated_by_480afa\" -->",
+      "createdAt": "2026-12-17T11:17:41Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 12,
+       "oldLine": null,
+       "newPath": "app/models/packages/conan/metadatum.rb",
+       "oldPath": "app/models/packages/conan/metadatum.rb",
+       "diffRefs": {
+        "baseSha": "b5023ad387bbe8ed93c08bcfee8251222fec4d21",
+        "headSha": "d9e636c94fb1b920d4c167324abb37d65789cc37",
+        "startSha": "9e19640f3f47ca7958bc99d5dc9055cc1a98ad32"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b59233167d478d786975503ddc3921d009ba15cd",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:36:40Z",
+   "resolvedBy": {
+    "username": "10io"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4509843355",
+      "body": "\n\nDid you consider new validations can break existing records?\nPlease follow the [code quality guidelines about new model validations](https://docs.gitlab.com/development/code_review/#quality) when adding a new\nmodel validation.\n\nIf you're adding the validations to a model with no records you can ignore this warning.\n\n\n<!-- \"generated_by_480afa\" -->",
+      "createdAt": "2026-12-17T11:17:42Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 17,
+       "oldLine": null,
+       "newPath": "app/models/packages/conan/metadatum.rb",
+       "oldPath": "app/models/packages/conan/metadatum.rb",
+       "diffRefs": {
+        "baseSha": "b5023ad387bbe8ed93c08bcfee8251222fec4d21",
+        "headSha": "d9e636c94fb1b920d4c167324abb37d65789cc37",
+        "startSha": "9e19640f3f47ca7958bc99d5dc9055cc1a98ad32"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/99921d71173185e8ef80214232cc930932b460d2",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:36:44Z",
+   "resolvedBy": {
+    "username": "10io"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4509843442",
+      "body": "\n\nDid you consider new validations can break existing records?\nPlease follow the [code quality guidelines about new model validations](https://docs.gitlab.com/development/code_review/#quality) when adding a new\nmodel validation.\n\nIf you're adding the validations to a model with no records you can ignore this warning.\n\n\n<!-- \"generated_by_480afa\" -->",
+      "createdAt": "2026-12-17T11:17:42Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 8,
+       "oldLine": null,
+       "newPath": "app/models/packages/maven/metadatum.rb",
+       "oldPath": "app/models/packages/maven/metadatum.rb",
+       "diffRefs": {
+        "baseSha": "b5023ad387bbe8ed93c08bcfee8251222fec4d21",
+        "headSha": "d9e636c94fb1b920d4c167324abb37d65789cc37",
+        "startSha": "9e19640f3f47ca7958bc99d5dc9055cc1a98ad32"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e99cdc2852f844057b845f26b83ac0e625f74d35",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:36:46Z",
+   "resolvedBy": {
+    "username": "10io"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4509843562",
+      "body": "\n\nDid you consider new validations can break existing records?\nPlease follow the [code quality guidelines about new model validations](https://docs.gitlab.com/development/code_review/#quality) when adding a new\nmodel validation.\n\nIf you're adding the validations to a model with no records you can ignore this warning.\n\n\n<!-- \"generated_by_480afa\" -->",
+      "createdAt": "2026-12-17T11:17:43Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 10,
+       "oldLine": null,
+       "newPath": "app/models/packages/maven/metadatum.rb",
+       "oldPath": "app/models/packages/maven/metadatum.rb",
+       "diffRefs": {
+        "baseSha": "b5023ad387bbe8ed93c08bcfee8251222fec4d21",
+        "headSha": "d9e636c94fb1b920d4c167324abb37d65789cc37",
+        "startSha": "9e19640f3f47ca7958bc99d5dc9055cc1a98ad32"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a22d12b13184f08218b5178aa645d902037344fa",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:36:48Z",
+   "resolvedBy": {
+    "username": "10io"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4509843650",
+      "body": "\n\nDid you consider new validations can break existing records?\nPlease follow the [code quality guidelines about new model validations](https://docs.gitlab.com/development/code_review/#quality) when adding a new\nmodel validation.\n\nIf you're adding the validations to a model with no records you can ignore this warning.\n\n\n<!-- \"generated_by_480afa\" -->",
+      "createdAt": "2026-12-17T11:17:43Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 14,
+       "oldLine": null,
+       "newPath": "app/models/packages/maven/metadatum.rb",
+       "oldPath": "app/models/packages/maven/metadatum.rb",
+       "diffRefs": {
+        "baseSha": "b5023ad387bbe8ed93c08bcfee8251222fec4d21",
+        "headSha": "d9e636c94fb1b920d4c167324abb37d65789cc37",
+        "startSha": "9e19640f3f47ca7958bc99d5dc9055cc1a98ad32"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b012175ee8631f61d05cee31e65aae5eddc64c6b",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:36:49Z",
+   "resolvedBy": {
+    "username": "10io"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4509843730",
+      "body": "\n\nDid you consider new validations can break existing records?\nPlease follow the [code quality guidelines about new model validations](https://docs.gitlab.com/development/code_review/#quality) when adding a new\nmodel validation.\n\nIf you're adding the validations to a model with no records you can ignore this warning.\n\n\n<!-- \"generated_by_480afa\" -->",
+      "createdAt": "2026-12-17T11:17:44Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 18,
+       "oldLine": null,
+       "newPath": "app/models/packages/maven/metadatum.rb",
+       "oldPath": "app/models/packages/maven/metadatum.rb",
+       "diffRefs": {
+        "baseSha": "b5023ad387bbe8ed93c08bcfee8251222fec4d21",
+        "headSha": "d9e636c94fb1b920d4c167324abb37d65789cc37",
+        "startSha": "9e19640f3f47ca7958bc99d5dc9055cc1a98ad32"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/66fb55566c865691e11de5d08df0d20ed531876f",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:36:52Z",
+   "resolvedBy": {
+    "username": "10io"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4509843795",
+      "body": "\n\nWhen using any of these:\n  - Commands: `insert`, `update`, `upsert`, `delete`, `destroy`\n  - Bulk commands: `bulk_insert`, `update_all`, etc.\n  - Defining a `scope`\n\nYou must:\n  1. Include the **full database query** in the merge request description\n     (including scopes, pagination, and limits)\n  2. Include the query execution plan\n  3. Request a ~database review\n\n----\n\nFor more information, see:\n1. [Tips for finding the SQL executed by the application](https://docs.gitlab.com/development/database_review/#tips-for-finding-the-sql-executed-by-the-application)\n2. [Database Review documentation](https://docs.gitlab.com/development/database_review/#preparation-when-using-bulk-update-operations)\n\n\n<!-- \"generated_by_480afa\" -->",
+      "createdAt": "2026-12-17T11:17:44Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 22,
+       "oldLine": null,
+       "newPath": "app/models/packages/maven/metadatum.rb",
+       "oldPath": "app/models/packages/maven/metadatum.rb",
+       "diffRefs": {
+        "baseSha": "b5023ad387bbe8ed93c08bcfee8251222fec4d21",
+        "headSha": "d9e636c94fb1b920d4c167324abb37d65789cc37",
+        "startSha": "9e19640f3f47ca7958bc99d5dc9055cc1a98ad32"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/8e68bd6bd6d3244a840853b7829360fc50b49cfd",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:36:54Z",
+   "resolvedBy": {
+    "username": "10io"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4509843883",
+      "body": "\n\nDid you consider new validations can break existing records?\nPlease follow the [code quality guidelines about new model validations](https://docs.gitlab.com/development/code_review/#quality) when adding a new\nmodel validation.\n\nIf you're adding the validations to a model with no records you can ignore this warning.\n\n\n<!-- \"generated_by_480afa\" -->",
+      "createdAt": "2026-12-17T11:17:45Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 12,
+       "oldLine": null,
+       "newPath": "app/models/packages/npm/metadatum.rb",
+       "oldPath": "app/models/packages/npm/metadatum.rb",
+       "diffRefs": {
+        "baseSha": "b5023ad387bbe8ed93c08bcfee8251222fec4d21",
+        "headSha": "d9e636c94fb1b920d4c167324abb37d65789cc37",
+        "startSha": "9e19640f3f47ca7958bc99d5dc9055cc1a98ad32"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e0dea9e56fe422e0ce22cbea8417532b91b68f28",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:36:56Z",
+   "resolvedBy": {
+    "username": "10io"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4509843957",
+      "body": "\n\nDid you consider new validations can break existing records?\nPlease follow the [code quality guidelines about new model validations](https://docs.gitlab.com/development/code_review/#quality) when adding a new\nmodel validation.\n\nIf you're adding the validations to a model with no records you can ignore this warning.\n\n\n<!-- \"generated_by_480afa\" -->",
+      "createdAt": "2026-12-17T11:17:46Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 15,
+       "oldLine": null,
+       "newPath": "app/models/packages/npm/metadatum.rb",
+       "oldPath": "app/models/packages/npm/metadatum.rb",
+       "diffRefs": {
+        "baseSha": "b5023ad387bbe8ed93c08bcfee8251222fec4d21",
+        "headSha": "d9e636c94fb1b920d4c167324abb37d65789cc37",
+        "startSha": "9e19640f3f47ca7958bc99d5dc9055cc1a98ad32"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c57ef503b35f92fc3bd0d5ec829b1ef9741f17f4",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:36:57Z",
+   "resolvedBy": {
+    "username": "10io"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4509844095",
+      "body": "\n\nDid you consider new validations can break existing records?\nPlease follow the [code quality guidelines about new model validations](https://docs.gitlab.com/development/code_review/#quality) when adding a new\nmodel validation.\n\nIf you're adding the validations to a model with no records you can ignore this warning.\n\n\n<!-- \"generated_by_480afa\" -->",
+      "createdAt": "2026-12-17T11:17:46Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 16,
+       "oldLine": null,
+       "newPath": "app/models/packages/npm/metadatum.rb",
+       "oldPath": "app/models/packages/npm/metadatum.rb",
+       "diffRefs": {
+        "baseSha": "b5023ad387bbe8ed93c08bcfee8251222fec4d21",
+        "headSha": "d9e636c94fb1b920d4c167324abb37d65789cc37",
+        "startSha": "9e19640f3f47ca7958bc99d5dc9055cc1a98ad32"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2069f0be74fa92d57156e85bdb00a712d48a0085",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:36:59Z",
+   "resolvedBy": {
+    "username": "10io"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4509844167",
+      "body": "\n\nDid you consider new validations can break existing records?\nPlease follow the [code quality guidelines about new model validations](https://docs.gitlab.com/development/code_review/#quality) when adding a new\nmodel validation.\n\nIf you're adding the validations to a model with no records you can ignore this warning.\n\n\n<!-- \"generated_by_480afa\" -->",
+      "createdAt": "2026-12-17T11:17:47Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 10,
+       "oldLine": null,
+       "newPath": "app/models/packages/nuget/dependency_link_metadatum.rb",
+       "oldPath": "app/models/packages/nuget/dependency_link_metadatum.rb",
+       "diffRefs": {
+        "baseSha": "b5023ad387bbe8ed93c08bcfee8251222fec4d21",
+        "headSha": "d9e636c94fb1b920d4c167324abb37d65789cc37",
+        "startSha": "9e19640f3f47ca7958bc99d5dc9055cc1a98ad32"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9b443f361150e4ae7c40c835eb5f462205c03541",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:37:00Z",
+   "resolvedBy": {
+    "username": "10io"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4509844350",
+      "body": "\n\nDid you consider new validations can break existing records?\nPlease follow the [code quality guidelines about new model validations](https://docs.gitlab.com/development/code_review/#quality) when adding a new\nmodel validation.\n\nIf you're adding the validations to a model with no records you can ignore this warning.\n\n\n<!-- \"generated_by_480afa\" -->",
+      "createdAt": "2026-12-17T11:17:48Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 12,
+       "oldLine": null,
+       "newPath": "app/models/packages/nuget/dependency_link_metadatum.rb",
+       "oldPath": "app/models/packages/nuget/dependency_link_metadatum.rb",
+       "diffRefs": {
+        "baseSha": "b5023ad387bbe8ed93c08bcfee8251222fec4d21",
+        "headSha": "d9e636c94fb1b920d4c167324abb37d65789cc37",
+        "startSha": "9e19640f3f47ca7958bc99d5dc9055cc1a98ad32"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/68001df773966d5e33ab1c3ad3918844117d5d67",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:37:03Z",
+   "resolvedBy": {
+    "username": "10io"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4509844415",
+      "body": "\n\nDid you consider new validations can break existing records?\nPlease follow the [code quality guidelines about new model validations](https://docs.gitlab.com/development/code_review/#quality) when adding a new\nmodel validation.\n\nIf you're adding the validations to a model with no records you can ignore this warning.\n\n\n<!-- \"generated_by_480afa\" -->",
+      "createdAt": "2026-12-17T11:17:48Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 14,
+       "oldLine": null,
+       "newPath": "app/models/packages/nuget/metadatum.rb",
+       "oldPath": "app/models/packages/nuget/metadatum.rb",
+       "diffRefs": {
+        "baseSha": "b5023ad387bbe8ed93c08bcfee8251222fec4d21",
+        "headSha": "d9e636c94fb1b920d4c167324abb37d65789cc37",
+        "startSha": "9e19640f3f47ca7958bc99d5dc9055cc1a98ad32"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/708d5608a96f933e8a5e7f5c997a4531fc66841b",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:37:04Z",
+   "resolvedBy": {
+    "username": "10io"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4509844498",
+      "body": "\n\nDid you consider new validations can break existing records?\nPlease follow the [code quality guidelines about new model validations](https://docs.gitlab.com/development/code_review/#quality) when adding a new\nmodel validation.\n\nIf you're adding the validations to a model with no records you can ignore this warning.\n\n\n<!-- \"generated_by_480afa\" -->",
+      "createdAt": "2026-12-17T11:17:49Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 15,
+       "oldLine": null,
+       "newPath": "app/models/packages/nuget/metadatum.rb",
+       "oldPath": "app/models/packages/nuget/metadatum.rb",
+       "diffRefs": {
+        "baseSha": "b5023ad387bbe8ed93c08bcfee8251222fec4d21",
+        "headSha": "d9e636c94fb1b920d4c167324abb37d65789cc37",
+        "startSha": "9e19640f3f47ca7958bc99d5dc9055cc1a98ad32"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f18fcf8d240b884ba26fb3caebc5822993132527",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:37:06Z",
+   "resolvedBy": {
+    "username": "10io"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4509844621",
+      "body": "\n\nDid you consider new validations can break existing records?\nPlease follow the [code quality guidelines about new model validations](https://docs.gitlab.com/development/code_review/#quality) when adding a new\nmodel validation.\n\nIf you're adding the validations to a model with no records you can ignore this warning.\n\n\n<!-- \"generated_by_480afa\" -->",
+      "createdAt": "2026-12-17T11:17:49Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 18,
+       "oldLine": null,
+       "newPath": "app/models/packages/nuget/metadatum.rb",
+       "oldPath": "app/models/packages/nuget/metadatum.rb",
+       "diffRefs": {
+        "baseSha": "b5023ad387bbe8ed93c08bcfee8251222fec4d21",
+        "headSha": "d9e636c94fb1b920d4c167324abb37d65789cc37",
+        "startSha": "9e19640f3f47ca7958bc99d5dc9055cc1a98ad32"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/05785cad0fc2c6d53b4dd53f366f42caf38f9644",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:37:08Z",
+   "resolvedBy": {
+    "username": "10io"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4509844745",
+      "body": "\n\nDid you consider new validations can break existing records?\nPlease follow the [code quality guidelines about new model validations](https://docs.gitlab.com/development/code_review/#quality) when adding a new\nmodel validation.\n\nIf you're adding the validations to a model with no records you can ignore this warning.\n\n\n<!-- \"generated_by_480afa\" -->",
+      "createdAt": "2026-12-17T11:17:50Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 19,
+       "oldLine": null,
+       "newPath": "app/models/packages/nuget/metadatum.rb",
+       "oldPath": "app/models/packages/nuget/metadatum.rb",
+       "diffRefs": {
+        "baseSha": "b5023ad387bbe8ed93c08bcfee8251222fec4d21",
+        "headSha": "d9e636c94fb1b920d4c167324abb37d65789cc37",
+        "startSha": "9e19640f3f47ca7958bc99d5dc9055cc1a98ad32"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/673690bc33ed40ad910fa72b1121f4c67255d36c",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:37:09Z",
+   "resolvedBy": {
+    "username": "10io"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4509844823",
+      "body": "\n\nDid you consider new validations can break existing records?\nPlease follow the [code quality guidelines about new model validations](https://docs.gitlab.com/development/code_review/#quality) when adding a new\nmodel validation.\n\nIf you're adding the validations to a model with no records you can ignore this warning.\n\n\n<!-- \"generated_by_480afa\" -->",
+      "createdAt": "2026-12-17T11:17:51Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 20,
+       "oldLine": null,
+       "newPath": "app/models/packages/nuget/metadatum.rb",
+       "oldPath": "app/models/packages/nuget/metadatum.rb",
+       "diffRefs": {
+        "baseSha": "b5023ad387bbe8ed93c08bcfee8251222fec4d21",
+        "headSha": "d9e636c94fb1b920d4c167324abb37d65789cc37",
+        "startSha": "9e19640f3f47ca7958bc99d5dc9055cc1a98ad32"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/56e10ae86ae6736146ede0604c4a455289d92a92",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:37:11Z",
+   "resolvedBy": {
+    "username": "10io"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4509844902",
+      "body": "\n\nDid you consider new validations can break existing records?\nPlease follow the [code quality guidelines about new model validations](https://docs.gitlab.com/development/code_review/#quality) when adding a new\nmodel validation.\n\nIf you're adding the validations to a model with no records you can ignore this warning.\n\n\n<!-- \"generated_by_480afa\" -->",
+      "createdAt": "2026-12-17T11:17:51Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 24,
+       "oldLine": null,
+       "newPath": "app/models/packages/nuget/metadatum.rb",
+       "oldPath": "app/models/packages/nuget/metadatum.rb",
+       "diffRefs": {
+        "baseSha": "b5023ad387bbe8ed93c08bcfee8251222fec4d21",
+        "headSha": "d9e636c94fb1b920d4c167324abb37d65789cc37",
+        "startSha": "9e19640f3f47ca7958bc99d5dc9055cc1a98ad32"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e7edfc5dcb245a0359891aa0bb51f5375799c579",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:37:13Z",
+   "resolvedBy": {
+    "username": "10io"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4509844997",
+      "body": "\n\nDid you consider new validations can break existing records?\nPlease follow the [code quality guidelines about new model validations](https://docs.gitlab.com/development/code_review/#quality) when adding a new\nmodel validation.\n\nIf you're adding the validations to a model with no records you can ignore this warning.\n\n\n<!-- \"generated_by_480afa\" -->",
+      "createdAt": "2026-12-17T11:17:52Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 25,
+       "oldLine": null,
+       "newPath": "app/models/packages/nuget/metadatum.rb",
+       "oldPath": "app/models/packages/nuget/metadatum.rb",
+       "diffRefs": {
+        "baseSha": "b5023ad387bbe8ed93c08bcfee8251222fec4d21",
+        "headSha": "d9e636c94fb1b920d4c167324abb37d65789cc37",
+        "startSha": "9e19640f3f47ca7958bc99d5dc9055cc1a98ad32"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e29226914568ca674485f4efb8a0074bed9bd5c3",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:37:14Z",
+   "resolvedBy": {
+    "username": "10io"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4509845183",
+      "body": "\n\nDid you consider new validations can break existing records?\nPlease follow the [code quality guidelines about new model validations](https://docs.gitlab.com/development/code_review/#quality) when adding a new\nmodel validation.\n\nIf you're adding the validations to a model with no records you can ignore this warning.\n\n\n<!-- \"generated_by_480afa\" -->",
+      "createdAt": "2026-12-17T11:17:53Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 26,
+       "oldLine": null,
+       "newPath": "app/models/packages/nuget/metadatum.rb",
+       "oldPath": "app/models/packages/nuget/metadatum.rb",
+       "diffRefs": {
+        "baseSha": "b5023ad387bbe8ed93c08bcfee8251222fec4d21",
+        "headSha": "d9e636c94fb1b920d4c167324abb37d65789cc37",
+        "startSha": "9e19640f3f47ca7958bc99d5dc9055cc1a98ad32"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/fc37a00b5cc2c19dcdd629605500fb647fafe248",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:37:15Z",
+   "resolvedBy": {
+    "username": "10io"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4509845297",
+      "body": "\n\nDid you consider new validations can break existing records?\nPlease follow the [code quality guidelines about new model validations](https://docs.gitlab.com/development/code_review/#quality) when adding a new\nmodel validation.\n\nIf you're adding the validations to a model with no records you can ignore this warning.\n\n\n<!-- \"generated_by_480afa\" -->",
+      "createdAt": "2026-12-17T11:17:54Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 29,
+       "oldLine": null,
+       "newPath": "app/models/packages/nuget/metadatum.rb",
+       "oldPath": "app/models/packages/nuget/metadatum.rb",
+       "diffRefs": {
+        "baseSha": "b5023ad387bbe8ed93c08bcfee8251222fec4d21",
+        "headSha": "d9e636c94fb1b920d4c167324abb37d65789cc37",
+        "startSha": "9e19640f3f47ca7958bc99d5dc9055cc1a98ad32"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/51e14691da6c4c517a3e8d9be94ec0846ebefd18",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:37:17Z",
+   "resolvedBy": {
+    "username": "10io"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4509845404",
+      "body": "\n\nDid you consider new validations can break existing records?\nPlease follow the [code quality guidelines about new model validations](https://docs.gitlab.com/development/code_review/#quality) when adding a new\nmodel validation.\n\nIf you're adding the validations to a model with no records you can ignore this warning.\n\n\n<!-- \"generated_by_480afa\" -->",
+      "createdAt": "2026-12-17T11:17:54Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 30,
+       "oldLine": null,
+       "newPath": "app/models/packages/nuget/metadatum.rb",
+       "oldPath": "app/models/packages/nuget/metadatum.rb",
+       "diffRefs": {
+        "baseSha": "b5023ad387bbe8ed93c08bcfee8251222fec4d21",
+        "headSha": "d9e636c94fb1b920d4c167324abb37d65789cc37",
+        "startSha": "9e19640f3f47ca7958bc99d5dc9055cc1a98ad32"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/436274fdf6b5afa8ec8b722a0418aab143d3ee06",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:37:19Z",
+   "resolvedBy": {
+    "username": "10io"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4509845506",
+      "body": "\n\nDid you consider new validations can break existing records?\nPlease follow the [code quality guidelines about new model validations](https://docs.gitlab.com/development/code_review/#quality) when adding a new\nmodel validation.\n\nIf you're adding the validations to a model with no records you can ignore this warning.\n\n\n<!-- \"generated_by_480afa\" -->",
+      "createdAt": "2026-12-17T11:17:55Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 31,
+       "oldLine": null,
+       "newPath": "app/models/packages/nuget/metadatum.rb",
+       "oldPath": "app/models/packages/nuget/metadatum.rb",
+       "diffRefs": {
+        "baseSha": "b5023ad387bbe8ed93c08bcfee8251222fec4d21",
+        "headSha": "d9e636c94fb1b920d4c167324abb37d65789cc37",
+        "startSha": "9e19640f3f47ca7958bc99d5dc9055cc1a98ad32"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/77e8ca62504ab270c43a24c79c583d4347955630",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:37:21Z",
+   "resolvedBy": {
+    "username": "10io"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4509845601",
+      "body": "\n\nWhen using any of these:\n  - Commands: `insert`, `update`, `upsert`, `delete`, `destroy`\n  - Bulk commands: `bulk_insert`, `update_all`, etc.\n  - Defining a `scope`\n\nYou must:\n  1. Include the **full database query** in the merge request description\n     (including scopes, pagination, and limits)\n  2. Include the query execution plan\n  3. Request a ~database review\n\n----\n\nFor more information, see:\n1. [Tips for finding the SQL executed by the application](https://docs.gitlab.com/development/database_review/#tips-for-finding-the-sql-executed-by-the-application)\n2. [Database Review documentation](https://docs.gitlab.com/development/database_review/#preparation-when-using-bulk-update-operations)\n\n\n<!-- \"generated_by_480afa\" -->",
+      "createdAt": "2026-12-17T11:17:56Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 35,
+       "oldLine": null,
+       "newPath": "app/models/packages/nuget/metadatum.rb",
+       "oldPath": "app/models/packages/nuget/metadatum.rb",
+       "diffRefs": {
+        "baseSha": "b5023ad387bbe8ed93c08bcfee8251222fec4d21",
+        "headSha": "d9e636c94fb1b920d4c167324abb37d65789cc37",
+        "startSha": "9e19640f3f47ca7958bc99d5dc9055cc1a98ad32"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/09e6496700109fe37acd8d12e2c239586adec0e4",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:37:24Z",
+   "resolvedBy": {
+    "username": "10io"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4509845718",
+      "body": "\n\nDid you consider new validations can break existing records?\nPlease follow the [code quality guidelines about new model validations](https://docs.gitlab.com/development/code_review/#quality) when adding a new\nmodel validation.\n\nIf you're adding the validations to a model with no records you can ignore this warning.\n\n\n<!-- \"generated_by_480afa\" -->",
+      "createdAt": "2026-12-17T11:17:56Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 18,
+       "oldLine": null,
+       "newPath": "app/models/packages/pypi/metadatum.rb",
+       "oldPath": "app/models/packages/pypi/metadatum.rb",
+       "diffRefs": {
+        "baseSha": "b5023ad387bbe8ed93c08bcfee8251222fec4d21",
+        "headSha": "d9e636c94fb1b920d4c167324abb37d65789cc37",
+        "startSha": "9e19640f3f47ca7958bc99d5dc9055cc1a98ad32"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/5d65e733a4a3273f466ade1b22259ea1b29173c7",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:37:26Z",
+   "resolvedBy": {
+    "username": "10io"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4509845834",
+      "body": "\n\nDid you consider new validations can break existing records?\nPlease follow the [code quality guidelines about new model validations](https://docs.gitlab.com/development/code_review/#quality) when adding a new\nmodel validation.\n\nIf you're adding the validations to a model with no records you can ignore this warning.\n\n\n<!-- \"generated_by_480afa\" -->",
+      "createdAt": "2026-12-17T11:17:57Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 21,
+       "oldLine": null,
+       "newPath": "app/models/packages/pypi/metadatum.rb",
+       "oldPath": "app/models/packages/pypi/metadatum.rb",
+       "diffRefs": {
+        "baseSha": "b5023ad387bbe8ed93c08bcfee8251222fec4d21",
+        "headSha": "d9e636c94fb1b920d4c167324abb37d65789cc37",
+        "startSha": "9e19640f3f47ca7958bc99d5dc9055cc1a98ad32"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a56c0bb225a02eda02c5225d0e86767fa9a59a27",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:37:28Z",
+   "resolvedBy": {
+    "username": "10io"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4509845935",
+      "body": "\n\nDid you consider new validations can break existing records?\nPlease follow the [code quality guidelines about new model validations](https://docs.gitlab.com/development/code_review/#quality) when adding a new\nmodel validation.\n\nIf you're adding the validations to a model with no records you can ignore this warning.\n\n\n<!-- \"generated_by_480afa\" -->",
+      "createdAt": "2026-12-17T11:17:58Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 22,
+       "oldLine": null,
+       "newPath": "app/models/packages/pypi/metadatum.rb",
+       "oldPath": "app/models/packages/pypi/metadatum.rb",
+       "diffRefs": {
+        "baseSha": "b5023ad387bbe8ed93c08bcfee8251222fec4d21",
+        "headSha": "d9e636c94fb1b920d4c167324abb37d65789cc37",
+        "startSha": "9e19640f3f47ca7958bc99d5dc9055cc1a98ad32"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/38d7d46134b18385e8ac8d50ad0eefea6d30ba44",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:37:29Z",
+   "resolvedBy": {
+    "username": "10io"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4509846022",
+      "body": "\n\nDid you consider new validations can break existing records?\nPlease follow the [code quality guidelines about new model validations](https://docs.gitlab.com/development/code_review/#quality) when adding a new\nmodel validation.\n\nIf you're adding the validations to a model with no records you can ignore this warning.\n\n\n<!-- \"generated_by_480afa\" -->",
+      "createdAt": "2026-12-17T11:17:58Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 23,
+       "oldLine": null,
+       "newPath": "app/models/packages/pypi/metadatum.rb",
+       "oldPath": "app/models/packages/pypi/metadatum.rb",
+       "diffRefs": {
+        "baseSha": "b5023ad387bbe8ed93c08bcfee8251222fec4d21",
+        "headSha": "d9e636c94fb1b920d4c167324abb37d65789cc37",
+        "startSha": "9e19640f3f47ca7958bc99d5dc9055cc1a98ad32"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4b45e59423ba161785297698cd549cdec8d85ca7",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:37:30Z",
+   "resolvedBy": {
+    "username": "10io"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4509846099",
+      "body": "\n\nDid you consider new validations can break existing records?\nPlease follow the [code quality guidelines about new model validations](https://docs.gitlab.com/development/code_review/#quality) when adding a new\nmodel validation.\n\nIf you're adding the validations to a model with no records you can ignore this warning.\n\n\n<!-- \"generated_by_480afa\" -->",
+      "createdAt": "2026-12-17T11:17:59Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 24,
+       "oldLine": null,
+       "newPath": "app/models/packages/pypi/metadatum.rb",
+       "oldPath": "app/models/packages/pypi/metadatum.rb",
+       "diffRefs": {
+        "baseSha": "b5023ad387bbe8ed93c08bcfee8251222fec4d21",
+        "headSha": "d9e636c94fb1b920d4c167324abb37d65789cc37",
+        "startSha": "9e19640f3f47ca7958bc99d5dc9055cc1a98ad32"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/08c83506dd5b70f8daaddd8dbd7f1d56cc885f33",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:37:32Z",
+   "resolvedBy": {
+    "username": "10io"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4509846185",
+      "body": "\n\nDid you consider new validations can break existing records?\nPlease follow the [code quality guidelines about new model validations](https://docs.gitlab.com/development/code_review/#quality) when adding a new\nmodel validation.\n\nIf you're adding the validations to a model with no records you can ignore this warning.\n\n\n<!-- \"generated_by_480afa\" -->",
+      "createdAt": "2026-12-17T11:17:59Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 25,
+       "oldLine": null,
+       "newPath": "app/models/packages/pypi/metadatum.rb",
+       "oldPath": "app/models/packages/pypi/metadatum.rb",
+       "diffRefs": {
+        "baseSha": "b5023ad387bbe8ed93c08bcfee8251222fec4d21",
+        "headSha": "d9e636c94fb1b920d4c167324abb37d65789cc37",
+        "startSha": "9e19640f3f47ca7958bc99d5dc9055cc1a98ad32"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/399f73a2c1572fda8585fcc4c7866c7495d71a26",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:37:33Z",
+   "resolvedBy": {
+    "username": "10io"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4509846332",
+      "body": "\n\nDid you consider new validations can break existing records?\nPlease follow the [code quality guidelines about new model validations](https://docs.gitlab.com/development/code_review/#quality) when adding a new\nmodel validation.\n\nIf you're adding the validations to a model with no records you can ignore this warning.\n\n\n<!-- \"generated_by_480afa\" -->",
+      "createdAt": "2026-12-17T11:18:00Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 26,
+       "oldLine": null,
+       "newPath": "app/models/packages/pypi/metadatum.rb",
+       "oldPath": "app/models/packages/pypi/metadatum.rb",
+       "diffRefs": {
+        "baseSha": "b5023ad387bbe8ed93c08bcfee8251222fec4d21",
+        "headSha": "d9e636c94fb1b920d4c167324abb37d65789cc37",
+        "startSha": "9e19640f3f47ca7958bc99d5dc9055cc1a98ad32"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/81843d2b91de0f8884970a6121224c3a359382ea",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:37:34Z",
+   "resolvedBy": {
+    "username": "10io"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4509846455",
+      "body": "\n\nDid you consider new validations can break existing records?\nPlease follow the [code quality guidelines about new model validations](https://docs.gitlab.com/development/code_review/#quality) when adding a new\nmodel validation.\n\nIf you're adding the validations to a model with no records you can ignore this warning.\n\n\n<!-- \"generated_by_480afa\" -->",
+      "createdAt": "2026-12-17T11:18:01Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 28,
+       "oldLine": null,
+       "newPath": "app/models/packages/pypi/metadatum.rb",
+       "oldPath": "app/models/packages/pypi/metadatum.rb",
+       "diffRefs": {
+        "baseSha": "b5023ad387bbe8ed93c08bcfee8251222fec4d21",
+        "headSha": "d9e636c94fb1b920d4c167324abb37d65789cc37",
+        "startSha": "9e19640f3f47ca7958bc99d5dc9055cc1a98ad32"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/27ca2947b425d78701e25e5d4099d51cdaaa999e",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4509846578",
+      "body": "<table>\n  <thead>\n    <tr>\n      <th width=\"5%\"></th>\n      <th width=\"95%\" data-danger-table=\"true\" data-kind=\"Warning\">\n          2 Warnings\n      </th>\n     </tr>\n  </thead>\n  <tbody>\n    <tr>\n      <td>:warning:</td>\n      <td data-sticky=\"false\">This merge request is quite big (684 lines changed), please consider splitting it into multiple merge requests.</td>\n    </tr>\n    <tr>\n      <td>:warning:</td>\n      <td data-sticky=\"false\">You've made some app changes, but didn't add any tests.<br />\nThat's OK as long as you're refactoring existing code,<br />\nbut please consider adding any of the ~\"maintenance::pipelines\", ~\"maintenance::refactor\", ~\"maintenance::workflow\", ~\"maintenance::performance\", ~\"documentation\", ~\"QA\" labels.</td>\n    </tr>\n  </tbody>\n</table>\n<table>\n  <thead>\n    <tr>\n      <th width=\"5%\"></th>\n      <th width=\"95%\" data-danger-table=\"true\" data-kind=\"Message\">\n          2 Messages\n      </th>\n     </tr>\n  </thead>\n  <tbody>\n    <tr>\n      <td>:book:</td>\n      <td data-sticky=\"false\"><strong><a href=\"https://docs.gitlab.com/development/changelog/\">CHANGELOG missing</a></strong>:</p>\n\n<p>If this merge request needs a changelog entry, add the <code>Changelog</code> trailer to the commit message you want to add to the changelog.</p>\n\n<p>If this merge request <a href=\"https://docs.gitlab.com/development/changelog/#what-warrants-a-changelog-entry\">doesn't need a CHANGELOG entry</a>, feel free to ignore this message.</td>\n    </tr>\n    <tr>\n      <td>:book:</td>\n      <td data-sticky=\"false\">This merge request adds or changes files that require a review from the <a href=\"https://gitlab.com/groups/gl-database/-/group_members\">Database team</a>.</td>\n    </tr>\n  </tbody>\n</table>\n\n\n\n## Database review\n\nThis merge request requires a database review. To make sure these\nchanges are reviewed, take the following steps:\n\n1. Ensure the merge request has ~database and ~\"database::review pending\" labels.\n   If the merge request modifies database files, Danger will do this for you.\n1. Prepare your MR for database review according to the\n   [docs](https://docs.gitlab.com/development/database_review/#how-to-prepare-the-merge-request-for-a-database-review).\n1. Assign and mention the suggested database reviewer below. If this merge request also needs a\n   backend review, request the database review after the backend reviewer approves. See\n   [when to request a database review](https://docs.gitlab.com/development/database_review/#when-to-request-a-database-review).\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@amsingh6` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/amsingh6) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/amsingh6.png){width=12} (UTC+5.5, 4.5 hours ahead of author) | No maintainer available |\n\n\nIf you no longer require a database review, you can remove this suggestion\nby removing the ~database label and re-running the [`danger-review` job](https://gitlab.com/gitlab-org/gitlab/-/jobs/19129811592).\n\n\n## Reviewer roulette suggestions\n\n\n\n| Category | Maintainer |\n| -------- | ---------- |\n| ~\"backend\" | `@jhyson` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/jhyson) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/jhyson.png){width=12} (UTC+13, 12 hours ahead of author) (trainee maintainer) |\n\n### Trainee maintainer suggestions\n\nThe roulette suggests a trainee maintainer for the maintainer review when the MR risk is medium or higher,\nor when the risk is not known yet. This gives trainee maintainers more review practice\n([details](https://gitlab.com/gitlab-org/gitlab/-/work_items/639580)).\nA trainee maintainer cannot approve as a maintainer.\n\nIf you are the trainee maintainer, review the MR first. Then assign a maintainer of the same category to approve and merge it.\nUse the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/) to find an available maintainer.\n\n\n\n\nPlease refer to [documentation page](https://docs.gitlab.com/development/code_review/#reviewer-roulette)\nfor guidance on how you can benefit from the Reviewer Roulette, or use the\n[GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/)\nto find other available reviewers.\n\n\n\n**If needed, you can retry the [🔁 `danger-review` job](https://gitlab.com/gitlab-org/gitlab/-/jobs/19129811592) that generated this comment.**\n\n<p align=\"right\" data-meta=\"generated_by_480afa\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+      "createdAt": "2026-12-17T11:18:02Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/7101f01a1877ac1832fcaae347012f6e65a17fda",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4509883556",
+      "body": "completed session [13599645](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13599645)",
+      "createdAt": "2026-12-17T11:21:43Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3f8f8a7d69bfbe46ea1e3f84915a4b05442a614c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4509906482",
+      "body": "left review comments",
+      "createdAt": "2026-12-17T11:24:22Z",
+      "system": true,
+      "author": {
+       "username": "duo-security-review-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4e405be053f506b5a898a8a4f8a5995a62d1eff6",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4509906790",
+      "body": "removed review request for @duo-security-review-gitlab-org",
+      "createdAt": "2026-12-17T11:24:24Z",
+      "system": true,
+      "author": {
+       "username": "duo-security-review-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/87a2637e0b96f49c429cc4c793ce6c645e27bd8d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4509908788",
+      "body": "completed session [13599600](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13599600)",
+      "createdAt": "2026-12-17T11:24:37Z",
+      "system": true,
+      "author": {
+       "username": "duo-security-review-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/febaed447ca887fa9e4e2be807f4cfe4527e782e",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4509987682",
+      "body": "<!-- test-result-summary -->\n\n## Test Result Summary\n\n<!-- section:msw -->\n### Frontend Integration Test Result Summary\n\n_Did not run for this merge request, or had nothing to report._\n<!-- /section:msw -->\n\n<!-- section:rspec -->\n### RSpec Test Result Summary\n\n**rspec:test-summary**: ✅ [job log](https://gitlab.com/gitlab-org/gitlab/-/jobs/19129811915)\n\nNo changed RSpec spec files detected in this MR.\n\n<!-- /section:rspec -->",
+      "createdAt": "2026-12-17T11:33:06Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_8ecac3c468424b967455acc91bac2215",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/7b2fa654c1b123d400a6b1a13b8035b336a27aaf",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4509992757",
+      "body": "started session [13601097](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13601097) triggered by @gitlab-bot",
+      "createdAt": "2026-12-17T11:33:48Z",
+      "system": true,
+      "author": {
+       "username": "ai-database-mr-reviewer-queries-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/eb343b5be26677670d1b79d6b5d600f8a8903396",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4510031246",
+      "body": "My comments are about the long `requires` lines in the package API files that still go past the line length limit.",
+      "createdAt": "2026-12-17T11:38:18Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e928e76250d23de1a53639f8afb990ffc81e60c9",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:37:48Z",
+   "resolvedBy": {
+    "username": "10io"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4510031140",
+      "body": "This line is still well over 120 characters. RuboCop still flags it when `REVEAL_RUBOCOP_TODO=1` is set, so dropping the `.rubocop_todo/layout/line_length.yml` entries in the follow-up task will break the RuboCop job. The qualified-name exemption only covers a long line when the qualified name runs to the end of the line. Here `::API::Validations::Types::WorkhorseFile` and `Gitlab::Regex...` are followed by more arguments, so the exemption does not apply. I see the same unwrapped pattern in:\n- `lib/api/helm_packages.rb`: the `requires :channel ... regexp: Gitlab::Regex.helm_channel_regex, documentation:` lines and `requires :chart`\n- `lib/api/maven_packages.rb` lines 287, 319 and 320\n- `lib/api/pypi_packages.rb` line 347 (`requires :content`)\n- `lib/api/npm_project_packages.rb` line 184 and `lib/api/rubygem_packages.rb` line 183 (`requires :file`)\n\nI checked this against the RuboCop 1.92.1 `LineLength` source and the gitlab-styles config, but I could not run RuboCop. Could you re-run the `--only` command from the description and confirm whether these lines still report offenses?\n```suggestion:-0+0\n            requires :file, type: ::API::Validations::Types::WorkhorseFile,\n              desc: 'The package file to publish (generated by Multipart middleware)', documentation: { type: 'file' }\n```",
+      "createdAt": "2026-12-17T11:38:18Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 94,
+       "oldLine": 86,
+       "newPath": "lib/api/generic_packages.rb",
+       "oldPath": "lib/api/generic_packages.rb",
+       "diffRefs": {
+        "baseSha": "b5023ad387bbe8ed93c08bcfee8251222fec4d21",
+        "headSha": "d9e636c94fb1b920d4c167324abb37d65789cc37",
+        "startSha": "9e19640f3f47ca7958bc99d5dc9055cc1a98ad32"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4510107746",
+      "body": "No change needed. I re-ran the check on the branch head (`d9e636c9`) with the entries revealed, over the six files you listed:\n\n```shell\nREVEAL_RUBOCOP_TODO=1 bundle exec rubocop --only Layout/LineLength \\\n  lib/api/generic_packages.rb lib/api/helm_packages.rb lib/api/maven_packages.rb \\\n  lib/api/pypi_packages.rb lib/api/npm_project_packages.rb lib/api/rubygem_packages.rb\n```\n\n```plaintext\n6 files inspected, no offenses detected\n```\n\nI also checked that the cop is live in this setup. A scratch file with the same `requires :file, ...` line but `type: String` (no qualified name) reports `Line is too long. [138/120]`. The same line with `type: ::API::Validations::Types::WorkhorseFile` reports nothing.\n\nSo RuboCop 1.92.1 does let these lines pass. In `LineLengthHelp#find_excessive_range`, a qualified name that both starts and ends before column 120 yields no excessive range, so the line is allowed. The \"must run to the end of the line\" rule applies only when the name crosses the limit. That is why the lines you listed (`generic_packages.rb:94`, `helm_packages.rb:159`, `maven_packages.rb:287/319/320`, `pypi_packages.rb:347`, `npm_project_packages.rb:184`, `rubygem_packages.rb:183`) are not offenses. Each has `::API::Validations::Types::WorkhorseFile` or `Gitlab::Regex...` before column 120.\n\nWrapping them would add churn without changing the cop result, so I left them as is. Removing the `.rubocop_todo/layout/line_length.yml` entries in the follow-up should not break the RuboCop job for these files.",
+      "createdAt": "2026-12-17T11:47:32Z",
+      "system": false,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 94,
+       "oldLine": 86,
+       "newPath": "lib/api/generic_packages.rb",
+       "oldPath": "lib/api/generic_packages.rb",
+       "diffRefs": {
+        "baseSha": "b5023ad387bbe8ed93c08bcfee8251222fec4d21",
+        "headSha": "d9e636c94fb1b920d4c167324abb37d65789cc37",
+        "startSha": "9e19640f3f47ca7958bc99d5dc9055cc1a98ad32"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/014eff59f3ec2852762d7e630ec55652aef2cd26",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4510031287",
+      "body": "requested changes",
+      "createdAt": "2026-12-17T11:38:19Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/8ba77ea68223d2a02a64a5ed69931b0c11061ede",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4510031551",
+      "body": "✅ Duo Developer has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13601430\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+      "createdAt": "2026-12-17T11:38:21Z",
+      "system": false,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/0c7e49fd5fce8195609f2036b4a6642de4841e1a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4510033195",
+      "body": "started session [13601430](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13601430) triggered by @10io",
+      "createdAt": "2026-12-17T11:38:33Z",
+      "system": true,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/cadd293b7ea0518685c144211706e773cb4e1287",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4510108890",
+      "body": "completed session [13601430](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13601430)",
+      "createdAt": "2026-12-17T11:47:41Z",
+      "system": true,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/17818d2dc18778f6a13b209793854d45d510785b",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4510109420",
+      "body": "marked this merge request as **draft**",
+      "createdAt": "2026-12-17T11:47:44Z",
+      "system": true,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4d0cf9ba20f67d60a20117f3df73c09fd5f36027",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4510109993",
+      "body": "completed session [13601097](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13601097)",
+      "createdAt": "2026-12-17T11:47:49Z",
+      "system": true,
+      "author": {
+       "username": "ai-database-mr-reviewer-queries-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/fd3f3a0ce828843d148c684a2243fec9383977dc",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4510110275",
+      "body": "@10io [The fix run](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13601430) finished without a push, so no new review starts and the fix loop stops. This merge request is now a draft.\n\nRead the review threads and decide the next step. When you mark the merge request as ready, the next request for changes starts a new fix loop.",
+      "createdAt": "2026-12-17T11:47:51Z",
+      "system": false,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2290fa667ae7188d210d5b38d248caf0d6080129",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522892532",
+      "body": "marked this merge request as **ready**",
+      "createdAt": "2026-12-18T16:36:16Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/bf18dae3ee8a3e2d7635aea0a577d94712094039",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522892548",
+      "body": "requested review from @duo-security-review-gitlab-org",
+      "createdAt": "2026-12-18T16:36:16Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a449deba183ec52cd01c2dc609425658d8c8e60c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522892794",
+      "body": "✅ Duo Security Review has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13714868\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+      "createdAt": "2026-12-18T16:36:18Z",
+      "system": false,
+      "author": {
+       "username": "duo-security-review-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/6deaf4ab4195099bc41682569aac9c625e5cbff8",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522893143",
+      "body": "started session [13714843](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13714843) triggered by @gitlab-bot",
+      "createdAt": "2026-12-18T16:36:22Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2e0357b569331662677fa5d2dd778195da1293e3",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522897599",
+      "body": "started session [13714868](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13714868) triggered by @10io",
+      "createdAt": "2026-12-18T16:36:55Z",
+      "system": true,
+      "author": {
+       "username": "duo-security-review-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/7b155af4abce2a60ffdbc99f88588c0e014fb426",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522904244",
+      "body": "resolved all threads",
+      "createdAt": "2026-12-18T16:37:48Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/868de065983c681ee30032962aceebed9e0f8d8e",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522906305",
+      "body": "requested review from @GitLabDuo",
+      "createdAt": "2026-12-18T16:38:05Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/11884357a7855b6ccd2d2fd7391ad453b50e9f93",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522945504",
+      "body": "completed session [13714843](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13714843)",
+      "createdAt": "2026-12-18T16:42:32Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/fe37bab5ccb6606c8d105b04ef6aafcd6b11a01c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522977835",
+      "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- I checked that no nested namespace defines `Gitlab`, `ApplicationRecord` or `ApplicationController`, so constant lookup is unchanged.\n- I checked that every description split with a trailing backslash joins back to the original text.\n- I checked that `strong_memoize_attr` works in the Composer and Maven Grape helpers and keeps private methods private.",
+      "createdAt": "2026-12-18T16:46:21Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/0d561498c2723cf4ed5c62390eb2daec98eae5b5",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522978216",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-18T16:46:23Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/228236ba787b319327431a12f0374bf8ef8a9e22",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522978088",
+      "body": "@10io `GitLabDuo` approved this merge request without a fix run. The merge request is ready for the final review.",
+      "createdAt": "2026-12-18T16:46:23Z",
+      "system": false,
+      "author": {
+       "username": "duo-developer-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/bd2cc071650eb4a10fb8c1c2517942d03a214ce7",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522979961",
+      "body": "requested review from @gitlab-bot",
+      "createdAt": "2026-12-18T16:46:33Z",
+      "system": true,
+      "author": {
+       "username": "gitlab-bot",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/84beb5cb3f13c5bbeb475ee9291012fbf8d52b57",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522980089",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-18T16:46:33Z",
+      "system": true,
+      "author": {
+       "username": "gitlab-bot",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e1b1cc021d09f3b075a20aed632582e564532260",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522980252",
+      "body": "left review comments",
+      "createdAt": "2026-12-18T16:46:35Z",
+      "system": true,
+      "author": {
+       "username": "duo-security-review-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/cf2c0d473030e9866078278b9906e1aadc1baa1b",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522980566",
+      "body": "removed review request for @duo-security-review-gitlab-org",
+      "createdAt": "2026-12-18T16:46:38Z",
+      "system": true,
+      "author": {
+       "username": "duo-security-review-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/1583a6718918479a148a61720dd402f5634c4102",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522981365",
+      "body": "completed session [13714868](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13714868)",
+      "createdAt": "2026-12-18T16:46:45Z",
+      "system": true,
+      "author": {
+       "username": "duo-security-review-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9d2563266e23bf1a8decee5430e80397f0d8e994",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4523980130",
+      "body": "note: We ran functional testing on this MR in a GDK environment and found no functional issues.\n\n<details>\n<summary>What was tested</summary>\n\nTested at `d9e636c94fb1`. All 12 checks passed:\n\n- The re-nested package classes load with unchanged names, and their model validations behave the same.\n- Conan `recipe` and `recipe_path` after the method move.\n- The Terraform module discovery endpoint.\n- Composer group endpoints: the memoized `packages` helper runs its finder once per request, and authorization is unchanged.\n- The Maven metadata sync worker, both with a missing user or project and on the happy path.\n- A Helm upload still enqueues chart extraction.\n- Existing specs for the changed files: 757 examples, 0 failures.\n\n</details>",
+      "createdAt": "2026-12-18T18:50:07Z",
+      "system": false,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b709e19f74a788f6cd29f06140a7c10a2f69067c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4524005728",
+      "body": "enabled automatic add to merge train when checks pass",
+      "createdAt": "2026-12-18T18:52:57Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ca972892a4497d2e7be69a1bfe8d311dc610dbb7",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4524364363",
+      "body": "added this merge request to the [merge train](https://gitlab.com/gitlab-org/gitlab/-/merge_trains) at position 4",
+      "createdAt": "2026-12-18T19:38:18Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f2edb000c8d310ce2a54a404f9a539fa94a2f189",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4524387976",
+      "body": "mentioned in commit 19b8d6901bdabbc901941ae845fafa6ddda3ba90",
+      "createdAt": "2026-12-18T19:41:33Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ab5c6dc4b05f0201e22c09a7e34bc60a992d30f6",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4524388235",
+      "body": "✅ Software Factory Relay has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13726767\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+      "createdAt": "2026-12-18T19:41:35Z",
+      "system": false,
+      "author": {
+       "username": "ai-software-factory-relay-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/74fe55258d533f53e2037da651bfc3306376081c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4524388323",
+      "body": "started session [13726767](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13726767) triggered by @10io",
+      "createdAt": "2026-12-18T19:41:36Z",
+      "system": true,
+      "author": {
+       "username": "ai-software-factory-relay-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ba489ec3ca075b64b8af4be18b1febf097ec9824",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4524446593",
+      "body": "completed session [13726767](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13726767)",
+      "createdAt": "2026-12-18T19:48:59Z",
+      "system": true,
+      "author": {
+       "username": "ai-software-factory-relay-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  }
+ ]
+}

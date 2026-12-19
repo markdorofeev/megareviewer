@@ -1,0 +1,3170 @@
+{
+ "project": "gitlab-org/editor-extensions/gitlab-lsp",
+ "iid": "5253",
+ "title": "refactor(workflow-executor): let clients give glab commands their own environment",
+ "description": "## Description\n\n**The workflow executor lets a client give commands that run `glab` an environment of their own, and name the flows it prefers for new sessions. Nothing changes for users yet: the IDE and the CLI both register an empty environment.**\n\nThis is part 1 of 3 of providing an authenticated `glab` in the Duo CLI. Duo Developer 4.0.0 reaches GitLab only through `glab`, so `glab` needs the session's credentials, as it has them in CI. These hooks let the CLI hand them over without exposing them to every other command.\n\n| | MR | What |\n|---|---|---|\n| **1** | **this MR** | Core hooks: `GlabCommandEnv`, preferred flows, streaming extraction |\n| 2 | !5254 | The CLI embeds `glab` and provides it when none is installed |\n| 3 | !5255 | The CLI hands `glab` the session's credentials and prefers the `glab` flow |\n\nHow it works:\n\n- **`GlabCommandEnv`** (`api/glab_command_env.ts`) is what a client implements to add variables to commands that run `glab`. `NoGlabCommandEnv` adds nothing. `RunCommandAsProcess` asks for it per command. The sandboxed executor passes none, since the sandbox keeps credentials out of commands.\n- **What counts as a `glab` command is decided in core** (`session_env_for_command.ts`), which already gives such commands the session ID. It now tokenizes the command with `shell-quote` instead of matching patterns, so quoted text is always one argument and never a command (`git commit -m \"use sh -c 'glab api'\"` runs git only). It finds `glab` behind wrappers (`timeout`, `nice`, `time`, `nohup`, `command`, `exec`, `stdbuf`, `env`) after shell keywords (`do glab …`, `if glab …; then`), and in scripts run by `sh -c` (or `bash`, `zsh`, `dash`, `ksh`). A script that also starts the Duo CLI still gets nothing.\n- **Preferred flows.** `DesktopWorkflowRunner` takes `preferredCapabilities`. The first one the instance advertises sets the session's flow, otherwise `duo_developer`. Nobody passes any yet.\n- **Extraction for large binaries.** `extractEmbeddedBinaryAsync` streams the embedded file instead of reading it whole (under Bun through `Bun.file().stream()`, because `node:fs` can't open the `/$bunfs` files of a compiled binary). It takes a gzip-compressed binary and keeps it on disk outside `XDG_RUNTIME_DIR`, and on every call it removes `.tmp` files older than 10 minutes that interrupted runs left behind, also next to an intact copy. ripgrep keeps the synchronous `extractEmbeddedBinary`. The sandbox denies writes to both extraction folders.\n\n**Known limits:**\n\n- A `glab` inside a script file, a `make` target, quotes (`echo \"$(glab …)\"`), `xargs` or `find -exec` isn't detected.\n- The detection reads a command with a tokenizer and a small pass for newlines, comments, heredocs, here-strings and arithmetic. It is not a full shell parser, so other unusual syntax can still be misread. A command it can't parse gets nothing, and detection never stops a command from running. Removing the detection altogether, with a `glab` shim on `PATH` that adds the session's credentials only when `glab` runs, is proposed as a follow-up: https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5253#note_4518722518.\n\n## Related Issues\n\nRelated to https://gitlab.com/gitlab-org/gitlab/-/work_items/644604 (part of https://gitlab.com/groups/gitlab-org/-/work_items/23827). This stack replaces https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5219.\n\n## How has this been tested?\n\nNothing to repeat by hand: no client uses the hooks yet, so behaviour doesn't change.\n\n### What CHANGELOG entry will this MR create?\n\n- [ ] `fix: ` Bug fix fixes - a user-facing issue in production - included in changelog\n- [ ] `feature: ` New feature - a user-facing change which adds functionality - included in changelog\n- [ ] `BREAKING CHANGE:` (fix or feature that would cause existing functionality to change) - should bump major version, mentioned in the changelog\n- [x] other non-user-facing changes",
+ "createdAt": "2026-12-17T12:32:12Z",
+ "mergedAt": "2026-12-18T13:07:43Z",
+ "webUrl": "https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5253",
+ "author": {
+  "username": "thomas-schmidt"
+ },
+ "diffRefs": {
+  "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+  "headSha": "09aae5d5d855b63eb875b90fe43ade068510d8c2",
+  "startSha": "a9277e3bc67c9eda9c14252f8ba1a0b48c669017"
+ },
+ "diffStatsSummary": {
+  "additions": 934,
+  "deletions": 48,
+  "fileCount": 21
+ },
+ "approvedBy": {
+  "nodes": [
+   {
+    "username": "GitLabDuo"
+   },
+   {
+    "username": "viktomas"
+   }
+  ]
+ },
+ "commits": {
+  "nodes": [
+   {
+    "sha": "09aae5d5d855b63eb875b90fe43ade068510d8c2",
+    "committedDate": "2026-12-18T12:00:48+01:00",
+    "authoredDate": "2026-12-18T12:00:48+01:00"
+   },
+   {
+    "sha": "dbbf48c371724bce0c36eb27aa0291ef85f0440b",
+    "committedDate": "2026-12-18T11:35:23+01:00",
+    "authoredDate": "2026-12-18T11:35:23+01:00"
+   },
+   {
+    "sha": "1c685738d58de8283a0323cd4f67012599e0d961",
+    "committedDate": "2026-12-18T11:05:15+01:00",
+    "authoredDate": "2026-12-18T11:05:15+01:00"
+   },
+   {
+    "sha": "9eb8c262bc0f59e05b6bf9fdc23ca66b439cf4b8",
+    "committedDate": "2026-12-18T10:18:24+01:00",
+    "authoredDate": "2026-12-18T10:18:24+01:00"
+   },
+   {
+    "sha": "2e43210e7cfc2944b75ee8af07eb299447d2304c",
+    "committedDate": "2026-12-18T10:18:21+01:00",
+    "authoredDate": "2026-12-18T10:18:21+01:00"
+   },
+   {
+    "sha": "d8de1a4d2a7e53a5f41f24c4057a6cc3d2260b0c",
+    "committedDate": "2026-12-18T10:18:16+01:00",
+    "authoredDate": "2026-12-18T10:18:16+01:00"
+   },
+   {
+    "sha": "227c2e87b0603b2bb94bcf08d9f35abba3445810",
+    "committedDate": "2026-12-17T14:44:10+01:00",
+    "authoredDate": "2026-12-17T14:44:10+01:00"
+   },
+   {
+    "sha": "9508ae2b99206bd1bf46fda7b790eb59bb77888c",
+    "committedDate": "2026-12-17T14:44:05+01:00",
+    "authoredDate": "2026-12-17T14:44:05+01:00"
+   },
+   {
+    "sha": "5632f1e6d97174afc596aff3404483aeb494c75f",
+    "committedDate": "2026-12-17T13:26:00+01:00",
+    "authoredDate": "2026-12-17T13:26:00+01:00"
+   }
+  ]
+ },
+ "discussions": [
+  {
+   "id": "gid://gitlab/Discussion/fad7bdfcb24edbd48c3657777e5a230abcf2f898",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4510487799",
+      "body": "requested review from @GitLabDuo",
+      "createdAt": "2026-12-17T12:32:12Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/dc61e708307ad9500bbe3691e75c3816ab86776c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4510487842",
+      "body": "assigned to @thomas-schmidt",
+      "createdAt": "2026-12-17T12:32:12Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a76095a40eef1a08e08bd374c33ae741017baf90",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4510488480",
+      "body": "started session [13605588](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13605588) triggered by @thomas-schmidt",
+      "createdAt": "2026-12-17T12:32:16Z",
+      "system": true,
+      "author": {
+       "username": "duo-recommend-reviewers-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/d556c9576181bcbfbb66a53081eddf72950d4ae9",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4510489016",
+      "body": "✅ Duo CLI /whatsnew commit message has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13605604\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+      "createdAt": "2026-12-17T12:32:20Z",
+      "system": false,
+      "author": {
+       "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ca0529f1cca8234fccb3e0310e4cc9de90f4c66b",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4510489259",
+      "body": "started session [13605604](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13605604) triggered by @thomas-schmidt",
+      "createdAt": "2026-12-17T12:32:22Z",
+      "system": true,
+      "author": {
+       "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/dbe5277d14a8bfed8e491f31a6d28c63f46d3eed",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4510489615",
+      "body": "completed session [13605588](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13605588)",
+      "createdAt": "2026-12-17T12:32:25Z",
+      "system": true,
+      "author": {
+       "username": "duo-recommend-reviewers-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ab9e7a152172bee92edc745355d1c2aa9c762b37",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4510491172",
+      "body": "changed the description",
+      "createdAt": "2026-12-17T12:32:34Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ac2ed9feabf7b749836c66916309ab53ad27f492",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4510491487",
+      "body": "mentioned in merge request !5254",
+      "createdAt": "2026-12-17T12:32:37Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3f3537a6a46bd16781b7d5aafb48585b2c02086d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4510491828",
+      "body": "mentioned in merge request !5255",
+      "createdAt": "2026-12-17T12:32:39Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/812433f4f0324d7e3327137ecaef0880e02f632d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4510492228",
+      "body": "marked this merge request as blocking !5254",
+      "createdAt": "2026-12-17T12:32:43Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/0c96aa5df6bbf7fcfba82917fba513d4c0a6ea24",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4510495059",
+      "body": "## Duo CLI /whatsnew commit message\n\n`/whatsnew` is a Duo CLI command. It shows CLI users the `feat` and `fix` entries of each release, as written\n([rules](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/blob/main/docs/developer/commits.md#scopes-for-user-facing-duo-cli-changes)).\nThis is a suggestion only; nothing is blocked.\n\n**Change the MR title to:**\n\n```plaintext\nrefactor(workflow-executor): let clients give glab commands their own environment\n```\n\nWhy: the scope `workflow-executor` is listed, so the `feat` entry would show in `/whatsnew`, but the diff adds hooks that no client uses yet (the CLI and IDE register `NoGlabCommandEnv`, and nothing passes `preferredCapabilities`), so a CLI user sees no change; parts 2 and 3 (!5254, !5255) can carry the user-facing `feat`.\n\n- Checked: `feat(workflow-executor): let clients give glab commands their own environment`\n\nChanged the message? Mention\n`@ai-duo-cli-whatsnew-commit-message-gitlab-org` in a comment to\ncheck it again.",
+      "createdAt": "2026-12-17T12:33:02Z",
+      "system": false,
+      "author": {
+       "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3b0d9f8cbf1ce58a9142fc70e610eb519a6f7c4a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4510496164",
+      "body": "mentioned in merge request !5219",
+      "createdAt": "2026-12-17T12:33:09Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/70dad71329891856b313f452c6b6d6d4c1bbd981",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4510496550",
+      "body": "completed session [13605604](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13605604)",
+      "createdAt": "2026-12-17T12:33:10Z",
+      "system": true,
+      "author": {
+       "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4997d6be3c401b80473400f1a603a2e504fa6d59",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4510503384",
+      "body": "\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-lsp)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-lsp)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-lsp)\nin the area of the merge request.\n\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@ametke-jimenez` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/ametke-jimenez) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/ametke-jimenez.png){width=12} (UTC-5, 6 hours behind author) | `@mltheuser.gitlab` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/mltheuser.gitlab) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/mltheuser.gitlab.png){width=12} (UTC+1, same timezone as author) |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n<p align=\"right\" data-meta=\"generated_by_b66664\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+      "createdAt": "2026-12-17T12:33:54Z",
+      "system": false,
+      "author": {
+       "username": "project_46519181_bot_404a72b192875f3e63523aba0a06f408",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/6f7ac00b49877bb5359049a2a6090bf969434e02",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-17T12:48:15Z",
+   "resolvedBy": {
+    "username": "gitlab-bot"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiscussionNote/4510536152",
+      "body": "<details>\n<summary markdown=\"span\">Proper labels assigned to this merge request. Please ignore me.</summary>\n\n<!-- triage-serverless TypeLabelNudger -->\n:wave: `@thomas-schmidt` - please see the [following guidance](https://handbook.gitlab.com/handbook/product/groups/product-analysis/engineering/metrics/#work-type-classification)\nor try [using AI](https://contributors.gitlab.com/manage-merge-request?action=label&projectId=46519181&mergeRequestIid=5253)\nto update this merge request.\n| | 1 Error |\n| -------- | -------- |\n| :x: | Please add ~\"type::bug\" ~\"type::feature\", or ~\"type::maintenance\" label to this merge request. |\n</details>",
+      "createdAt": "2026-12-17T12:37:20Z",
+      "system": false,
+      "author": {
+       "username": "gitlab-bot",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/dbf390e6ab21e5ebcad9a7bdb6b5b3a1b4128574",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4510627126",
+      "body": "resolved all threads",
+      "createdAt": "2026-12-17T12:48:15Z",
+      "system": true,
+      "author": {
+       "username": "gitlab-bot",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e359612d038c7c71be68d0430afaf9aadbcad01a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4510732925",
+      "body": "mentioned in issue #4009",
+      "createdAt": "2026-12-17T12:59:29Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/5f09568999276bcab0de8dd1722ff3299f94451a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4510770187",
+      "body": "<p>changed title from <code class=\"idiff\">Draft: <span class=\"idiff left right deletion\">feat</span>(workflow-executor): let clients give glab commands their own environment</code> to <code class=\"idiff\">Draft: <span class=\"idiff left right addition\">refactor</span>(workflow-executor): let clients give glab commands their own environment</code></p>",
+      "createdAt": "2026-12-17T13:03:35Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e49bb948c124a7d7560ff1bd4eb022aeede23d68",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4510772844",
+      "body": "@viktomas @jay_mccure I split !5219 into a stack so it's easier to review. Same code, each MR green on its own:\n\n1. !5253: core hooks, no behaviour change\n2. !5254: embedded `glab`, with the memory numbers (the hash check now runs in chunks, and the first extraction streams: +1 MB per start, +45 MB once per `glab` version). Shipping next to `duo` is in #4009.\n3. !5255: credentials for the agent's `glab` and the choice of flow. The OAuth limit from glab is a known limit in there.\n\nThey're still drafts while the pipelines and GitLab Duo's review run. Early feedback is welcome; I'll request your review once they're ready.",
+      "createdAt": "2026-12-17T13:03:50Z",
+      "system": false,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/97772bf240b08b4fcf0919fc405f2e44171530e0",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4510876038",
+      "body": "requested review from @GitLabDuo",
+      "createdAt": "2026-12-17T13:14:07Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/8c6f2fd63a62e42f31938936b1630231e4b8360b",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4510994690",
+      "body": "My comments cover how `glab` and `duo` commands are detected in `session_env_for_command.ts`, the new sandbox deny for `~/.cache/gitlab-duo/bin`, the async binary extraction in `extract_embedded_binary.ts`, and how `run_command_as_process.ts` handles abort while it waits for the glab env.",
+      "createdAt": "2026-12-17T13:25:48Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/d30b605ff3a8359b7fb1069889deaeb7bccf5ec7",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-17T13:47:56Z",
+   "resolvedBy": {
+    "username": "thomas-schmidt"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4510994480",
+      "body": "On Linux with a private `XDG_RUNTIME_DIR`, the new `~/.cache/gitlab-duo/bin` deny points at a folder that usually does not exist yet. Nothing extracts there until part 2. This file already says bwrap fills absent deny paths with placeholder files when a broader grant contains them (see the comments at `VSCODE_SERVER_EXTENSIONS_ENTRY` and the Duo config `mcp.json` deny). A user `allowWrite` of `~/.cache` or `~` is common for build caches. With one, a sandboxed command can leave an empty file at `~/.cache/gitlab-duo` on the host. `ensurePrivateDir` then hits EEXIST on a non-directory and throws, so glab extraction fails until the user deletes the file. The old single deny rarely hit this, because rg and apply-seccomp were already extracted there. Should this also deny an entry beneath each folder, as `#vscodeServerWriteDenies` does, so the placeholder is a directory?",
+      "createdAt": "2026-12-17T13:25:48Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 381,
+       "oldLine": null,
+       "newPath": "packages/core/sandbox/src/node/desktop_sandbox_config_service.ts",
+       "oldPath": "packages/core/sandbox/src/node/desktop_sandbox_config_service.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "5632f1e6d97174afc596aff3404483aeb494c75f",
+        "startSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4511174714",
+      "body": "changed this line in [version 2 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5253/diffs?diff_id=2286585817&start_sha=5632f1e6d97174afc596aff3404483aeb494c75f#8ad0103a78e043873ef90d43c220cdb9b2ae5b46_381_380)",
+      "createdAt": "2026-12-17T13:44:26Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 381,
+       "oldLine": null,
+       "newPath": "packages/core/sandbox/src/node/desktop_sandbox_config_service.ts",
+       "oldPath": "packages/core/sandbox/src/node/desktop_sandbox_config_service.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "5632f1e6d97174afc596aff3404483aeb494c75f",
+        "startSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4511206536",
+      "body": "Right. Fixed in 9508ae2b9 the same way as `#vscodeServerWriteDenies`: each extraction folder is also denied beneath (`.sandbox-placeholder`), so the placeholder is a directory. Test added.",
+      "createdAt": "2026-12-17T13:47:55Z",
+      "system": false,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 381,
+       "oldLine": null,
+       "newPath": "packages/core/sandbox/src/node/desktop_sandbox_config_service.ts",
+       "oldPath": "packages/core/sandbox/src/node/desktop_sandbox_config_service.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "5632f1e6d97174afc596aff3404483aeb494c75f",
+        "startSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/373cecc5f9ba079da0de67d562a0fd45a4985c17",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-17T13:48:00Z",
+   "resolvedBy": {
+    "username": "thomas-schmidt"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4510994540",
+      "body": "`glab` after a shell reserved word is not detected. `for id in 1 2; do glab mr view $id; done` splits into the segment `do glab mr view $id`. `skipWrappers` stops at `do`, so `do` becomes the command word and the command gets no session env. In part 3 it would get no credentials or provided binary either. The same happens with `if glab auth status; then`, `then glab …`, `! glab …` and `{ glab …; }`. Agents write loops and `if` checks like these all the time, and the MR's known limits don't list them. The duo check has the same gap: `glab mr list; for x in a; do duo run x; done` hands the session to `duo`.\n```suggestion:-0+6\nconst SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh']);\n\n// Reserved words a command can follow: `do glab ...` in a loop, `if glab ...; then`.\nconst KEYWORDS = new Set(['!', '{', 'do', 'elif', 'else', 'if', 'then', 'until', 'while']);\n\n// The words from the command word on, past `VAR=value` assignments and wrappers.\nfunction skipWrappers(words: string[]): string[] {\n  let i = 0;\n  for (;;) {\n    while (i < words.length && (KEYWORDS.has(words[i]) || /^[A-Za-z_]\\w*=/.test(words[i]))) {\n      i += 1;\n    }\n```",
+      "createdAt": "2026-12-17T13:25:48Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 21,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "oldPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "09aae5d5d855b63eb875b90fe43ade068510d8c2",
+        "startSha": "a9277e3bc67c9eda9c14252f8ba1a0b48c669017"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4511206962",
+      "body": "Right, and the duo exception had the same gap. Fixed in 227c2e87b with your keyword list. Tests cover `for … do glab`, `if glab …; then`, `else`, `while !`, `{ glab; }`, and `do duo run` still keeping the session from the script.",
+      "createdAt": "2026-12-17T13:47:59Z",
+      "system": false,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 21,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "oldPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "09aae5d5d855b63eb875b90fe43ade068510d8c2",
+        "startSha": "a9277e3bc67c9eda9c14252f8ba1a0b48c669017"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/0e9ae850789c6256b575078d86117122a86f00b3",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-17T13:48:03Z",
+   "resolvedBy": {
+    "username": "thomas-schmidt"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4510994574",
+      "body": "According to custom instructions in 'Process and timer lifecycle': Each release extracts glab, about 48 MB, into a new `gitlab-duo/bin/<digest>/` folder under the persistent root (`~/.cache` by default). Nothing ever removes the folders of older digests. `removeStaleTempFiles` only clears `.tmp` files in the current digest's folder. Before this MR, extractions mostly went to `XDG_RUNTIME_DIR`, which is emptied at logout, and the binaries were small. With `persistent`, every glab version bump leaves another 48 MB behind for good. Could the async path remove sibling digest folders that hold an older copy of the same `fileName`?",
+      "createdAt": "2026-12-17T13:25:48Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 395,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/node/services/extract_embedded_binary.ts",
+       "oldPath": "packages/core/workflow_executor/src/node/services/extract_embedded_binary.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "227c2e87b0603b2bb94bcf08d9f35abba3445810",
+        "startSha": "f715fc4cd368dfcda0f5622f7ecec6668a552204"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4511207531",
+      "body": "Handled one level up: in !5254, `stale_glab_copies.ts` removes extracted glab copies that no CLI started with for a week, and the CLI marks the copy it uses on every start. Core extracts; the client that owns the binary decides when an old one is unused. No change here.",
+      "createdAt": "2026-12-17T13:48:02Z",
+      "system": false,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 395,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/node/services/extract_embedded_binary.ts",
+       "oldPath": "packages/core/workflow_executor/src/node/services/extract_embedded_binary.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "227c2e87b0603b2bb94bcf08d9f35abba3445810",
+        "startSha": "f715fc4cd368dfcda0f5622f7ecec6668a552204"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4519071608",
+      "body": "changed this line in [version 3 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5253/diffs?diff_id=2288715333&start_sha=227c2e87b0603b2bb94bcf08d9f35abba3445810#50d607de7185aaa48de9da6af120f53cad91a4f1_395_386)",
+      "createdAt": "2026-12-18T09:18:38Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 395,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/node/services/extract_embedded_binary.ts",
+       "oldPath": "packages/core/workflow_executor/src/node/services/extract_embedded_binary.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "227c2e87b0603b2bb94bcf08d9f35abba3445810",
+        "startSha": "f715fc4cd368dfcda0f5622f7ecec6668a552204"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/621ed2cb0c17082bd14f3d369b3c2e35065ddeba",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-17T13:48:06Z",
+   "resolvedBy": {
+    "username": "thomas-schmidt"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4510994599",
+      "body": "If a file already exists at the temp name, `createWriteStream(..., { flags: 'wx' })` fails with EEXIST. The catch block then deletes that file, because `tmpPath` is set before the exclusive create succeeds. The sync version sets `tmpPath` only after `openSync(tmpName, 'wx')` succeeds. Its test `never writes through a file pre-created at its temp name` checks that a planted file survives. The async path breaks that rule. Open the file with `open(tmpName, 'wx', 0o700)` first, set `tmpPath` after it succeeds, and stream into `handle.createWriteStream()`.",
+      "createdAt": "2026-12-17T13:25:49Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 397,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/node/services/extract_embedded_binary.ts",
+       "oldPath": "packages/core/workflow_executor/src/node/services/extract_embedded_binary.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "5632f1e6d97174afc596aff3404483aeb494c75f",
+        "startSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4511174790",
+      "body": "changed this line in [version 2 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5253/diffs?diff_id=2286585817&start_sha=5632f1e6d97174afc596aff3404483aeb494c75f#50d607de7185aaa48de9da6af120f53cad91a4f1_397_396)",
+      "createdAt": "2026-12-17T13:44:27Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 397,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/node/services/extract_embedded_binary.ts",
+       "oldPath": "packages/core/workflow_executor/src/node/services/extract_embedded_binary.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "5632f1e6d97174afc596aff3404483aeb494c75f",
+        "startSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4511208004",
+      "body": "Right. Fixed in 227c2e87b: the temp file is created with `open(…, \"wx\", 0o700)` first, and only then counts as ours; the stream writes through `handle.createWriteStream()` (checked under Bun too). Added the async version of the planted-file test, which fails without the fix.",
+      "createdAt": "2026-12-17T13:48:05Z",
+      "system": false,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 397,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/node/services/extract_embedded_binary.ts",
+       "oldPath": "packages/core/workflow_executor/src/node/services/extract_embedded_binary.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "5632f1e6d97174afc596aff3404483aeb494c75f",
+        "startSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/d529a405d744a64b2e855651faf3eace4182e24e",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-17T13:48:11Z",
+   "resolvedBy": {
+    "username": "thomas-schmidt"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4510994629",
+      "body": "This wait ignores the abort signal. If a client's `envForGlabCommand` hangs, for example on a token refresh over a slow network, the user's interrupt and the command timeout do nothing until it settles. The `signal.aborted` check only runs afterwards. `#wrapCommand` handles the same risk by racing the wrapper against the abort. This wait needs the same race, plus a test for an abort while the client is still preparing the env. No current test covers the abort branch on the next line.",
+      "createdAt": "2026-12-17T13:25:49Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 171,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/node/services/run_command_as_process.ts",
+       "oldPath": "packages/core/workflow_executor/src/node/services/run_command_as_process.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "5632f1e6d97174afc596aff3404483aeb494c75f",
+        "startSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4511174817",
+      "body": "changed this line in [version 2 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5253/diffs?diff_id=2286585817&start_sha=5632f1e6d97174afc596aff3404483aeb494c75f#95f1106ad649a836edf04c99b2565be44fd744ef_171_189)",
+      "createdAt": "2026-12-17T13:44:27Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 171,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/node/services/run_command_as_process.ts",
+       "oldPath": "packages/core/workflow_executor/src/node/services/run_command_as_process.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "5632f1e6d97174afc596aff3404483aeb494c75f",
+        "startSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4511208821",
+      "body": "Right. Fixed in 227c2e87b: the wait races the abort like `#wrapCommand`. Added a test for an abort while the client never finishes, which fails without the fix.",
+      "createdAt": "2026-12-17T13:48:10Z",
+      "system": false,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 171,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/node/services/run_command_as_process.ts",
+       "oldPath": "packages/core/workflow_executor/src/node/services/run_command_as_process.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "5632f1e6d97174afc596aff3404483aeb494c75f",
+        "startSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ebd95ebbd5ccba5ad2cfffb0c4a8b6ca94f70444",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4510994724",
+      "body": "requested changes",
+      "createdAt": "2026-12-17T13:25:49Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a5df86dbbb5bcbc5a02233bafb80df9ba04f4308",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4511174872",
+      "body": "added 2 commits\n\n<ul><li>9508ae2b99206bd1bf46fda7b790eb59bb77888c - fix(sandbox): keep the placeholder for an absent extraction dir a directory</li><li>227c2e87b0603b2bb94bcf08d9f35abba3445810 - fix(workflow-executor): detect glab after shell keywords and honour aborts</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5253/diffs?diff_id=2286585817&start_sha=5632f1e6d97174afc596aff3404483aeb494c75f)",
+      "createdAt": "2026-12-17T13:44:27Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/eec688522bb81cc497bfb4fb7fc40a779f5835a0",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4511209018",
+      "body": "resolved all threads",
+      "createdAt": "2026-12-17T13:48:11Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3ad103d939ee728e3dfa39d3698121f6954f4de1",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4511371284",
+      "body": "marked this merge request as **ready**",
+      "createdAt": "2026-12-17T14:04:11Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2412c21e4ee08b01ed730e781d9c47029ca2e693",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4511371294",
+      "body": "requested review from @viktomas and @jay_mccure",
+      "createdAt": "2026-12-17T14:04:11Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/266b37cf82cee780c25ebb1e0b64a2dae279f48f",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4511371571",
+      "body": "started session [13614252](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13614252) triggered by @gitlab-bot",
+      "createdAt": "2026-12-17T14:04:12Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/02acb0092bc0dd4202054d66854eb08ea7b2a9ac",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4511430688",
+      "body": "completed session [13614252](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13614252)",
+      "createdAt": "2026-12-17T14:09:19Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/85d2821f7c3db2aaf08d6d706107daeab7a133c1",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4511470869",
+      "body": "mentioned in merge request gitlab-org/gitlab!282259",
+      "createdAt": "2026-12-17T14:13:11Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f0e5533681032272c694ef1f94e531ef24ec90b0",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4512357154",
+      "body": "changed the description",
+      "createdAt": "2026-12-17T15:37:01Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f5aabec8820039e589cd2e66cefa449b0a5687f4",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4512357424",
+      "body": "requested review from @GitLabDuo",
+      "createdAt": "2026-12-17T15:37:03Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/500271f13289416995bd3e2429eaf8ce9a58e430",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4512572571",
+      "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nSince my last review, the fixes for the placeholder deny, the shell reserved words, the temp file and the abort race all hold up. The stale glab copies thread is still open, since the author says !5254 handles that cleanup.\n\n- The `.sandbox-placeholder` deny makes bwrap turn a missing `bin` placeholder into a directory.\n- `#withGlabEnv` removes its abort listener, and a late client rejection can't go unhandled.\n- Extraction sets `tmpPath` only after the exclusive `open` succeeds, so a planted temp file survives.",
+      "createdAt": "2026-12-17T15:56:39Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c43b1e3dbf670490d140400878c0fa0c3d277913",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4512574208",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-17T15:56:41Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b7de95eff5c9e9b840c397323043ffa43afe3968",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4517563991",
+      "body": "Approved from a `glab` perspective",
+      "createdAt": "2026-12-18T04:23:47Z",
+      "system": false,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/824d7d9ac5a03236f4a4f999a46cb9d1ab560b41",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4517564012",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-18T04:23:48Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/d769e56581b685ac4b15e0036eb521ede64bd3a8",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T15:13:52Z",
+   "resolvedBy": {
+    "username": "thomas-schmidt"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4518722518",
+      "body": ":robot: AI-generated\n\n**[P3] `sh -c` inside quoted text counts as a glab command**\n\n`shellCommandWords` blanks quoted text first, because it is \"an argument, never a command\", but `inlineShellScripts(script)` runs on the raw script, so a `sh -c '…'` inside quotes still counts. `git commit -m \"docs: use bash -c 'glab api' in CI\"` and `echo \"run sh -c 'glab mr list'\"` both make `commandRunsGlab` return true. Once part 3 lands, those commands (and the repository's commit hooks) get the session's `GITLAB_TOKEN`. Could the pattern skip matches that start inside a quoted span?",
+      "createdAt": "2026-12-18T08:29:56Z",
+      "system": false,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 66,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "oldPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "227c2e87b0603b2bb94bcf08d9f35abba3445810",
+        "startSha": "f715fc4cd368dfcda0f5622f7ecec6668a552204"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4519071637",
+      "body": "changed this line in [version 3 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5253/diffs?diff_id=2288715333&start_sha=227c2e87b0603b2bb94bcf08d9f35abba3445810#fab6fe285aeb566cb4a67d74ed2a21e25bcacda1_66_84)",
+      "createdAt": "2026-12-18T09:18:38Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 66,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "oldPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "227c2e87b0603b2bb94bcf08d9f35abba3445810",
+        "startSha": "f715fc4cd368dfcda0f5622f7ecec6668a552204"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4519139360",
+      "body": "Right: the `sh -c` pattern also ran on quoted text. Fixed the cause in d8de1a4d2: detection now tokenizes the command (`shell-quote`, which the CLI already uses), so quoted text is always one argument. Both your examples have tests that fail without the fix.\n\nAn idea for a follow-up, curious what you think: instead of guessing glab commands from the text, a small `glab` shim first on `PATH` could add the session's credentials only when glab actually runs. No detection gaps (scripts, `make`, `xargs`), and other commands never see the token. The main open question is how the shim gets the token, for example a private file the CLI keeps up to date. If it sounds worth it, I'll open an issue after this stack.",
+      "createdAt": "2026-12-18T09:26:14Z",
+      "system": false,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 66,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "oldPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "227c2e87b0603b2bb94bcf08d9f35abba3445810",
+        "startSha": "f715fc4cd368dfcda0f5622f7ecec6668a552204"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4520837989",
+      "body": ":robot: AI-generated\n\n**[Non-blocking] Shim follow-up: yes, open the issue before part 3 merges**\n\nThanks, the tokenizer handles both examples. On the shim: yes, please open the issue. Each review round here found another way to misread a script (reserved words, heredocs, `#`, redirections, here-strings, arithmetic), and the arithmetic command without `$` still has the heredoc problem: `(( x = 1<<2 ))` followed by `glab mr list` on the next line gets nothing, and `glab mr list` followed by `(( y = 1<<2 ))` and `duo run y` hands the session to `duo`. A shim only acts when glab actually runs, so these gaps go away, and so does the token reaching every other command of a script that runs glab. Part 3 is what puts `GITLAB_TOKEN` behind this detection, so could the issue exist before part 3 merges, with part 3's description linking it?",
+      "createdAt": "2026-12-18T12:49:20Z",
+      "system": false,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 66,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "oldPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "227c2e87b0603b2bb94bcf08d9f35abba3445810",
+        "startSha": "f715fc4cd368dfcda0f5622f7ecec6668a552204"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4521146270",
+      "body": "Opened https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/work_items/4015, with your `(( x = 1<<2 ))` example, and linked it from the known limits of !5255. The other non-blocking points (the best-effort sentence in the architecture doc, `sha256OfFileSync`, `#withGlabEnv`, the dead OAuth branch) go into one follow-up MR after the stack, so the approvals stay.",
+      "createdAt": "2026-12-18T13:25:48Z",
+      "system": false,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 66,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "oldPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "227c2e87b0603b2bb94bcf08d9f35abba3445810",
+        "startSha": "f715fc4cd368dfcda0f5622f7ecec6668a552204"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/de131304b8e7710f891423cef1885e492e3f155a",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T12:50:02Z",
+   "resolvedBy": {
+    "username": "viktomas"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4518722564",
+      "body": ":robot: AI-generated\n\n**[P3] Extraction options and platforms that no caller uses**\n\nAcross the stack (checked on the part 3 branch), the sync `extractEmbeddedBinary` is only called for rg off Windows and for the Linux seccomp helper, never with options, so its new Windows support, the `options` parameter and its two Windows tests cover nothing. The only `extractEmbeddedBinaryAsync` caller always passes `gzip: true, persistent: true`, so the `PassThrough` branch and the \"copies an uncompressed source\" test are unused too, and nothing imports `resolveExtractionRoot` from the package index anymore. Dropping these leaves one shape per function: sync for small runtime binaries, async for a large compressed one kept on disk.",
+      "createdAt": "2026-12-18T08:29:57Z",
+      "system": false,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 240,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/node/services/extract_embedded_binary.ts",
+       "oldPath": "packages/core/workflow_executor/src/node/services/extract_embedded_binary.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "227c2e87b0603b2bb94bcf08d9f35abba3445810",
+        "startSha": "f715fc4cd368dfcda0f5622f7ecec6668a552204"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4519071658",
+      "body": "changed this line in [version 3 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5253/diffs?diff_id=2288715333&start_sha=227c2e87b0603b2bb94bcf08d9f35abba3445810#50d607de7185aaa48de9da6af120f53cad91a4f1_240_240)",
+      "createdAt": "2026-12-18T09:18:38Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 240,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/node/services/extract_embedded_binary.ts",
+       "oldPath": "packages/core/workflow_executor/src/node/services/extract_embedded_binary.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "227c2e87b0603b2bb94bcf08d9f35abba3445810",
+        "startSha": "f715fc4cd368dfcda0f5622f7ecec6668a552204"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4519140179",
+      "body": "Agreed, removed in 2e43210e7. The sync extraction is POSIX only without options again, the async one always takes a gzip-compressed binary and keeps it on disk, and `resolveExtractionRoot` is no longer exported. One shape per function, as you said.",
+      "createdAt": "2026-12-18T09:26:21Z",
+      "system": false,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 240,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/node/services/extract_embedded_binary.ts",
+       "oldPath": "packages/core/workflow_executor/src/node/services/extract_embedded_binary.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "227c2e87b0603b2bb94bcf08d9f35abba3445810",
+        "startSha": "f715fc4cd368dfcda0f5622f7ecec6668a552204"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/d5f8ad286851c586ec8cbe9fcd69d0a8580b186f",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T12:50:07Z",
+   "resolvedBy": {
+    "username": "viktomas"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4518722599",
+      "body": ":robot: AI-generated\n\n**[P3] glab detection runs twice per command, and `commandRunsGlab` goes public for it**\n\n`sessionEnvForCommand` on line 186 already runs `commandRunsGlab` and returns `undefined` exactly when the command doesn't run glab, so this second call parses the same script again. It's also why `commandRunsGlab` is now exported from the package's `index.ts`, though nothing outside the package imports it in any of the three MRs. Checking the result you already have would drop both:\n\n```suggestion\n    if (sessionEnv) {\n```",
+      "createdAt": "2026-12-18T08:29:57Z",
+      "system": false,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 188,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/node/services/run_command_as_process.ts",
+       "oldPath": "packages/core/workflow_executor/src/node/services/run_command_as_process.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "227c2e87b0603b2bb94bcf08d9f35abba3445810",
+        "startSha": "f715fc4cd368dfcda0f5622f7ecec6668a552204"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4519071693",
+      "body": "changed this line in [version 3 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5253/diffs?diff_id=2288715333&start_sha=227c2e87b0603b2bb94bcf08d9f35abba3445810#95f1106ad649a836edf04c99b2565be44fd744ef_188_187)",
+      "createdAt": "2026-12-18T09:18:38Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 188,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/node/services/run_command_as_process.ts",
+       "oldPath": "packages/core/workflow_executor/src/node/services/run_command_as_process.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "227c2e87b0603b2bb94bcf08d9f35abba3445810",
+        "startSha": "f715fc4cd368dfcda0f5622f7ecec6668a552204"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4519139662",
+      "body": "Done in d8de1a4d2: `run_command_as_process` reads the decision from the session environment it already has, and `commandRunsGlab` is no longer exported.",
+      "createdAt": "2026-12-18T09:26:17Z",
+      "system": false,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 188,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/node/services/run_command_as_process.ts",
+       "oldPath": "packages/core/workflow_executor/src/node/services/run_command_as_process.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "227c2e87b0603b2bb94bcf08d9f35abba3445810",
+        "startSha": "f715fc4cd368dfcda0f5622f7ecec6668a552204"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a6d5a7975616b71d268c534706de8998c05a1cd4",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T12:50:12Z",
+   "resolvedBy": {
+    "username": "viktomas"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4518722620",
+      "body": ":robot: AI-generated\n\n**[P3] New class uses the legacy `@Injectable`**\n\nThe DI skill (`.agents/skills/di/SKILL.md`) asks new code to use `@Service` + `@Implements` rather than `@Injectable`, and both places that register `NoGlabCommandEnv` (`addClass` in the CLI's `di.ts`, the LS `desktopWorkflowContributions`) already take `@Service` classes. Part 3's `CliGlabCommandEnv` copies this one, so switching here sets the pattern for it.",
+      "createdAt": "2026-12-18T08:29:57Z",
+      "system": false,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 14,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/api/glab_command_env.ts",
+       "oldPath": "packages/core/workflow_executor/src/api/glab_command_env.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "227c2e87b0603b2bb94bcf08d9f35abba3445810",
+        "startSha": "f715fc4cd368dfcda0f5622f7ecec6668a552204"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4519071715",
+      "body": "changed this line in [version 3 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5253/diffs?diff_id=2288715333&start_sha=227c2e87b0603b2bb94bcf08d9f35abba3445810#3b50ebc2d5eaaab85c04dfda3e6994e4e7234853_14_14)",
+      "createdAt": "2026-12-18T09:18:38Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 14,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/api/glab_command_env.ts",
+       "oldPath": "packages/core/workflow_executor/src/api/glab_command_env.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "227c2e87b0603b2bb94bcf08d9f35abba3445810",
+        "startSha": "f715fc4cd368dfcda0f5622f7ecec6668a552204"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4519139921",
+      "body": "Switched to `@Service` + `@Implements` across the stack: `NoGlabCommandEnv` here (9eb8c262b), the provisioner in !5254 (8bfb578f7), and `CliGlabCommandEnv` and `DefaultGlabFlowAvailability` in !5255 (e48edc9da).",
+      "createdAt": "2026-12-18T09:26:19Z",
+      "system": false,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 14,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/api/glab_command_env.ts",
+       "oldPath": "packages/core/workflow_executor/src/api/glab_command_env.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "227c2e87b0603b2bb94bcf08d9f35abba3445810",
+        "startSha": "f715fc4cd368dfcda0f5622f7ecec6668a552204"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e41150bae8fc7048c4d87fe85ca48c73c9f83065",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4518722668",
+      "body": "left review comments",
+      "createdAt": "2026-12-18T08:29:58Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/731c7a3b86ddf93d7d03657659930a18756165a5",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4519072094",
+      "body": "started session [13680195](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13680195) triggered by @gitlab-bot",
+      "createdAt": "2026-12-18T09:18:41Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/7e17f7b52f0ef09289ec7a721b0ddc07bc8636e3",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4519074152",
+      "body": "reset approvals from @jay_mccure by pushing to the branch",
+      "createdAt": "2026-12-18T09:18:52Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/20eb8b873eae331d00d93e3e5732961f989cdceb",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4519112553",
+      "body": "completed session [13680195](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13680195)",
+      "createdAt": "2026-12-18T09:23:07Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/08bbb51ff041a61b2c20835ceaa29f3b13bf9f26",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4519144144",
+      "body": "changed the description",
+      "createdAt": "2026-12-18T09:26:51Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/8f091068e3600d7323f96c4ff4b0520b51e9cda9",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4519144488",
+      "body": "requested review from @GitLabDuo",
+      "createdAt": "2026-12-18T09:26:53Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ac69bbcc318afc0ad0177350ba47c9b8edf58c6e",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4519147553",
+      "body": "requested review from @viktomas",
+      "createdAt": "2026-12-18T09:27:16Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/10f29dd935358674d4ab27bd76b7287355ca2bbc",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4519321957",
+      "body": "My comments are about how `session_env_for_command.ts` splits a script into commands and passes it to shell-quote.\n\nSince my last review, these are fixed: the Linux sandbox placeholder, the reserved words in `skipWrappers`, the exclusive temp file open during extraction, and the abort race in `#withGlabEnv`. The thread on cleaning up old glab digest folders is still open, because you say that work belongs to the client in !5254.",
+      "createdAt": "2026-12-18T09:48:28Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9ab0de5d3f07939d810f701eb6de96af74a8c847",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T10:06:13Z",
+   "resolvedBy": {
+    "username": "thomas-schmidt"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4519321798",
+      "body": "A heredoc whose body has an odd number of apostrophes hides every command after it. `separateCommands` reads the body as shell code, so the `'` in `I've` opens a quote that never closes. From then on, newlines are not turned into separators. shell-quote skips the unmatched `'`, so all later lines join the body's first word as one command. For example, `cat > note.md <<'EOF'`, `I've fixed it.`, `EOF`, `glab mr note 1 -F note.md` gives `glab` no session env, and in part 3 no credentials. The old regex split on newlines and still found it. The same reading counts a body line that starts with `glab` as a glab command, and can hide a later `duo` from the duo rule. Agents often write a note or description with a heredoc before posting it with glab. Could `separateCommands` skip heredoc bodies up to their delimiter line, or should heredocs at least go under the known limits?",
+      "createdAt": "2026-12-18T09:48:29Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 118,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "oldPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "09aae5d5d855b63eb875b90fe43ade068510d8c2",
+        "startSha": "a9277e3bc67c9eda9c14252f8ba1a0b48c669017"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4519481929",
+      "body": "Right. Fixed in 1c685738d: heredoc bodies are skipped up to their delimiter line (also `<<-` and quoted delimiters), so an apostrophe in a body no longer hides later commands, and a body line starting with `glab` no longer counts. Your example has a test.",
+      "createdAt": "2026-12-18T10:06:12Z",
+      "system": false,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 118,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "oldPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "09aae5d5d855b63eb875b90fe43ade068510d8c2",
+        "startSha": "a9277e3bc67c9eda9c14252f8ba1a0b48c669017"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/331365cd1a5333de434103c2b4f8af65cb97badf",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T10:06:17Z",
+   "resolvedBy": {
+    "username": "thomas-schmidt"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4519321840",
+      "body": "`parse` throws `Bad substitution` on input that bash accepts, and the throw escapes to the caller. shell-quote 1.12.0 throws for an unquoted `${` with no `}` in the same word, such as `${ name }` or `${{ secrets.X }}` in a heredoc body. Bash leaves a quoted-delimiter body literal. Nothing catches the throw: `RunCommandAsProcess.#run` and `DesktopWorkflowCommandService.#executeViaRpc` both call `sessionEnvForCommand` before running anything. So the command never runs and the agent gets \"Bad substitution\" in both the CLI and the IDE. The old regex code could not throw. A detector that only adds env should not block a command. Catch the error and treat the script as not running glab, which also keeps the duo rule safe.\n```suggestion:-0+0\n  let entries: ReturnType<typeof parse>;\n  try {\n    entries = parse(separateCommands(script), (name) => `$${name}`);\n  } catch {\n    return [];\n  }\n  for (const entry of entries) {\n```",
+      "createdAt": "2026-12-18T09:48:29Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 85,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "oldPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "9eb8c262bc0f59e05b6bf9fdc23ca66b439cf4b8",
+        "startSha": "ab2546af092de9f61b2e3a13c2aa105e226c3653"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4519476015",
+      "body": "changed this line in [version 4 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5253/diffs?diff_id=2288822367&start_sha=9eb8c262bc0f59e05b6bf9fdc23ca66b439cf4b8#fab6fe285aeb566cb4a67d74ed2a21e25bcacda1_85_147)",
+      "createdAt": "2026-12-18T10:05:30Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 85,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "oldPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "9eb8c262bc0f59e05b6bf9fdc23ca66b439cf4b8",
+        "startSha": "ab2546af092de9f61b2e3a13c2aa105e226c3653"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4519482391",
+      "body": "Right, that was a regression. Fixed in 1c685738d as you suggested: a parse failure counts as no glab, so detection never stops a command. Tests cover `echo ${ name }` alone and after a glab command, and a `${{ … }}` heredoc body.",
+      "createdAt": "2026-12-18T10:06:16Z",
+      "system": false,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 85,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "oldPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "9eb8c262bc0f59e05b6bf9fdc23ca66b439cf4b8",
+        "startSha": "ab2546af092de9f61b2e3a13c2aa105e226c3653"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4f295cc9bb19a47ef6958984e3fc5c8a372dfe96",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T10:06:20Z",
+   "resolvedBy": {
+    "username": "thomas-schmidt"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4519321872",
+      "body": "An unquoted `#` that does not follow whitespace hides every later command. shell-quote 1.12.0 treats any unquoted `#` as a comment start, even mid-word. It then drops all remaining tokens of the whole script, across lines. `separateCommands` strips only a `#` after whitespace, so `sed -i s#a#b#g f && glab mr create`, a URL fragment, or `echo hi;# note` reach shell-quote with the `#`. The later `glab` is then missed. Worse, `glab mr view 1; curl https://x/#a; duo run y` loses the `duo` command, so the script gets the session env that the duo rule exists to withhold. Bash treats `#` as a comment only at the start of a word. Treat a `#` after an operator as a comment too, and escape any other `#` so shell-quote reads it as a literal.\n```suggestion:-0+1\n    } else if (char === '#' && (i === 0 || /[\\s;&|()<>]/.test(script[i - 1]))) {\n      while (i + 1 < script.length && script[i + 1] !== '\\n') i += 1;\n    } else if (char === '#') {\n      out += '\\\\#';\n```",
+      "createdAt": "2026-12-18T09:48:29Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 72,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "oldPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "9eb8c262bc0f59e05b6bf9fdc23ca66b439cf4b8",
+        "startSha": "ab2546af092de9f61b2e3a13c2aa105e226c3653"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4519476058",
+      "body": "changed this line in [version 4 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5253/diffs?diff_id=2288822367&start_sha=9eb8c262bc0f59e05b6bf9fdc23ca66b439cf4b8#fab6fe285aeb566cb4a67d74ed2a21e25bcacda1_72_121)",
+      "createdAt": "2026-12-18T10:05:30Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 72,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "oldPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "9eb8c262bc0f59e05b6bf9fdc23ca66b439cf4b8",
+        "startSha": "ab2546af092de9f61b2e3a13c2aa105e226c3653"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4519482829",
+      "body": "Right. Fixed in 1c685738d: `#` starts a comment only at the start of a word (after whitespace or an operator), and any other `#` is passed on as a literal. Tests cover `sed s#a#b#g`, `;#` and your duo example.",
+      "createdAt": "2026-12-18T10:06:19Z",
+      "system": false,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 72,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "oldPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "9eb8c262bc0f59e05b6bf9fdc23ca66b439cf4b8",
+        "startSha": "ab2546af092de9f61b2e3a13c2aa105e226c3653"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/d0e20cc21860551f8e65fe53524c5075aeb33959",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T10:06:24Z",
+   "resolvedBy": {
+    "username": "thomas-schmidt"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4519321908",
+      "body": "Every shell-quote operator ends a command here, including redirections, so a redirect target becomes a command word. `curl -sL https://example.com/glab > ~/bin/glab` then counts as a glab command, and in part 3 the client's credentials go to `curl`. The other way round, `> out.txt glab mr list` makes `out.txt` the command word and misses glab. The comment above lists only separators (`;`, `|`, `&&`, parentheses). Should the word after `>`, `>>`, `<`, `>&`, `&>` and similar be skipped, instead of starting a new command?",
+      "createdAt": "2026-12-18T09:48:29Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 90,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "oldPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "9eb8c262bc0f59e05b6bf9fdc23ca66b439cf4b8",
+        "startSha": "ab2546af092de9f61b2e3a13c2aa105e226c3653"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4519476072",
+      "body": "changed this line in [version 4 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5253/diffs?diff_id=2288822367&start_sha=9eb8c262bc0f59e05b6bf9fdc23ca66b439cf4b8#fab6fe285aeb566cb4a67d74ed2a21e25bcacda1_90_147)",
+      "createdAt": "2026-12-18T10:05:31Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 90,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "oldPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "9eb8c262bc0f59e05b6bf9fdc23ca66b439cf4b8",
+        "startSha": "ab2546af092de9f61b2e3a13c2aa105e226c3653"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4519483436",
+      "body": "Right. Fixed in 1c685738d: the word after a redirection is skipped as its target instead of starting a command. Tests cover `curl … > ~/bin/glab` and `> out.txt glab mr list`.",
+      "createdAt": "2026-12-18T10:06:23Z",
+      "system": false,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 90,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "oldPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "9eb8c262bc0f59e05b6bf9fdc23ca66b439cf4b8",
+        "startSha": "ab2546af092de9f61b2e3a13c2aa105e226c3653"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4525a1ab7adf04d609c8cbf74ee84eaf5370ed8f",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4519321976",
+      "body": "requested changes",
+      "createdAt": "2026-12-18T09:48:30Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/fb9695d38141baf6c01ab1df3f5850891be20e1e",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4519476127",
+      "body": "added 1 commit\n\n<ul><li>1c685738d58de8283a0323cd4f67012599e0d961 - fix(workflow-executor): never block a command on glab detection, and read...</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5253/diffs?diff_id=2288822367&start_sha=9eb8c262bc0f59e05b6bf9fdc23ca66b439cf4b8)",
+      "createdAt": "2026-12-18T10:05:31Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/bfc94f17b989670fd4d4fddd9cb518d0f68898dc",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4519476403",
+      "body": "started session [13683663](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13683663) triggered by @gitlab-bot",
+      "createdAt": "2026-12-18T10:05:33Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a85cf0dc599eaaac064c78c0011931c3dccb58a6",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4519483721",
+      "body": "requested review from @GitLabDuo",
+      "createdAt": "2026-12-18T10:06:26Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/07f0e5e457e25f7a9d1c21054f2ec6cadb6bfacc",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4519499267",
+      "body": "completed session [13683663](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13683663)",
+      "createdAt": "2026-12-18T10:08:25Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2bbb8cbfae4bcb8aaaf1f86c6585680f94fb98df",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4519575614",
+      "body": "My comments are about how `session_env_for_command.ts` reads `<<` operators and how it handles a parse failure inside a nested `sh -c` script.\n\nSince my last review, the sandbox placeholder folders, shell reserved words, temp file creation, the abort race in `#withGlabEnv`, `#` comments and redirect targets are all fixed, while the thread on unused glab copies stays open because the author says !5254 handles it at the client level.",
+      "createdAt": "2026-12-18T10:17:28Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9a95385f58b231e4168d61682acdb79d6907a9d7",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T10:44:18Z",
+   "resolvedBy": {
+    "username": "thomas-schmidt"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4519575499",
+      "body": "A here-string (`<<<`) is still read as a heredoc, and that hides every later line of the script. At the first `<`, the `script[i + 2] !== '<'` check works and that `<` is copied out. On the next loop, though, `i` is at the second `<`. Its `next` is the third `<` and `script[i + 2]` is the space or word after it, so this branch runs. `heredocDelimiter` then takes the here-string's word (`\"$out\"` gives `$out`) as a delimiter. At the next newline, `heredocBodyEnd` skips lines until one equals that word, which usually means the rest of the script. So `jq -r .id <<< \"$out\"` followed by `glab mr note …` on the next line misses glab. `glab api … <<< \"$q\"` followed by `duo run y` hides the duo command, so the script gets the session env the duo rule withholds. `REDIRECTIONS` lists `<<<`, so here-strings were meant to work. A test like `'jq .id <<< \"$out\"\\nglab mr list'` would catch this.\n```suggestion:-0+0\n    } else if (char === '<' && next === '<' && script[i + 2] === '<') {\n      out += '<<<';\n      i += 2;\n    } else if (char === '<' && next === '<') {\n```",
+      "createdAt": "2026-12-18T10:17:28Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 108,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "oldPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "1c685738d58de8283a0323cd4f67012599e0d961",
+        "startSha": "806975c9a63708001b848969512572665022ae60"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4519744374",
+      "body": "changed this line in [version 5 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5253/diffs?diff_id=2288895394&start_sha=1c685738d58de8283a0323cd4f67012599e0d961#fab6fe285aeb566cb4a67d74ed2a21e25bcacda1_108_108)",
+      "createdAt": "2026-12-18T10:35:38Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 108,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "oldPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "1c685738d58de8283a0323cd4f67012599e0d961",
+        "startSha": "806975c9a63708001b848969512572665022ae60"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4519819174",
+      "body": "Right. Fixed in dbbf48c37: `<<<` is handled before the heredoc branch and passed on as a here-string. Tests for `jq .id <<< \"$out\"` followed by glab, and a here-string followed by duo.",
+      "createdAt": "2026-12-18T10:44:17Z",
+      "system": false,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 108,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "oldPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "1c685738d58de8283a0323cd4f67012599e0d961",
+        "startSha": "806975c9a63708001b848969512572665022ae60"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/582084bd4b83454bbeb693818f92b40c584b4c17",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T10:44:22Z",
+   "resolvedBy": {
+    "username": "thomas-schmidt"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4519575555",
+      "body": "When the parse fails inside a `sh -c` script, only that inner script drops out, so a `duo` in it is hidden while the outer `glab` still counts. `argvCommandWords` calls `shellCommandWords` again for the `-c` script, and this catch returns `[]` for it alone. Take `glab mr list && bash -c 'duo run ${X:-fix it}'`. The outer parse succeeds. The inner parse throws `Bad substitution`, because shell-quote splits the unquoted `${X:-fix it}` at the space, but bash accepts it. The result is `[[glab, mr, list]]`, so the script gets `DUO_WORKFLOW_WORKFLOW_ID` and bash starts `duo` with it. Before this fix the throw stopped the whole command, so duo never ran. My earlier suggestion said this catch keeps the duo rule safe. That holds at the top level but not for nested scripts. Should a parse failure at any depth make the whole command get nothing, for example by throwing up to `commandRunsGlab` and catching there?",
+      "createdAt": "2026-12-18T10:17:29Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 144,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "oldPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "1c685738d58de8283a0323cd4f67012599e0d961",
+        "startSha": "806975c9a63708001b848969512572665022ae60"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4519744389",
+      "body": "changed this line in [version 5 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5253/diffs?diff_id=2288895394&start_sha=1c685738d58de8283a0323cd4f67012599e0d961#fab6fe285aeb566cb4a67d74ed2a21e25bcacda1_144_142)",
+      "createdAt": "2026-12-18T10:35:38Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 144,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "oldPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "1c685738d58de8283a0323cd4f67012599e0d961",
+        "startSha": "806975c9a63708001b848969512572665022ae60"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4519819934",
+      "body": "Right. Fixed in dbbf48c37: the parse failure now surfaces to `commandRunsGlab`, which catches it once, so a failure at any depth gives the whole command nothing. Your example has a test.",
+      "createdAt": "2026-12-18T10:44:21Z",
+      "system": false,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 144,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "oldPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "1c685738d58de8283a0323cd4f67012599e0d961",
+        "startSha": "806975c9a63708001b848969512572665022ae60"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/dded1b30ecf6108c70eb9e20c7a070ff14f44cff",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4519575638",
+      "body": "requested changes",
+      "createdAt": "2026-12-18T10:17:30Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3ee5da047ce72c4253fd99f1554ae6bc4e7818c1",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4519744471",
+      "body": "added 1 commit\n\n<ul><li>dbbf48c371724bce0c36eb27aa0291ef85f0440b - fix(workflow-executor): read here-strings as text, and give nothing on a parse failure at any depth</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5253/diffs?diff_id=2288895394&start_sha=1c685738d58de8283a0323cd4f67012599e0d961)",
+      "createdAt": "2026-12-18T10:35:38Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e42c3b558d51b8ab62aa87ef6cbce8a126a1523c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4519744676",
+      "body": "started session [13686074](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13686074) triggered by @gitlab-bot",
+      "createdAt": "2026-12-18T10:35:40Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/14f1d20dcbdf6fd3e954c98cbfa32ab04c5de2ff",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4519780771",
+      "body": "completed session [13686074](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13686074)",
+      "createdAt": "2026-12-18T10:40:06Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/8e6c97f5100396e71945688a0104bef99c1455ce",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4519784601",
+      "body": "My comment is about how the heredoc check in `session_env_for_command.ts` handles `<<`. Since my last review, the here-string handling and the parse failures inside nested `sh -c` are fixed, and the earlier fixes still hold. The open item about old glab copies still stands, though the author says !5254 removes them.",
+      "createdAt": "2026-12-18T10:40:34Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/1c39a6f36f3da72efb5f58fba7abd2ee958e0af0",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T11:01:44Z",
+   "resolvedBy": {
+    "username": "thomas-schmidt"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4519784530",
+      "body": "An arithmetic shift is read as a heredoc and hides the rest of the script. In `echo $((1<<2))` this branch runs, and `heredocDelimiter` takes `2` as the delimiter, because it stops at `)`. At the next newline, `heredocBodyEnd` skips every line until one is exactly `2`, which usually means the rest of the script. A later `glab` on its own line is then missed. Worse, `glab mr list; echo $((1<<2))` followed by `duo run y` on the next line hides the `duo` command. The script then gets the session environment that the duo rule withholds. Agents rarely write a shift in a command, so this is an edge case. I have not tested it. Should this branch be skipped inside `$(( ))`, for example by tracking its depth, or should arithmetic `<<` go under the known limits?",
+      "createdAt": "2026-12-18T10:40:34Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 130,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "oldPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "09aae5d5d855b63eb875b90fe43ade068510d8c2",
+        "startSha": "a9277e3bc67c9eda9c14252f8ba1a0b48c669017"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4519976831",
+      "body": "Right. Fixed in 09aae5d5d: `$(( … ))` is passed on as is, so `<<` in it is a shift. Tests for a later glab and a later duo.\n\nThis detection is not a full shell parser, and other unusual syntax can still be misread. The description now lists that as a known limit: a command that can't be parsed gets nothing, and the follow-up proposed in the first thread (a `glab` shim on `PATH`) would remove the detection altogether.",
+      "createdAt": "2026-12-18T11:01:44Z",
+      "system": false,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 130,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "oldPath": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "09aae5d5d855b63eb875b90fe43ade068510d8c2",
+        "startSha": "a9277e3bc67c9eda9c14252f8ba1a0b48c669017"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a063b9b1f55103ed650753b5098326e2fe949422",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4519784642",
+      "body": "requested changes",
+      "createdAt": "2026-12-18T10:40:34Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a373a42209f53ef8f62709f9883aa78bb5441810",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4519823184",
+      "body": "requested review from @GitLabDuo",
+      "createdAt": "2026-12-18T10:44:36Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e71a17ac2ad4cfb4bd0766d77fb0d2f31d23c44c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4519893798",
+      "body": "I reviewed the changes since my last review and found no new issues. Previous findings:\n\n- **Still outstanding:** `packages/core/workflow_executor/src/api/session_env_for_command.ts`: An arithmetic `<<` inside `$(( ))` is still read as a heredoc, and the open question has no reply yet.\n\n10 resolved threads are not listed.",
+      "createdAt": "2026-12-18T10:52:54Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/0fd3e3c1abb2a7e1060d8f8a8371df696199c1c5",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4519971383",
+      "body": "added 1 commit\n\n<ul><li>09aae5d5d855b63eb875b90fe43ade068510d8c2 - fix(workflow-executor): read &lt;&lt; in arithmetic as a shift, not a heredoc</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5253/diffs?diff_id=2288951880&start_sha=dbbf48c371724bce0c36eb27aa0291ef85f0440b)",
+      "createdAt": "2026-12-18T11:01:03Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/560c0794bef97b6902e756d55b748092a2e1fd50",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4519971578",
+      "body": "started session [13687970](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13687970) triggered by @gitlab-bot",
+      "createdAt": "2026-12-18T11:01:05Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/fcd7dd01bdf228d5cd1aa6b4713f3f5a69e34d7c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4519971621",
+      "body": "started [review session 13687966](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13687966) and will let you know when it&#39;s finished",
+      "createdAt": "2026-12-18T11:01:05Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/7ec3f20f77a57ce7719d3ebde48563f33d4536d9",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4519975233",
+      "body": "changed the description",
+      "createdAt": "2026-12-18T11:01:32Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c82192c6d45afa462bb7d6f56e62ca9ab08db865",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4520015805",
+      "body": "completed session [13687970](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13687970)",
+      "createdAt": "2026-12-18T11:06:45Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f543684a679af23366c8e2695ab6778c867659a4",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4520028255",
+      "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nSince my last review, every earlier thread is fixed except the old glab copies thread, which still stands because the author says !5254 handles it.\n\n- `closingParenthesis` returns the outer closing index for `$((1<<2))`, so the copied arithmetic stays balanced.\n- shell-quote reads the copied `<` `<` as redirections, so the `2` never becomes a command word.\n- Both new arithmetic tests would fail without the new branch, since the heredoc path hides later lines.",
+      "createdAt": "2026-12-18T11:08:10Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/23305b13efec13441261fe7f2ac914ac0a4fbeff",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4520030052",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-18T11:08:12Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3dd893e0f954dbaf6e39466727db33b53075c976",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4520109975",
+      "body": "mentioned in issue #4014",
+      "createdAt": "2026-12-18T11:17:27Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/6884340fb8587b3a80ad25be789e82ca9962406a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4520515527",
+      "body": "mentioned in issue gitlab-org/gitlab#644604",
+      "createdAt": "2026-12-18T12:10:07Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/bb0059ea950d432fe792c52b439bef27134a14bd",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4520529624",
+      "body": "mentioned in issue gitlab-org/gitlab#642114",
+      "createdAt": "2026-12-18T12:11:54Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f18b839161382cdecf5d64b65432ee6e042f5e66",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4520531000",
+      "body": "mentioned in epic /gitlab-org#23827",
+      "createdAt": "2026-12-18T12:12:04Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9308c72c47a2fae4d0d53ab51b3a95313c4d3e1c",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:13:09Z",
+   "resolvedBy": {
+    "username": "thomas-schmidt"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4520838023",
+      "body": ":robot: AI-generated\n\n**[Non-blocking] ARCHITECTURE doc doesn't say glab detection is best effort, not a boundary**\n\nThe MR description now says the detection \"is not a full shell parser\", a command it can't parse gets nothing, and quoted `$(glab …)` isn't detected, but this section only lists script files and `make` targets. It also doesn't say what part 3 relies on: the added environment reaches every command of a script that runs `glab`, so the detection decides convenience, not who sees the credentials. Without that rule, the next person to touch it may treat it as a security boundary and keep patching the parser. Could it say so in a sentence, e.g. \"Detection is best effort: a misread command only misses the environment or shares it with the rest of its script; it is not a credential boundary.\"?",
+      "createdAt": "2026-12-18T12:49:20Z",
+      "system": false,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 66,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/ARCHITECTURE.md",
+       "oldPath": "packages/core/workflow_executor/ARCHITECTURE.md",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "09aae5d5d855b63eb875b90fe43ade068510d8c2",
+        "startSha": "a9277e3bc67c9eda9c14252f8ba1a0b48c669017"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4522679636",
+      "body": "Done in https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5277: the command environment section now says detection is best effort and not a credential boundary, with your wording.",
+      "createdAt": "2026-12-18T16:13:08Z",
+      "system": false,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 66,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/ARCHITECTURE.md",
+       "oldPath": "packages/core/workflow_executor/ARCHITECTURE.md",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "09aae5d5d855b63eb875b90fe43ade068510d8c2",
+        "startSha": "a9277e3bc67c9eda9c14252f8ba1a0b48c669017"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/178719ba842c445a69430a3528b0512b0672b71e",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:13:12Z",
+   "resolvedBy": {
+    "username": "thomas-schmidt"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4520838076",
+      "body": ":robot: AI-generated\n\n**[Nit] `#withGlabEnv` still allows an undefined session env**\n\nNow that `#run` only calls this when `sessionEnv` is set, the `| undefined` on the parameter, the `{ env }` wrapper around the result and the `glabEnv ? … : sessionEnv` ternary are left over. Taking `sessionEnv: Record<string, string>`, returning `Record<string, string> | 'aborted'` and building it as `{ ...glabEnv, ...sessionEnv }` (spreading `undefined` is fine) lets `#run` assign the result directly.",
+      "createdAt": "2026-12-18T12:49:20Z",
+      "system": false,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 152,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/node/services/run_command_as_process.ts",
+       "oldPath": "packages/core/workflow_executor/src/node/services/run_command_as_process.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "09aae5d5d855b63eb875b90fe43ade068510d8c2",
+        "startSha": "a9277e3bc67c9eda9c14252f8ba1a0b48c669017"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4522680059",
+      "body": "Done in https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5277: it takes a session environment and returns it, or `aborted`.",
+      "createdAt": "2026-12-18T16:13:10Z",
+      "system": false,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 152,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/node/services/run_command_as_process.ts",
+       "oldPath": "packages/core/workflow_executor/src/node/services/run_command_as_process.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "09aae5d5d855b63eb875b90fe43ade068510d8c2",
+        "startSha": "a9277e3bc67c9eda9c14252f8ba1a0b48c669017"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/33769e460393691accf384aaee186c5d8cd2100a",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:13:14Z",
+   "resolvedBy": {
+    "username": "thomas-schmidt"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4520838118",
+      "body": ":robot: AI-generated\n\n**[Nit] Chunked sync hashing only serves the small-binary path**\n\n`sha256OfFileSync` exists to keep a large binary out of memory, but after the split its only caller is the sync `isIntactCopy`, which serves rg and the seccomp helper, and `extractEmbeddedBinary` reads the whole embedded file with `readFileSync` a few lines later anyway. The one-line `sha256(readFileSync(fd))` that `isIntactCopy` had on main would do, and drops this function and the `readSync` import.",
+      "createdAt": "2026-12-18T12:49:20Z",
+      "system": false,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 54,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/node/services/extract_embedded_binary.ts",
+       "oldPath": "packages/core/workflow_executor/src/node/services/extract_embedded_binary.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "09aae5d5d855b63eb875b90fe43ade068510d8c2",
+        "startSha": "a9277e3bc67c9eda9c14252f8ba1a0b48c669017"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4522680531",
+      "body": "Done in https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5277: the sync copy check hashes the whole file again; the chunked hashing stays for glab's async path only.",
+      "createdAt": "2026-12-18T16:13:13Z",
+      "system": false,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 54,
+       "oldLine": null,
+       "newPath": "packages/core/workflow_executor/src/node/services/extract_embedded_binary.ts",
+       "oldPath": "packages/core/workflow_executor/src/node/services/extract_embedded_binary.ts",
+       "diffRefs": {
+        "baseSha": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+        "headSha": "09aae5d5d855b63eb875b90fe43ade068510d8c2",
+        "startSha": "a9277e3bc67c9eda9c14252f8ba1a0b48c669017"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2eaa3279766393a4bf0f9db764f16c09f66f091e",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4520838475",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-18T12:49:22Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/46076ba13be736c875072217408f91a10b44bee6",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4520872402",
+      "body": "started a [merge train](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_trains)",
+      "createdAt": "2026-12-18T12:52:54Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/8d1202e89f1fe9811bf9c959d68c3f2bb64a5fd1",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4520879487",
+      "body": "@thomas-schmidt I'm merging this MR, you can address the non-blocking comments in a follow-up or not at all, up to you.",
+      "createdAt": "2026-12-18T12:53:43Z",
+      "system": false,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/d3307e69e4568df3183afb3595424d1da7d1c183",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4520995119",
+      "body": "mentioned in commit 5a265d8b6012850e4578250d775e6f656202326a",
+      "createdAt": "2026-12-18T13:07:43Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ccd3d38f71f6aae78c0d519103044a0d4cdea89a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4521137840",
+      "body": "mentioned in issue #4015",
+      "createdAt": "2026-12-18T13:24:48Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/01eead8d7ce0da371429463608ae65b761a12ebc",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4521430276",
+      "body": ":tada: This MR is included in version 10.11.0 :tada:\n\nThe release is available on [GitLab release](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/releases/v10.11.0).\n\nYour **[semantic-release](https://github.com/semantic-release/semantic-release)** bot :package: :rocket:",
+      "createdAt": "2026-12-18T13:58:13Z",
+      "system": false,
+      "author": {
+       "username": "project_46519181_bot_ff7bba38e0eaf05d8bda03ad4a40d049",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f1bc2e473f6822251dc7c7de2f203a98748fe3e3",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522673639",
+      "body": "mentioned in merge request !5277",
+      "createdAt": "2026-12-18T16:12:36Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/1b38ed719cc2a94a9a1ff991802178a6ac2b4067",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522680762",
+      "body": "resolved all threads",
+      "createdAt": "2026-12-18T16:13:14Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  }
+ ]
+}

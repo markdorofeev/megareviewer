@@ -1,0 +1,3288 @@
+{
+ "project": "gitlab-org/cli",
+ "iid": "4603",
+ "title": "fix(telemetry): only send properties the GitLab instance declares",
+ "description": "## What does this MR do and why?\n\nSelf-managed instances before 19.7 log an `InvalidPropertyError` to error tracking for every `gitlab_cli_command_used` property their release doesn't declare, on every glab command. glab v1.117.0 started sending 6 extra properties (https://gitlab.com/gitlab-org/cli/-/merge_requests/3823), which GitLab only declares from 19.4 (https://gitlab.com/gitlab-org/gitlab/-/merge_requests/253241), so instances before 19.4 get up to 6 errors per command. In https://gitlab.com/gitlab-org/cli/-/work_items/8710, a self-managed customer on 18.11 was flooded with these errors and turned telemetry off.\n\nFrom 19.7, GitLab drops undeclared properties with only a warning: https://gitlab.com/gitlab-org/gitlab/-/merge_requests/275778. That doesn't help instances that are already deployed, so glab now sends a self-managed instance before 19.7 only the properties its release declares:\n\n- glab looks up the instance version with `GET /api/v4/metadata` once a day per host, and caches it in `~/.cache/glab-cli/instance_versions.json` on every platform, next to the artifact registry token cache. A failed lookup is cached too, so it isn't retried on every command, and it keeps the last known version: instances only move up, so an old version can only mean fewer properties.\n- `telemetryPropertyMinVersion` lists the first release that declares each property. It covers releases before 19.7 only, so new properties need no entry.\n- With no known version, glab sends the base properties (`label`, `property`, `command_and_subcommand`), which every release with the event declares.\n- If `~/.cache` can't be written, glab skips the lookup and sends the base properties, so a read-only home doesn't repeat the lookup on every command.\n- Instances older than 18.0, which don't define the event, get no event at all. Before, they logged an `UnknownEventError` per command.\n- 19.7 and later get every property. gitlab.com skips the lookup and gets every property, as before.\n\n| Instance | Before | After |\n|---|---|---|\n| gitlab.com | all properties | all properties, no lookup |\n| 19.4 or later | all properties | all properties |\n| 18.0 to 19.3 | all properties, one error per undeclared property | base properties, no errors |\n| before 18.0 | event sent, `UnknownEventError` | nothing sent |\n| version unknown | all properties | base properties |\n\nThe lookup shares the existing 2 second telemetry limit, and only happens once a day per host.\n\n## Testing\n\n<details><summary>Unit tests</summary>\n\n`go test ./cmd/glab/`:\n\n- `Test_sendTelemetryData_instanceVersion` covers 17.11, 18.0, 18.11, 19.4, 19.6, 19.7, an unreadable version and a failed lookup.\n- `Test_filterForInstance_unmappedProperty` checks that a property missing from the table is dropped for 19.6 and sent to 19.7.\n- `Test_sendTelemetryData_gitlabCom` checks that gitlab.com gets every property without a lookup.\n- The cache tests cover reuse, expiry, a `checked_at` in the future, a corrupt file, the cache location, caching a 401, 500 or unanswered lookup and sending the base properties, skipping the lookup when the cache can't be written, and a failed refresh that keeps the last version.\n\n`cmd/glab` tests run with `cmdtest.IsolateConfig()`, which points `HOME` at a temporary directory, so they don't write the cache into the developer's home.\n\n</details>\n\n<details><summary>Manual testing</summary>\n\nI ran `glab api user` from this branch with `GLAB_DEBUG_HTTP=true` against gitlab.com and a GDK on 19.7.0-pre, faking older releases by editing the cache file:\n\n| Instance | Requests | Properties sent |\n|---|---|---|\n| gitlab.com | `user`, `track_event` (200), no lookup, no cache file | all 9 |\n| GDK, empty cache | `user`, `metadata`, `track_event` (200), cache written | all 9 |\n| GDK, second run | `user`, `track_event`, no lookup | all 9 |\n| cached 19.6.3 | no lookup | all 9 |\n| cached 18.11.2 | no lookup | `command_and_subcommand`, `label`, `property` |\n| cached 17.11.0 | `user` only, \"Telemetry skipped: the GitLab instance predates the event\" | none |\n| cached failed lookup, or `main` | no lookup | `command_and_subcommand`, `label`, `property` |\n| cached 18.11.2, 2 days old | `metadata` looked up again, cache updated | all 9 |\n| cached 18.11.2, 2 days old, `metadata` returns 401 | 18.11.2 kept, `checked_at` updated | `command_and_subcommand`, `label`, `property` |\n| cached 18.11.2, `checked_at` in the future | `metadata` looked up again | all 9 |\n| invalid token, no entry | `metadata` 401, failure cached, `track_event` 401; next command makes no lookup | `command_and_subcommand`, `label`, `property`, rejected |\n| read-only home | no lookup, no cache file, on every command | `command_and_subcommand`, `label`, `property` |\n\n</details>\n\nCloses https://gitlab.com/gitlab-org/cli/-/work_items/8710\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)",
+ "createdAt": "2026-11-30T05:59:55Z",
+ "mergedAt": "2026-12-15T15:22:17Z",
+ "webUrl": "https://gitlab.com/gitlab-org/cli/-/merge_requests/4603",
+ "author": {
+  "username": "jay_mccure"
+ },
+ "diffRefs": {
+  "baseSha": "d1f724bd732604cf3d7760e9fb23f8727349c591",
+  "headSha": "40074d9b54565ca8e9b149f2b1288e54feac6024",
+  "startSha": "1a3375b841c5bd6939ef698e6c7d16508437e624"
+ },
+ "diffStatsSummary": {
+  "additions": 577,
+  "deletions": 15,
+  "fileCount": 5
+ },
+ "approvedBy": {
+  "nodes": [
+   {
+    "username": "GitLabDuo"
+   },
+   {
+    "username": "phikai"
+   }
+  ]
+ },
+ "commits": {
+  "nodes": [
+   {
+    "sha": "40074d9b54565ca8e9b149f2b1288e54feac6024",
+    "committedDate": "2026-12-15T13:13:55+10:00",
+    "authoredDate": "2026-12-15T13:13:55+10:00"
+   },
+   {
+    "sha": "014925a294b0f1677d757ff005e5eedebfed529c",
+    "committedDate": "2026-12-14T18:14:11+10:00",
+    "authoredDate": "2026-12-14T16:44:07+10:00"
+   }
+  ]
+ },
+ "discussions": [
+  {
+   "id": "gid://gitlab/Discussion/35ae7a5d102a428446455692b45065a005933fed",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4352359172",
+      "body": "requested review from @GitLabDuo",
+      "createdAt": "2026-11-30T05:59:55Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/63f15047dba9e66de3f97ddaaa0287da2c079af5",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4352359174",
+      "body": "assigned to @jay_mccure",
+      "createdAt": "2026-11-30T05:59:55Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/21b613751075674ead046398e3051f8104e82f38",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4352359272",
+      "body": "started session [12310786](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12310786) triggered by @jay_mccure",
+      "createdAt": "2026-11-30T05:59:57Z",
+      "system": true,
+      "author": {
+       "username": "duo-recommend-reviewers-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ad68e42dfcdfee2289484d36e563f1242be1746a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4352359568",
+      "body": "completed session [12310786](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12310786)",
+      "createdAt": "2026-11-30T06:00:03Z",
+      "system": true,
+      "author": {
+       "username": "duo-recommend-reviewers-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c357033de64cfd623ad3b2cda23f442557107f24",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4352359722",
+      "body": "started session [12310789](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12310789) triggered by @gitlab-bot",
+      "createdAt": "2026-11-30T06:00:03Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/5bc902eb9dcba7db5e80810ec0c9e09a69e64561",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4352360084",
+      "body": "changed the description",
+      "createdAt": "2026-11-30T06:00:10Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/898ccba3f897cb974edb79bf658bf1d3751c11f1",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4352364955",
+      "body": "completed session [12310789](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12310789)",
+      "createdAt": "2026-11-30T06:01:22Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/eb745f58567ddfedf61f01f116daaf7007de0bad",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4352439575",
+      "body": "My comments cover the version boundary for telemetry events, how the version cache handles errors, the parameter naming in `filterForInstance`, and the temp dir setup in `TestMain`.",
+      "createdAt": "2026-11-30T06:18:16Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/57227acc16dc1cffd8dac8516b28ad72a0bae360",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-11-30T06:25:08Z",
+   "resolvedBy": {
+    "username": "jay_mccure"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4352439517",
+      "body": "`TestGlabExitCodes` re-runs the test binary as a child that calls `main()` and then `os.Exit`. The child also runs this `TestMain`, so it creates its own `glab-test-config-*` temp dir. It exits before `cleanup` can run, so each `go test ./cmd/glab` leaks one temp dir per child, three in all. The child also overwrites the `GLAB_CONFIG_DIR=t.TempDir()` the parent set for it. Skipping the isolation when `GLAB_TEST_EXIT_CODES_CHILD=1` is set would fix both.",
+      "createdAt": "2026-11-30T06:18:17Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 120,
+       "oldLine": null,
+       "newPath": "cmd/glab/main_test.go",
+       "oldPath": "cmd/glab/main_test.go",
+       "diffRefs": {
+        "baseSha": "fe153c04ad9a321f256b33663e8038c29641b9ea",
+        "headSha": "ffa7ca5f6fc26e479e43a0f87bcdcbfd25eb5049",
+        "startSha": "fe153c04ad9a321f256b33663e8038c29641b9ea"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4352464867",
+      "body": "changed this line in [version 2 of the diff](/gitlab-org/cli/-/merge_requests/4603/diffs?diff_id=2244519009&start_sha=ffa7ca5f6fc26e479e43a0f87bcdcbfd25eb5049#b7f062cdf844f56d75fab644b54cf0d4599d8fe0_120_119)",
+      "createdAt": "2026-11-30T06:24:33Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 120,
+       "oldLine": null,
+       "newPath": "cmd/glab/main_test.go",
+       "oldPath": "cmd/glab/main_test.go",
+       "diffRefs": {
+        "baseSha": "fe153c04ad9a321f256b33663e8038c29641b9ea",
+        "headSha": "ffa7ca5f6fc26e479e43a0f87bcdcbfd25eb5049",
+        "startSha": "fe153c04ad9a321f256b33663e8038c29641b9ea"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4352466166",
+      "body": "Fixed in ccb49da18: `TestMain` skips the isolation when `GLAB_TEST_EXIT_CODES_CHILD=1`, so the child keeps the directory its parent set and leaves nothing behind.",
+      "createdAt": "2026-11-30T06:24:58Z",
+      "system": false,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 120,
+       "oldLine": null,
+       "newPath": "cmd/glab/main_test.go",
+       "oldPath": "cmd/glab/main_test.go",
+       "diffRefs": {
+        "baseSha": "fe153c04ad9a321f256b33663e8038c29641b9ea",
+        "headSha": "ffa7ca5f6fc26e479e43a0f87bcdcbfd25eb5049",
+        "startSha": "fe153c04ad9a321f256b33663e8038c29641b9ea"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/70946bcee5e7b7d4eee7544cc19688a6fc3b1375",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-11-30T06:25:01Z",
+   "resolvedBy": {
+    "username": "jay_mccure"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4352439538",
+      "body": "GitLab 18.0.x instances look like they do define `gitlab_cli_command_used`, so this boundary may drop their telemetry for no reason. I read `config/events/gitlab_cli_command_used.yml` at tags `v18.0.0-ee` and `v18.0.5-ee` in gitlab-org/gitlab. Both contain the event with `label`, `property` and `command_and_subcommand`. `v17.11.0-ee` returns 404. With `18.1` here, 18.0.x gets no event, and `Test_sendTelemetryData_instanceVersion` locks that in with its `18.0.5-ee` case. Did you see `UnknownEventError` from a real 18.0 instance? If not, `18.0` looks like the right first release.",
+      "createdAt": "2026-11-30T06:18:17Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 19,
+       "oldLine": null,
+       "newPath": "cmd/glab/telemetry_version.go",
+       "oldPath": "cmd/glab/telemetry_version.go",
+       "diffRefs": {
+        "baseSha": "fe153c04ad9a321f256b33663e8038c29641b9ea",
+        "headSha": "ffa7ca5f6fc26e479e43a0f87bcdcbfd25eb5049",
+        "startSha": "fe153c04ad9a321f256b33663e8038c29641b9ea"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4352464879",
+      "body": "changed this line in [version 2 of the diff](/gitlab-org/cli/-/merge_requests/4603/diffs?diff_id=2244519009&start_sha=ffa7ca5f6fc26e479e43a0f87bcdcbfd25eb5049#ae017ee19efad18e3a5f8b4d0ee1164529228390_19_21)",
+      "createdAt": "2026-11-30T06:24:33Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 19,
+       "oldLine": null,
+       "newPath": "cmd/glab/telemetry_version.go",
+       "oldPath": "cmd/glab/telemetry_version.go",
+       "diffRefs": {
+        "baseSha": "fe153c04ad9a321f256b33663e8038c29641b9ea",
+        "headSha": "ffa7ca5f6fc26e479e43a0f87bcdcbfd25eb5049",
+        "startSha": "fe153c04ad9a321f256b33663e8038c29641b9ea"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4352465757",
+      "body": "Good catch, 18.0 already defines the event with the base properties. The boundary is now 18.0, and the test covers 17.11 (no event) and 18.0 (base properties) in ccb49da18.",
+      "createdAt": "2026-11-30T06:24:50Z",
+      "system": false,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 19,
+       "oldLine": null,
+       "newPath": "cmd/glab/telemetry_version.go",
+       "oldPath": "cmd/glab/telemetry_version.go",
+       "diffRefs": {
+        "baseSha": "fe153c04ad9a321f256b33663e8038c29641b9ea",
+        "headSha": "ffa7ca5f6fc26e479e43a0f87bcdcbfd25eb5049",
+        "startSha": "fe153c04ad9a321f256b33663e8038c29641b9ea"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e021b3121c454e747b9e4eff6087fd9d8e3d4c4f",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-11-30T06:25:03Z",
+   "resolvedBy": {
+    "username": "jay_mccure"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4352439546",
+      "body": "A corrupt cache file is thrown away with no trace. The `os.ReadFile` error is dropped the same way, so a permission problem looks like a cache miss. `parseInstanceVersion` also returns nil with no log when the version is unreadable. Each case silently falls back to \"base properties only\", so someone debugging missing telemetry properties has nothing to go on. The project rule is to log through `dbg` and let the caller pick the fallback. Please log these.\n```suggestion:-0+0\n\t\tdbg.Debug(\"Ignoring the unreadable GitLab version cache: \", err.Error())\n\t\treturn map[string]instanceVersionEntry{}\n```",
+      "createdAt": "2026-11-30T06:18:17Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 124,
+       "oldLine": null,
+       "newPath": "cmd/glab/telemetry_version.go",
+       "oldPath": "cmd/glab/telemetry_version.go",
+       "diffRefs": {
+        "baseSha": "d1f724bd732604cf3d7760e9fb23f8727349c591",
+        "headSha": "40074d9b54565ca8e9b149f2b1288e54feac6024",
+        "startSha": "1a3375b841c5bd6939ef698e6c7d16508437e624"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4352465970",
+      "body": "Logged through `dbg` in ccb49da18: a read error other than a missing file, an unreadable cache file, and an unreadable version.",
+      "createdAt": "2026-11-30T06:24:54Z",
+      "system": false,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 124,
+       "oldLine": null,
+       "newPath": "cmd/glab/telemetry_version.go",
+       "oldPath": "cmd/glab/telemetry_version.go",
+       "diffRefs": {
+        "baseSha": "d1f724bd732604cf3d7760e9fb23f8727349c591",
+        "headSha": "40074d9b54565ca8e9b149f2b1288e54feac6024",
+        "startSha": "1a3375b841c5bd6939ef698e6c7d16508437e624"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/78ff6018af03fdf09a6d828ff73a25be47d32987",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-11-30T06:25:06Z",
+   "resolvedBy": {
+    "username": "jay_mccure"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4352439559",
+      "body": "The parameter `instanceVersion` shadows the package-level function `instanceVersion` defined in the same file. The doc comment also reads \"instanceVersion's release\", which is ambiguous. Rename the parameter. A name like `version` removes the clash.\n```suggestion:-0+14\nfunc filterForInstance(event *trackEventOptions, version *goversion.Version) bool {\n\tif version == nil {\n\t\tversion = telemetryEventMinVersion\n\t}\n\tif version.LessThan(telemetryEventMinVersion) {\n\t\treturn false\n\t}\n\tfor key := range event.AdditionalProperties {\n\t\tminVersion, ok := telemetryPropertyMinVersion[key]\n\t\tif !ok || version.LessThan(minVersion) {\n\t\t\tdelete(event.AdditionalProperties, key)\n\t\t}\n\t}\n\treturn true\n}\n```",
+      "createdAt": "2026-11-30T06:18:17Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 127,
+       "oldLine": null,
+       "newPath": "cmd/glab/telemetry_version.go",
+       "oldPath": "cmd/glab/telemetry_version.go",
+       "diffRefs": {
+        "baseSha": "fe153c04ad9a321f256b33663e8038c29641b9ea",
+        "headSha": "ffa7ca5f6fc26e479e43a0f87bcdcbfd25eb5049",
+        "startSha": "fe153c04ad9a321f256b33663e8038c29641b9ea"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4352464888",
+      "body": "changed this line in [version 2 of the diff](/gitlab-org/cli/-/merge_requests/4603/diffs?diff_id=2244519009&start_sha=ffa7ca5f6fc26e479e43a0f87bcdcbfd25eb5049#ae017ee19efad18e3a5f8b4d0ee1164529228390_127_137)",
+      "createdAt": "2026-11-30T06:24:34Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 127,
+       "oldLine": null,
+       "newPath": "cmd/glab/telemetry_version.go",
+       "oldPath": "cmd/glab/telemetry_version.go",
+       "diffRefs": {
+        "baseSha": "fe153c04ad9a321f256b33663e8038c29641b9ea",
+        "headSha": "ffa7ca5f6fc26e479e43a0f87bcdcbfd25eb5049",
+        "startSha": "fe153c04ad9a321f256b33663e8038c29641b9ea"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4352466070",
+      "body": "Renamed to `release` in ccb49da18. `version` would shadow the `version` variable in `main.go`.",
+      "createdAt": "2026-11-30T06:24:56Z",
+      "system": false,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 127,
+       "oldLine": null,
+       "newPath": "cmd/glab/telemetry_version.go",
+       "oldPath": "cmd/glab/telemetry_version.go",
+       "diffRefs": {
+        "baseSha": "fe153c04ad9a321f256b33663e8038c29641b9ea",
+        "headSha": "ffa7ca5f6fc26e479e43a0f87bcdcbfd25eb5049",
+        "startSha": "fe153c04ad9a321f256b33663e8038c29641b9ea"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/db1950d9f3e376599910db9c469cdc4e9158585f",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4352439582",
+      "body": "requested changes",
+      "createdAt": "2026-11-30T06:18:18Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/fbb7db4631393f8fe81912a359e2faa1c482ac9c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4352464908",
+      "body": "added 1 commit\n\n<ul><li>ccb49da180e2ffd971376cac580f5aed401b6706 - fix(telemetry): send the event to GitLab 18.0 and log cache problems</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4603/diffs?diff_id=2244519009&start_sha=ffa7ca5f6fc26e479e43a0f87bcdcbfd25eb5049)",
+      "createdAt": "2026-11-30T06:24:34Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/fec1a937e4e2ca891d6478051eff39a81999bb47",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4352465001",
+      "body": "started session [12311519](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12311519) triggered by @gitlab-bot",
+      "createdAt": "2026-11-30T06:24:36Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c0556d794aed3e98d8508bbcbff33fb2ca819f76",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4352465609",
+      "body": "changed the description",
+      "createdAt": "2026-11-30T06:24:47Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b49d2af9b3fb4688ab92bbd7b7bca43bcd6b9fe8",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4352466759",
+      "body": "resolved all threads",
+      "createdAt": "2026-11-30T06:25:08Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/6ecc473686868674940bfe64a59b971934d0ff05",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4352467447",
+      "body": "changed the description",
+      "createdAt": "2026-11-30T06:25:21Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/d636fca517d4cae38f2b6bdacf8406ece1603b18",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4352469173",
+      "body": "completed session [12311519](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12311519)",
+      "createdAt": "2026-11-30T06:25:49Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/7f52779f8bb66b1a78c21ceec7e90c89d6ba2a9a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4352498721",
+      "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- I checked that `TestMain` skips `IsolateConfig` for the exit-code child, so it keeps the parent's `GLAB_CONFIG_DIR` and leaks no temp directory.\n- I checked that `telemetryEventMinVersion` is now 18.0 and that the 17.11 and 18.0 test cases match the boundary.\n- I checked that the `release` parameter no longer shadows `instanceVersion`, and that the new `dbg` logging covers read, unmarshal and parse failures.",
+      "createdAt": "2026-11-30T06:32:38Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/d851e1cacfa3db33a83320cf4639266eccb1f57e",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4352498750",
+      "body": "approved this merge request",
+      "createdAt": "2026-11-30T06:32:39Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b7dfb76f8160ee0212f93d713706e084b76796fa",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4442335555",
+      "body": "added 195 commits\n\n<ul><li>ccb49da180e2ffd971376cac580f5aed401b6706...56d18ddf4fe69f69a85151b61e39d49ef9d0f12e - 193 commits from branch <code>main</code></li><li>5dc792154393e4e3245a67d68b07235b726dfcdd - fix(telemetry): only send properties the GitLab instance declares</li><li>dd9a1e16c15c1b7434ee8b77030f2e80ee1f34c4 - fix(telemetry): send the event to GitLab 18.0 and log cache problems</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4603/diffs?diff_id=2268419335&start_sha=ccb49da180e2ffd971376cac580f5aed401b6706)",
+      "createdAt": "2026-12-09T21:59:29Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/48d3efc455c3a60de07c6a96230a99c5d5798dee",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4442335885",
+      "body": "started session [13059778](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13059778) triggered by @gitlab-bot",
+      "createdAt": "2026-12-09T21:59:32Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/d5decce19722b38f4b9a0272c229d15f96453d95",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4442344101",
+      "body": "resolved all threads",
+      "createdAt": "2026-12-09T22:00:45Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/79eeee2cc21282695987b3bee3f4d80f1fecc15b",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4442344193",
+      "body": "completed session [13059778](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13059778)",
+      "createdAt": "2026-12-09T22:00:46Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/19ff8e6ddb72a9c0bb94da8ae15efacfac66b49c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4442492565",
+      "body": "added 1 commit\n\n<ul><li>f9a7a2612d19389a6dc43ee20ced892a2ac14d0b - fix(telemetry): cache instance versions in the user cache directory</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4603/diffs?diff_id=2268463733&start_sha=dd9a1e16c15c1b7434ee8b77030f2e80ee1f34c4)",
+      "createdAt": "2026-12-09T22:22:55Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/1d7e6a109bb3a8e830db5de753f3e089bdf70df4",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4442492820",
+      "body": "started session [13061471](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13061471) triggered by @gitlab-bot",
+      "createdAt": "2026-12-09T22:22:58Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ebba6ae26e3ad54da9c79e743e07516e80abbcc3",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4442501402",
+      "body": "completed session [13061471](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13061471)",
+      "createdAt": "2026-12-09T22:24:16Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b5ce9d7bbd49dfc989498f7edef861ed754d7620",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4442587378",
+      "body": "My comments cover error handling in the version cache in `telemetry_version.go` and the tests for the new cache directory isolation in `isolate.go`. Since my last review, all four earlier threads are fixed: the exit-code child skips isolation, the minimum version is 18.0, cache errors are logged through `dbg`, and the shadowed parameter is renamed. None of them still stands.",
+      "createdAt": "2026-12-09T22:37:43Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/88a1ef2e7d5131b67794ddfd7fc79471465f02b1",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-10T00:14:51Z",
+   "resolvedBy": {
+    "username": "jay_mccure"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4442587218",
+      "body": "According to custom instructions in 'Error handling': When `tmp.Write` fails, this code throws away the `tmp.Close()` error and returns only the write error. The project rule is to combine a primary error with its cleanup error using `errors.Join`. `gaig.WriteFileAtomic` already follows this pattern for the same temp-file-then-rename write.\n```suggestion:-0+1\n\t\treturn errors.Join(err, tmp.Close())\n```",
+      "createdAt": "2026-12-09T22:37:43Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 132,
+       "oldLine": null,
+       "newPath": "cmd/glab/telemetry_version.go",
+       "oldPath": "cmd/glab/telemetry_version.go",
+       "diffRefs": {
+        "baseSha": "56d18ddf4fe69f69a85151b61e39d49ef9d0f12e",
+        "headSha": "f9a7a2612d19389a6dc43ee20ced892a2ac14d0b",
+        "startSha": "cfb1ad1443ee107f0408e6820b93b8a9b94653a2"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4443129886",
+      "body": "changed this line in [version 5 of the diff](/gitlab-org/cli/-/merge_requests/4603/diffs?diff_id=2268638542&start_sha=f9a7a2612d19389a6dc43ee20ced892a2ac14d0b#ae017ee19efad18e3a5f8b4d0ee1164529228390_132_133)",
+      "createdAt": "2026-12-10T00:14:43Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 132,
+       "oldLine": null,
+       "newPath": "cmd/glab/telemetry_version.go",
+       "oldPath": "cmd/glab/telemetry_version.go",
+       "diffRefs": {
+        "baseSha": "56d18ddf4fe69f69a85151b61e39d49ef9d0f12e",
+        "headSha": "f9a7a2612d19389a6dc43ee20ced892a2ac14d0b",
+        "startSha": "cfb1ad1443ee107f0408e6820b93b8a9b94653a2"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4443130339",
+      "body": "Fixed in f83150fcf: the close error is joined with `errors.Join`.",
+      "createdAt": "2026-12-10T00:14:49Z",
+      "system": false,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 132,
+       "oldLine": null,
+       "newPath": "cmd/glab/telemetry_version.go",
+       "oldPath": "cmd/glab/telemetry_version.go",
+       "diffRefs": {
+        "baseSha": "56d18ddf4fe69f69a85151b61e39d49ef9d0f12e",
+        "headSha": "f9a7a2612d19389a6dc43ee20ced892a2ac14d0b",
+        "startSha": "cfb1ad1443ee107f0408e6820b93b8a9b94653a2"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9899aa38bda855003a666b74a015c3fbe44b8d60",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-10T00:14:53Z",
+   "resolvedBy": {
+    "username": "jay_mccure"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4442587302",
+      "body": "According to custom instructions in 'Error handling': If `os.UserCacheDir()` fails, the cache quietly moves to the config directory, and nothing is logged. The doc comment says that directory can be read-only. When it is, every write fails and every command looks the version up again. Someone debugging that has no clue why the cache landed there. The project rule is to log through `dbg` before falling back.\n```suggestion:-0+0\n\t\tdbg.Debug(\"Could not find the user cache directory for the GitLab version cache: \", err.Error())\n\t\treturn filepath.Join(config.ConfigDir(), \"instance_versions.json\")\n```",
+      "createdAt": "2026-12-09T22:37:43Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 63,
+       "oldLine": null,
+       "newPath": "cmd/glab/telemetry_version.go",
+       "oldPath": "cmd/glab/telemetry_version.go",
+       "diffRefs": {
+        "baseSha": "d1f724bd732604cf3d7760e9fb23f8727349c591",
+        "headSha": "40074d9b54565ca8e9b149f2b1288e54feac6024",
+        "startSha": "1a3375b841c5bd6939ef698e6c7d16508437e624"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4443130605",
+      "body": "Fixed in f83150fcf: the fallback is logged through `dbg`.",
+      "createdAt": "2026-12-10T00:14:52Z",
+      "system": false,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 63,
+       "oldLine": null,
+       "newPath": "cmd/glab/telemetry_version.go",
+       "oldPath": "cmd/glab/telemetry_version.go",
+       "diffRefs": {
+        "baseSha": "d1f724bd732604cf3d7760e9fb23f8727349c591",
+        "headSha": "40074d9b54565ca8e9b149f2b1288e54feac6024",
+        "startSha": "1a3375b841c5bd6939ef698e6c7d16508437e624"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/af45e4bb84e4214542a8cbee731cb2743cde663e",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-10T00:14:56Z",
+   "resolvedBy": {
+    "username": "jay_mccure"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4442587345",
+      "body": "`IsolateConfig` now redirects `XDG_CACHE_HOME` and `LOCALAPPDATA`. `TestIsolateConfig` in `isolate_test.go` still checks only the original five variables. If someone later drops either new entry, nothing fails, and `cmd/glab` tests start writing `instance_versions.json` into the developer's real cache directory. Please add both names to the test's lists.",
+      "createdAt": "2026-12-09T22:37:44Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 26,
+       "oldLine": null,
+       "newPath": "internal/testing/cmdtest/isolate.go",
+       "oldPath": "internal/testing/cmdtest/isolate.go",
+       "diffRefs": {
+        "baseSha": "d1f724bd732604cf3d7760e9fb23f8727349c591",
+        "headSha": "c86c199ebbf080c9ecc6b3f9733bfc3287b58ef5",
+        "startSha": "1f2de4fd59dc08e61bb48eaa606c871384b97787"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4443130835",
+      "body": "Fixed in f83150fcf: `TestIsolateConfig` checks `XDG_CACHE_HOME` and `LOCALAPPDATA` too. It fails if either entry is dropped.",
+      "createdAt": "2026-12-10T00:14:55Z",
+      "system": false,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 26,
+       "oldLine": null,
+       "newPath": "internal/testing/cmdtest/isolate.go",
+       "oldPath": "internal/testing/cmdtest/isolate.go",
+       "diffRefs": {
+        "baseSha": "d1f724bd732604cf3d7760e9fb23f8727349c591",
+        "headSha": "c86c199ebbf080c9ecc6b3f9733bfc3287b58ef5",
+        "startSha": "1f2de4fd59dc08e61bb48eaa606c871384b97787"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4474094054",
+      "body": "changed this line in [version 11 of the diff](/gitlab-org/cli/-/merge_requests/4603/diffs?diff_id=2276580169&start_sha=c86c199ebbf080c9ecc6b3f9733bfc3287b58ef5#5e1e1876b3cb76bdbdd7590b3aa7277e094a6695_26_25)",
+      "createdAt": "2026-12-14T07:39:55Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 26,
+       "oldLine": null,
+       "newPath": "internal/testing/cmdtest/isolate.go",
+       "oldPath": "internal/testing/cmdtest/isolate.go",
+       "diffRefs": {
+        "baseSha": "d1f724bd732604cf3d7760e9fb23f8727349c591",
+        "headSha": "c86c199ebbf080c9ecc6b3f9733bfc3287b58ef5",
+        "startSha": "1f2de4fd59dc08e61bb48eaa606c871384b97787"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/6b357e8089a815cb1850c3856b44a763a87e6f18",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4442587401",
+      "body": "requested changes",
+      "createdAt": "2026-12-09T22:37:44Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ebc2e599a42b264e621431cd1a6a078940acdeec",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4443129949",
+      "body": "added 1 commit\n\n<ul><li>f83150fcfe31b61e6e2616482fd6126e7044107b - fix(telemetry): log the cache directory fallback and join close errors</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4603/diffs?diff_id=2268638542&start_sha=f9a7a2612d19389a6dc43ee20ced892a2ac14d0b)",
+      "createdAt": "2026-12-10T00:14:44Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/7e6a354cae5ad84da3d99508a34e5c94cb91bfe7",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4443130140",
+      "body": "started session [13066799](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13066799) triggered by @gitlab-bot",
+      "createdAt": "2026-12-10T00:14:46Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/d6e084358800a6d16ea890fc1fd68565e4ee39f8",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4443130973",
+      "body": "resolved all threads",
+      "createdAt": "2026-12-10T00:14:56Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/51e495d90fe33e2a65ee482883c931f5d61fc908",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4443137239",
+      "body": "completed session [13066799](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13066799)",
+      "createdAt": "2026-12-10T00:15:58Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/7405c9ccd648008bc35d4320a833556f1769828a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4443143449",
+      "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nAll seven threads from my last review are fixed, and none are still open.\n\n- After a failed write that returns through `errors.Join`, the deferred remove still deletes the temp file.\n- The `dbg.Debug` fallback log matches the variadic string signature in `internal/dbg/debug.go`.\n- `TestIsolateConfig` covers every variable `IsolateConfig` redirects, including the two new cache variables.",
+      "createdAt": "2026-12-10T00:17:01Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/0d37998c5e409ce43a5c12d0c532352e69c87654",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4443143499",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-10T00:17:02Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4b675eaa316d2d4f2bc370dfecf2129117ce8634",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4443362352",
+      "body": "mentioned in issue #8710",
+      "createdAt": "2026-12-10T01:01:06Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3469f34c1b9417da11eb70c52a396912eb52365a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4473331053",
+      "body": "added 69 commits\n\n<ul><li>f83150fcfe31b61e6e2616482fd6126e7044107b...d1f724bd732604cf3d7760e9fb23f8727349c591 - 65 commits from branch <code>main</code></li><li>045b5d74566cca3f8a610349c1558ebdefbb48f6 - fix(telemetry): only send properties the GitLab instance declares</li><li>f399048eacf277a3c433c99c2589b52bc639ba0d - fix(telemetry): send the event to GitLab 18.0 and log cache problems</li><li>dab77eea8cbe48b1a2c65678b9ed6c2c97cd3fe5 - fix(telemetry): cache instance versions in the user cache directory</li><li>42c303ef7a022c68840637916a774563120704f5 - fix(telemetry): log the cache directory fallback and join close errors</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4603/diffs?diff_id=2276382480&start_sha=f83150fcfe31b61e6e2616482fd6126e7044107b)",
+      "createdAt": "2026-12-14T04:53:25Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a4e9914404439770b1c2ae857ff93a0d43d99f2c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4473331257",
+      "body": "started session [13292044](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13292044) triggered by @gitlab-bot",
+      "createdAt": "2026-12-14T04:53:29Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/09a9528123a8b6d94d3c2eded3eb71a266f795c8",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4473334730",
+      "body": "completed session [13292044](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13292044)",
+      "createdAt": "2026-12-14T04:54:37Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/44b432bca75345ca7daf0a32fdc62e5a36842471",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4473790983",
+      "body": "added 1 commit\n\n<ul><li>d29c5a6144b5c9d021d865e45eb64354618ec870 - feat(telemetry): only send properties the GitLab instance declares</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4603/diffs?diff_id=2276502075&start_sha=42c303ef7a022c68840637916a774563120704f5)",
+      "createdAt": "2026-12-14T06:45:59Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2d47254e77cff4714f99219b82c9097f4d4af886",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4473791175",
+      "body": "started session [13294869](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13294869) triggered by @gitlab-bot",
+      "createdAt": "2026-12-14T06:46:01Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e2727aa0d8264e6abadbb2a91d2f00b9993a4f39",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4473791917",
+      "body": "<p>changed title from <code class=\"idiff\">f<span class=\"idiff left right deletion\">ix</span>(telemetry): only send properties the GitLab instance declares</code> to <code class=\"idiff\">f<span class=\"idiff left right addition\">eat</span>(telemetry): only send properties the GitLab instance declares</code></p>",
+      "createdAt": "2026-12-14T06:46:10Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c213e9571d8817dc4ef8668174cadaa8f16f55dd",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4473791919",
+      "body": "changed the description",
+      "createdAt": "2026-12-14T06:46:10Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/d2a0f5b7f537be14022683b25a7e9a79aea7a051",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4473795785",
+      "body": "<p>changed title from <code class=\"idiff\">f<span class=\"idiff left right deletion\">eat</span>(telemetry): only send properties the GitLab instance declares</code> to <code class=\"idiff\">f<span class=\"idiff left right addition\">ix</span>(telemetry): only send properties the GitLab instance declares</code></p>",
+      "createdAt": "2026-12-14T06:46:55Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/5cb1cb88673f275ff2ee0dcf4125ff15b78c67d0",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4473795818",
+      "body": "added 1 commit\n\n<ul><li>4c50bcace6e9f99747aa9bb33fa7c2ce3a14c165 - fix(telemetry): only send properties the GitLab instance declares</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4603/diffs?diff_id=2276503223&start_sha=d29c5a6144b5c9d021d865e45eb64354618ec870)",
+      "createdAt": "2026-12-14T06:46:56Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/cc2336dcd78a9a06027188d9dd5d8dfb5753d4b5",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4473796025",
+      "body": "started session [13294899](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13294899) triggered by @gitlab-bot",
+      "createdAt": "2026-12-14T06:46:58Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2e0f80c345b40f186d1576ad1d648af2960e8d77",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4473796528",
+      "body": "completed session [13294869](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13294869)",
+      "createdAt": "2026-12-14T06:47:05Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/48dd4675eab1184be542af8b9ba78217d4a5d902",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4473800364",
+      "body": "completed session [13294899](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13294899)",
+      "createdAt": "2026-12-14T06:48:04Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/98e0087fea9a3c819d3a89375aa3aa15e5a6b8a1",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4473844583",
+      "body": "changed the description",
+      "createdAt": "2026-12-14T06:56:57Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/d42d4276230006820de7c0230233ef97859b16d9",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4473902833",
+      "body": "My comments are about how the version cache in `cmd/glab/telemetry_version.go` handles failed lookups, and how its temp-file cleanup handles errors. Since my last review, all seven earlier threads are fixed: the `TestMain` child setup, the 18.0 event boundary, the `dbg` logging, the `release` rename, the joined write error, and the isolation lists in `TestIsolateConfig`. None of them still stands.",
+      "createdAt": "2026-12-14T07:08:01Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/6bcf2f3c214d7a18294cc207e9a6bcf73cae5711",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-14T07:34:21Z",
+   "resolvedBy": {
+    "username": "jay_mccure"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4473902780",
+      "body": "A lookup that gets no answer is cached as a failure for 24 hours. That includes being offline, a VPN that isn't up yet, or hitting the 2 second limit. For the rest of that day, even a 19.4–19.6 or 19.7+ instance gets only the base properties, so `cli_version`, `coding_agent` and the others are lost. The MR's table says those instances get them. Retrying in this case costs nothing extra: with no answer from the instance, the `trackEvent` call that follows fails inside the same budget anyway. If you cache only when the instance answered (a non-nil `resp`, such as a 403), instances that refuse `/version` still aren't asked on every command. Did you mean to treat a network failure the same as a refusal?\n```suggestion:-0+4\n\t\tv, resp, err := client.Version.GetVersion(options...)\n\t\tswitch {\n\t\tcase err == nil:\n\t\t\tentry.Version = v.Version\n\t\tcase resp == nil:\n\t\t\tdbg.Debug(\"Could not reach the GitLab instance for its version: \", err.Error())\n\t\t\treturn nil\n\t\tdefault:\n\t\t\tdbg.Debug(\"Could not get the GitLab version for telemetry: \", err.Error())\n\t\t}\n```",
+      "createdAt": "2026-12-14T07:08:01Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 80,
+       "oldLine": null,
+       "newPath": "cmd/glab/telemetry_version.go",
+       "oldPath": "cmd/glab/telemetry_version.go",
+       "diffRefs": {
+        "baseSha": "d1f724bd732604cf3d7760e9fb23f8727349c591",
+        "headSha": "014925a294b0f1677d757ff005e5eedebfed529c",
+        "startSha": "1f2de4fd59dc08e61bb48eaa606c871384b97787"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4474062087",
+      "body": "Addressed differently in c86c199eb: an unknown version now sends nothing, so a cached network failure loses telemetry for a day but no longer drops properties from a known instance. A failed refresh keeps the last known version, so a 19.4+ instance keeps its properties through a network blip.",
+      "createdAt": "2026-12-14T07:34:20Z",
+      "system": false,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 80,
+       "oldLine": null,
+       "newPath": "cmd/glab/telemetry_version.go",
+       "oldPath": "cmd/glab/telemetry_version.go",
+       "diffRefs": {
+        "baseSha": "d1f724bd732604cf3d7760e9fb23f8727349c591",
+        "headSha": "014925a294b0f1677d757ff005e5eedebfed529c",
+        "startSha": "1f2de4fd59dc08e61bb48eaa606c871384b97787"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4485120835",
+      "body": "changed this line in [version 15 of the diff](/gitlab-org/cli/-/merge_requests/4603/diffs?diff_id=2279409108&start_sha=014925a294b0f1677d757ff005e5eedebfed529c#ae017ee19efad18e3a5f8b4d0ee1164529228390_80_81)",
+      "createdAt": "2026-12-15T03:20:23Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 80,
+       "oldLine": null,
+       "newPath": "cmd/glab/telemetry_version.go",
+       "oldPath": "cmd/glab/telemetry_version.go",
+       "diffRefs": {
+        "baseSha": "d1f724bd732604cf3d7760e9fb23f8727349c591",
+        "headSha": "014925a294b0f1677d757ff005e5eedebfed529c",
+        "startSha": "1f2de4fd59dc08e61bb48eaa606c871384b97787"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ba080dda2567344775a2681efb246ecf9b3a3949",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-14T07:34:24Z",
+   "resolvedBy": {
+    "username": "jay_mccure"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4473902802",
+      "body": "According to custom instructions in 'Error handling': If this `os.Remove` fails, nothing logs or returns the error, and a `.instance_versions-*` temp file stays in the cache directory. The project rule is to join a deferred cleanup error into the returned error through a named return and a closure. `gaig.WriteFileAtomic` already does this same temp-file-then-rename write correctly, and ignores only `fs.ErrNotExist`, which every successful rename here produces. It lives under `govern/internal`, so `cmd/glab` cannot import it. Moving it to a shared package and calling it after `MkdirAll` would fix the dropped error and remove the duplicate.",
+      "createdAt": "2026-12-14T07:08:02Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 135,
+       "oldLine": null,
+       "newPath": "cmd/glab/telemetry_version.go",
+       "oldPath": "cmd/glab/telemetry_version.go",
+       "diffRefs": {
+        "baseSha": "d1f724bd732604cf3d7760e9fb23f8727349c591",
+        "headSha": "c9b3a93a5db19684cf2573548fb30e5a9dadf7f4",
+        "startSha": "1f2de4fd59dc08e61bb48eaa606c871384b97787"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4474059582",
+      "body": "changed this line in [version 10 of the diff](/gitlab-org/cli/-/merge_requests/4603/diffs?diff_id=2276570319&start_sha=c9b3a93a5db19684cf2573548fb30e5a9dadf7f4#ae017ee19efad18e3a5f8b4d0ee1164529228390_135_139)",
+      "createdAt": "2026-12-14T07:33:53Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 135,
+       "oldLine": null,
+       "newPath": "cmd/glab/telemetry_version.go",
+       "oldPath": "cmd/glab/telemetry_version.go",
+       "diffRefs": {
+        "baseSha": "d1f724bd732604cf3d7760e9fb23f8727349c591",
+        "headSha": "c9b3a93a5db19684cf2573548fb30e5a9dadf7f4",
+        "startSha": "1f2de4fd59dc08e61bb48eaa606c871384b97787"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4474062246",
+      "body": "Fixed in c86c199eb: `writeInstanceVersions` joins a remove error other than `fs.ErrNotExist` through a named return. I kept the write local, because moving `gaig.WriteFileAtomic` out of `govern/internal` is a refactor beyond this MR.",
+      "createdAt": "2026-12-14T07:34:23Z",
+      "system": false,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 135,
+       "oldLine": null,
+       "newPath": "cmd/glab/telemetry_version.go",
+       "oldPath": "cmd/glab/telemetry_version.go",
+       "diffRefs": {
+        "baseSha": "d1f724bd732604cf3d7760e9fb23f8727349c591",
+        "headSha": "c9b3a93a5db19684cf2573548fb30e5a9dadf7f4",
+        "startSha": "1f2de4fd59dc08e61bb48eaa606c871384b97787"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/566b31d43f63628a028b1941aa1c026059edb8ce",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4473902852",
+      "body": "requested changes",
+      "createdAt": "2026-12-14T07:08:03Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/95b3cf4a8d3e85164ea094165975b48b2c700241",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4473932041",
+      "body": "added 1 commit\n\n<ul><li>c9b3a93a5db19684cf2573548fb30e5a9dadf7f4 - fix(telemetry): only send properties the GitLab instance declares</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4603/diffs?diff_id=2276537301&start_sha=4c50bcace6e9f99747aa9bb33fa7c2ce3a14c165)",
+      "createdAt": "2026-12-14T07:13:29Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a2ac9c5a2add922d7df261410d3d58bc2f7a82cd",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4473933378",
+      "body": "changed the description",
+      "createdAt": "2026-12-14T07:13:44Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3b7c646cc36e13ee5d62e80fe44d6a52ea62ab1b",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4473934184",
+      "body": "started session [13295874](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13295874) triggered by @gitlab-bot",
+      "createdAt": "2026-12-14T07:13:49Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/de1ae58ce02e768bf08684e4cf4b57f0888a568e",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4473941421",
+      "body": "completed session [13295874](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13295874)",
+      "createdAt": "2026-12-14T07:15:00Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/0c34acae4af92777782df17ff5e6e5da4fa994ff",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4473966154",
+      "body": "My comment is about how `instanceVersion` caches a failed version lookup, and how that interacts with the new send-every-property fallback in `cmd/glab/telemetry_version.go`.\n\nSince my last review, the test temp-dir leak, the 18.0 minimum version, the `dbg` logging, the `release` rename, and the `errors.Join` on a failed write are all fixed. The lost properties on 19.4 and later are partly fixed: those versions are fine now, but cached failures still cause trouble for older versions. The ignored `os.Remove` error and the copy of `gaig.WriteFileAtomic` are still there.\n\n**Previous findings**\n- **Partially fixed:** `cmd/glab/telemetry_version.go`: 19.4 and later no longer lose properties after a failed lookup, but failed lookups are still cached for 24 hours, which now floods 18.0–19.3 instances; see the new comment on `filterForInstance`.\n- **Still outstanding:** `cmd/glab/telemetry_version.go`: `defer os.Remove(tmp.Name())` still drops its error, and the temp-file write still duplicates `gaig.WriteFileAtomic`.\n\n7 resolved threads are not listed.",
+      "createdAt": "2026-12-14T07:18:48Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/1975369df99ff7cb405b91a09353a442a8571b0b",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-14T07:34:19Z",
+   "resolvedBy": {
+    "username": "jay_mccure"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4473966108",
+      "body": "This fixes the lost properties from my earlier thread: 19.4 and later now get every property when the version is unknown. But `instanceVersion` still caches every failed lookup for 24 hours, and a cached failure now means \"send every property\". So one bad moment floods an 18.0–19.3 instance for a whole day. That bad moment can be a timeout, running glab before the VPN is up, or a 401 from an expired token. In the token case, the user runs `glab auth login`, but the cached failure stays. Every command then logs an `InvalidPropertyError` for each undeclared client property, up to six, which is the flood this MR is meant to stop. The comment above also says the version is unknown \"only after a network or parse failure\", but 401 and 5xx answers are cached the same way. One fix is to skip caching when there was no response or a 401, so the next command asks again. In those cases `track_event` fails too, so the retry costs little. Should a failed lookup expire sooner, or go uncached when the instance gave no usable answer?",
+      "createdAt": "2026-12-14T07:18:48Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 151,
+       "oldLine": null,
+       "newPath": "cmd/glab/telemetry_version.go",
+       "oldPath": "cmd/glab/telemetry_version.go",
+       "diffRefs": {
+        "baseSha": "d1f724bd732604cf3d7760e9fb23f8727349c591",
+        "headSha": "c9b3a93a5db19684cf2573548fb30e5a9dadf7f4",
+        "startSha": "1f2de4fd59dc08e61bb48eaa606c871384b97787"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4474059591",
+      "body": "changed this line in [version 10 of the diff](/gitlab-org/cli/-/merge_requests/4603/diffs?diff_id=2276570319&start_sha=c9b3a93a5db19684cf2573548fb30e5a9dadf7f4#ae017ee19efad18e3a5f8b4d0ee1164529228390_151_159)",
+      "createdAt": "2026-12-14T07:33:53Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 151,
+       "oldLine": null,
+       "newPath": "cmd/glab/telemetry_version.go",
+       "oldPath": "cmd/glab/telemetry_version.go",
+       "diffRefs": {
+        "baseSha": "d1f724bd732604cf3d7760e9fb23f8727349c591",
+        "headSha": "c9b3a93a5db19684cf2573548fb30e5a9dadf7f4",
+        "startSha": "1f2de4fd59dc08e61bb48eaa606c871384b97787"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4474061867",
+      "body": "Fixed in c86c199eb: with no known version, glab now sends nothing, so a cached failure (401, 5xx or no answer) can no longer flood an 18.0–19.3 instance. A failed refresh keeps the last known version.\n\n<details><summary>Why cache failures at all</summary>\n\nA cached failure now means \"send nothing\", so caching it costs at most a day of telemetry, not errors. It also spares a failing instance a lookup on every command. `Test_sendTelemetryData_cachesFailedLookup` covers 401, 500 and no answer.\n\n</details>",
+      "createdAt": "2026-12-14T07:34:18Z",
+      "system": false,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 151,
+       "oldLine": null,
+       "newPath": "cmd/glab/telemetry_version.go",
+       "oldPath": "cmd/glab/telemetry_version.go",
+       "diffRefs": {
+        "baseSha": "d1f724bd732604cf3d7760e9fb23f8727349c591",
+        "headSha": "c9b3a93a5db19684cf2573548fb30e5a9dadf7f4",
+        "startSha": "1f2de4fd59dc08e61bb48eaa606c871384b97787"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/daba8ff505b7d5e49bf799a776af69a19aeee4f8",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4473966169",
+      "body": "requested changes",
+      "createdAt": "2026-12-14T07:18:49Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a3e00433508d6d2db9641b804f973e6727a86ee3",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4474059743",
+      "body": "added 1 commit\n\n<ul><li>c86c199ebbf080c9ecc6b3f9733bfc3287b58ef5 - fix(telemetry): only send properties the GitLab instance declares</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4603/diffs?diff_id=2276570319&start_sha=c9b3a93a5db19684cf2573548fb30e5a9dadf7f4)",
+      "createdAt": "2026-12-14T07:33:55Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/1204f59a4977fc6957fa59a3af59eec569c9cdca",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4474059900",
+      "body": "started session [13296600](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13296600) triggered by @gitlab-bot",
+      "createdAt": "2026-12-14T07:33:57Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a50bf3d1f0abf56c84d349aec5e4baf145877fff",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4474061042",
+      "body": "changed the description",
+      "createdAt": "2026-12-14T07:34:09Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b3cbd18d114e97559a6f5757f221b82b80a26427",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4474062397",
+      "body": "resolved all threads",
+      "createdAt": "2026-12-14T07:34:24Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9c6d5aafc6640cd8fc691f82ebc3165831981176",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4474066125",
+      "body": "completed session [13296600](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13296600)",
+      "createdAt": "2026-12-14T07:35:03Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/8bb49c19bddac612608e2a6cb651d4c61d71f846",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4474094105",
+      "body": "added 1 commit\n\n<ul><li>ce6809a5ba0c0172adc47182b1bc029cb5f1b559 - fix(telemetry): only send properties the GitLab instance declares</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4603/diffs?diff_id=2276580169&start_sha=c86c199ebbf080c9ecc6b3f9733bfc3287b58ef5)",
+      "createdAt": "2026-12-14T07:39:56Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a3391dd9d88d43656ec897a277022e007b46a2b8",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4474094240",
+      "body": "started session [13296818](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13296818) triggered by @gitlab-bot",
+      "createdAt": "2026-12-14T07:39:58Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a53bc190e9814a3768ec2cb102f5edeb81e34080",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4474095022",
+      "body": "changed the description",
+      "createdAt": "2026-12-14T07:40:05Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/82404b2113e693afa2d2d2c29756b1e7d9b74c72",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4474100631",
+      "body": "completed session [13296818](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13296818)",
+      "createdAt": "2026-12-14T07:41:06Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/fa0f5669c822dcdabd208b82471c7d242f1cd4f0",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4474157042",
+      "body": "changed the description",
+      "createdAt": "2026-12-14T07:49:18Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/7fa1e0e4f6de177d3830e4ea6ce1faaee3887dc0",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4474157617",
+      "body": "changed the description",
+      "createdAt": "2026-12-14T07:49:24Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/1affe22ce6ba8af71f37336f12353d7fba1a4ea3",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4474193485",
+      "body": "My comment is about the doc comment on `instanceVersionEntry.Version` in `cmd/glab/telemetry_version.go`.\n\nAll nine threads from my last review are fixed. That covers the version cutoffs, the error logging, the cache write cleanup and the test child that skips `IsolateConfig`. Nothing from that round is still open.",
+      "createdAt": "2026-12-14T07:55:07Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/1fe0d0d93de20c308001aaef801422eee90ac194",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-14T08:01:57Z",
+   "resolvedBy": {
+    "username": "jay_mccure"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4474193464",
+      "body": "The doc comment on `instanceVersionEntry.Version` says the field \"is empty when the lookup failed\". That stopped being true with this change. A failed refresh now keeps the last known version, so `Version` is empty only when no lookup has ever succeeded for that host. A reader of the struct could assume a failed refresh clears the version and sends nothing, which is the opposite of what `Test_sendTelemetryData_failedRefreshKeepsLastVersion` checks. Please reword it to something like \"empty until a lookup succeeds; a failed refresh keeps the last version\".",
+      "createdAt": "2026-12-14T07:55:08Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 80,
+       "oldLine": null,
+       "newPath": "cmd/glab/telemetry_version.go",
+       "oldPath": "cmd/glab/telemetry_version.go",
+       "diffRefs": {
+        "baseSha": "d1f724bd732604cf3d7760e9fb23f8727349c591",
+        "headSha": "40074d9b54565ca8e9b149f2b1288e54feac6024",
+        "startSha": "1a3375b841c5bd6939ef698e6c7d16508437e624"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4474233358",
+      "body": "Fixed in 01727538b: the comment now says `Version` is empty until a lookup succeeds, and a failed refresh keeps the last version.",
+      "createdAt": "2026-12-14T08:01:55Z",
+      "system": false,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 80,
+       "oldLine": null,
+       "newPath": "cmd/glab/telemetry_version.go",
+       "oldPath": "cmd/glab/telemetry_version.go",
+       "diffRefs": {
+        "baseSha": "d1f724bd732604cf3d7760e9fb23f8727349c591",
+        "headSha": "40074d9b54565ca8e9b149f2b1288e54feac6024",
+        "startSha": "1a3375b841c5bd6939ef698e6c7d16508437e624"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2568f324f53ab5548b187775a8003ba34e088bfa",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4474193508",
+      "body": "requested changes",
+      "createdAt": "2026-12-14T07:55:08Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/bff90f7085f4032976874b3d4324cfd301e9e0e6",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4474195304",
+      "body": "changed the description",
+      "createdAt": "2026-12-14T07:55:30Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4ab838726394a8a9535cdb2035b582dc85d2cfd5",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4474213588",
+      "body": "mentioned in issue #8869",
+      "createdAt": "2026-12-14T07:58:43Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/643ab2765c2e8b9360c2e17f18fedf402f028296",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4474233489",
+      "body": "added 1 commit\n\n<ul><li>01727538ba77fc819304c20a9703abd502574ff8 - fix(telemetry): only send properties the GitLab instance declares</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4603/diffs?diff_id=2276616619&start_sha=ce6809a5ba0c0172adc47182b1bc029cb5f1b559)",
+      "createdAt": "2026-12-14T08:01:56Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/fd4a44cf5ae70fa9fec165924666c33378b40171",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4474233491",
+      "body": "resolved all threads",
+      "createdAt": "2026-12-14T08:01:57Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/fdf0eab6dbf1fb7432b0df8f6a048f9e3c2f9f1c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4474233759",
+      "body": "started session [13297745](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13297745) triggered by @gitlab-bot",
+      "createdAt": "2026-12-14T08:01:59Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f96e043c2140d17d744d5b7d517ac12ec9d9bbb6",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4474240977",
+      "body": "completed session [13297745](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13297745)",
+      "createdAt": "2026-12-14T08:03:10Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/1bf90a038be1b5542697a5d264574c6bd31f91a2",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4474249963",
+      "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nSince my last review, you fixed the child test's config isolation, the 18.0 minimum version, the debug logging, the error joining, the parameter rename, the temp file cleanup, the unknown-version filter and the `Version` comment, and only the thread on caching unanswered lookups still stands, since you chose to keep that behavior.\n\n- GitLab v19.4.0-ee declares all six client and endpoint properties, while v19.3.0-ee declares only the base three.\n- `telemetryEventMinVersion` at 18.0 matches the first release that defines `gitlab_cli_command_used`.\n- The `Version` comment matches `instanceVersion`: a failed refresh keeps the version and resets `CheckedAt`.",
+      "createdAt": "2026-12-14T08:04:42Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/24434846b60a2da6293884496c282952c308bd88",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4474250044",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-14T08:04:43Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/068ac2e1755fd79b331871d57d675e1a40becc5f",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4474260031",
+      "body": "changed the description",
+      "createdAt": "2026-12-14T08:06:32Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/173ad47ecf4d549529ad47e5819bafa5c8a4cb7c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4474296429",
+      "body": "added 1 commit\n\n<ul><li>d91c9c64630fc4344d312db8b71987d4a7dbdc0b - fix(telemetry): only send properties the GitLab instance declares</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4603/diffs?diff_id=2276634904&start_sha=01727538ba77fc819304c20a9703abd502574ff8)",
+      "createdAt": "2026-12-14T08:11:44Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/90a29fa972018be944afd21ba0f503fd0f2fe9c7",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4474296854",
+      "body": "started session [13298214](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13298214) triggered by @gitlab-bot",
+      "createdAt": "2026-12-14T08:11:47Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/8da89b2c56ba7cab4737d15e08c157142b26ebee",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4474307016",
+      "body": "completed session [13298214](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13298214)",
+      "createdAt": "2026-12-14T08:12:55Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2734d9cbc2c822e366a08ceae00728d0d2e12b75",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4474322334",
+      "body": "added 1 commit\n\n<ul><li>014925a294b0f1677d757ff005e5eedebfed529c - fix(telemetry): only send properties the GitLab instance declares</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4603/diffs?diff_id=2276641311&start_sha=d91c9c64630fc4344d312db8b71987d4a7dbdc0b)",
+      "createdAt": "2026-12-14T08:14:56Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/592f4308502ba85ced471c5e303691ce5f707b49",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4474322578",
+      "body": "started session [13298408](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13298408) triggered by @gitlab-bot",
+      "createdAt": "2026-12-14T08:14:58Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/af9b30212e9d779f6e10e8fe6585a1492917100b",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4474323392",
+      "body": "This merge request changed while I was reviewing it, so I didn't approve it. My review covers `d91c9c64`. Request a new review to cover the latest changes.\n\nI finished my review and found nothing to comment on. Nice work! :tada:\n\nEvery thread from my last review is now fixed, and none of them still stands.\n\n- The 18.0 and 19.4 limits match `gitlab_cli_command_used.yml` at v18.0.0-ee, v19.3.0-ee and v19.4.0-ee.\n- The `instanceVersionEntry.Version` and `instanceVersion` comments match how a failed refresh keeps the last version.\n- The `TestGlabExitCodes` child skips isolation, keeps the parent's HOME, and runs with telemetry off.",
+      "createdAt": "2026-12-14T08:15:05Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3041d7920f99129fcbe2ea6e001ea87d5517d587",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4474330717",
+      "body": "completed session [13298408](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13298408)",
+      "createdAt": "2026-12-14T08:16:10Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b904068404d32a974fa8275e8b9ef47d5f07fad0",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4474391506",
+      "body": "Hi @phikai, could you review this when you have a moment? :bow: \n\n`glab v1.117.0` started sending 6 extra telemetry properties with https://gitlab.com/gitlab-org/cli/-/merge_requests/3823, which GitLab only declares from `19.4` (https://gitlab.com/gitlab-org/gitlab/-/merge_requests/253241). Older self-managed instances report each unknown property as an `InvalidPropertyError`, on every command. In https://gitlab.com/gitlab-org/cli/-/work_items/8710+ a customer on 18.11 was flooded with these errors and turned telemetry off.\n\nI've fixed the monolith side, so from `19.7`, self-managed instances just drop unknown properties with a warning (https://gitlab.com/gitlab-org/gitlab/-/merge_requests/275778). That doesn't help instances already deployed, so this MR makes glab check the instance version (once a day, cached) and only send the properties that release supports:\n• 19.4+ and gitlab.com: everything is sent, as now\n• 18.0–19.3: just the base properties (command and subcommand), no errors\n• older than 18.0, or version unknown: nothing\n\nWDYT? We would be able to remove this in the future as SM instances get upgraded (opened https://gitlab.com/gitlab-org/cli/-/work_items/8869 as a reminder)",
+      "createdAt": "2026-12-14T08:24:04Z",
+      "system": false,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/6b079d2c7c245e6488c15b837a767a30d8664c8d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4474391542",
+      "body": "requested review from @phikai",
+      "createdAt": "2026-12-14T08:24:04Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/99f3679b86c1d756a2e3cc93f6c2100c72e669f7",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4479888734",
+      "body": "requested changes",
+      "createdAt": "2026-12-14T16:51:15Z",
+      "system": true,
+      "author": {
+       "username": "phikai",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/0c1a72f44332892a20ef56fff63e18688461faf6",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-15T03:29:50Z",
+   "resolvedBy": {
+    "username": "jay_mccure"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4479888808",
+      "body": "`/version` is the deprecated alias of `GET /metadata` (`lib/api/metadata.rb`), and the other callers in this repo already use `Metadata.GetMetadata` (`internal/commands/govern/doctor/doctor.go:356`, `internal/commands/cluster/graph/graph.go:229`). Please switch, and move the test handler in `telemetry_test.go` to `/api/v4/metadata`.\n\n```suggestion:-0+0\n\t\tif v, _, err := client.Metadata.GetMetadata(options...); err != nil {\n```",
+      "createdAt": "2026-12-14T16:51:15Z",
+      "system": false,
+      "author": {
+       "username": "phikai",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 80,
+       "oldLine": null,
+       "newPath": "cmd/glab/telemetry_version.go",
+       "oldPath": "cmd/glab/telemetry_version.go",
+       "diffRefs": {
+        "baseSha": "d1f724bd732604cf3d7760e9fb23f8727349c591",
+        "headSha": "014925a294b0f1677d757ff005e5eedebfed529c",
+        "startSha": "1f2de4fd59dc08e61bb48eaa606c871384b97787"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4485120852",
+      "body": "changed this line in [version 15 of the diff](/gitlab-org/cli/-/merge_requests/4603/diffs?diff_id=2279409108&start_sha=014925a294b0f1677d757ff005e5eedebfed529c#ae017ee19efad18e3a5f8b4d0ee1164529228390_80_81)",
+      "createdAt": "2026-12-15T03:20:23Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 80,
+       "oldLine": null,
+       "newPath": "cmd/glab/telemetry_version.go",
+       "oldPath": "cmd/glab/telemetry_version.go",
+       "diffRefs": {
+        "baseSha": "d1f724bd732604cf3d7760e9fb23f8727349c591",
+        "headSha": "014925a294b0f1677d757ff005e5eedebfed529c",
+        "startSha": "1f2de4fd59dc08e61bb48eaa606c871384b97787"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4485157238",
+      "body": "Interesting, i never realised Version was deprecated, updated :thumbsup:",
+      "createdAt": "2026-12-15T03:29:50Z",
+      "system": false,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 80,
+       "oldLine": null,
+       "newPath": "cmd/glab/telemetry_version.go",
+       "oldPath": "cmd/glab/telemetry_version.go",
+       "diffRefs": {
+        "baseSha": "d1f724bd732604cf3d7760e9fb23f8727349c591",
+        "headSha": "014925a294b0f1677d757ff005e5eedebfed529c",
+        "startSha": "1f2de4fd59dc08e61bb48eaa606c871384b97787"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/fbaea337886792490e88e59713d5b9c263b6fb89",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-15T03:30:54Z",
+   "resolvedBy": {
+    "username": "jay_mccure"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4479888873",
+      "body": "When the cache can't be written (a read-only `HOME`, which is common in containers), every command repeats the lookup inside the 2 second telemetry budget. A run against a stub server with a read-only `HOME` made 3 lookups for 3 commands. Please make the lookup stay at once a day in that case, or correct the description, which says it happens once a day per host.",
+      "createdAt": "2026-12-14T16:51:16Z",
+      "system": false,
+      "author": {
+       "username": "phikai",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 82,
+       "oldLine": null,
+       "newPath": "cmd/glab/telemetry_version.go",
+       "oldPath": "cmd/glab/telemetry_version.go",
+       "diffRefs": {
+        "baseSha": "d1f724bd732604cf3d7760e9fb23f8727349c591",
+        "headSha": "40074d9b54565ca8e9b149f2b1288e54feac6024",
+        "startSha": "1a3375b841c5bd6939ef698e6c7d16508437e624"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4485161048",
+      "body": "I've changed this so we now write the cache entry before the lookup, and if that write fails it skips the lookup and send the base properties.",
+      "createdAt": "2026-12-15T03:30:54Z",
+      "system": false,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 82,
+       "oldLine": null,
+       "newPath": "cmd/glab/telemetry_version.go",
+       "oldPath": "cmd/glab/telemetry_version.go",
+       "diffRefs": {
+        "baseSha": "d1f724bd732604cf3d7760e9fb23f8727349c591",
+        "headSha": "40074d9b54565ca8e9b149f2b1288e54feac6024",
+        "startSha": "1a3375b841c5bd6939ef698e6c7d16508437e624"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/551a3e6c07b5bbc2407097e080f38a11b3a35a99",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-15T03:31:16Z",
+   "resolvedBy": {
+    "username": "jay_mccure"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4479888888",
+      "body": "With no known version, please send the base properties (`label`, `property`, `command_and_subcommand`) instead of dropping the event. Every release since 18.0 declares them, so they can't cause an `InvalidPropertyError`. As written, one slow or failed lookup means a day with no event from that host, because the failure is cached for the full TTL. The only risk is an `UnknownEventError` on an instance older than 18.0 whose version lookup failed, which is how every glab release behaved before this MR. The unreadable-version and failed-lookup cases in `Test_sendTelemetryData_instanceVersion` would then expect the base properties.",
+      "createdAt": "2026-12-14T16:51:16Z",
+      "system": false,
+      "author": {
+       "username": "phikai",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 163,
+       "oldLine": null,
+       "newPath": "cmd/glab/telemetry_version.go",
+       "oldPath": "cmd/glab/telemetry_version.go",
+       "diffRefs": {
+        "baseSha": "d1f724bd732604cf3d7760e9fb23f8727349c591",
+        "headSha": "40074d9b54565ca8e9b149f2b1288e54feac6024",
+        "startSha": "1a3375b841c5bd6939ef698e6c7d16508437e624"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4485162089",
+      "body": "Agree, done :thumbsup:",
+      "createdAt": "2026-12-15T03:31:13Z",
+      "system": false,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 163,
+       "oldLine": null,
+       "newPath": "cmd/glab/telemetry_version.go",
+       "oldPath": "cmd/glab/telemetry_version.go",
+       "diffRefs": {
+        "baseSha": "d1f724bd732604cf3d7760e9fb23f8727349c591",
+        "headSha": "40074d9b54565ca8e9b149f2b1288e54feac6024",
+        "startSha": "1a3375b841c5bd6939ef698e6c7d16508437e624"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2ad62d977042076ba6a73c6838ef16513c71961a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4479888962",
+      "body": "@jay_mccure The version table matches the event definitions: `label`, `property` and `command_and_subcommand` from 18.0, the six client properties from 19.4 (gitlab-org/gitlab!253241), and drop-with-warning from 19.7 (gitlab-org/gitlab!275778). Three things to fix inline: switch to `/metadata` from the deprecated `/version`, stop the lookup repeating on every command when the cache can't be written, and send the base properties when the version is unknown.",
+      "createdAt": "2026-12-14T16:51:16Z",
+      "system": false,
+      "author": {
+       "username": "phikai",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/96ae732223ebde616a2a18a94955df8e7a8a7612",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4485120902",
+      "body": "added 1 commit\n\n<ul><li>40074d9b54565ca8e9b149f2b1288e54feac6024 - fix(telemetry): look up /metadata and send base properties when unknown</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4603/diffs?diff_id=2279409108&start_sha=014925a294b0f1677d757ff005e5eedebfed529c)",
+      "createdAt": "2026-12-15T03:20:24Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4da485512fa1a3bb6476b8b8a858b3ac7f7b965b",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4485121043",
+      "body": "started session [13384125](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13384125) triggered by @gitlab-bot",
+      "createdAt": "2026-12-15T03:20:27Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ce1ed281ac9a20aaa075b625912d843ece13b492",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4485123792",
+      "body": "changed the description",
+      "createdAt": "2026-12-15T03:21:11Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c382927bafd52fabacc5ea4a1037c25ed521c3a9",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4485125251",
+      "body": "completed session [13384125](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13384125)",
+      "createdAt": "2026-12-15T03:21:33Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/dba3b453cbba785468aece0a96809477b80a0c68",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4485156981",
+      "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nSince my last review, all earlier threads are fixed except one: the author kept caching failed lookups on purpose and documented the fallback.\n\n- The 19.4 cutoff for client properties matches the `gitlab_cli_command_used` event definition at v19.3.0-ee and v19.4.0-ee.\n- `writeInstanceVersions` joins the temp file close and remove errors into its named return value.\n- The unwritable-cache test restores the folder's permissions before `t.TempDir` removes it.",
+      "createdAt": "2026-12-15T03:29:45Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/21cd1ce96f8437a791493c568092f6fa1b2d2737",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4485157009",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-15T03:29:46Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/7e5fa598dda10046ad5188aa51316b5376887db9",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4485162328",
+      "body": "resolved all threads",
+      "createdAt": "2026-12-15T03:31:16Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a433c385a509ed296531b85de0d6158bf790e3f1",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4485164351",
+      "body": "requested review from @phikai",
+      "createdAt": "2026-12-15T03:31:50Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b9472c8746a1bb8fbff5b0c6a9dc5d00dca7cb6b",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4485164364",
+      "body": "Thanks for the review @phikai, i've made those changes in a separate commit. :bow:",
+      "createdAt": "2026-12-15T03:31:50Z",
+      "system": false,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9b087562f90c004e53c31c6d28212a585290df2a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4490501516",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-15T15:09:31Z",
+      "system": true,
+      "author": {
+       "username": "phikai",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/830e7a0daf4a051af2833e245aadc57d73897940",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4490504430",
+      "body": "started a [merge train](https://gitlab.com/gitlab-org/cli/-/merge_trains)",
+      "createdAt": "2026-12-15T15:09:47Z",
+      "system": true,
+      "author": {
+       "username": "phikai",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/fb3b2013bdf0c56000917231d8d622aaab47ee44",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4490657317",
+      "body": "mentioned in commit 99aabd2074f19fb56faa451e33d891523cc8e21a",
+      "createdAt": "2026-12-15T15:22:15Z",
+      "system": true,
+      "author": {
+       "username": "phikai",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a7662755b3c7267e6a8b76a133c01dcfb9ab2d08",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4496501562",
+      "body": "mentioned in issue #8882",
+      "createdAt": "2026-12-16T06:02:11Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/5b6796245bc094b675ec7cd107469dba9988231e",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4496593527",
+      "body": "mentioned in issue #8765",
+      "createdAt": "2026-12-16T06:21:28Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/def08cae7fab2424abce6bea648e3c1abe2d0502",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4517961378",
+      "body": "mentioned in merge request !4361",
+      "createdAt": "2026-12-18T06:08:15Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  }
+ ]
+}

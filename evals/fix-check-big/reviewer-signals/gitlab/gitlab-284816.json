@@ -1,0 +1,263 @@
+{
+ "project": "gitlab-org/gitlab",
+ "iid": "284816",
+ "title": "Update knapsack runtime data for E2E tests",
+ "description": "Update fallback knapsack report and example runtime data report.",
+ "createdAt": "2026-12-19T06:24:14Z",
+ "mergedAt": "2026-12-19T06:57:26Z",
+ "webUrl": "https://gitlab.com/gitlab-org/gitlab/-/merge_requests/284816",
+ "author": {
+  "username": "gitlab-bot"
+ },
+ "diffRefs": {
+  "baseSha": "36975caf56f400199db7b3f6e6b21efe50819c3b",
+  "headSha": "07ee03a364a199b28618043593346f6c68b25ce2",
+  "startSha": "36975caf56f400199db7b3f6e6b21efe50819c3b"
+ },
+ "diffStatsSummary": {
+  "additions": 762,
+  "deletions": 759,
+  "fileCount": 2
+ },
+ "approvedBy": {
+  "nodes": [
+   {
+    "username": "project_278964_bot_bd38289efeb650826d995b5f830ca9cb"
+   },
+   {
+    "username": "GitLabDuo"
+   }
+  ]
+ },
+ "commits": {
+  "nodes": [
+   {
+    "sha": "07ee03a364a199b28618043593346f6c68b25ce2",
+    "committedDate": "2026-12-19T06:24:11+00:00",
+    "authoredDate": "2026-12-19T06:24:11+00:00"
+   }
+  ]
+ },
+ "discussions": [
+  {
+   "id": "gid://gitlab/Discussion/e5be28dd884f33c0c95bd0b0a9307041a8cc7af3",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4527164790",
+      "body": "requested review from @project_278964_bot_bd38289efeb650826d995b5f830ca9cb and @GitLabDuo",
+      "createdAt": "2026-12-19T06:24:14Z",
+      "system": true,
+      "author": {
+       "username": "gitlab-bot",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b732533df38202b54e27da45ad49ce0aedbae153",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4527165166",
+      "body": "started session [13741710](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13741710) triggered by @gitlab-bot",
+      "createdAt": "2026-12-19T06:24:21Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/79848ec347bfb44485be5d2b6797adc4f906bb3e",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4527166569",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-19T06:24:45Z",
+      "system": true,
+      "author": {
+       "username": "project_278964_bot_bd38289efeb650826d995b5f830ca9cb",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a090fad61d4c6ad55aa16793e56072678ec22221",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4527170182",
+      "body": "<table>\n  <thead>\n    <tr>\n      <th width=\"5%\"></th>\n      <th width=\"95%\" data-danger-table=\"true\" data-kind=\"Warning\">\n          3 Warnings\n      </th>\n     </tr>\n  </thead>\n  <tbody>\n    <tr>\n      <td>:warning:</td>\n      <td data-sticky=\"false\">This merge request is quite big (1521 lines changed), please consider splitting it into multiple merge requests.</td>\n    </tr>\n    <tr>\n      <td>:warning:</td>\n      <td data-sticky=\"false\">This merge request does not have any assignee yet. Setting an assignee clarifies who needs to take action on the merge request at any given time.</td>\n    </tr>\n    <tr>\n      <td>:warning:</td>\n      <td data-sticky=\"false\">This merge request does not refer to an existing milestone.</td>\n    </tr>\n  </tbody>\n</table>\n\n\n\n## Reviewer roulette suggestions\n\n\n\n| Category | Maintainer |\n| -------- | ---------- |\n| ~\"backend\" | `@ehidiroglu` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/ehidiroglu) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/ehidiroglu.png){width=12} (UTC-5) (trainee maintainer) |\n\n### Trainee maintainer suggestions\n\nThe roulette suggests a trainee maintainer for the maintainer review when the MR risk is medium or higher,\nor when the risk is not known yet. This gives trainee maintainers more review practice\n([details](https://gitlab.com/gitlab-org/gitlab/-/work_items/639580)).\nA trainee maintainer cannot approve as a maintainer.\n\nIf you are the trainee maintainer, review the MR first. Then assign a maintainer of the same category to approve and merge it.\nUse the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/) to find an available maintainer.\n\n\n\n\nPlease refer to [documentation page](https://docs.gitlab.com/development/code_review/#reviewer-roulette)\nfor guidance on how you can benefit from the Reviewer Roulette, or use the\n[GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/)\nto find other available reviewers.\n\n\n\n**If needed, you can retry the [🔁 `danger-review` job](https://gitlab.com/gitlab-org/gitlab/-/jobs/19142089173) that generated this comment.**\n\n<p align=\"right\" data-meta=\"generated_by_480afa\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+      "createdAt": "2026-12-19T06:25:57Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f1caac8f29e156b82e3ee35d5df4efc71159090c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4527174284",
+      "body": "enabled automatic add to merge train when checks pass",
+      "createdAt": "2026-12-19T06:26:46Z",
+      "system": true,
+      "author": {
+       "username": "project_278964_bot_bd38289efeb650826d995b5f830ca9cb",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/31e727270e7840f4db67244446ed622b8dfe3dc2",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4527191687",
+      "body": "completed session [13741710](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13741710)",
+      "createdAt": "2026-12-19T06:31:08Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/8aedd393b6eb0074a30f85b064b9d068c806bcc0",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4527192590",
+      "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- I confirmed the new `release_with_glab_spec.rb` is in the `4_verify` CI components catalog directory.\n- For the sampled specs, each fallback per-file total equals the sum of its per-example runtimes.\n- Both JSON files are still valid: keys are sorted, with no trailing commas or duplicate entries.",
+      "createdAt": "2026-12-19T06:31:28Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4ec60ef84a1d8a94b064a2fb1b991e9bbdfbd6fb",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4527192617",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-19T06:31:29Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b87a1b4320c75e8bc4332278d367e65bc214eb1e",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4527251012",
+      "body": "started a [merge train](https://gitlab.com/gitlab-org/gitlab/-/merge_trains)",
+      "createdAt": "2026-12-19T06:56:55Z",
+      "system": true,
+      "author": {
+       "username": "project_278964_bot_bd38289efeb650826d995b5f830ca9cb",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/1f49e3f2da6d45828814fc34825ef3f23a1b69a4",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4527253170",
+      "body": "mentioned in commit 231dfb02b686b9d7ffffe1abda2b26de0465dae9",
+      "createdAt": "2026-12-19T06:57:33Z",
+      "system": true,
+      "author": {
+       "username": "project_278964_bot_bd38289efeb650826d995b5f830ca9cb",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  }
+ ]
+}

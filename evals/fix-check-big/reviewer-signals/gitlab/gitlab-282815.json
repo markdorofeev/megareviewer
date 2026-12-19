@@ -1,0 +1,3845 @@
+{
+ "project": "gitlab-org/gitlab",
+ "iid": "282815",
+ "title": "Answer `@GitLabDuo` mentions on issues and tasks",
+ "description": "## What does this MR do and why?\n\nWhen someone mentions `@GitLabDuo` in a comment on a project issue or task, Duo answers in that thread. It can also change the item, or hand the work to a flow like Developer. All of this sits behind two flags, both off by default ([rollout issue](https://gitlab.com/gitlab-org/gitlab/-/work_items/649796)): `gitlab_duo_mention_flow` per top-level group, and `gitlab_duo_mention_flow_users` per user. This is the dogfood slice of [Ask GitLab Duo From Any Issue Thread](https://gitlab.com/groups/gitlab-org/-/work_items/25258).\n\nThis MR takes over https://gitlab.com/gitlab-org/gitlab/-/merge_requests/277571 by `dashaadu`, which built on the spike in https://gitlab.com/gitlab-org/gitlab/-/merge_requests/277403. Her commits are kept as they were.\n\nIn short:\n\n- A new `gitlab_duo/v1` foundational flow runs the Slack assistant's stable config on Workhorse, as the person who mentioned Duo.\n- The session page shows only the comment. GitLab's context goes to the model as client context, the same way Developer and Slack mentions send it.\n- Reading, writing and starting flows are pre-approved, because a comment can't show an approval.\n- It works only on issues and tasks, only for GitLab team members, and only for users with `gitlab_duo_mention_flow_users` on.\n- **`@GitLabDuo` on merge requests is unchanged.** Merge request comments still go to Code Review's classifier (`process_duo_code_review_chat`), and Code Review sessions are named as before.\n\n**Not in this MR:** merge requests, self-managed and Dedicated, a hint in the comment box, and reporting a handed-off flow's result back to the thread.\n\n**Works better with https://gitlab.com/gitlab-org/gitlab/-/merge_requests/282790.** With `duo_workflow_precondition_check` on, master drops Workhorse sessions on projects without a Duo runner. `gitlab-org/gitlab` has runners, so the dogfood works without it.\n\n<details>\n<summary>How it works, in detail</summary>\n\n- **One Duo.** A new `gitlab_duo/v1` foundational flow runs the Slack assistant's stable config (`slack_assistant/v1`, `^1.0.0`). It runs on Workhorse as the person who mentioned Duo, with the Agentic Chat model setting. Its sessions are counted and billed separately from Slack.\n- **The session page shows what the person wrote.** The goal is only the comment that mentioned Duo. Everything GitLab adds travels as client context, the same way Developer mentions (https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280934) and Slack mentions send it: where Duo was mentioned, who asked, the thread's visibility, and the earlier messages in the thread. The `slack_assistant` 1.0.0 config already reads client context.\n- **It can act.** The flow can read GitLab, change GitLab with the assistant's write tools, and start other flows. All three are pre-approved, because a comment has nowhere to show an approval. `start_workhorse_flow` now takes privileges from the flow it runs. Before, every Workhorse session got the Slack flow's privileges. Slack's own sessions don't change.\n- **Narrow trigger.** It runs only on issues and tasks, and only for GitLab team members. Two flags gate it: `gitlab_duo_mention_flow` (top-level group) decides where the flow is available, and `gitlab_duo_mention_flow_users` (user) decides who can start it. The flow's own availability check, its listing and the session name only have a group at hand, so the per-user part needs its own flag. Merge requests keep today's classifier path. The mention shares the hourly per-user `@GitLabDuo` limit with merge requests, and runs in its own worker that doesn't retry.\n- **Replies explain refusals.** When a session can't start, for example because the person lacks the Developer role, the reply says why. The text comes from `GitlabDuoNote#error_text`, the translated messages every flow that answers in a comment uses.\n- **Replies keep the thread's visibility.** Quick actions in Duo's replies don't run, because `GlobalPolicy` blocks them for bot users.\n- **Tracking.** A new `mention_gitlabduo_in_issue_comment` event counts every mention Duo picks up, with the work item type and the thread's visibility. Whether the session then succeeded shows in the session's own status.\n- **Session bar.** `gitlab_duo/v1` sessions are named \"GitLab Duo\" after the flow, so the session bar shows under the comment while Duo works. Only this flow gets that fallback; other sessions without a catalog item, like Code Review's, are shown as before.\n\n</details>\n\n<details>\n<summary>Decisions for reviewers (one per open review thread)</summary>\n\n| Decision | Why | Later |\n|---|---|---|\n| Pre-approve all tools, with no check on who else wrote on the item | A comment has no approval UI. We tried guarding with \"only GitLab team members on the item\", but it inferred trust from authorship with gaps on every side (earlier description editors, comments posted after the session starts, linked items), so we dropped it. What limits the risk for the dogfood: the per-user flag (a few testers first), only team members can trigger Duo, and the model's own resistance to prompt injection. | Approvals for background sessions, or [background tool governance](https://gitlab.com/gitlab-org/gitlab/-/work_items/613787) |\n| Run on `slack_assistant/v1` `^1.0.0`, not the experimental config | The experimental config has only GitLab MCP write tools, and Rails sends the GitLab MCP server only to Slack flows (`McpConfigService::GITLAB_MCP_FLOW_ALLOW_LIST`). The stable config keeps the native write tools. https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280778 moves Slack to 2.0.0 and leaves 1.0.0 unchanged, so the two MRs don't conflict. | One shared `gitlab_duo` config: https://gitlab.com/gitlab-org/gitlab/-/work_items/649882 |\n| Nothing stops Duo from quoting non-public content into a public thread | Duo reads with the access of the person who mentioned it, the same as Slack | The shared assistant prompt |\n\n</details>\n\n</details>\n\n<details>\n<summary>Changes on top of 277571</summary>\n\n| Commit | Why |\n|---|---|\n| Fix the failing rubocop and coverage jobs | Both failed on 277571. The query-count specs also warm up the `@GitLabDuo` bot now, so they can fail. |\n| Move the comment box hint to a follow-up | About 300 lines fewer: no GraphQL field (`api-risk::high`), no request on every work item page, no outsider query on page loads. |\n| Leave the runner check for Workhorse flows to the CI runtime | https://gitlab.com/gitlab-org/gitlab/-/merge_requests/282790 fixes this for every Workhorse flow. |\n| Reply to refusals through the note adapter's messages | Replaces two hand-built notes. The role refusal now comes from `CreateWorkflowService`, and every flow that answers in a comment gets a real message for it. |\n| Use the Agentic Chat model setting | Workhorse sessions send the flow's `ai_feature` since https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280032. |\n| Run on the Slack assistant's stable config | See the decisions table. In GDK, the experimental config answered \"my tools are read-only\" when asked to add a label. |\n| Send the mention context as client context | The session page showed GitLab's instructions and the whole thread as the person's message. |\n| Drop the outsider check | See the decisions table. Removes three queries per mention and the database review. |\n| Name only `gitlab_duo/v1` sessions after the flow, and skip mentions in notes a Duo session wrote | Review feedback: keeps Code Review sessions as they were, and stops a session's own note from starting another session. |\n| Gate who can start it per user | `gitlab_duo_mention_flow_users`, so a few testers can try it inside `gitlab-org` first. |\n| Merge master | Keeps the branch current. |\n\n</details>\n\n## Screenshots or screen recordings\n\nTested end to end in GDK, on this branch merged with https://gitlab.com/gitlab-org/gitlab/-/merge_requests/282790 and current `master`.\n\n| Case | Result |\n|---|---|\n| Question in a comment | Duo answered in the thread within about 15 seconds |\n| Reply in a thread whose first comment holds the key detail | The session's only user message is the reply. Duo made no tool calls and still quoted the earlier comment, which reached it as client context. (Session 6951) |\n| \"Add the ~bug label\" | Duo called `update_work_item`; the label event shows `root` added it (Session 6952) |\n| Mention in an internal note | The reply is internal |\n| A team member with the Reporter role asks | The reply gives the role message, and no session starts |\n| \"Hand this to the Developer flow\" | Duo started Developer (session 6955), which opened a merge request |\n\n**Asking a question in the browser:**\n\n![s7-question-short](/uploads/2247c0713c60f85735408ed5cfcd9d9d/s7-question-short.webm)\n\n<details>\n<summary>Thread screenshots</summary>\n\nReply in a thread, and the label write:\n\n![e-label](/uploads/76f18160a03d4b37b6932b9453c3ba42/e-label.png){width=600}\n\nInternal note:\n\n![e-internal](/uploads/0825b1aef5954a466c2bc17525804b9d/e-internal.png){width=600}\n\nReporter role:\n\n![e-reporter](/uploads/c9f96cddac8d65066a198fc2b5afb54f/e-reporter.png){width=600}\n\nHandoff to Developer:\n\n![e-handoff](/uploads/018a5f7a791f1f0178d8398346ad69d0/e-handoff.png){width=600}\n\n</details>\n\n<details>\n<summary>What the session page receives (session 6951)</summary>\n\nThe session page in my GDK shows only its loading skeleton for every session, Developer sessions included, so this is the `getAgentFlow` GraphQL response the page renders from:\n\n```json\n{\"content\":\"@GitLabDuo In two sentences: what is the likely cause, and how do we fix it?\",\"messageType\":\"user\"}\n{\"content\":\"The likely cause is that macOS runners use BSD `sed`, which requires a backup-extension argument after `-i`. … use `sed -i.bak 's/VERSION/1.2.3/' config.yml && rm config.yml.bak`. …\",\"messageType\":\"agent\"}\n```\n\nThe earlier comment in that thread was ``The failing line is `sed -i 's/VERSION/1.2.3/' config.yml`.``\n\n</details>\n\n## References\n\n- Epic: https://gitlab.com/groups/gitlab-org/-/work_items/25258\n- Original MR: https://gitlab.com/gitlab-org/gitlab/-/merge_requests/277571\n- Spike: https://gitlab.com/gitlab-org/gitlab/-/merge_requests/277403\n- Runner check: https://gitlab.com/gitlab-org/gitlab/-/merge_requests/282790\n- Client context for mentions: https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280934\n- Slack's move to GitLab MCP tools: https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280778, https://gitlab.com/gitlab-org/gitlab/-/work_items/634557\n- Known risks this MR doesn't solve: handing off to Developer needs [background tool governance](https://gitlab.com/gitlab-org/gitlab/-/work_items/613787), and child flow permissions under [ADR-004](https://gitlab.com/gitlab-com/content-sites/internal-handbook/-/merge_requests/9437)\n\n## How to set up and validate locally\n\n1. `gitlab_team_member?` is GitLab.com-only. Stub it with an uncommitted initializer. Use `to_prepare`, so Sidekiq's code reloading doesn't drop the stub:\n\n   ```ruby\n   # config/initializers/zz_local_team_member.rb\n   Rails.application.config.to_prepare do\n     User.prepend(Module.new do\n       def gitlab_team_member? = human?\n     end)\n   end\n   ```\n\n2. Run `Feature.enable(:gitlab_duo_mention_flow, Group.find_by_full_path('gitlab-duo'))` and `Feature.enable(:gitlab_duo_mention_flow_users, User.find_by_username('root'))`, then restart Rails and Sidekiq.\n3. On an issue only `root` is on, comment `@GitLabDuo In two sentences: what is the likely cause?`. Duo answers in the thread, and the session page shows only your comment.\n4. Comment `@GitLabDuo please add the ~bug label`. Duo adds it.\n5. As a team member with the Reporter role, mention `@GitLabDuo`. Duo replies with the role message.\n6. Comment `@GitLabDuo please hand this to the Developer flow: …`. Duo starts a Developer session, which needs a runner.\n\n## MR acceptance checklist\n\nEvaluate this MR against the [MR acceptance checklist](https://docs.gitlab.com/development/code_review/#acceptance-checklist).\nIt helps you analyze changes to reduce risks in quality, performance, reliability, security, and maintainability.",
+ "createdAt": "2026-12-16T12:23:10Z",
+ "mergedAt": "2026-12-18T17:24:44Z",
+ "webUrl": "https://gitlab.com/gitlab-org/gitlab/-/merge_requests/282815",
+ "author": {
+  "username": "thomas-schmidt"
+ },
+ "diffRefs": {
+  "baseSha": "80984a072441816bcf5b3d0f8e4c9993c7888bd8",
+  "headSha": "21862835a58d2d642b5df6c9e1ffd434f82e85dd",
+  "startSha": "3c4f038016d3375a9c794ebf4bc3623f7978e95d"
+ },
+ "diffStatsSummary": {
+  "additions": 1127,
+  "deletions": 5,
+  "fileCount": 29
+ },
+ "approvedBy": {
+  "nodes": [
+   {
+    "username": "kinsingh"
+   },
+   {
+    "username": "GitLabDuo"
+   },
+   {
+    "username": "ankit.panchal"
+   }
+  ]
+ },
+ "commits": {
+  "nodes": [
+   {
+    "sha": "21862835a58d2d642b5df6c9e1ffd434f82e85dd",
+    "committedDate": "2026-12-18T17:15:26+01:00",
+    "authoredDate": "2026-12-18T17:15:26+01:00"
+   },
+   {
+    "sha": "b486ae1ce2cbe1a5ff142257bcdb21e0fd279bb6",
+    "committedDate": "2026-12-18T17:04:21+01:00",
+    "authoredDate": "2026-12-18T17:04:21+01:00"
+   },
+   {
+    "sha": "8716d37c46f9faf3d2264b1308d868095d8dcd02",
+    "committedDate": "2026-12-18T17:04:15+01:00",
+    "authoredDate": "2026-12-18T17:04:15+01:00"
+   },
+   {
+    "sha": "e2340f4d7b9fdf3b60910953289f77d00b6f42ff",
+    "committedDate": "2026-12-18T16:16:00+01:00",
+    "authoredDate": "2026-12-18T16:16:00+01:00"
+   },
+   {
+    "sha": "bb25b656d497ee3b6159cde664449aa9d9a7d19a",
+    "committedDate": "2026-12-18T14:24:22+01:00",
+    "authoredDate": "2026-12-18T14:24:22+01:00"
+   },
+   {
+    "sha": "4e89384de244952da6b9e10c5182e39512b3e092",
+    "committedDate": "2026-12-18T13:48:50+01:00",
+    "authoredDate": "2026-12-18T13:48:50+01:00"
+   },
+   {
+    "sha": "8eddf250d762e2704801e75d5449e8982e3b2e67",
+    "committedDate": "2026-12-18T13:23:13+01:00",
+    "authoredDate": "2026-12-18T13:23:13+01:00"
+   },
+   {
+    "sha": "0c3fc2cfc34e7632c64511ab65d8f827fa9306ae",
+    "committedDate": "2026-12-18T13:15:54+01:00",
+    "authoredDate": "2026-12-18T13:15:54+01:00"
+   },
+   {
+    "sha": "671a18f97401fa0a41851c567c7789fedd8e85b5",
+    "committedDate": "2026-12-18T12:08:25+01:00",
+    "authoredDate": "2026-12-18T12:08:25+01:00"
+   },
+   {
+    "sha": "76d740f7f9dcdee9d23f88aa95c666179816acb1",
+    "committedDate": "2026-12-18T11:15:27+01:00",
+    "authoredDate": "2026-12-18T11:15:27+01:00"
+   },
+   {
+    "sha": "92931620c5aea81c1ba133cf9be7870f402e408a",
+    "committedDate": "2026-12-18T09:58:11+01:00",
+    "authoredDate": "2026-12-18T09:58:11+01:00"
+   },
+   {
+    "sha": "e8c586bb6d8d58bd8c3fa7037cb61de18826aaee",
+    "committedDate": "2026-12-17T09:44:39+01:00",
+    "authoredDate": "2026-12-17T09:44:39+01:00"
+   },
+   {
+    "sha": "d39c59efb62eb7779b1197053982ea995a025190",
+    "committedDate": "2026-12-17T09:44:34+01:00",
+    "authoredDate": "2026-12-17T09:44:34+01:00"
+   },
+   {
+    "sha": "44beab867d4785cfa9ceaaa40c8af7d59c608e0a",
+    "committedDate": "2026-12-16T15:55:10+01:00",
+    "authoredDate": "2026-12-16T15:55:10+01:00"
+   },
+   {
+    "sha": "39ac158252a3b3b146c41bc460f424dbf5ad5129",
+    "committedDate": "2026-12-16T15:39:16+01:00",
+    "authoredDate": "2026-12-16T15:39:16+01:00"
+   },
+   {
+    "sha": "4c5867242a314fee525b4d7fa4291d8843a702e7",
+    "committedDate": "2026-12-16T15:25:55+01:00",
+    "authoredDate": "2026-12-16T15:25:55+01:00"
+   },
+   {
+    "sha": "ec433c61d53be71a4a31379fdc9c5c967d43a57c",
+    "committedDate": "2026-12-16T15:22:05+01:00",
+    "authoredDate": "2026-12-16T15:22:05+01:00"
+   },
+   {
+    "sha": "421257dc80e80a028f3ab6e07afb7a11e8c3d493",
+    "committedDate": "2026-12-16T14:27:23+01:00",
+    "authoredDate": "2026-12-16T14:27:23+01:00"
+   },
+   {
+    "sha": "83a9d43d8598390b1b31763138d96646573d770e",
+    "committedDate": "2026-12-16T14:27:08+01:00",
+    "authoredDate": "2026-12-16T14:27:08+01:00"
+   },
+   {
+    "sha": "e1a799ce8b7a5b5068073e3dd7348eb048db9565",
+    "committedDate": "2026-12-16T12:47:07+01:00",
+    "authoredDate": "2026-12-16T12:25:56+01:00"
+   },
+   {
+    "sha": "a44daaea62eafd1ef8930c1f52b21a58ca100ba2",
+    "committedDate": "2026-12-16T12:47:07+01:00",
+    "authoredDate": "2026-12-16T12:25:50+01:00"
+   },
+   {
+    "sha": "2713c854cbaf9aa4e79bd69880229e96c96ca13d",
+    "committedDate": "2026-12-16T12:47:07+01:00",
+    "authoredDate": "2026-12-16T12:25:09+01:00"
+   },
+   {
+    "sha": "50a37ada56bb4593fe206c10ce5d616b0764ab67",
+    "committedDate": "2026-12-16T12:47:06+01:00",
+    "authoredDate": "2026-12-16T12:21:51+01:00"
+   },
+   {
+    "sha": "cbfde4f7cc8aa36165cd434ed319c8f5f25ceba9",
+    "committedDate": "2026-12-16T12:21:36+01:00",
+    "authoredDate": "2026-12-16T12:21:36+01:00"
+   },
+   {
+    "sha": "f059aa9901fc80242cdb041a2253aec9cb20edd1",
+    "committedDate": "2026-12-16T12:20:44+01:00",
+    "authoredDate": "2026-12-16T12:20:44+01:00"
+   },
+   {
+    "sha": "d5021919e880d01e01ecb4d9a0055396b662b528",
+    "committedDate": "2026-12-15T09:52:35-08:00",
+    "authoredDate": "2026-12-15T09:52:35-08:00"
+   },
+   {
+    "sha": "2c854e299f23a2d7bdee0ca72a8195aea92628dd",
+    "committedDate": "2026-12-09T17:12:21-08:00",
+    "authoredDate": "2026-12-09T12:50:58-08:00"
+   },
+   {
+    "sha": "d46e7db2e4dc8711499eeca096b645a4ee9447ed",
+    "committedDate": "2026-12-08T14:32:21-08:00",
+    "authoredDate": "2026-12-08T14:32:21-08:00"
+   },
+   {
+    "sha": "776de5fea923ed3129fc518d2d01742ce6aa83ed",
+    "committedDate": "2026-12-08T14:14:23-08:00",
+    "authoredDate": "2026-12-08T14:14:23-08:00"
+   },
+   {
+    "sha": "7d4baefcb509a1e198ec2b6148f4e1b9d5977756",
+    "committedDate": "2026-12-08T13:52:27-08:00",
+    "authoredDate": "2026-12-08T13:52:27-08:00"
+   },
+   {
+    "sha": "98b8b10c8aaefa13bfe943141046d9f2bae0e22f",
+    "committedDate": "2026-12-08T13:34:02-08:00",
+    "authoredDate": "2026-12-08T13:34:02-08:00"
+   },
+   {
+    "sha": "e8cb34807992d4a84194dbfd6fc9978bc92f5ab4",
+    "committedDate": "2026-12-08T13:08:04-08:00",
+    "authoredDate": "2026-12-08T13:08:04-08:00"
+   },
+   {
+    "sha": "6a570286be42b43aad88a35006b3c08964416147",
+    "committedDate": "2026-12-08T12:48:57-08:00",
+    "authoredDate": "2026-12-08T11:58:39-08:00"
+   },
+   {
+    "sha": "4990d90a3a370fbc4d284fc33974c7e9c0ccf9c5",
+    "committedDate": "2026-12-04T09:47:20-08:00",
+    "authoredDate": "2026-12-04T09:47:20-08:00"
+   },
+   {
+    "sha": "b91e3ca06bdf384c59abaa8f87a2d913b5ef0964",
+    "committedDate": "2026-12-03T19:06:24-08:00",
+    "authoredDate": "2026-12-03T19:06:24-08:00"
+   },
+   {
+    "sha": "60954429ccc9716104852be0aa2786d9ee82cdc3",
+    "committedDate": "2026-12-03T15:24:13-08:00",
+    "authoredDate": "2026-12-03T15:24:13-08:00"
+   },
+   {
+    "sha": "c6ad06454b1d49b915df7fffa894940da599aa90",
+    "committedDate": "2026-12-03T15:06:31-08:00",
+    "authoredDate": "2026-12-03T15:06:31-08:00"
+   },
+   {
+    "sha": "4d572a241e40b0e0e07e0f523330c4721efd5de5",
+    "committedDate": "2026-12-03T14:15:37-08:00",
+    "authoredDate": "2026-12-03T14:15:37-08:00"
+   },
+   {
+    "sha": "17c7d528d97db90162bd02d0d12955ce13fe00b9",
+    "committedDate": "2026-12-03T13:28:00-08:00",
+    "authoredDate": "2026-12-03T13:28:00-08:00"
+   },
+   {
+    "sha": "2eec2c05754afd110fb6ffe84f65833beed2de5e",
+    "committedDate": "2026-12-03T13:23:31-08:00",
+    "authoredDate": "2026-12-03T13:23:31-08:00"
+   },
+   {
+    "sha": "9ee758eb788302ec408a6daa5581a8afa3633445",
+    "committedDate": "2026-12-03T13:19:53-08:00",
+    "authoredDate": "2026-12-03T13:19:53-08:00"
+   },
+   {
+    "sha": "29eacc9fe4a5cdda071dc117f591e24d08b7632e",
+    "committedDate": "2026-12-03T13:05:33-08:00",
+    "authoredDate": "2026-12-03T13:05:33-08:00"
+   },
+   {
+    "sha": "c1d9dc71efe4cf9b614c6729ab61168265b6650b",
+    "committedDate": "2026-12-03T12:41:46-08:00",
+    "authoredDate": "2026-12-03T12:41:46-08:00"
+   },
+   {
+    "sha": "02be85531cd6b205499e3a28b955bcff641ad0de",
+    "committedDate": "2026-12-03T11:49:05-08:00",
+    "authoredDate": "2026-12-03T11:49:05-08:00"
+   },
+   {
+    "sha": "d3a8e73f9f679b42abd20d5bfc95cf038bdd4275",
+    "committedDate": "2026-12-03T10:35:32-08:00",
+    "authoredDate": "2026-12-03T10:35:32-08:00"
+   },
+   {
+    "sha": "d54dae52ea88eec391ecde86fa778422b09504f0",
+    "committedDate": "2026-12-03T09:58:40-08:00",
+    "authoredDate": "2026-12-03T09:58:40-08:00"
+   },
+   {
+    "sha": "ea6f79fbd0c36b974d7708e3c93cb43e357c6379",
+    "committedDate": "2026-12-03T09:25:23-08:00",
+    "authoredDate": "2026-12-03T09:25:23-08:00"
+   },
+   {
+    "sha": "bb622aae42526718468006c96f7bb6a8742e4090",
+    "committedDate": "2026-12-03T09:12:05-08:00",
+    "authoredDate": "2026-12-03T09:12:05-08:00"
+   },
+   {
+    "sha": "618af70a5f8f5cdbc54aa56561c9baa940a29dbc",
+    "committedDate": "2026-12-03T09:09:11-08:00",
+    "authoredDate": "2026-12-03T09:09:11-08:00"
+   },
+   {
+    "sha": "6a4198080da214854495d6c51b0386fc24a41e14",
+    "committedDate": "2026-12-03T09:07:25-08:00",
+    "authoredDate": "2026-12-03T09:07:25-08:00"
+   },
+   {
+    "sha": "4eb88a2fcaae190943815a0d2ccfd67dcd583521",
+    "committedDate": "2026-12-03T09:02:43-08:00",
+    "authoredDate": "2026-12-03T09:02:43-08:00"
+   },
+   {
+    "sha": "7f26186b4f7d3025210f10e9cc5a76ca19505e99",
+    "committedDate": "2026-12-03T08:59:32-08:00",
+    "authoredDate": "2026-12-03T08:59:32-08:00"
+   }
+  ]
+ },
+ "discussions": [
+  {
+   "id": "gid://gitlab/Discussion/3353c5c76051d643ff5439a26f6ffeeb1fb704bc",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4499534267",
+      "body": "assigned to @thomas-schmidt",
+      "createdAt": "2026-12-16T12:23:11Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4aef74aa2bd33d32015c4b45e3e04ef81bc859e2",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4499535051",
+      "body": "started session [13509847](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13509847) triggered by @thomas-schmidt",
+      "createdAt": "2026-12-16T12:23:16Z",
+      "system": true,
+      "author": {
+       "username": "duo-recommend-reviewers-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f3b5b8fcf82dfdfc3c326d5f25beca76640a5343",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4499535920",
+      "body": "completed session [13509847](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13509847)",
+      "createdAt": "2026-12-16T12:23:21Z",
+      "system": true,
+      "author": {
+       "username": "duo-recommend-reviewers-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/d0e92ab906e42f96514274e9a277430a25d4a07b",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4500255135",
+      "body": "added 6182 commits\n\n<ul><li>e1a799ce8b7a5b5068073e3dd7348eb048db9565...b39c215674cdbd64d397e4994d17aac1f8f53623 - 6172 earlier commits</li><li>5ea4767208e9f9ffe30fefafa9ecea152cb1b1e7 - Merge branch &#39;641933-backfill-oauth-openid-requests-resource-owner-id&#39; into &#39;master&#39; </li><li>f25adc296d46e435a0b555229b608d0739a45a7e - Clarify direct glab calls link items in sessions</li><li>de9af3f54b08981f71e92753645cb88f6c1d031c - Merge branch &#39;duo-sessions-glab-direct-call-docs&#39; into &#39;master&#39; </li><li>8e2d5f3fcfc9e966dbdb1e523ea26a187dea7ff0 - Merge branch &#39;release-tools/update-gitaly&#39; into &#39;master&#39; </li><li>0e8ee70f0090b971231cb4a456bf76d572dc17a3 - Register abuse_reports as a sharding root</li><li>75d729ff49adebce90e5162f39cb4499cac08423 - Merge branch &#39;643183-register-abuse-reports-sharding-root&#39; into &#39;master&#39; </li><li>befb102e585fbba1a49fe5800e3d4b8d4c4eaf91 - Merge branch &#39;bl-648331-push-rules-content-claim&#39; into &#39;master&#39; </li><li>900ed28fa3876e110c1d5839c16a18a3db8c0c37 - Merge branch &#39;refactor/override-ee-reopen-and-quick-actions-services&#39; into &#39;master&#39; </li><li>83a9d43d8598390b1b31763138d96646573d770e - Run gitlab_duo/v1 on the Slack assistant&#39;s stable config</li><li>421257dc80e80a028f3ab6e07afb7a11e8c3d493 - Merge remote-tracking branch &#39;origin/master&#39; into duo/update/25258-gitlab-duo-mention-follow-ups</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/282815/diffs?diff_id=2283632942&start_sha=e1a799ce8b7a5b5068073e3dd7348eb048db9565)",
+      "createdAt": "2026-12-16T13:37:38Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/39bcbaf2637396f58d39777bab5ca930101c27af",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4500263431",
+      "body": "<p>changed title from <code class=\"idiff\">Draft: <span class=\"idiff left deletion\">[skip ci] Follow-ups fo</span>r @GitLabDuo<span class=\"idiff deletion\"> issue</span> mentions<span class=\"idiff right deletion\">: smaller MR, shared refusal message</span>s</code> to <code class=\"idiff\">Draft: <span class=\"idiff left addition\">Answe</span>r <span class=\"idiff addition\">`</span>@GitLabDuo<span class=\"idiff addition\">`</span> mentions<span class=\"idiff right addition\"> on issues and task</span>s</code></p>",
+      "createdAt": "2026-12-16T13:38:27Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/90b4a489c8a1da9c0dd638cd13bd44dc041428ca",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4500263438",
+      "body": "changed the description",
+      "createdAt": "2026-12-16T13:38:27Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/1769ad9b253fbcfc06d9fbc58af1b894a840b749",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4500263447",
+      "body": "changed target branch from `25258-gitlab-duo-issue-mentions` to `master`",
+      "createdAt": "2026-12-16T13:38:27Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/34d261c0cb4adaa911ea374a7dbf5b5a2561140d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4500270510",
+      "body": "requested review from @GitLabDuo",
+      "createdAt": "2026-12-16T13:39:11Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/db85fe209fef62a6eb053efaa4a7511feb934bff",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4500270656",
+      "body": ":warning: Something went wrong while starting Code Review Flow. Please try again later.\n\nError code: [DCR5000](https://gitlab.com/help/user/duo_agent_platform/flows/foundational_flows/code_review/troubleshooting.md#error-dcr5000)",
+      "createdAt": "2026-12-16T13:39:12Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/fc0ec55fc5c20f46e8c233b5fab6cb3932ea50cc",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4500274990",
+      "body": "requested review from @GitLabDuo",
+      "createdAt": "2026-12-16T13:39:38Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/5ea16ee921f2dec0d26945f4dd5baf799893b158",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-17T08:47:13Z",
+   "resolvedBy": {
+    "username": "thomas-schmidt"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4500305726",
+      "body": "\n\nMake sure the additional properties don't contain any sensitive information, like customer data or personal data.\nFor more information, see the Data Classification Standard at https://about.gitlab.com/handbook/security/data-classification-standard/\n\n\n<!-- \"generated_by_480afa\" -->",
+      "createdAt": "2026-12-16T13:43:05Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 24,
+       "oldLine": null,
+       "newPath": "ee/app/services/ai/duo_workflows/gitlab_duo/mention_service.rb",
+       "oldPath": "ee/app/services/ai/duo_workflows/gitlab_duo/mention_service.rb",
+       "diffRefs": {
+        "baseSha": "80984a072441816bcf5b3d0f8e4c9993c7888bd8",
+        "headSha": "671a18f97401fa0a41851c567c7789fedd8e85b5",
+        "startSha": "877ba367390745822afad909e7d639e181e9a1d8"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4508397181",
+      "body": "Checked: `label` is the work item type (`issue` or `task`), `property` the thread visibility (`public`, `internal` or `confidential`), and `value` 0 or 1. No customer or personal data.",
+      "createdAt": "2026-12-17T08:47:12Z",
+      "system": false,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 24,
+       "oldLine": null,
+       "newPath": "ee/app/services/ai/duo_workflows/gitlab_duo/mention_service.rb",
+       "oldPath": "ee/app/services/ai/duo_workflows/gitlab_duo/mention_service.rb",
+       "diffRefs": {
+        "baseSha": "80984a072441816bcf5b3d0f8e4c9993c7888bd8",
+        "headSha": "671a18f97401fa0a41851c567c7789fedd8e85b5",
+        "startSha": "877ba367390745822afad909e7d639e181e9a1d8"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4520583930",
+      "body": "changed this line in [version 12 of the diff](/gitlab-org/gitlab/-/merge_requests/282815/diffs?diff_id=2289123492&start_sha=671a18f97401fa0a41851c567c7789fedd8e85b5#81c2e68c7088a7001f6ae97db17062aa8d9e8aaf_24_24)",
+      "createdAt": "2026-12-18T12:18:25Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 24,
+       "oldLine": null,
+       "newPath": "ee/app/services/ai/duo_workflows/gitlab_duo/mention_service.rb",
+       "oldPath": "ee/app/services/ai/duo_workflows/gitlab_duo/mention_service.rb",
+       "diffRefs": {
+        "baseSha": "80984a072441816bcf5b3d0f8e4c9993c7888bd8",
+        "headSha": "671a18f97401fa0a41851c567c7789fedd8e85b5",
+        "startSha": "877ba367390745822afad909e7d639e181e9a1d8"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/66d8383cae41645b36a77d29765839a539387dce",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4500306003",
+      "body": "<table>\n  <thead>\n    <tr>\n      <th width=\"5%\"></th>\n      <th width=\"95%\" data-danger-table=\"true\" data-kind=\"Warning\">\n          8 Warnings\n      </th>\n     </tr>\n  </thead>\n  <tbody>\n    <tr>\n      <td>:warning:</td>\n      <td data-sticky=\"false\">This merge request is quite big (1132 lines changed), please consider splitting it into multiple merge requests.</td>\n    </tr>\n    <tr>\n      <td>:warning:</td>\n      <td data-sticky=\"false\">8eddf250d762e2704801e75d5449e8982e3b2e67: Use full URLs instead of short references (<code>gitlab-org/gitlab#123</code>, <code>!123</code>, or <code>%12.3</code>), as short references are displayed as plain text outside of GitLab. For more information, take a look at our <a href=\"https://docs.gitlab.com/development/contributing/merge_request_workflow/#commit-messages-guidelines\">Commit message guidelines</a>.</td>\n    </tr>\n    <tr>\n      <td>:warning:</td>\n      <td data-sticky=\"false\">76d740f7f9dcdee9d23f88aa95c666179816acb1: The commit body should not contain more than 72 characters per line. For more information, take a look at our <a href=\"https://docs.gitlab.com/development/contributing/merge_request_workflow/#commit-messages-guidelines\">Commit message guidelines</a>.</td>\n    </tr>\n    <tr>\n      <td>:warning:</td>\n      <td data-sticky=\"false\">d5021919e880d01e01ecb4d9a0055396b662b528: The commit subject may not be longer than 72 characters. For more information, take a look at our <a href=\"https://docs.gitlab.com/development/contributing/merge_request_workflow/#commit-messages-guidelines\">Commit message guidelines</a>.</td>\n    </tr>\n    <tr>\n      <td>:warning:</td>\n      <td data-sticky=\"false\">29eacc9fe4a5cdda071dc117f591e24d08b7632e: The commit subject may not be longer than 72 characters. For more information, take a look at our <a href=\"https://docs.gitlab.com/development/contributing/merge_request_workflow/#commit-messages-guidelines\">Commit message guidelines</a>.</td>\n    </tr>\n    <tr>\n      <td>:warning:</td>\n      <td data-sticky=\"false\">d54dae52ea88eec391ecde86fa778422b09504f0: The commit body should not contain more than 72 characters per line. For more information, take a look at our <a href=\"https://docs.gitlab.com/development/contributing/merge_request_workflow/#commit-messages-guidelines\">Commit message guidelines</a>.</td>\n    </tr>\n    <tr>\n      <td>:warning:</td>\n      <td data-sticky=\"false\">ea6f79fbd0c36b974d7708e3c93cb43e357c6379: The commit body should not contain more than 72 characters per line. For more information, take a look at our <a href=\"https://docs.gitlab.com/development/contributing/merge_request_workflow/#commit-messages-guidelines\">Commit message guidelines</a>.</td>\n    </tr>\n    <tr>\n      <td>:warning:</td>\n      <td data-sticky=\"false\">This merge request has more than 20 commits which may cause issues in some of the jobs. If you see errors like missing commits, please consider squashing some commits so it is within 20 commits.</td>\n    </tr>\n  </tbody>\n</table>\n<table>\n  <thead>\n    <tr>\n      <th width=\"5%\"></th>\n      <th width=\"95%\" data-danger-table=\"true\" data-kind=\"Message\">\n          1 Message\n      </th>\n     </tr>\n  </thead>\n  <tbody>\n    <tr>\n      <td>:book:</td>\n      <td data-sticky=\"false\"><strong><a href=\"https://docs.gitlab.com/development/changelog/\">CHANGELOG missing</a></strong>:</p>\n\n<p>If this merge request needs a changelog entry, add the <code>Changelog</code> trailer to the commit message you want to add to the changelog.</p>\n\n<p>If this merge request <a href=\"https://docs.gitlab.com/development/changelog/#what-warrants-a-changelog-entry\">doesn't need a CHANGELOG entry</a>, feel free to ignore this message.</td>\n    </tr>\n  </tbody>\n</table>\n\n\n\n## Reviewer roulette suggestions\n\n\n\n| Category | Maintainer |\n| -------- | ---------- |\n| ~\"analytics instrumentation\" | Maintainer review is optional for ~\"analytics instrumentation\" |\n| ~\"backend\" | `@jay_mccure` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/jay_mccure) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/jay_mccure.png){width=12} (UTC+10, 9 hours ahead of author) (trainee maintainer) |\n\n### Trainee maintainer suggestions\n\nThe roulette suggests a trainee maintainer for the maintainer review when the MR risk is medium or higher,\nor when the risk is not known yet. This gives trainee maintainers more review practice\n([details](https://gitlab.com/gitlab-org/gitlab/-/work_items/639580)).\nA trainee maintainer cannot approve as a maintainer.\n\nIf you are the trainee maintainer, review the MR first. Then assign a maintainer of the same category to approve and merge it.\nUse the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/) to find an available maintainer.\n\n\n\n\nPlease refer to [documentation page](https://docs.gitlab.com/development/code_review/#reviewer-roulette)\nfor guidance on how you can benefit from the Reviewer Roulette, or use the\n[GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/)\nto find other available reviewers.\n\n\n\n## Sidekiq queue changes\n\nThis merge request contains changes to Sidekiq queues. Please follow the [documentation on changing a queue's urgency](https://docs.gitlab.com/development/sidekiq/worker_attributes/#job-urgency).\n\n\nThese queues were added:\n* `ai_duo_workflows_gitlab_duo_mention`\n\n**If needed, you can retry the [🔁 `danger-review` job](https://gitlab.com/gitlab-org/gitlab/-/jobs/19126004042) that generated this comment.**\n\n<p align=\"right\" data-meta=\"generated_by_480afa\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+      "createdAt": "2026-12-16T13:43:06Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ef5a0ccdab94784ebdc9613aef250a2f1a4ee279",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4500613570",
+      "body": "My comments cover the outsider check and the flow-account exemption in `mention_eligibility.rb`, when the check runs compared with when Duo reads the item, the pre-approved write privileges, the new `agent_name` fallback, the analytics definitions, the database queries, and a few code comments.",
+      "createdAt": "2026-12-16T14:11:32Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/dcbaf0f4d7278fe3ff553675f9edc0614e603c70",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T15:21:29Z",
+   "resolvedBy": {
+    "username": "thomas-schmidt"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4500612815",
+      "body": "Write access and starting flows are pre-approved, but the only safeguard checks the people on the item itself. The session's read tools also reach linked items, child tasks, related merge requests and other projects, with the mentioner's access. Outsider text in any of those can steer a session that changes GitLab or starts Developer as the mentioner. The Slack flow, which runs the same config, does not pre-approve `READ_WRITE_GITLAB`. Should write access stay pre-approved before Duo's reads are limited to the item, or before background tool governance (work item 613787) lands?",
+      "createdAt": "2026-12-16T14:11:32Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 40,
+       "oldLine": null,
+       "newPath": "ee/app/models/ai/catalog/foundational_flow/gitlab_duo/definition.rb",
+       "oldPath": "ee/app/models/ai/catalog/foundational_flow/gitlab_duo/definition.rb",
+       "diffRefs": {
+        "baseSha": "80984a072441816bcf5b3d0f8e4c9993c7888bd8",
+        "headSha": "21862835a58d2d642b5df6c9e1ffd434f82e85dd",
+        "startSha": "3c4f038016d3375a9c794ebf4bc3623f7978e95d"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4500961287",
+      "body": "Keeping writes pre-approved for the dogfood. The check covering only the people on the item is a known limit, listed in the description. The fix is a place to approve writes (the session bar under the comment), which also lets the outsider check go, and limiting what Duo reads. Both are follow-ups.\n\n<details><summary>Why not drop the pre-approval now</summary>\n\nA comment has nowhere to show an approval yet, so without pre-approval Duo can't change GitLab at all, and that is half of what the dogfood is meant to test. The Slack flow can leave writes unapproved because Slack shows the approval in the thread.\n\n</details>",
+      "createdAt": "2026-12-16T14:41:26Z",
+      "system": false,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 40,
+       "oldLine": null,
+       "newPath": "ee/app/models/ai/catalog/foundational_flow/gitlab_duo/definition.rb",
+       "oldPath": "ee/app/models/ai/catalog/foundational_flow/gitlab_duo/definition.rb",
+       "diffRefs": {
+        "baseSha": "80984a072441816bcf5b3d0f8e4c9993c7888bd8",
+        "headSha": "21862835a58d2d642b5df6c9e1ffd434f82e85dd",
+        "startSha": "3c4f038016d3375a9c794ebf4bc3623f7978e95d"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4520593470",
+      "body": "We dropped the outsider check in 0c3fc2cfc34e, so the session now has no guard based on who wrote on the item. Writes and flow starts stay pre-approved. I am leaving this thread open for the maintainer.\n\n<details><summary>Why</summary>\n\n- The check inferred trust from authorship and had gaps on every side: linked items (this thread), earlier description editors, and comments posted after the session starts. Closing each gap added queries without making unattended writes safe.\n- The primitives that do make them safe are approvals for background sessions and [background tool governance](https://gitlab.com/gitlab-org/gitlab/-/work_items/613787). Neither exists for a comment yet.\n- Until then, the risk is limited by the flag (rollout only to `gitlab-org` and `gitlab-com`, https://gitlab.com/gitlab-org/gitlab/-/work_items/649796), by allowing only GitLab team members to trigger Duo, and by the model's own resistance to prompt injection.\n\n</details>",
+      "createdAt": "2026-12-18T12:19:19Z",
+      "system": false,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 40,
+       "oldLine": null,
+       "newPath": "ee/app/models/ai/catalog/foundational_flow/gitlab_duo/definition.rb",
+       "oldPath": "ee/app/models/ai/catalog/foundational_flow/gitlab_duo/definition.rb",
+       "diffRefs": {
+        "baseSha": "80984a072441816bcf5b3d0f8e4c9993c7888bd8",
+        "headSha": "21862835a58d2d642b5df6c9e1ffd434f82e85dd",
+        "startSha": "3c4f038016d3375a9c794ebf4bc3623f7978e95d"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/02ee55e1cd727cd527a59cfd432d4caed2d5862c",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-16T14:28:44Z",
+   "resolvedBy": {
+    "username": "thomas-schmidt"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4500612875",
+      "body": "According to custom instructions in 'Code Comments': \"Moves to its own config later\" is future work with no issue link. The MR description names work item 634557 for the flow's own config. Please link the issue here, or drop the sentence.\n```suggestion:-0+0\n          # config only has MCP write tools, which Rails sends to Slack sessions alone.\n          # Own config: https://gitlab.com/gitlab-org/gitlab/-/work_items/634557\n```",
+      "createdAt": "2026-12-16T14:11:32Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 15,
+       "oldLine": null,
+       "newPath": "ee/app/models/ai/catalog/foundational_flow/gitlab_duo/definition.rb",
+       "oldPath": "ee/app/models/ai/catalog/foundational_flow/gitlab_duo/definition.rb",
+       "diffRefs": {
+        "baseSha": "900ed28fa3876e110c1d5839c16a18a3db8c0c37",
+        "headSha": "ec433c61d53be71a4a31379fdc9c5c967d43a57c",
+        "startSha": "c617387bb6e6508a4cf66e9d717bf39f657dfda0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4500810332",
+      "body": "changed this line in [version 5 of the diff](/gitlab-org/gitlab/-/merge_requests/282815/diffs?diff_id=2283781492&start_sha=ec433c61d53be71a4a31379fdc9c5c967d43a57c#e6ce7b3c3156ef88c960cf06955492931b1029be_15_15)",
+      "createdAt": "2026-12-16T14:28:31Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 15,
+       "oldLine": null,
+       "newPath": "ee/app/models/ai/catalog/foundational_flow/gitlab_duo/definition.rb",
+       "oldPath": "ee/app/models/ai/catalog/foundational_flow/gitlab_duo/definition.rb",
+       "diffRefs": {
+        "baseSha": "900ed28fa3876e110c1d5839c16a18a3db8c0c37",
+        "headSha": "ec433c61d53be71a4a31379fdc9c5c967d43a57c",
+        "startSha": "c617387bb6e6508a4cf66e9d717bf39f657dfda0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4500812208",
+      "body": "Done in 4c586724: dropped the sentence. The flow's own config gets its own issue.",
+      "createdAt": "2026-12-16T14:28:43Z",
+      "system": false,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 15,
+       "oldLine": null,
+       "newPath": "ee/app/models/ai/catalog/foundational_flow/gitlab_duo/definition.rb",
+       "oldPath": "ee/app/models/ai/catalog/foundational_flow/gitlab_duo/definition.rb",
+       "diffRefs": {
+        "baseSha": "900ed28fa3876e110c1d5839c16a18a3db8c0c37",
+        "headSha": "ec433c61d53be71a4a31379fdc9c5c967d43a57c",
+        "startSha": "c617387bb6e6508a4cf66e9d717bf39f657dfda0"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/94e0599a57cc7d5f424cb81684bf8bf1dbf1db9e",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-16T14:57:34Z",
+   "resolvedBy": {
+    "username": "thomas-schmidt"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4500612938",
+      "body": "The new fallback names every foundational flow session that has no catalog item, not only `gitlab_duo/v1`. `@GitLabDuo` merge request mentions run `code_review/v1` through `AssistantFlowHandler` with no `item_version`. `GitlabDuoNote#on_flow_enqueued` links their triggering note. Until now `agent_name` was nil, so `hasSession()` in `noteable_note.vue` hid the session bar. With this change, merge request mention comments show a session bar too. GraphQL `agentName` and the agent presence entity also change for those sessions. Is that intended, or should the fallback be limited to this flow?",
+      "createdAt": "2026-12-16T14:11:32Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 78,
+       "oldLine": null,
+       "newPath": "ee/app/presenters/ai/duo_workflows/workflow_presenter.rb",
+       "oldPath": "ee/app/presenters/ai/duo_workflows/workflow_presenter.rb",
+       "diffRefs": {
+        "baseSha": "80984a072441816bcf5b3d0f8e4c9993c7888bd8",
+        "headSha": "21862835a58d2d642b5df6c9e1ffd434f82e85dd",
+        "startSha": "3c4f038016d3375a9c794ebf4bc3623f7978e95d"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4501167420",
+      "body": "Not intended outside the experiment: the fallback is behind `gitlab_duo_mention_flow` now (for the session's top-level group), so merge request mentions and other sessions without a catalog item stay as they are until the flag is on. Showing the bar on merge request mentions too is likely where we want to end up, but as its own decision.",
+      "createdAt": "2026-12-16T14:57:32Z",
+      "system": false,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 78,
+       "oldLine": null,
+       "newPath": "ee/app/presenters/ai/duo_workflows/workflow_presenter.rb",
+       "oldPath": "ee/app/presenters/ai/duo_workflows/workflow_presenter.rb",
+       "diffRefs": {
+        "baseSha": "80984a072441816bcf5b3d0f8e4c9993c7888bd8",
+        "headSha": "21862835a58d2d642b5df6c9e1ffd434f82e85dd",
+        "startSha": "3c4f038016d3375a9c794ebf4bc3623f7978e95d"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c7cad6a51dccae4eda2bc1fffda907e54d51c874",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T12:19:22Z",
+   "resolvedBy": {
+    "username": "thomas-schmidt"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4500612992",
+      "body": "The outsider check runs once, before the session is created. Duo reads the item later through its tools. On a public item, someone outside GitLab who is subscribed to notifications can comment after the check and before Duo reads the thread. That comment then reaches a session with write and start-flow privileges pre-approved. The goal only holds the mention's thread up to the trigger, but Duo's read tools return the whole item as it is at read time. Can the item be checked again when Duo reads it, or can Duo's reads be limited to notes up to the mention?",
+      "createdAt": "2026-12-16T14:11:33Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 31,
+       "oldLine": null,
+       "newPath": "ee/app/services/ai/duo_workflows/gitlab_duo/mention_service.rb",
+       "oldPath": "ee/app/services/ai/duo_workflows/gitlab_duo/mention_service.rb",
+       "diffRefs": {
+        "baseSha": "80984a072441816bcf5b3d0f8e4c9993c7888bd8",
+        "headSha": "671a18f97401fa0a41851c567c7789fedd8e85b5",
+        "startSha": "877ba367390745822afad909e7d639e181e9a1d8"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4500961627",
+      "body": "Same window as on https://gitlab.com/gitlab-org/gitlab/-/merge_requests/277571: the check holds when the session starts. Limiting Duo's reads to notes up to the mention needs a Duo Workflow Service change, tracked in https://gitlab.com/gitlab-org/gitlab/-/work_items/646299. Accepted for the dogfood, where we watch the sessions on our own issues.",
+      "createdAt": "2026-12-16T14:41:27Z",
+      "system": false,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 31,
+       "oldLine": null,
+       "newPath": "ee/app/services/ai/duo_workflows/gitlab_duo/mention_service.rb",
+       "oldPath": "ee/app/services/ai/duo_workflows/gitlab_duo/mention_service.rb",
+       "diffRefs": {
+        "baseSha": "80984a072441816bcf5b3d0f8e4c9993c7888bd8",
+        "headSha": "671a18f97401fa0a41851c567c7789fedd8e85b5",
+        "startSha": "877ba367390745822afad909e7d639e181e9a1d8"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4520584034",
+      "body": "changed this line in [version 12 of the diff](/gitlab-org/gitlab/-/merge_requests/282815/diffs?diff_id=2289123492&start_sha=671a18f97401fa0a41851c567c7789fedd8e85b5#81c2e68c7088a7001f6ae97db17062aa8d9e8aaf_31_29)",
+      "createdAt": "2026-12-18T12:18:25Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 31,
+       "oldLine": null,
+       "newPath": "ee/app/services/ai/duo_workflows/gitlab_duo/mention_service.rb",
+       "oldPath": "ee/app/services/ai/duo_workflows/gitlab_duo/mention_service.rb",
+       "diffRefs": {
+        "baseSha": "80984a072441816bcf5b3d0f8e4c9993c7888bd8",
+        "headSha": "671a18f97401fa0a41851c567c7789fedd8e85b5",
+        "startSha": "877ba367390745822afad909e7d639e181e9a1d8"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4520594257",
+      "body": "The outsider check is gone (0c3fc2cfc34e), so this gap no longer applies. The decisions table in the description explains why we dropped the check rather than closing its gaps.",
+      "createdAt": "2026-12-18T12:19:21Z",
+      "system": false,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 31,
+       "oldLine": null,
+       "newPath": "ee/app/services/ai/duo_workflows/gitlab_duo/mention_service.rb",
+       "oldPath": "ee/app/services/ai/duo_workflows/gitlab_duo/mention_service.rb",
+       "diffRefs": {
+        "baseSha": "80984a072441816bcf5b3d0f8e4c9993c7888bd8",
+        "headSha": "671a18f97401fa0a41851c567c7789fedd8e85b5",
+        "startSha": "877ba367390745822afad909e7d639e181e9a1d8"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/27596759152958222fa8ec552dcc14d8bd326222",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-16T14:28:47Z",
+   "resolvedBy": {
+    "username": "thomas-schmidt"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4500613045",
+      "body": "The milestone and `introduced_by_url` will be wrong once this merges. `VERSION` is `19.8.0-pre`, but the event says `19.7`. `introduced_by_url` points to !277571, which this MR replaces and which won't merge. The same applies to both metric files (`count_total_...` and `count_distinct_user_id_from_...`) and to `gitlab_duo_mention_flow.yml`. Please point them at !282815 and the milestone this merges in.\n```suggestion:-0+0\nmilestone: '19.8'\n```",
+      "createdAt": "2026-12-16T14:11:33Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 13,
+       "oldLine": null,
+       "newPath": "ee/config/events/mention_gitlabduo_in_issue_comment.yml",
+       "oldPath": "ee/config/events/mention_gitlabduo_in_issue_comment.yml",
+       "diffRefs": {
+        "baseSha": "900ed28fa3876e110c1d5839c16a18a3db8c0c37",
+        "headSha": "ec433c61d53be71a4a31379fdc9c5c967d43a57c",
+        "startSha": "c617387bb6e6508a4cf66e9d717bf39f657dfda0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4500810364",
+      "body": "changed this line in [version 5 of the diff](/gitlab-org/gitlab/-/merge_requests/282815/diffs?diff_id=2283781492&start_sha=ec433c61d53be71a4a31379fdc9c5c967d43a57c#fe021acb064afc645801d0eb664456cb70685ad2_13_13)",
+      "createdAt": "2026-12-16T14:28:31Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 13,
+       "oldLine": null,
+       "newPath": "ee/config/events/mention_gitlabduo_in_issue_comment.yml",
+       "oldPath": "ee/config/events/mention_gitlabduo_in_issue_comment.yml",
+       "diffRefs": {
+        "baseSha": "900ed28fa3876e110c1d5839c16a18a3db8c0c37",
+        "headSha": "ec433c61d53be71a4a31379fdc9c5c967d43a57c",
+        "startSha": "c617387bb6e6508a4cf66e9d717bf39f657dfda0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4500812645",
+      "body": "Done in 4c586724: `19.8` and this MR, in the event, both metrics and the flag.",
+      "createdAt": "2026-12-16T14:28:45Z",
+      "system": false,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 13,
+       "oldLine": null,
+       "newPath": "ee/config/events/mention_gitlabduo_in_issue_comment.yml",
+       "oldPath": "ee/config/events/mention_gitlabduo_in_issue_comment.yml",
+       "diffRefs": {
+        "baseSha": "900ed28fa3876e110c1d5839c16a18a3db8c0c37",
+        "headSha": "ec433c61d53be71a4a31379fdc9c5c967d43a57c",
+        "startSha": "c617387bb6e6508a4cf66e9d717bf39f657dfda0"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3f60db29b707dc1faac438228c223aded5b24463",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-16T14:28:49Z",
+   "resolvedBy": {
+    "username": "thomas-schmidt"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4500613086",
+      "body": "The `value` description says 1 means Duo answered, but `MentionService` sends 1 whenever only team members are on the item. It tracks the event before the message-length check and before `adapter.trigger`. A mention refused for being too long, a missing role, or no credits is still counted as answered. Please describe it as \"only GitLab team members are on the item\", or track the outcome after the trigger.",
+      "createdAt": "2026-12-16T14:11:33Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 24,
+       "oldLine": null,
+       "newPath": "ee/config/events/mention_gitlabduo_in_issue_comment.yml",
+       "oldPath": "ee/config/events/mention_gitlabduo_in_issue_comment.yml",
+       "diffRefs": {
+        "baseSha": "900ed28fa3876e110c1d5839c16a18a3db8c0c37",
+        "headSha": "ec433c61d53be71a4a31379fdc9c5c967d43a57c",
+        "startSha": "c617387bb6e6508a4cf66e9d717bf39f657dfda0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4500810388",
+      "body": "changed this line in [version 5 of the diff](/gitlab-org/gitlab/-/merge_requests/282815/diffs?diff_id=2283781492&start_sha=ec433c61d53be71a4a31379fdc9c5c967d43a57c#fe021acb064afc645801d0eb664456cb70685ad2_24_24)",
+      "createdAt": "2026-12-16T14:28:32Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 24,
+       "oldLine": null,
+       "newPath": "ee/config/events/mention_gitlabduo_in_issue_comment.yml",
+       "oldPath": "ee/config/events/mention_gitlabduo_in_issue_comment.yml",
+       "diffRefs": {
+        "baseSha": "900ed28fa3876e110c1d5839c16a18a3db8c0c37",
+        "headSha": "ec433c61d53be71a4a31379fdc9c5c967d43a57c",
+        "startSha": "c617387bb6e6508a4cf66e9d717bf39f657dfda0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4500813101",
+      "body": "Done in 4c586724: it now says 1 means only team members are on the item, so Duo tries to answer.",
+      "createdAt": "2026-12-16T14:28:48Z",
+      "system": false,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 24,
+       "oldLine": null,
+       "newPath": "ee/config/events/mention_gitlabduo_in_issue_comment.yml",
+       "oldPath": "ee/config/events/mention_gitlabduo_in_issue_comment.yml",
+       "diffRefs": {
+        "baseSha": "900ed28fa3876e110c1d5839c16a18a3db8c0c37",
+        "headSha": "ec433c61d53be71a4a31379fdc9c5c967d43a57c",
+        "startSha": "c617387bb6e6508a4cf66e9d717bf39f657dfda0"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e4296d7c92f087f32fe44640d422e0a9144bb57d",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T12:19:24Z",
+   "resolvedBy": {
+    "username": "thomas-schmidt"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4500613130",
+      "body": "The outsider check lets Duo answer when someone outside GitLab wrote the title or description, as long as a team member edited it afterwards. Only `last_edited_by_id` is counted. `Issuable::Callbacks::Description` and `IssuableBaseService#update_task` overwrite it on every edit, including a checkbox toggle. Earlier editors are dropped. The `.user` scope also leaves out the system notes that record who changed the description or title. Non-team Reporters, for example Core team members, can edit items in `gitlab-org`. Their text then reaches a session that writes and starts flows without approval. Could you count every editor instead, for example the authors of `description_versions` or of `description`/`title` system notes?",
+      "createdAt": "2026-12-16T14:11:33Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 27,
+       "oldLine": null,
+       "newPath": "ee/lib/ai/duo_workflows/gitlab_duo/mention_eligibility.rb",
+       "oldPath": "ee/lib/ai/duo_workflows/gitlab_duo/mention_eligibility.rb",
+       "diffRefs": {
+        "baseSha": "900ed28fa3876e110c1d5839c16a18a3db8c0c37",
+        "headSha": "44beab867d4785cfa9ceaaa40c8af7d59c608e0a",
+        "startSha": "7dfc812f8d2a89462a15838078791549a8892494"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4500961908",
+      "body": "Keeping the last editor only. It covers the common case at no cost. Counting every editor means reading `description_versions` or the system notes, and the system notes would bring in triage bots and decline nearly everywhere. Like the rest of the author check, this is a dogfood guard that goes away with write approvals, so I'd rather not grow it. I've added the limit to the description.",
+      "createdAt": "2026-12-16T14:41:29Z",
+      "system": false,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 27,
+       "oldLine": null,
+       "newPath": "ee/lib/ai/duo_workflows/gitlab_duo/mention_eligibility.rb",
+       "oldPath": "ee/lib/ai/duo_workflows/gitlab_duo/mention_eligibility.rb",
+       "diffRefs": {
+        "baseSha": "900ed28fa3876e110c1d5839c16a18a3db8c0c37",
+        "headSha": "44beab867d4785cfa9ceaaa40c8af7d59c608e0a",
+        "startSha": "7dfc812f8d2a89462a15838078791549a8892494"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4508393717",
+      "body": "changed this line in [version 8 of the diff](/gitlab-org/gitlab/-/merge_requests/282815/diffs?diff_id=2285810985&start_sha=44beab867d4785cfa9ceaaa40c8af7d59c608e0a#4d453692c62cd9b18c2418331dc52dffe4270eac_27_29)",
+      "createdAt": "2026-12-17T08:46:55Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 27,
+       "oldLine": null,
+       "newPath": "ee/lib/ai/duo_workflows/gitlab_duo/mention_eligibility.rb",
+       "oldPath": "ee/lib/ai/duo_workflows/gitlab_duo/mention_eligibility.rb",
+       "diffRefs": {
+        "baseSha": "900ed28fa3876e110c1d5839c16a18a3db8c0c37",
+        "headSha": "44beab867d4785cfa9ceaaa40c8af7d59c608e0a",
+        "startSha": "7dfc812f8d2a89462a15838078791549a8892494"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4520594526",
+      "body": "The outsider check is gone (0c3fc2cfc34e), so this gap no longer applies. The decisions table in the description explains why we dropped the check rather than closing its gaps.",
+      "createdAt": "2026-12-18T12:19:23Z",
+      "system": false,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 27,
+       "oldLine": null,
+       "newPath": "ee/lib/ai/duo_workflows/gitlab_duo/mention_eligibility.rb",
+       "oldPath": "ee/lib/ai/duo_workflows/gitlab_duo/mention_eligibility.rb",
+       "diffRefs": {
+        "baseSha": "900ed28fa3876e110c1d5839c16a18a3db8c0c37",
+        "headSha": "44beab867d4785cfa9ceaaa40c8af7d59c608e0a",
+        "startSha": "7dfc812f8d2a89462a15838078791549a8892494"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/15cc8f93cbb31916c9178603b1522ba688b2dfb2",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T12:19:26Z",
+   "resolvedBy": {
+    "username": "thomas-schmidt"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4500613175",
+      "body": "The flow-account exemption covers more than the comment says. It trusts the account of any item consumer in the top-level group, not only GitLab's own flows (Developer, Workplan). The `ItemConsumer` lookup never checks that the item is foundational. Custom flows can run public catalog prompts written by anyone, and external agents act on whoever triggers them. Their accounts' comments relay text the team did not write, yet they count as team members here. Should the lookup keep only consumers whose item is a foundational flow, for example by joining the item and checking `foundational_flow?`?",
+      "createdAt": "2026-12-16T14:11:34Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 46,
+       "oldLine": null,
+       "newPath": "ee/lib/ai/duo_workflows/gitlab_duo/mention_eligibility.rb",
+       "oldPath": "ee/lib/ai/duo_workflows/gitlab_duo/mention_eligibility.rb",
+       "diffRefs": {
+        "baseSha": "80984a072441816bcf5b3d0f8e4c9993c7888bd8",
+        "headSha": "671a18f97401fa0a41851c567c7789fedd8e85b5",
+        "startSha": "877ba367390745822afad909e7d639e181e9a1d8"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4500962135",
+      "body": "Leaving this as is. The exemption is deliberate, so that Developer and Workplan comments don't block Duo, and the author check as a whole is a dogfood guard we plan to remove once writes can be approved. Narrowing it to foundational flows wouldn't close the bigger gap either: Duo reads linked items and other projects regardless of who commented here. I've added it to the known risks in the description.",
+      "createdAt": "2026-12-16T14:41:30Z",
+      "system": false,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 46,
+       "oldLine": null,
+       "newPath": "ee/lib/ai/duo_workflows/gitlab_duo/mention_eligibility.rb",
+       "oldPath": "ee/lib/ai/duo_workflows/gitlab_duo/mention_eligibility.rb",
+       "diffRefs": {
+        "baseSha": "80984a072441816bcf5b3d0f8e4c9993c7888bd8",
+        "headSha": "671a18f97401fa0a41851c567c7789fedd8e85b5",
+        "startSha": "877ba367390745822afad909e7d639e181e9a1d8"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4520584066",
+      "body": "changed this line in [version 12 of the diff](/gitlab-org/gitlab/-/merge_requests/282815/diffs?diff_id=2289123492&start_sha=671a18f97401fa0a41851c567c7789fedd8e85b5#4d453692c62cd9b18c2418331dc52dffe4270eac_46_17)",
+      "createdAt": "2026-12-18T12:18:25Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 46,
+       "oldLine": null,
+       "newPath": "ee/lib/ai/duo_workflows/gitlab_duo/mention_eligibility.rb",
+       "oldPath": "ee/lib/ai/duo_workflows/gitlab_duo/mention_eligibility.rb",
+       "diffRefs": {
+        "baseSha": "80984a072441816bcf5b3d0f8e4c9993c7888bd8",
+        "headSha": "671a18f97401fa0a41851c567c7789fedd8e85b5",
+        "startSha": "877ba367390745822afad909e7d639e181e9a1d8"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4520594808",
+      "body": "The outsider check is gone (0c3fc2cfc34e), so this gap no longer applies. The decisions table in the description explains why we dropped the check rather than closing its gaps.",
+      "createdAt": "2026-12-18T12:19:25Z",
+      "system": false,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 46,
+       "oldLine": null,
+       "newPath": "ee/lib/ai/duo_workflows/gitlab_duo/mention_eligibility.rb",
+       "oldPath": "ee/lib/ai/duo_workflows/gitlab_duo/mention_eligibility.rb",
+       "diffRefs": {
+        "baseSha": "80984a072441816bcf5b3d0f8e4c9993c7888bd8",
+        "headSha": "671a18f97401fa0a41851c567c7789fedd8e85b5",
+        "startSha": "877ba367390745822afad909e7d639e181e9a1d8"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/efc6aa60a07a2a5a8b3298c4cab5fe876e8b0ecf",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-17T09:38:38Z",
+   "resolvedBy": {
+    "username": "thomas-schmidt"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4500613204",
+      "body": "This adds three new queries but documents only one, and that one has no plan yet (\"Database Lab plan to follow\"). They are the distinct note authors, `User.id_in(...).preload(:user_detail)`, and the `ai_catalog_item_consumers` lookup. All three need SQL and query plans in the description, and a database review. The author list also has no limit. On an item with thousands of commenters, this loads every user and user detail. Stopping at the first outsider, or batching, would bound it.",
+      "createdAt": "2026-12-16T14:11:34Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 33,
+       "oldLine": null,
+       "newPath": "ee/lib/ai/duo_workflows/gitlab_duo/mention_eligibility.rb",
+       "oldPath": "ee/lib/ai/duo_workflows/gitlab_duo/mention_eligibility.rb",
+       "diffRefs": {
+        "baseSha": "80984a072441816bcf5b3d0f8e4c9993c7888bd8",
+        "headSha": "671a18f97401fa0a41851c567c7789fedd8e85b5",
+        "startSha": "877ba367390745822afad909e7d639e181e9a1d8"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4508906102",
+      "body": "All four queries (three plus the `user_details` preload) are now in the description's **Database** section, with Database Lab plans from `gitlab-production-main`. Each uses an index, and `MAX_COMMENT_AUTHORS` caps the `IN` lists at 100.",
+      "createdAt": "2026-12-17T09:38:37Z",
+      "system": false,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 33,
+       "oldLine": null,
+       "newPath": "ee/lib/ai/duo_workflows/gitlab_duo/mention_eligibility.rb",
+       "oldPath": "ee/lib/ai/duo_workflows/gitlab_duo/mention_eligibility.rb",
+       "diffRefs": {
+        "baseSha": "80984a072441816bcf5b3d0f8e4c9993c7888bd8",
+        "headSha": "671a18f97401fa0a41851c567c7789fedd8e85b5",
+        "startSha": "877ba367390745822afad909e7d639e181e9a1d8"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4520584091",
+      "body": "changed this line in [version 12 of the diff](/gitlab-org/gitlab/-/merge_requests/282815/diffs?diff_id=2289123492&start_sha=671a18f97401fa0a41851c567c7789fedd8e85b5#4d453692c62cd9b18c2418331dc52dffe4270eac_33_17)",
+      "createdAt": "2026-12-18T12:18:25Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 33,
+       "oldLine": null,
+       "newPath": "ee/lib/ai/duo_workflows/gitlab_duo/mention_eligibility.rb",
+       "oldPath": "ee/lib/ai/duo_workflows/gitlab_duo/mention_eligibility.rb",
+       "diffRefs": {
+        "baseSha": "80984a072441816bcf5b3d0f8e4c9993c7888bd8",
+        "headSha": "671a18f97401fa0a41851c567c7789fedd8e85b5",
+        "startSha": "877ba367390745822afad909e7d639e181e9a1d8"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a84e2e7fea2e7538f99b57ee015b1eff105b5f7c",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-16T14:41:24Z",
+   "resolvedBy": {
+    "username": "thomas-schmidt"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4500613329",
+      "body": "`Ai::Catalog::ItemConsumer` already has `scope :for_service_account`, which runs this same `where`. The two `CodeReuse/ActiveRecord` disables only explain what the query does, not why it can't live on the model. Moving the note-author lookup into a `Note` or `Issue` scope too would let both disables go.\n```suggestion:-0+0\n            .for_service_account(candidate_ids)\n```",
+      "createdAt": "2026-12-16T14:11:34Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 47,
+       "oldLine": null,
+       "newPath": "ee/lib/ai/duo_workflows/gitlab_duo/mention_eligibility.rb",
+       "oldPath": "ee/lib/ai/duo_workflows/gitlab_duo/mention_eligibility.rb",
+       "diffRefs": {
+        "baseSha": "900ed28fa3876e110c1d5839c16a18a3db8c0c37",
+        "headSha": "4c5867242a314fee525b4d7fa4291d8843a702e7",
+        "startSha": "3c6ce4b4bdf9a2d6c088783f3865da0594a555c6"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4500960481",
+      "body": "changed this line in [version 6 of the diff](/gitlab-org/gitlab/-/merge_requests/282815/diffs?diff_id=2283823653&start_sha=4c5867242a314fee525b4d7fa4291d8843a702e7#4d453692c62cd9b18c2418331dc52dffe4270eac_47_47)",
+      "createdAt": "2026-12-16T14:41:21Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 47,
+       "oldLine": null,
+       "newPath": "ee/lib/ai/duo_workflows/gitlab_duo/mention_eligibility.rb",
+       "oldPath": "ee/lib/ai/duo_workflows/gitlab_duo/mention_eligibility.rb",
+       "diffRefs": {
+        "baseSha": "900ed28fa3876e110c1d5839c16a18a3db8c0c37",
+        "headSha": "4c5867242a314fee525b4d7fa4291d8843a702e7",
+        "startSha": "3c6ce4b4bdf9a2d6c088783f3865da0594a555c6"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4500960817",
+      "body": "Done in the latest commit: it uses `ItemConsumer.for_service_account`. The note-author lookup stays where it is to keep this MR's diff small.",
+      "createdAt": "2026-12-16T14:41:23Z",
+      "system": false,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 47,
+       "oldLine": null,
+       "newPath": "ee/lib/ai/duo_workflows/gitlab_duo/mention_eligibility.rb",
+       "oldPath": "ee/lib/ai/duo_workflows/gitlab_duo/mention_eligibility.rb",
+       "diffRefs": {
+        "baseSha": "900ed28fa3876e110c1d5839c16a18a3db8c0c37",
+        "headSha": "4c5867242a314fee525b4d7fa4291d8843a702e7",
+        "startSha": "3c6ce4b4bdf9a2d6c088783f3865da0594a555c6"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b0818105dffe3ecafa8813e8f34860bbfcfd5925",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-17T09:38:45Z",
+   "resolvedBy": {
+    "username": "thomas-schmidt"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4500613416",
+      "body": "According to custom instructions in 'Code Comments': Several new spec comments describe what the next example checks, which the example name should say instead. Examples here are lines 55, 68 and 76, plus `definition_spec.rb` lines 12, 24, 39 and 45. Others are `mention_service_spec.rb` lines 85 and 165-166 and `post_process_service_spec.rb` line 365. Please drop them, or move the behavior into the example names.",
+      "createdAt": "2026-12-16T14:11:35Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 32,
+       "oldLine": null,
+       "newPath": "ee/spec/lib/ai/duo_workflows/gitlab_duo/mention_eligibility_spec.rb",
+       "oldPath": "ee/spec/lib/ai/duo_workflows/gitlab_duo/mention_eligibility_spec.rb",
+       "diffRefs": {
+        "baseSha": "900ed28fa3876e110c1d5839c16a18a3db8c0c37",
+        "headSha": "44beab867d4785cfa9ceaaa40c8af7d59c608e0a",
+        "startSha": "7dfc812f8d2a89462a15838078791549a8892494"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4508393766",
+      "body": "changed this line in [version 8 of the diff](/gitlab-org/gitlab/-/merge_requests/282815/diffs?diff_id=2285810985&start_sha=44beab867d4785cfa9ceaaa40c8af7d59c608e0a#b0babcd39b195b1fab4eda1c5986073d5ccc807e_32_32)",
+      "createdAt": "2026-12-17T08:46:56Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 32,
+       "oldLine": null,
+       "newPath": "ee/spec/lib/ai/duo_workflows/gitlab_duo/mention_eligibility_spec.rb",
+       "oldPath": "ee/spec/lib/ai/duo_workflows/gitlab_duo/mention_eligibility_spec.rb",
+       "diffRefs": {
+        "baseSha": "900ed28fa3876e110c1d5839c16a18a3db8c0c37",
+        "headSha": "44beab867d4785cfa9ceaaa40c8af7d59c608e0a",
+        "startSha": "7dfc812f8d2a89462a15838078791549a8892494"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4508907492",
+      "body": "Dropped the comments that restated the code, in the spec files listed.",
+      "createdAt": "2026-12-17T09:38:44Z",
+      "system": false,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 32,
+       "oldLine": null,
+       "newPath": "ee/spec/lib/ai/duo_workflows/gitlab_duo/mention_eligibility_spec.rb",
+       "oldPath": "ee/spec/lib/ai/duo_workflows/gitlab_duo/mention_eligibility_spec.rb",
+       "diffRefs": {
+        "baseSha": "900ed28fa3876e110c1d5839c16a18a3db8c0c37",
+        "headSha": "44beab867d4785cfa9ceaaa40c8af7d59c608e0a",
+        "startSha": "7dfc812f8d2a89462a15838078791549a8892494"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e2d24dff0e4c0eda092c530ffc4071e1e87b714b",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4500613626",
+      "body": "requested changes",
+      "createdAt": "2026-12-16T14:11:36Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/27fbda883f8a8a1cd7d0c8b8d5ac8d79d364e0ef",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4500763381",
+      "body": "added 1 commit\n\n<ul><li>ec433c61d53be71a4a31379fdc9c5c967d43a57c - Add gitlab_duo/v1 to the foundational flow context categories spec</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/282815/diffs?diff_id=2283768927&start_sha=421257dc80e80a028f3ab6e07afb7a11e8c3d493)",
+      "createdAt": "2026-12-16T14:24:19Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/dd311838c59dfbbc6ac102dce022aeee6b7fb739",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4500810519",
+      "body": "added 1 commit\n\n<ul><li>4c5867242a314fee525b4d7fa4291d8843a702e7 - Point the @GitLabDuo definitions at this MR and describe the event value</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/282815/diffs?diff_id=2283781492&start_sha=ec433c61d53be71a4a31379fdc9c5c967d43a57c)",
+      "createdAt": "2026-12-16T14:28:32Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/795781b8e8a585bdf2989f4dccabbccdd423e3b9",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4500960563",
+      "body": "added 1 commit\n\n<ul><li>39ac158252a3b3b146c41bc460f424dbf5ad5129 - Use the item consumer scope for the flow account lookup</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/282815/diffs?diff_id=2283823653&start_sha=4c5867242a314fee525b4d7fa4291d8843a702e7)",
+      "createdAt": "2026-12-16T14:41:21Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/cdcbfa4244fa5a63a8eef5c0930580d30212873e",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4500966570",
+      "body": "changed the description",
+      "createdAt": "2026-12-16T14:41:54Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/87fad653130298aee56c52e22954471bd15e7962",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4501167629",
+      "body": "added 1 commit\n\n<ul><li>44beab867d4785cfa9ceaaa40c8af7d59c608e0a - Name flow sessions without a catalog item only behind the mention flag</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/282815/diffs?diff_id=2283875193&start_sha=39ac158252a3b3b146c41bc460f424dbf5ad5129)",
+      "createdAt": "2026-12-16T14:57:33Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/bea9a8d16f7a8658d5ad1b7cb75b5ddb9dd696b9",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4501168195",
+      "body": "changed the description",
+      "createdAt": "2026-12-16T14:57:37Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3d4f99c8359ca49e95ae4e9d0b572173090111c5",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4501751669",
+      "body": "<!-- test-result-summary -->\n\n## Test Result Summary\n\n<!-- section:msw -->\n### Frontend Integration Test Result Summary\n\n_Did not run for this merge request, or had nothing to report._\n<!-- /section:msw -->\n\n<!-- section:rspec -->\n### RSpec Test Result Summary\n\n**rspec:test-summary**: ✅ [job log](https://gitlab.com/gitlab-org/gitlab/-/jobs/19124946036)\n\n**+37 new examples** across 11 files | **−42s vs master**\n\n<details><summary>Per-file breakdown</summary>\n\n| File | Runtime (master -> now) | Delta Runtime |\n| --- | --- | --- |\n| `ee/spec/lib/ai/duo_workflows/gitlab_duo/mention_eligibility_spec.rb` (new) | — -> 1s | within noise |\n| `ee/spec/models/ai/catalog/foundational_flow/gitlab_duo/definition_spec.rb` (new) | — -> 0s | within noise |\n| `ee/spec/models/ai/catalog/goal_templates/gitlab_duo_spec.rb` (new) | — -> 1s | within noise |\n| `ee/spec/presenters/ai/duo_workflows/workflow_presenter_spec.rb` | 10s -> 6s | −4s |\n| `ee/spec/services/ai/duo_workflows/additional_context/foundational_flow_context_builder_spec.rb` | 5s -> 6s | within noise |\n| `ee/spec/services/ai/duo_workflows/gitlab_duo/mention_service_spec.rb` (new) | — -> 9s | +9s |\n| `ee/spec/services/ai/messaging/adapters/base_spec.rb` | 6s -> 3s | within noise |\n| `ee/spec/services/ai/messaging/adapters/gitlab_duo_note_spec.rb` | 29s -> 14s | −15s |\n| `ee/spec/services/ee/notes/post_process_service_spec.rb` | 56s -> 27s | −29s |\n| `ee/spec/workers/ai/duo_workflows/gitlab_duo/mention_worker_spec.rb` (new) | — -> 0s | within noise |\n| `spec/workers/every_sidekiq_worker_spec.rb` | 6s -> 2s | −4s |\n\n</details>\n\n<!-- /section:rspec -->",
+      "createdAt": "2026-12-16T15:49:03Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_8ecac3c468424b967455acc91bac2215",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e880195d4804c16b8dde22e016bdacc4f7599c27",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4508393921",
+      "body": "added 2 commits\n\n<ul><li>d39c59efb62eb7779b1197053982ea995a025190 - Bound the @GitLabDuo outsider check on busy items</li><li>e8c586bb6d8d58bd8c3fa7037cb61de18826aaee - Cover the @GitLabDuo name fallback and drop restating spec comments</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/282815/diffs?diff_id=2285810985&start_sha=44beab867d4785cfa9ceaaa40c8af7d59c608e0a)",
+      "createdAt": "2026-12-17T08:46:56Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/bf237d7c7b949f3a4db1154fbc4ab8ba4f84e94b",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4508903672",
+      "body": "changed the description",
+      "createdAt": "2026-12-17T09:38:19Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a1e25e9d074e2c5948022f9b1b181b6c65ef5e90",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4518962141",
+      "body": "added 2352 commits\n\n<ul><li>e8c586bb6d8d58bd8c3fa7037cb61de18826aaee...80984a072441816bcf5b3d0f8e4c9993c7888bd8 - 2351 commits from branch <code>master</code></li><li>92931620c5aea81c1ba133cf9be7870f402e408a - Merge remote-tracking branch &#39;origin/master&#39; into duo/update/25258-gitlab-duo-mention-follow-ups</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/282815/diffs?diff_id=2288684131&start_sha=e8c586bb6d8d58bd8c3fa7037cb61de18826aaee)",
+      "createdAt": "2026-12-18T09:04:32Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/db5d8979c9a1c73e3885b6f2eecf7013cd419239",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4519578310",
+      "body": "added 1 commit\n\n<ul><li>76d740f7f9dcdee9d23f88aa95c666179816acb1 - Send the @GitLabDuo mention context as client context</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/282815/diffs?diff_id=2288853145&start_sha=92931620c5aea81c1ba133cf9be7870f402e408a)",
+      "createdAt": "2026-12-18T10:17:48Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ddfb3c6468cd87c249c91e299d15448c3b1fa5c3",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4519849652",
+      "body": "changed the description",
+      "createdAt": "2026-12-18T10:47:40Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ad51a8db13916fce6d76648247c75eba5fdd574f",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4520029238",
+      "body": "mentioned in issue #649796",
+      "createdAt": "2026-12-18T11:08:17Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/d0a65e8e99106e3e88ac25d9bdb89ab0fcb566ff",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4520049203",
+      "body": "added 1 commit\n\n<ul><li>671a18f97401fa0a41851c567c7789fedd8e85b5 - Link the gitlab_duo_mention_flow rollout issue</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/282815/diffs?diff_id=2288974859&start_sha=76d740f7f9dcdee9d23f88aa95c666179816acb1)",
+      "createdAt": "2026-12-18T11:10:47Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b09ec92a975db194cc5c4641656287ccacdaa031",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4520054798",
+      "body": "changed the description",
+      "createdAt": "2026-12-18T11:11:24Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/bfaaed1833d575d3fb48595d200c2ccb11f05211",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4520103802",
+      "body": "requested review from @GitLabDuo",
+      "createdAt": "2026-12-18T11:16:35Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ce9f3f880d87f3bd7d5cea510691209a935a1267",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4520234454",
+      "body": "My comment is about how `MentionService` prepares the comment text it sends as the session's goal.\n\nSince my last review, these are fixed: the config comment, the flag gate on the presenter fallback, the event milestones and `value` description, the query plans and author cap, the `ItemConsumer.for_service_account` lookup, and the spec comments. Four threads still stand where you chose to keep the current behavior for the dogfood: pre-approved writes, the check that runs only at session start, counting only the last editor, and the exemption for flow accounts.",
+      "createdAt": "2026-12-18T11:32:03Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/0276d7849ef04c276d08e06fbe0c439e4dd016e1",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T12:25:42Z",
+   "resolvedBy": {
+    "username": "thomas-schmidt"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4520234389",
+      "body": "Comments with `'`, `&`, `<` or `\"` reach the model and the session's user message as `&#39;`, `&amp;` and so on. The goal is now only the person's comment, outside any wrapper tag, so there is nothing to break out of. `Base.collapse` adds the `<context>` block before the goal, not around it. The Slack mention path avoids `CGI.escapeHTML` on purpose (`app_mentioned_service.rb`), because the model may copy `&#39;` into its reply. That conflicts with this MR's goal that the session page shows what the person wrote. Earlier messages inside `<conversation>` still need escaping, which `ConversationContextBuilder` already does. Does the goal need escaping here, or can it send `note.note` as written?",
+      "createdAt": "2026-12-18T11:32:04Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 97,
+       "oldLine": null,
+       "newPath": "ee/app/services/ai/duo_workflows/gitlab_duo/mention_service.rb",
+       "oldPath": "ee/app/services/ai/duo_workflows/gitlab_duo/mention_service.rb",
+       "diffRefs": {
+        "baseSha": "80984a072441816bcf5b3d0f8e4c9993c7888bd8",
+        "headSha": "0c3fc2cfc34e7632c64511ab65d8f827fa9306ae",
+        "startSha": "ece9d84cf3dc743821cf116a8afb423d8d39454b"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4520647779",
+      "body": "changed this line in [version 13 of the diff](/gitlab-org/gitlab/-/merge_requests/282815/diffs?diff_id=2289139765&start_sha=0c3fc2cfc34e7632c64511ab65d8f827fa9306ae#81c2e68c7088a7001f6ae97db17062aa8d9e8aaf_97_97)",
+      "createdAt": "2026-12-18T12:25:34Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 97,
+       "oldLine": null,
+       "newPath": "ee/app/services/ai/duo_workflows/gitlab_duo/mention_service.rb",
+       "oldPath": "ee/app/services/ai/duo_workflows/gitlab_duo/mention_service.rb",
+       "diffRefs": {
+        "baseSha": "80984a072441816bcf5b3d0f8e4c9993c7888bd8",
+        "headSha": "0c3fc2cfc34e7632c64511ab65d8f827fa9306ae",
+        "startSha": "ece9d84cf3dc743821cf116a8afb423d8d39454b"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4520648710",
+      "body": "Agreed. 8eddf250d762 sends the comment as written. The earlier messages in the client context stay escaped by `ConversationContextBuilder`.",
+      "createdAt": "2026-12-18T12:25:41Z",
+      "system": false,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 97,
+       "oldLine": null,
+       "newPath": "ee/app/services/ai/duo_workflows/gitlab_duo/mention_service.rb",
+       "oldPath": "ee/app/services/ai/duo_workflows/gitlab_duo/mention_service.rb",
+       "diffRefs": {
+        "baseSha": "80984a072441816bcf5b3d0f8e4c9993c7888bd8",
+        "headSha": "0c3fc2cfc34e7632c64511ab65d8f827fa9306ae",
+        "startSha": "ece9d84cf3dc743821cf116a8afb423d8d39454b"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/92b7e109e4930fde3e41b14edf64b2d625adfd3b",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4520234480",
+      "body": "requested changes",
+      "createdAt": "2026-12-18T11:32:05Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/0d7fae419fbf405da55cf965a42f78f47b7ccdf6",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4520584271",
+      "body": "added 1 commit\n\n<ul><li>0c3fc2cfc34e7632c64511ab65d8f827fa9306ae - Drop the outsider check from @GitLabDuo mentions</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/282815/diffs?diff_id=2289123492&start_sha=671a18f97401fa0a41851c567c7789fedd8e85b5)",
+      "createdAt": "2026-12-18T12:18:27Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/68bfefe572dfb03469ef45314fefd26626db392a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4520590613",
+      "body": "changed the description",
+      "createdAt": "2026-12-18T12:19:00Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9711ebe5f3409fd019780d0bfaad521661ef790c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4520647863",
+      "body": "added 1 commit\n\n<ul><li>8eddf250d762e2704801e75d5449e8982e3b2e67 - Send the @GitLabDuo comment to the model as written</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/282815/diffs?diff_id=2289139765&start_sha=0c3fc2cfc34e7632c64511ab65d8f827fa9306ae)",
+      "createdAt": "2026-12-18T12:25:35Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b5ccedffd6d3400fc3988ae3c0d9e49eaca79c9c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4520651350",
+      "body": "requested review from @GitLabDuo",
+      "createdAt": "2026-12-18T12:25:56Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b9f9cf42d6c135ac80ba5fb6095e418b909ee836",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4520715926",
+      "body": "My comments are about the mention tracking event in `mention_service.rb` and two code comments in the spec files. Since my last review, the comment fixes, the feature flag on `foundational_flow_name`, the 19.8 milestones and the unescaped goal are all done. The pre-approved writes and flow starts are unchanged, and you explained why you're keeping them for the dogfood.",
+      "createdAt": "2026-12-18T12:33:55Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/d6fcec27b85a71159d10f45644b9e33e68c4fcf1",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T12:51:19Z",
+   "resolvedBy": {
+    "username": "thomas-schmidt"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4520715844",
+      "body": "The event now records only the work item type and the thread visibility. The `value` property is gone from both this call and `mention_gitlabduo_in_issue_comment.yml`. The MR description's Tracking bullet still says the event records \"whether Duo answered or declined\", and nothing records that now. The event also fires before the length check and before `adapter.trigger`, so it counts every eligible mention, including ones Duo declines. Should the description say the event counts mentions, or do you still want to track the outcome after the trigger?",
+      "createdAt": "2026-12-18T12:33:55Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 24,
+       "oldLine": null,
+       "newPath": "ee/app/services/ai/duo_workflows/gitlab_duo/mention_service.rb",
+       "oldPath": "ee/app/services/ai/duo_workflows/gitlab_duo/mention_service.rb",
+       "diffRefs": {
+        "baseSha": "80984a072441816bcf5b3d0f8e4c9993c7888bd8",
+        "headSha": "21862835a58d2d642b5df6c9e1ffd434f82e85dd",
+        "startSha": "3c4f038016d3375a9c794ebf4bc3623f7978e95d"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4520856014",
+      "body": "The event counts mentions, and I updated the description's Tracking bullet to say so. Whether a session succeeded already shows in its own status, so the event doesn't need to record it.",
+      "createdAt": "2026-12-18T12:51:16Z",
+      "system": false,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 24,
+       "oldLine": null,
+       "newPath": "ee/app/services/ai/duo_workflows/gitlab_duo/mention_service.rb",
+       "oldPath": "ee/app/services/ai/duo_workflows/gitlab_duo/mention_service.rb",
+       "diffRefs": {
+        "baseSha": "80984a072441816bcf5b3d0f8e4c9993c7888bd8",
+        "headSha": "21862835a58d2d642b5df6c9e1ffd434f82e85dd",
+        "startSha": "3c4f038016d3375a9c794ebf4bc3623f7978e95d"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/43a59a7f50725f68e1e87eb510f3f37ed3ace350",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T12:51:23Z",
+   "resolvedBy": {
+    "username": "thomas-schmidt"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4520715873",
+      "body": "According to custom instructions in 'Code Comments': This comment says what the example group does and how it is stubbed. The test-comment guideline asks for that to go in the group name or be removed. A related comment is now out of date: `definition_spec.rb` line 12 still says \"sessions only start on items with only team members\". That was true of the outsider check, which 0c3fc2cfc34e removed. Please drop or reword both.",
+      "createdAt": "2026-12-18T12:33:55Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 149,
+       "oldLine": null,
+       "newPath": "ee/spec/services/ai/duo_workflows/gitlab_duo/mention_service_spec.rb",
+       "oldPath": "ee/spec/services/ai/duo_workflows/gitlab_duo/mention_service_spec.rb",
+       "diffRefs": {
+        "baseSha": "80984a072441816bcf5b3d0f8e4c9993c7888bd8",
+        "headSha": "8eddf250d762e2704801e75d5449e8982e3b2e67",
+        "startSha": "129a22d4d1f2b307894a498d6fcb37e866abe683"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4520854673",
+      "body": "changed this line in [version 14 of the diff](/gitlab-org/gitlab/-/merge_requests/282815/diffs?diff_id=2289197071&start_sha=8eddf250d762e2704801e75d5449e8982e3b2e67#53f56b172f3178d7132db999fc61e7b63b29feca_149_149)",
+      "createdAt": "2026-12-18T12:51:06Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 149,
+       "oldLine": null,
+       "newPath": "ee/spec/services/ai/duo_workflows/gitlab_duo/mention_service_spec.rb",
+       "oldPath": "ee/spec/services/ai/duo_workflows/gitlab_duo/mention_service_spec.rb",
+       "diffRefs": {
+        "baseSha": "80984a072441816bcf5b3d0f8e4c9993c7888bd8",
+        "headSha": "8eddf250d762e2704801e75d5449e8982e3b2e67",
+        "startSha": "129a22d4d1f2b307894a498d6fcb37e866abe683"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4520856564",
+      "body": "Removed this comment and reworded the one in `definition_spec.rb` in 4e89384de244.",
+      "createdAt": "2026-12-18T12:51:20Z",
+      "system": false,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 149,
+       "oldLine": null,
+       "newPath": "ee/spec/services/ai/duo_workflows/gitlab_duo/mention_service_spec.rb",
+       "oldPath": "ee/spec/services/ai/duo_workflows/gitlab_duo/mention_service_spec.rb",
+       "diffRefs": {
+        "baseSha": "80984a072441816bcf5b3d0f8e4c9993c7888bd8",
+        "headSha": "8eddf250d762e2704801e75d5449e8982e3b2e67",
+        "startSha": "129a22d4d1f2b307894a498d6fcb37e866abe683"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ea447564a67653a65a608714145916161cfe228d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4520715946",
+      "body": "requested changes",
+      "createdAt": "2026-12-18T12:33:56Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/1b599608b2b4a15f58ac9010edafa8e7746a4461",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4520854753",
+      "body": "added 1 commit\n\n<ul><li>4e89384de244952da6b9e10c5182e39512b3e092 - Drop spec comments left over from the outsider check</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/282815/diffs?diff_id=2289197071&start_sha=8eddf250d762e2704801e75d5449e8982e3b2e67)",
+      "createdAt": "2026-12-18T12:51:07Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b9cea992e30b98b484ed8979efe15d8c6db5ad1c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4520854881",
+      "body": "changed the description",
+      "createdAt": "2026-12-18T12:51:08Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a55292aea1a24e1b362142d2519cbb6668e54c07",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4520929380",
+      "body": "mentioned in merge request !277571",
+      "createdAt": "2026-12-18T12:59:26Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ae64ad94ca1f40b590323f49b8fc18fb82453007",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4521156802",
+      "body": "added 1 commit\n\n<ul><li>bb25b656d497ee3b6159cde664449aa9d9a7d19a - Cover a mention whose context cannot fit</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/282815/diffs?diff_id=2289283972&start_sha=4e89384de244952da6b9e10c5182e39512b3e092)",
+      "createdAt": "2026-12-18T13:27:00Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ccd7488252e91dca2b1e03324189eae4d85e215b",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4521800233",
+      "body": "mentioned in issue #649882",
+      "createdAt": "2026-12-18T14:38:32Z",
+      "system": true,
+      "author": {
+       "username": "fdegier",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/491739ae9e68d8512f2c1dff1e05bca134a28c4c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522171731",
+      "body": "added 1 commit\n\n<ul><li>e2340f4d7b9fdf3b60910953289f77d00b6f42ff - Gate @GitLabDuo mentions on issues per user</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/282815/diffs?diff_id=2289568378&start_sha=bb25b656d497ee3b6159cde664449aa9d9a7d19a)",
+      "createdAt": "2026-12-18T15:18:34Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/70fddee9d41476584e4addf2fd18b48c932a39d4",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522179666",
+      "body": "changed the description",
+      "createdAt": "2026-12-18T15:19:20Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/0f25f4508b8a91160c73a2116677264905912653",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522183162",
+      "body": "marked this merge request as **ready**",
+      "createdAt": "2026-12-18T15:19:44Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ef9d441e0e21c95e0e6c5f04ffe3ed1d051e4d77",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522183172",
+      "body": "requested review from @nisong and @kinsingh",
+      "createdAt": "2026-12-18T15:19:45Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e5d417a19180124e602ea262408031816dbf1503",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522183240",
+      "body": "requested review from @duo-security-review-gitlab-org",
+      "createdAt": "2026-12-18T15:19:45Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f74a0c9e7bef76b34c1209200e383d695bef53f4",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522183310",
+      "body": "✅ Duo Security Review has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13708022\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+      "createdAt": "2026-12-18T15:19:46Z",
+      "system": false,
+      "author": {
+       "username": "duo-security-review-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/7273c4c0e382c13f5f0a5d55379cc7958e4fd4b3",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522184582",
+      "body": "started session [13708021](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13708021) triggered by @gitlab-bot",
+      "createdAt": "2026-12-18T15:19:51Z",
+      "system": true,
+      "author": {
+       "username": "ai-instrumentation-review-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/0f5375f8ac21da9684b06ed1c66ad1981c1afb17",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522184765",
+      "body": "<!-- triage-serverless AnalyticsInstrumentationReviewerAssignment -->\nThis merge request requires analytics instrumentation review. `@ai-instrumentation-review-gitlab-org` will review this MR as a first pass before @nisong reviews it.\n\n*This message was [generated automatically](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations).\n[Improve it](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/triage/processor/analytics_instrumentation/analytics_instrumentation_reviewer_assignment.rb)\nor [delete it](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations/#reactive-delete_bot_comment-command).*",
+      "createdAt": "2026-12-18T15:19:52Z",
+      "system": false,
+      "author": {
+       "username": "gitlab-bot",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/1da727c208432b94d2afe7323ec2aa78d23c9172",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522184842",
+      "body": "started session [13708023](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13708023) triggered by @gitlab-bot",
+      "createdAt": "2026-12-18T15:19:53Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/d77ec5c7a0044e970fec2209f03bba7b67aa26c9",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522185796",
+      "body": "started session [13708022](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13708022) triggered by @thomas-schmidt",
+      "createdAt": "2026-12-18T15:19:59Z",
+      "system": true,
+      "author": {
+       "username": "duo-security-review-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e83636a734476b005c15b6db72fabb015296c5e7",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:50:41Z",
+   "resolvedBy": {
+    "username": "kinsingh"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiscussionNote/4522186105",
+      "body": "@kinsingh could you do the maintainer review? I'm going on PTO, and since it's behind two flags we'd like a few internal testers to try it before the holidays. @nisong, the analytics part: the new `mention_gitlabduo_in_issue_comment` event and its two metrics.\n\n**`@GitLabDuo` on merge requests is not touched.** MR comments still go through `process_duo_code_review_chat` and your classifier, unchanged. The new path, `process_gitlab_duo_mention`, returns early unless the note is on an issue or task. The only effect on MRs: behind `gitlab_duo_mention_flow`, `WorkflowPresenter#agent_name` falls back to the flow's display name, so Code Review sessions from the assistant-flow route show a name in the session bar.\n\n<details><summary>Things that may look surprising</summary>\n\n- **Shared with Code Review:** the same `@GitLabDuo` bot (`duo_code_review_bot`) replies, and issue mentions share the hourly `duo_code_review_mention` limit with MR mentions. It limits the bot, not one flow.\n- **Two flags:** `gitlab_duo_mention_flow` is the flow's own flag, checked per top-level group (availability, listing, session name). `gitlab_duo_mention_flow_users` gates who can start it, per user. Rollout: https://gitlab.com/gitlab-org/gitlab/-/work_items/649796\n- **The flow runs the Slack assistant's stable config** (`slack_assistant/v1`, `^1.0.0`) on Workhorse as the mentioning user. The experimental config has only GitLab MCP write tools, which this flow doesn't get. Moving to one shared `gitlab_duo` config: https://gitlab.com/gitlab-org/gitlab/-/work_items/649882\n- **Writes and starting flows are pre-approved, with no check on who else wrote on the item.** This is the open thread on this MR, and it's yours to decide. We dropped an \"only team members on the item\" check because it had gaps everywhere. The description's decisions table has the reasoning. AppSec reviews it before the flag goes beyond testers.\n- **`Adapters::Base#start_workhorse_flow`** now takes privileges from the flow it runs instead of always from the Slack flow. Slack's sessions don't change.\n- **Goal vs. client context:** the goal is only the comment. The rest travels as client context, like Developer and Slack mentions (https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280934).\n- **Not in this MR:** merge requests, self-managed and Dedicated, a hint in the comment box.\n\n</details>\n\nEvidence from GDK is in the description, including a recording. If small changes come up while I'm away, feel free to push them directly to the branch.",
+      "createdAt": "2026-12-18T15:20:03Z",
+      "system": false,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4522361767",
+      "body": "Quick note here: I did a local verification that this works as intended and allows `@GitLabDuo` to operate as agent outside of MRs",
+      "createdAt": "2026-12-18T15:39:04Z",
+      "system": false,
+      "author": {
+       "username": "bastirehm",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4522587814",
+      "body": "@thomas-schmidt LGTM overall, just a couple of comments before I can approve. I didn't test this locally since @bastirehm already tested it end to end so I focused my review on the code.\n\nAs we discussed on Slack, we're keeping this completely separate from `@GitLabDuo` mentions on merge requests, which makes sense for the experiment. Do we have plans to bring the two together later so `@GitLabDuo` behaves the same way on issues and merge requests?\n\ncc @phikai",
+      "createdAt": "2026-12-18T16:03:13Z",
+      "system": false,
+      "author": {
+       "username": "kinsingh",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4522783800",
+      "body": "Thanks @kinsingh! Both comments are addressed in the threads.\n\nOn bringing them together: yes, that's the direction, one `@GitLabDuo` everywhere. https://gitlab.com/gitlab-org/gitlab/-/work_items/649882 already moves Slack and these mentions onto one shared `gitlab_duo` config. Merge requests would follow by running `gitlab_duo/v1` there too, with Code Review becoming something Duo can do or hand off to rather than a separate classifier. For this experiment we kept them apart on purpose, so nothing changes for Code Review until we've learned from the testers. We'll open a follow-up on the epic and loop you in.",
+      "createdAt": "2026-12-18T16:23:00Z",
+      "system": false,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4522868624",
+      "body": "One correction to the primer above: after your suggestion, this MR has no effect on merge requests at all. Code Review sessions are named as before.",
+      "createdAt": "2026-12-18T16:33:13Z",
+      "system": false,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4523015095",
+      "body": "Thanks @thomas-schmidt! LGTM :rocket:",
+      "createdAt": "2026-12-18T16:50:41Z",
+      "system": false,
+      "author": {
+       "username": "kinsingh",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/01ba89eda0fece231ad2a45b42230c157b3ce52b",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522197605",
+      "body": "resolved all threads",
+      "createdAt": "2026-12-18T15:21:29Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/31a9cb7db58110210815e1151f2fcbcfd0d2025e",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522214048",
+      "body": "requested review from @ankit.panchal and removed review request for @nisong",
+      "createdAt": "2026-12-18T15:23:03Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/8ae87122b5c96b5eb6edf07ca2e082547af725af",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522214328",
+      "body": "@ankit.panchal could you take the analytics review? Nwanna is out until January 4. It covers the new `mention_gitlabduo_in_issue_comment` event (work item type as `label`, thread visibility as `property`) and its two metrics, `count_total_…` and `count_distinct_user_id_from_…`. Details are in the comment above.",
+      "createdAt": "2026-12-18T15:23:05Z",
+      "system": false,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2b73e87e85adb3e0327fa821ecb973dc2101d934",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522243593",
+      "body": "completed session [13708023](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13708023)",
+      "createdAt": "2026-12-18T15:26:22Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/59799553d529d277420d663fc200a86a3cd65956",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522262472",
+      "body": "## 🔍 Analytics Instrumentation Review\n\n**Status**: ⚠️ Needs Improvement\n\n- **[issue]**: 0\n- **[suggestion]**: 1\n- **[nitpick]**: 1\n\nSee inline comments on the diff for specifics.\n\n📚 [Internal Events docs](https://docs.gitlab.com/ee/development/internal_analytics/internal_event_instrumentation/event_definition_guide.html)",
+      "createdAt": "2026-12-18T15:28:43Z",
+      "system": false,
+      "author": {
+       "username": "ai-instrumentation-review-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a2ae44d399ae39e11a6e92b1ada9d4f66c5a822e",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:32:12Z",
+   "resolvedBy": {
+    "username": "thomas-schmidt"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4522262522",
+      "body": "**[suggestion]**: `classification: duo` is set, but `mention_gitlabduo_in_issue_comment` is not registered in `Gitlab::Tracking::AiTracking` (checked `ee/lib/gitlab/tracking/ai_tracking.rb` on master). `AiTracking.track_event` returns early for unregistered events, so this mention won't produce an AI usage event. The sibling `mention_gitlabduo_in_mr_comment` isn't registered either.\n\nIf the mention should appear in AI usage data, register it under a feature (next free ID is 62). If it is intentionally Internal Events only, no change is needed.",
+      "createdAt": "2026-12-18T15:28:44Z",
+      "system": false,
+      "author": {
+       "username": "ai-instrumentation-review-gitlab-org",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 5,
+       "oldLine": null,
+       "newPath": "ee/config/events/mention_gitlabduo_in_issue_comment.yml",
+       "oldPath": "ee/config/events/mention_gitlabduo_in_issue_comment.yml",
+       "diffRefs": {
+        "baseSha": "80984a072441816bcf5b3d0f8e4c9993c7888bd8",
+        "headSha": "21862835a58d2d642b5df6c9e1ffd434f82e85dd",
+        "startSha": "3c4f038016d3375a9c794ebf4bc3623f7978e95d"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4522859955",
+      "body": "This event is intentionally Internal Events only, like its merge request sibling `mention_gitlabduo_in_mr_comment`, which isn't registered in `AiTracking` either.",
+      "createdAt": "2026-12-18T16:32:11Z",
+      "system": false,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 5,
+       "oldLine": null,
+       "newPath": "ee/config/events/mention_gitlabduo_in_issue_comment.yml",
+       "oldPath": "ee/config/events/mention_gitlabduo_in_issue_comment.yml",
+       "diffRefs": {
+        "baseSha": "80984a072441816bcf5b3d0f8e4c9993c7888bd8",
+        "headSha": "21862835a58d2d642b5df6c9e1ffd434f82e85dd",
+        "startSha": "3c4f038016d3375a9c794ebf4bc3623f7978e95d"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9e13ac82804c794eabee0320e13e7969b0ca1b7e",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:32:14Z",
+   "resolvedBy": {
+    "username": "thomas-schmidt"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4522262532",
+      "body": "**[nitpick]**: According to custom instructions in 'Internal Events Tracking Code' (prefer the `Gitlab::InternalEvents::ServiceTracking` DSL in service objects with `execute`): `MentionService#execute` calls `track_internal_event` by hand. The DSL (`track_internal_event 'mention_gitlabduo_in_issue_comment', on: :always, additional_properties: ->(_result) { ... }`) covers this call. It would also need `tracking_user_source` and `tracking_project_source` overrides, because the service has no `current_user`.\n\nNon-blocking. The manual call is fine if the overrides add more code than they save.",
+      "createdAt": "2026-12-18T15:28:44Z",
+      "system": false,
+      "author": {
+       "username": "ai-instrumentation-review-gitlab-org",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 20,
+       "oldLine": null,
+       "newPath": "ee/app/services/ai/duo_workflows/gitlab_duo/mention_service.rb",
+       "oldPath": "ee/app/services/ai/duo_workflows/gitlab_duo/mention_service.rb",
+       "diffRefs": {
+        "baseSha": "80984a072441816bcf5b3d0f8e4c9993c7888bd8",
+        "headSha": "21862835a58d2d642b5df6c9e1ffd434f82e85dd",
+        "startSha": "3c4f038016d3375a9c794ebf4bc3623f7978e95d"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4522860241",
+      "body": "Keeping the manual call: the DSL would need `tracking_user_source` and `tracking_project_source` overrides, because the service has no `current_user`, so it would add more code than it saves.",
+      "createdAt": "2026-12-18T16:32:13Z",
+      "system": false,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 20,
+       "oldLine": null,
+       "newPath": "ee/app/services/ai/duo_workflows/gitlab_duo/mention_service.rb",
+       "oldPath": "ee/app/services/ai/duo_workflows/gitlab_duo/mention_service.rb",
+       "diffRefs": {
+        "baseSha": "80984a072441816bcf5b3d0f8e4c9993c7888bd8",
+        "headSha": "21862835a58d2d642b5df6c9e1ffd434f82e85dd",
+        "startSha": "3c4f038016d3375a9c794ebf4bc3623f7978e95d"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/866dfdda7be0f647e2885b1697d505e8b61412a8",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522263655",
+      "body": "completed session [13708021](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13708021)",
+      "createdAt": "2026-12-18T15:28:52Z",
+      "system": true,
+      "author": {
+       "username": "ai-instrumentation-review-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/090a60597ac76f2ad125b2cd906a139d51e82ce7",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522273206",
+      "body": "requested changes",
+      "createdAt": "2026-12-18T15:30:06Z",
+      "system": true,
+      "author": {
+       "username": "duo-security-review-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/dc935f9afc7f60f4da99b9a26435dc2b57dd2079",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522274263",
+      "body": "completed session [13708022](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13708022)",
+      "createdAt": "2026-12-18T15:30:15Z",
+      "system": true,
+      "author": {
+       "username": "duo-security-review-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/d6ffbead792162cd19c714763cc02e65142540af",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:32:15Z",
+   "resolvedBy": {
+    "username": "thomas-schmidt"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiscussionNote/4522316559",
+      "body": "Thanks @thomas-schmidt :bow: ~\"analytics instrumentation\" LGTM :white_check_mark:\n\nChecked at e2340f4d:\n\n- `mention_gitlabduo_in_issue_comment` fires once per `MentionWorker` run, and the worker is not retried, so a mention is counted once.\n- `label` (issue / task) and `property` (public / internal / confidential) match the event definition.\n- Both metric files pass `config/metrics/schema/base.json`, and `mention_service_spec.rb` asserts the event plus all five metric keys.\n\nI did not run the specs locally, so I'm relying on the pipeline for those.",
+      "createdAt": "2026-12-18T15:34:39Z",
+      "system": false,
+      "author": {
+       "username": "ankit.panchal",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/27f281f357ec0177323eee25b0553c9c8e9956e4",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522318355",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-18T15:34:51Z",
+      "system": true,
+      "author": {
+       "username": "ankit.panchal",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/bc9acb477682637ebe31cb5fe9961617977b537a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522539619",
+      "body": "requested review from @GitLabDuo",
+      "createdAt": "2026-12-18T15:57:07Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2a6b000e4586b0dcaacaa940b83ae9d6228adc0c",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:22:50Z",
+   "resolvedBy": {
+    "username": "thomas-schmidt"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4522564195",
+      "body": "**Suggestion:** I noticed this fallback names every session without a catalog item, including automatic Code Review sessions. So once `gitlab_duo_mention_flow` is on for gitlab-org, I think every Duo Code Review note there would show a \"Code Review\" byline instead of the GitLabDuo username and the `root_ancestor` lookup runs for every Code Review note even with the flag off. I'd limit it to this flow which keeps naming merge request mention sessions as its own decision. Thoughts?\n\n```suggestion:-0+0\n        return unless workflow.workflow_definition == ::Ai::Catalog::FoundationalFlow.gitlab_duo_v1.reference\n```",
+      "createdAt": "2026-12-18T16:00:12Z",
+      "system": false,
+      "author": {
+       "username": "kinsingh",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 108,
+       "oldLine": null,
+       "newPath": "ee/app/presenters/ai/duo_workflows/workflow_presenter.rb",
+       "oldPath": "ee/app/presenters/ai/duo_workflows/workflow_presenter.rb",
+       "diffRefs": {
+        "baseSha": "80984a072441816bcf5b3d0f8e4c9993c7888bd8",
+        "headSha": "e2340f4d7b9fdf3b60910953289f77d00b6f42ff",
+        "startSha": "76da36ee9fc42c5a59f2b23cc8d5615d17880aa9"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4522757615",
+      "body": "changed this line in [version 17 of the diff](/gitlab-org/gitlab/-/merge_requests/282815/diffs?diff_id=2289723707&start_sha=e2340f4d7b9fdf3b60910953289f77d00b6f42ff#f5c63649be9f9ef80ecf9888d530eccac79c581f_108_107)",
+      "createdAt": "2026-12-18T16:20:03Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 108,
+       "oldLine": null,
+       "newPath": "ee/app/presenters/ai/duo_workflows/workflow_presenter.rb",
+       "oldPath": "ee/app/presenters/ai/duo_workflows/workflow_presenter.rb",
+       "diffRefs": {
+        "baseSha": "80984a072441816bcf5b3d0f8e4c9993c7888bd8",
+        "headSha": "e2340f4d7b9fdf3b60910953289f77d00b6f42ff",
+        "startSha": "76da36ee9fc42c5a59f2b23cc8d5615d17880aa9"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4522782028",
+      "body": "Agreed, done in 8716d37c46f9: the fallback now names only `gitlab_duo/v1` sessions, with no flag check and no namespace lookup, so Code Review sessions keep how they're shown. A spec pins both cases.\n\nComparing against one flow in the presenter is a special case. If Code Review ever wants the same, an attribute on the flow definition (\"name sessions after the flow\") would be the cleaner general version. Happy to hear other ideas.",
+      "createdAt": "2026-12-18T16:22:49Z",
+      "system": false,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 108,
+       "oldLine": null,
+       "newPath": "ee/app/presenters/ai/duo_workflows/workflow_presenter.rb",
+       "oldPath": "ee/app/presenters/ai/duo_workflows/workflow_presenter.rb",
+       "diffRefs": {
+        "baseSha": "80984a072441816bcf5b3d0f8e4c9993c7888bd8",
+        "headSha": "e2340f4d7b9fdf3b60910953289f77d00b6f42ff",
+        "startSha": "76da36ee9fc42c5a59f2b23cc8d5615d17880aa9"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/17fce3741fd7ad483ba1c8d4de520ee79300bb34",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:22:59Z",
+   "resolvedBy": {
+    "username": "thomas-schmidt"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4522564240",
+      "body": "**Suggestion:** I noticed notes written by a Duo session aren't skipped here. The session posts as the mentioning user, so a note from `create_work_item_note` or from a Developer flow it starts that contains `@GitLabDuo` starts another pre-approved session and that one can do it again. The flow-trigger path has depth limits for this but here the only bound is the shared limit of 500 mentions per user per hour, with each hop billed. I'd skip notes a session created and add a spec for that, unless I'm missing something.\n\n```suggestion:-0+0\n        return unless note.duo_bot_mentioned?\n        return if note.duo_created_workflow_link\n```",
+      "createdAt": "2026-12-18T16:00:12Z",
+      "system": false,
+      "author": {
+       "username": "kinsingh",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 103,
+       "oldLine": null,
+       "newPath": "ee/app/services/ee/notes/post_process_service.rb",
+       "oldPath": "ee/app/services/ee/notes/post_process_service.rb",
+       "diffRefs": {
+        "baseSha": "80984a072441816bcf5b3d0f8e4c9993c7888bd8",
+        "headSha": "21862835a58d2d642b5df6c9e1ffd434f82e85dd",
+        "startSha": "3c4f038016d3375a9c794ebf4bc3623f7978e95d"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4522782559",
+      "body": "Good catch, done in b486ae1ce2cb with your suggestion and a spec for it. The `@GitLabDuo` path doesn't go through the flow-trigger chaining limits, and a session that wants to start another flow has `start_flow` for that, so skipping session-written notes is the right rule here.\n\n<details><summary>Checked in GDK</summary>\n\nI asked `@GitLabDuo` to post a separate comment saying \"@GitLabDuo say hi\". The session posted it as `root` through its tool, the note carries the session's `created` link, and no second session started.\n\n</details>",
+      "createdAt": "2026-12-18T16:22:53Z",
+      "system": false,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 103,
+       "oldLine": null,
+       "newPath": "ee/app/services/ee/notes/post_process_service.rb",
+       "oldPath": "ee/app/services/ee/notes/post_process_service.rb",
+       "diffRefs": {
+        "baseSha": "80984a072441816bcf5b3d0f8e4c9993c7888bd8",
+        "headSha": "21862835a58d2d642b5df6c9e1ffd434f82e85dd",
+        "startSha": "3c4f038016d3375a9c794ebf4bc3623f7978e95d"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4522783515",
+      "body": "I'm already reviewing this merge request. I'll post my feedback when I'm done.",
+      "createdAt": "2026-12-18T16:22:59Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 103,
+       "oldLine": null,
+       "newPath": "ee/app/services/ee/notes/post_process_service.rb",
+       "oldPath": "ee/app/services/ee/notes/post_process_service.rb",
+       "diffRefs": {
+        "baseSha": "80984a072441816bcf5b3d0f8e4c9993c7888bd8",
+        "headSha": "21862835a58d2d642b5df6c9e1ffd434f82e85dd",
+        "startSha": "3c4f038016d3375a9c794ebf4bc3623f7978e95d"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/0c0e30333671119c9af13549ed18fdf637e2365e",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522564293",
+      "body": "left review comments",
+      "createdAt": "2026-12-18T16:00:12Z",
+      "system": true,
+      "author": {
+       "username": "kinsingh",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/7876fdd423b56c3925a8bf6372201c83cbc9b7cb",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522599113",
+      "body": "My comment is about the type of the new feature flags, given the planned rollout to testers on GitLab.com.\n\nSince my last review, the comment cleanups, the flag check in `foundational_flow_name`, the milestone and MR links, and the goal text in the mention service are all fixed. Two threads are still open: pre-approved writes and flow starts, and counting mentions in the event. The author explained both as deliberate choices.",
+      "createdAt": "2026-12-18T16:04:38Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/668b877bdb5c023602f7a60e81094a802952fc44",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:22:59Z",
+   "resolvedBy": {
+    "username": "thomas-schmidt"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4522599046",
+      "body": "According to custom instructions in 'AI Distilled Principles: Feature Flags': The MR plans to turn this flag on for a few testers on GitLab.com, but it is a `wip` flag. The feature flag guidelines reserve `wip` for hiding unfinished work, and ask you to switch to `gitlab_com_derisk` or `beta` before turning the flag on. `gitlab_duo_mention_flow` has the same type and the same plan. Should both flags be `beta` (or `gitlab_com_derisk`) before the dogfood rollout in work item 649796?",
+      "createdAt": "2026-12-18T16:04:38Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 10,
+       "oldLine": null,
+       "newPath": "ee/config/feature_flags/wip/gitlab_duo_mention_flow_users.yml",
+       "oldPath": "ee/config/feature_flags/wip/gitlab_duo_mention_flow_users.yml",
+       "diffRefs": {
+        "baseSha": "80984a072441816bcf5b3d0f8e4c9993c7888bd8",
+        "headSha": "e2340f4d7b9fdf3b60910953289f77d00b6f42ff",
+        "startSha": "76da36ee9fc42c5a59f2b23cc8d5615d17880aa9"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4522757677",
+      "body": "changed this line in [version 17 of the diff](/gitlab-org/gitlab/-/merge_requests/282815/diffs?diff_id=2289723707&start_sha=e2340f4d7b9fdf3b60910953289f77d00b6f42ff#e8a84ce92c311f5ca38f293f5a1bf7bec6037b76_10_0)",
+      "createdAt": "2026-12-18T16:20:03Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 10,
+       "oldLine": null,
+       "newPath": "ee/config/feature_flags/wip/gitlab_duo_mention_flow_users.yml",
+       "oldPath": "ee/config/feature_flags/wip/gitlab_duo_mention_flow_users.yml",
+       "diffRefs": {
+        "baseSha": "80984a072441816bcf5b3d0f8e4c9993c7888bd8",
+        "headSha": "e2340f4d7b9fdf3b60910953289f77d00b6f42ff",
+        "startSha": "76da36ee9fc42c5a59f2b23cc8d5615d17880aa9"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4522783266",
+      "body": "Agreed, both flags are `beta` now (21862835a58d). The rollout to testers stays as planned in https://gitlab.com/gitlab-org/gitlab/-/work_items/649796.",
+      "createdAt": "2026-12-18T16:22:57Z",
+      "system": false,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 10,
+       "oldLine": null,
+       "newPath": "ee/config/feature_flags/wip/gitlab_duo_mention_flow_users.yml",
+       "oldPath": "ee/config/feature_flags/wip/gitlab_duo_mention_flow_users.yml",
+       "diffRefs": {
+        "baseSha": "80984a072441816bcf5b3d0f8e4c9993c7888bd8",
+        "headSha": "e2340f4d7b9fdf3b60910953289f77d00b6f42ff",
+        "startSha": "76da36ee9fc42c5a59f2b23cc8d5615d17880aa9"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9e1c9c574dcce9dcce4c5d0f061af7a2a40cb2e6",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522599144",
+      "body": "requested changes",
+      "createdAt": "2026-12-18T16:04:39Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/6d5386dae7447cb0edf98cded9625d56b517b025",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522757767",
+      "body": "added 3 commits\n\n<ul><li>8716d37c46f9faf3d2264b1308d868095d8dcd02 - Name only gitlab_duo/v1 sessions after their flow</li><li>b486ae1ce2cbe1a5ff142257bcdb21e0fd279bb6 - Skip @GitLabDuo mentions in notes a Duo session wrote</li><li>21862835a58d2d642b5df6c9e1ffd434f82e85dd - Make the @GitLabDuo mention flags beta</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/282815/diffs?diff_id=2289723707&start_sha=e2340f4d7b9fdf3b60910953289f77d00b6f42ff)",
+      "createdAt": "2026-12-18T16:20:04Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/d48711f26499e2f5da2b066f17ad260e8e7b6ac7",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522759573",
+      "body": "started session [13713101](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13713101) triggered by @gitlab-bot",
+      "createdAt": "2026-12-18T16:20:12Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4251218ec2d4c06021a0f5fbf1e5903b027f8ec4",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522760601",
+      "body": "reset approvals from @ankit.panchal by pushing to the branch",
+      "createdAt": "2026-12-18T16:20:20Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/af5dfac6a0347c7d69386d09353e1a199ae40485",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522815901",
+      "body": "completed session [13713101](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13713101)",
+      "createdAt": "2026-12-18T16:27:07Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9dd383e7f60e947ab86a937dd0f19dcf1261032d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522828871",
+      "body": "My comment is about how the MR description lines up with the session name fallback in `workflow_presenter.rb`. Since my last review, the name fallback, unescaped goal, flag moves, milestones and comment cleanups are all fixed; the pre-approved writes and the mention-only event still stand, and the author has explained both choices.",
+      "createdAt": "2026-12-18T16:28:26Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f3f2a8c3021b00a45fe2fdcd9dd2f2103b457ee7",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T16:33:12Z",
+   "resolvedBy": {
+    "username": "thomas-schmidt"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4522828824",
+      "body": "The MR description no longer matches this code. The 'Session bar' bullet says Code Review sessions from `@GitLabDuo` on merge requests also get a name, behind `gitlab_duo_mention_flow`, and calls that the only effect on merge requests. The fallback now names only `gitlab_duo/v1` sessions and checks no flag. The new spec pins `code_review/v1` to `nil`, so merge request mentions don't change at all. Can you update that bullet so reviewers don't look for a merge request effect that no longer exists?",
+      "createdAt": "2026-12-18T16:28:26Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 107,
+       "oldLine": null,
+       "newPath": "ee/app/presenters/ai/duo_workflows/workflow_presenter.rb",
+       "oldPath": "ee/app/presenters/ai/duo_workflows/workflow_presenter.rb",
+       "diffRefs": {
+        "baseSha": "80984a072441816bcf5b3d0f8e4c9993c7888bd8",
+        "headSha": "21862835a58d2d642b5df6c9e1ffd434f82e85dd",
+        "startSha": "3c4f038016d3375a9c794ebf4bc3623f7978e95d"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4522868440",
+      "body": "Updated the description: the Session bar bullet now says only `gitlab_duo/v1` sessions get the name, and the merge request bullet says Code Review sessions are named as before.",
+      "createdAt": "2026-12-18T16:33:11Z",
+      "system": false,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 107,
+       "oldLine": null,
+       "newPath": "ee/app/presenters/ai/duo_workflows/workflow_presenter.rb",
+       "oldPath": "ee/app/presenters/ai/duo_workflows/workflow_presenter.rb",
+       "diffRefs": {
+        "baseSha": "80984a072441816bcf5b3d0f8e4c9993c7888bd8",
+        "headSha": "21862835a58d2d642b5df6c9e1ffd434f82e85dd",
+        "startSha": "3c4f038016d3375a9c794ebf4bc3623f7978e95d"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4886d8b3db0b47314f6b3dbc197ef97c638b9e79",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522828891",
+      "body": "requested changes",
+      "createdAt": "2026-12-18T16:28:27Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/d0612aac57a7f54821ac32c5b79f79a93f95bffa",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522867178",
+      "body": "changed the description",
+      "createdAt": "2026-12-18T16:33:00Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/30a8335cc53ab57dd71403e565d7094c9a01aafc",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522871100",
+      "body": "requested review from @GitLabDuo",
+      "createdAt": "2026-12-18T16:33:34Z",
+      "system": true,
+      "author": {
+       "username": "thomas-schmidt",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c259724ce4d1cdaeeb6817c8c82ef6b469e3412c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4523015715",
+      "body": "resolved all threads",
+      "createdAt": "2026-12-18T16:50:45Z",
+      "system": true,
+      "author": {
+       "username": "kinsingh",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/1221963f06de949996655e1855db4a46df1af3df",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4523021464",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-18T16:51:22Z",
+      "system": true,
+      "author": {
+       "username": "kinsingh",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/155219d2790ff9be43f53aceaae2a6b2dd656143",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4523025121",
+      "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nSince my last review, the earlier threads are fixed, and the author explained why they kept the pre-approved writes, what the mention event counts, and the Session bar code.\n\n- Workhorse sessions now take privileges from their own flow, so Slack sessions keep the same ones.\n- The new worker is only queued behind both default-off flags, so web nodes can't queue it early.\n- Notes written by the Duo bot or a Duo session can't start another mention session.",
+      "createdAt": "2026-12-18T16:51:47Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2892e8451d1c0ba4fe810eecca6d7c4151c702b5",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4523025257",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-18T16:51:48Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b177c802c2b3421e6bf78973d5f36d3bf433b0c8",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4523054016",
+      "body": "@thomas-schmidt @bastirehm FYI: I relabeled the MR to ~\"group::duo chat\" so it matches the flags' `group`, which was the only thing failing `danger-review`. That keeps the flags, event, metrics and worker all under the same group. Feel free to switch it back if you'd rather own this under ~\"group::agent developer\" but then the flag files would need to change too. That can happen in a follow-up so it doesn't block this one.",
+      "createdAt": "2026-12-18T16:55:05Z",
+      "system": false,
+      "author": {
+       "username": "kinsingh",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a292b945c9bd83c92bab3ba287c89ec105dcc34e",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4523057084",
+      "body": "enabled automatic add to merge train when checks pass",
+      "createdAt": "2026-12-18T16:55:29Z",
+      "system": true,
+      "author": {
+       "username": "kinsingh",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4d283d8ea40db3802605651af201066338c7ebf2",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4523085229",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-18T16:58:48Z",
+      "system": true,
+      "author": {
+       "username": "ankit.panchal",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/591cb2cc645671a415132e942590da213e822fb6",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4523155146",
+      "body": "added this merge request to the [merge train](https://gitlab.com/gitlab-org/gitlab/-/merge_trains) at position 9",
+      "createdAt": "2026-12-18T17:08:20Z",
+      "system": true,
+      "author": {
+       "username": "kinsingh",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/268b78c3c83a5f51c9c9c748484cca6083f5ff96",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4523282157",
+      "body": "mentioned in commit 5400926ab236db408e1df8aa73869add145e981f",
+      "createdAt": "2026-12-18T17:24:41Z",
+      "system": true,
+      "author": {
+       "username": "kinsingh",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2609105ba2fd9e209d784bc2664e2f93b66c36f6",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4523287088",
+      "body": "<!-- triage-serverless AnalyticsInstrumentationExperienceFeedback -->\nHello @thomas-schmidt :wave:\n\nThe Analytics Instrumentation team is actively working on improving the metrics implementation and event tracking processes.\nWe would love to hear about your experience and any feedback you might have!\n\nTo provide your feedback, please use [this Google Form](https://forms.gle/PFUTVPWSQqSJ4PYs5).\n\nThanks for your help! :heart:\n\n---\n\n- _Looking for existing metrics data?_ Check out the [Metrics Exploration Dashboard for Group:duo_chat](https://10az.online.tableau.com/#/site/gitlab/views/PDServicePingExplorationDashboard/MetricExplorationbyGroup?Group%20Name=duo_chat&Stage%20Name=ai_clients).\n- _Set up Tableau Alerts via the [Metrics Exploration Dashboard for Group:duo_chat](https://10az.online.tableau.com/#/site/gitlab/views/PDServicePingExplorationDashboard/MetricExplorationbyGroup?Group%20Name=duo_chat&Stage%20Name=ai_clients) to receive notifications when your metrics cross specified thresholds. See the [Tableau Documentation for details](https://help.tableau.com/current/pro/desktop/en-us/data_alerts.htm).\n- _Need further assistance? Have comments?_\n    - Mention `@gitlab-org/analytics-section/analytics-instrumentation/engineers`\n    - Reach out in [#g_analytics_analytics_instrumentation](https://gitlab.enterprise.slack.com/archives/CL3A7GFPF) channel on Slack.\n\n*This message was [generated automatically](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations).\n[Improve it](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/triage/processor/analytics_instrumentation/analytics_instrumentation_experience_feedback.rb)\nor [delete it](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations/#reactive-delete_bot_comment-command).*",
+      "createdAt": "2026-12-18T17:25:20Z",
+      "system": false,
+      "author": {
+       "username": "gitlab-bot",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  }
+ ]
+}

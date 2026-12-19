@@ -1,0 +1,2312 @@
+{
+ "project": "gitlab-org/editor-extensions/gitlab-lsp",
+ "iid": "5086",
+ "title": "feat(ls): list custom slash commands in the slash menu",
+ "description": "## Description\n\nThe Duo Agent Platform chat's slash menu now lists custom commands from the workspace's `.agents/commands/` folder and from the global ones (`~/.agents/commands/` and the Duo config folder). Built-ins, skills and custom commands are listed together in name order. Each skill and custom command has a muted source label, such as \"Workspace\".\n\nThe language server now resolves skills and custom commands through the shared `@gitlab-org/duo-slash-commands` catalog, in place of the DAP service's own expansion code.\n\nCustom commands already run in this chat since !5085, but nothing showed that they exist. Moving DAP to the catalog puts slash command prompt building in one package, which already sends them as `slash_command` context once a server supports it.\n\n**Decisions and limits:**\n\n- :warning: No server supports `slash_command_context` yet, so commands are sent expanded and the message bubble shows the expanded prompt, not `/name args`.\n- `prepareUserMessage` is a request, and requests from the weconds on the socket message bus. It now also looks up the server's capabilities for a slash command. That lookup is caclimit to it, so on a cold cache with a very slow network,sending a slash command can fail with \"Request timed out\".\n- A custom command without a description shows \"Custom comman \"Workspace\" label, so the source appears twice. Somethig to address and clean up once slash commands related changes are all merged in. (custom slash commands and `duo-slash-commands`)\n\n<details>\n<summary>\n\n**Recording**\n\n</summary>\n\n![Screen Recording 2026-12-11 at 3.37.23 PM.mov](/uploads/17f182a7c390450660ab89a58241822f/Screen_Recording_2026-12-11_at_3.37.23_PM.mov){width=504 height=600}\n\n</details>\n\n## Related Issues\n\nRelated to https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/work_items/3732\n\n## How has this been tested?\n\n1. Link this MR with VSCode extension and create these files in the project:\n\n   ```shell\n   mkdir -p .agents/commands .agents/skills/hello\n   ```\n\n   ```shell\n   printf -- '---\\ndescription: Say hello\\n---\\nReply with a one-line greeting for {{args}}.\\n' > .agents/commands/hello.md\n   ```\n\n   ```shell\n   printf 'Summarize the latest commit.\\n' > .agents/commands/newsletter.md\n   ```\n\n   ```shell\n   printf 'Reply with only the word PINEAPPLE.\\n' > .agents/commands/new.md\n   ```\n2. Type `/` in the Duo Agent Platform chat:\n   - `/hello` shows the \"Workspace\" label and \"Say hello\".\n   - `/newsletter` shows \"Custom command (workspace)\".\n   - A greyed-out `/new` follows the built-in `/new`. Its warning icon's tooltip reads \"Not available: the built-in command /new takes precedence\", and the arrow keys skip it.\n3. Type `/new`. The menu stays open with `/new` and `/newsletter`. Type a space: the menu closes.\n4. Send `/hello the reviewers`. The agent replies with a one-line greeting for the reviewers.\n5. Send `/new please`. The agent does not answer PINEAPPLE, because alt-in never runs.\n6. Add a skill with the same name as `/hello`:\n\n   ```shell\n   printf -- '---\\nname: hello\\ndescription: Greet in French\\nmetadata:\\n  slash-command: true\\n---\\nGreet the user in French.\\n' > .agents/skills/hello/SKILL.md\n   ```\n\n   Type `/` again. `/hello` is now the skill, with the hammer icon and \"Greet in French\", followed by a greyed-out custom `/hello` whose tooltip reads \"Not available: the workspace skill /hello takes precedence\". Send `/hello`: the agent greets you in French.\n7. Delete a command file:\n\n   ```shell\n   rm .agents/commands/newsletter.md\n   ```\n\n   Type `/` again. `/newsletter` is gone, without restarting the IDE.\n\n_:warning: Does this MR include a GitLab Duo UI update? If so, please smoke test **all** webviews in a downstream project to ensure there are no visual regressions_\n\n- One of:\n  - [x] GitLab for VS Code extension ([setup instructions](https://gitlab.com/gitlab-org/gitlab-vscode-extension/blob/main/docs/developer/language-server.md)).\n  - [ ] GitLab JetBrains Plugin ([setup instructions](https://gitlab.com/gitlab-org/editor-extensions/gitlab-jetbrains-plugin/-/blob/main/docs/dev/language_server.md)).\n\n### What CHANGELOG entry will this MR create?\n\n- [ ] `fix: `Bug fix fixes - a user-facing issue in production - included in changelog\n- [x] `feature: `New feature - a user-facing change which adds functionality - included in changelog\n- [ ] `BREAKING CHANGE:` (fix or feature that would cause existing functionality to change) - should bump major version, mentioned in the changelog\n- [ ] other non-user-facing changes",
+ "createdAt": "2026-12-05T00:02:12Z",
+ "mergedAt": "2026-12-15T04:27:27Z",
+ "webUrl": "https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5086",
+ "author": {
+  "username": "juhee.lee"
+ },
+ "diffRefs": {
+  "baseSha": "7f5bfdff0777657933ce8ce726a6becda35192f0",
+  "headSha": "ce1136db011f56878ccbd2c08cefec48573e93d2",
+  "startSha": "7f5bfdff0777657933ce8ce726a6becda35192f0"
+ },
+ "diffStatsSummary": {
+  "additions": 1056,
+  "deletions": 513,
+  "fileCount": 25
+ },
+ "approvedBy": {
+  "nodes": [
+   {
+    "username": "GitLabDuo"
+   },
+   {
+    "username": "elwyn-gitlab"
+   }
+  ]
+ },
+ "commits": {
+  "nodes": [
+   {
+    "sha": "ce1136db011f56878ccbd2c08cefec48573e93d2",
+    "committedDate": "2026-12-14T13:17:43-07:00",
+    "authoredDate": "2026-12-11T16:19:04-07:00"
+   },
+   {
+    "sha": "bd5ccf8235a9941d7bdda8695ef5043defd43791",
+    "committedDate": "2026-12-14T13:17:37-07:00",
+    "authoredDate": "2026-12-11T16:18:52-07:00"
+   },
+   {
+    "sha": "0a284970235347a4d70f3cfa2b5576ac2f026165",
+    "committedDate": "2026-12-14T13:17:29-07:00",
+    "authoredDate": "2026-12-10T17:55:45-07:00"
+   },
+   {
+    "sha": "240cce75d6dd84b96a078154b83dbb8680a57321",
+    "committedDate": "2026-12-14T08:21:26-07:00",
+    "authoredDate": "2026-12-04T16:51:32-07:00"
+   }
+  ]
+ },
+ "discussions": [
+  {
+   "id": "gid://gitlab/Discussion/21a0a7c45a43f1e7d33861a82ec325d1796d113e",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4401148643",
+      "body": "assigned to @juhee.lee",
+      "createdAt": "2026-12-05T00:02:13Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2fc01cb111b320b23399bb430bda676aa64808b9",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4401148712",
+      "body": "started session [12761877](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12761877) triggered by @juhee.lee",
+      "createdAt": "2026-12-05T00:02:14Z",
+      "system": true,
+      "author": {
+       "username": "duo-recommend-reviewers-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/7a9b19cde5fe5f673912653380af199051d89857",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4401148724",
+      "body": "✅ Duo CLI /whatsnew commit message has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12761878\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+      "createdAt": "2026-12-05T00:02:14Z",
+      "system": false,
+      "author": {
+       "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ba100a0abd682daa1222def71eb57aa6f755faf1",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4401148747",
+      "body": "started session [12761878](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12761878) triggered by @juhee.lee",
+      "createdAt": "2026-12-05T00:02:15Z",
+      "system": true,
+      "author": {
+       "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/5b0358a6f797de8bc7de64c65d14695dac4f3ab7",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4401149132",
+      "body": "mentioned in merge request !5087",
+      "createdAt": "2026-12-05T00:02:23Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/93b4f3978f18ca68830317598f9ffe77d4560c37",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4401149305",
+      "body": "completed session [12761877](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12761877)",
+      "createdAt": "2026-12-05T00:02:25Z",
+      "system": true,
+      "author": {
+       "username": "duo-recommend-reviewers-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c4fca63211f5f6170b9dc15ac812462d4ff6bc65",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4401149400",
+      "body": "mentioned in merge request !5085",
+      "createdAt": "2026-12-05T00:02:27Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/0a2485f728bb2a8618be588534a0ab045be73a67",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4401150039",
+      "body": "completed session [12761878](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12761878)",
+      "createdAt": "2026-12-05T00:02:39Z",
+      "system": true,
+      "author": {
+       "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/72f560d0f0025c297d16c0a52078cc94e0a0869d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4401150981",
+      "body": "mentioned in merge request !5060",
+      "createdAt": "2026-12-05T00:02:54Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/214e6e5e6b39e0dbbd2af80d3e741b8b99024fe1",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4401152364",
+      "body": "\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-lsp)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-lsp)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-lsp)\nin the area of the merge request.\n\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@viktomas` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/viktomas) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/viktomas.png){width=12} (UTC+1, 8 hours ahead of author) | `@andrei.zubov` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/andrei.zubov) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/andrei.zubov.png){width=12} (UTC+1, 8 hours ahead of author) |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n<p align=\"right\" data-meta=\"generated_by_b66664\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+      "createdAt": "2026-12-05T00:03:23Z",
+      "system": false,
+      "author": {
+       "username": "project_46519181_bot_404a72b192875f3e63523aba0a06f408",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/0df312489b20176d5868894dd3b19f871c78e6b7",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4421055474",
+      "body": "mentioned in merge request !5023",
+      "createdAt": "2026-12-07T23:56:58Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/21e79c89d0554014f7269c06d09d03ab9023c85a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4442762043",
+      "body": "deleted the `jl/custom-slash-commands-run` branch. This merge request now targets the `main` branch",
+      "createdAt": "2026-12-09T23:06:07Z",
+      "system": true,
+      "author": {
+       "username": "kjamoralin",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b0b3a21fb49ecc20657c88af167c5cedf20ee073",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4443459656",
+      "body": "mentioned in merge request !4240",
+      "createdAt": "2026-12-10T01:21:20Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/5c3ac7c5cb2660da7db511ca4ded5122e2bf382c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4454231715",
+      "body": "added 135 commits\n\n<ul><li>5b43077111b582614b544f112fab703a4faa0039...48ddb7c0ab27f49465f5471436d6c0968d7434d3 - 134 commits from branch <code>main</code></li><li>ed197360a754d8c230980e1d2eed6e577c52892a - feat(ls): list custom slash commands in the slash menu</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5086/diffs?diff_id=2271608355&start_sha=5b43077111b582614b544f112fab703a4faa0039)",
+      "createdAt": "2026-12-11T00:11:46Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/218e6956d052a430f6275f53c038935804ae7fe9",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4454636606",
+      "body": "added 1 commit\n\n<ul><li>8e405ce8f9c9a757de529c027b9f83e759d8050b - feat(dap): resolve slash commands through duo-slash-commands</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5086/diffs?diff_id=2271722740&start_sha=ed197360a754d8c230980e1d2eed6e577c52892a)",
+      "createdAt": "2026-12-11T01:37:59Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4f7093f98375a7d27c7ea26a5b400979569ac021",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4454878372",
+      "body": "marked the checklist item **GitLab for VS Code extension \\(setup instructions\\)\\.** as completed",
+      "createdAt": "2026-12-11T02:32:10Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/efe8165c4f47bb60c8d1a75e625a6069fa17af84",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4454878854",
+      "body": "marked this merge request as **ready**",
+      "createdAt": "2026-12-11T02:32:19Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/63b9f1f6b21dabc1c8f144980dd0f618d1cb7bb4",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4454878858",
+      "body": "changed the description",
+      "createdAt": "2026-12-11T02:32:19Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/23a57d421ec6bc70d82042a1c90145eb59321d97",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4454878876",
+      "body": "requested review from @GitLabDuo",
+      "createdAt": "2026-12-11T02:32:19Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/53a7f8b3555cf5f494c89c7b0392cd1781799c67",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4454878908",
+      "body": "✅ Architecture review flow has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13176652\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+      "createdAt": "2026-12-11T02:32:19Z",
+      "system": false,
+      "author": {
+       "username": "ai-architecture-review-flow-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b130555cc10af4f96918f17af61cd398af216cac",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4454878988",
+      "body": "started session [13176652](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13176652) triggered by @juhee.lee",
+      "createdAt": "2026-12-11T02:32:21Z",
+      "system": true,
+      "author": {
+       "username": "ai-architecture-review-flow-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/d12fc2624b41b7aa067d56b852c4c5e9ff77aace",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4454879161",
+      "body": "✅ Duo CLI /whatsnew commit message has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13176654\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+      "createdAt": "2026-12-11T02:32:24Z",
+      "system": false,
+      "author": {
+       "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f5740888c930e489d7dec62289f794346792c4b5",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4454879199",
+      "body": "started session [13176654](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13176654) triggered by @juhee.lee",
+      "createdAt": "2026-12-11T02:32:24Z",
+      "system": true,
+      "author": {
+       "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f93d6bd57afaa0060b8fe55fd64a8f192da5ecbe",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4454879238",
+      "body": "started session [13176655](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13176655) triggered by @gitlab-bot",
+      "createdAt": "2026-12-11T02:32:25Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/31d1332ab0b71c17b7c6da41d69594b02922a1fc",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-14T16:02:43Z",
+   "resolvedBy": {
+    "username": "juhee.lee"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiscussionNote/4454882024",
+      "body": "@ychen16 Can you please do a design review on this? It's for the custom slash commands in the menu :smile:",
+      "createdAt": "2026-12-11T02:32:52Z",
+      "system": false,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4460784682",
+      "body": "@juhee.lee Thank you! Two small things:\n\n1. The order of commands in the menu is a bit messy now given we fix the default commands at the top in a particular order. With custom commands available, I'd suggest list all of them, including the default commands, in alphabetic order.\n2. After one submits the command, the user message bubble has a delay before it turns into the actual prompt (i.e. from `/hello` to `Use the hello skill`). Is there a way to avoid that switch by showing the prompt from the start?",
+      "createdAt": "2026-12-11T16:22:59Z",
+      "system": false,
+      "author": {
+       "username": "ychen16",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4462144876",
+      "body": "@ychen16 Thank you for the feedbacks! Applied the changes :slight_smile: \n\n![2026-12-11 12.10.28.gif](/uploads/2f989ecd94bbbb9c6230a12e9796fdb2/2026-12-11_12.10.28.gif){width=504 height=600}",
+      "createdAt": "2026-12-11T19:11:48Z",
+      "system": false,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2b7fe1d74a79d2f641caa7e54490cbcf2435b889",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4454882491",
+      "body": "requested review from @ychen16",
+      "createdAt": "2026-12-11T02:32:59Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/55e37a5617ac378ba558555e4e9e8d1e82a6116f",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4454882720",
+      "body": "completed session [13176654](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13176654)",
+      "createdAt": "2026-12-11T02:33:04Z",
+      "system": true,
+      "author": {
+       "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/1489de413361f92f022347140f471983fb61b024",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4454891527",
+      "body": "## Architecture review - ✅ No findings\n\nChecked against: `packages/ARCHITECTURE.md`, `packages/ls/ARCHITECTURE.md`, `packages/ls/legacy/ARCHITECTURE.md`, `packages/core/ARCHITECTURE.md`, `packages/core/duo_slash_commands/ARCHITECTURE.md`\n\nReviewed: 8e405ce8f\n\n<details><summary>Details</summary>\n\n- **Dependency direction:** `ls/duo_agent_platform`, `ls/legacy/node` and `ls/webview/app` (L3) now depend on `@gitlab-org/duo-slash-commands`, a shared core package (L2). That points downward, and `duo_slash_commands` does not import back into `ls/`. The new `package.json` entries and `bun.lock` lines declare these dependencies.\n- **Ownership:** Slash command resolution, rendering, redaction and wire encoding stay in `duo_slash_commands`. `DuoAgentPlatformService` calls `encodeSlashCommandGoal` and supplies only the server capabilities lookup. It no longer expands commands itself, so the \"`encodeSlashCommand` is the only place that decides the wire shape\" rule holds.\n- **Kind-filtered view:** The service takes `slashCommandCatalog.withKinds(['skill', 'command'])`. This matches the doc's \"Surfaces that share one container but offer different command sets (the language server's chat webviews) take a kind-filtered view of the shared catalog\".\n- **DI registration:** `legacy/node/ai_context_management/contributions.ts` registers `DefaultSlashCommandCatalog`, `SkillCommandSource` and `CustomCommandSource`. The doc says \"each client registers the ones it wants in its DI setup\". `SkillCommandSource` and `CustomCommandSource` come from the `./node` entry and are wired only in `legacy/node`.\n- **Browser safety:** The webview app imports only the neutral `.` entry of `duo-slash-commands`. The Node sources are not pulled into neutral code.\n- **Webview built-ins:** `/new`, `/skills` and `/help` stay in the LS webview contract (`webview/slash_commands.ts`). `listSlashCommands` marks catalog commands that lose to them as skipped. This agrees with the doc's note that \"a built-in reserves its name only where it is offered\".\n- **Known deviation:** The MR does not extend the `./node` adapter deviation in `duo_slash_commands/ARCHITECTURE.md`. It only consumes the existing sources.\n\n</details>",
+      "createdAt": "2026-12-11T02:35:27Z",
+      "system": false,
+      "author": {
+       "username": "ai-architecture-review-flow-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9dcb79df417bc0eb68d7711d7ef74e1e7ea3c3de",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4454891678",
+      "body": "completed session [13176652](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13176652)",
+      "createdAt": "2026-12-11T02:35:30Z",
+      "system": true,
+      "author": {
+       "username": "ai-architecture-review-flow-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/136e59de58526a92a3a3f6dd80eeb69c63f36046",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4454895039",
+      "body": "completed session [13176655](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13176655)",
+      "createdAt": "2026-12-11T02:36:28Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/240a4550c0372d9a58004e3280588647602079f0",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4454978996",
+      "body": "My comments cover which command gets highlighted in the slash command menu when one name is the start of another, and how the `console.warn` spy gets cleaned up in the `SlashCommandMenu` tests.",
+      "createdAt": "2026-12-11T02:56:21Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/911ca8849310ff8471ed781c03589f8c2534dc24",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-14T16:03:02Z",
+   "resolvedBy": {
+    "username": "juhee.lee"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4454978969",
+      "body": "According to custom instructions in 'Restore test state in teardown': The `console.warn` spy is only restored by `warnSpy.mockRestore()` on the last line of the test body. If any assertion before it fails, `console.warn` stays silenced for every later test in the file. Restore it in an `afterEach`, or call `vi.restoreAllMocks()` there.",
+      "createdAt": "2026-12-11T02:56:21Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 62,
+       "oldLine": null,
+       "newPath": "packages/ls/webview/app/src/features/duo-agent-platform/components/prompt_input/SlashCommandMenu.test.ts",
+       "oldPath": "packages/ls/webview/app/src/features/duo-agent-platform/components/prompt_input/SlashCommandMenu.test.ts",
+       "diffRefs": {
+        "baseSha": "7f5bfdff0777657933ce8ce726a6becda35192f0",
+        "headSha": "ce1136db011f56878ccbd2c08cefec48573e93d2",
+        "startSha": "7f5bfdff0777657933ce8ce726a6becda35192f0"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/8202146a343b531c9ef29638edede3f9a0f3dfc2",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-14T16:02:57Z",
+   "resolvedBy": {
+    "username": "juhee.lee"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4454978979",
+      "body": "Typing a full command name and pressing Enter can pick a different, longer command. Take a skill `/deploy-prod` and a custom command `/deploy`. The menu lists skills first. Type `/deploy` and the menu now stays open, because a longer name still matches. The highlight then lands on the first match, `/deploy-prod`, so Enter or Tab fills in `/deploy-prod ` instead of sending `/deploy`. This also happens within one folder: `deploy-prod.md` sorts before `deploy.md` because `-` comes before `.`. On `main` the menu closed on an exact match, so Enter sent what was typed. The `/new` and `/newsletter` case only works because the built-ins come first. Highlighting the exact match by default keeps the old Enter behavior.\n```suggestion:-0+3\n      const active = commands.findIndex(\n        (c) => isSelectable(c) && slashCommandKey(c) === activeKey.value,\n      );\n      if (active !== -1) return active;\n      const exact = commands.findIndex(\n        (c) => isSelectable(c) && c.name.toLowerCase() === caseInsensitivePrompt.value,\n      );\n      return exact !== -1 ? exact : Math.max(commands.findIndex(isSelectable), 0);\n```",
+      "createdAt": "2026-12-11T02:56:21Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 27,
+       "oldLine": null,
+       "newPath": "packages/ls/webview/app/src/features/duo-agent-platform/composables/useSlashCommands.ts",
+       "oldPath": "packages/ls/webview/app/src/features/duo-agent-platform/composables/useSlashCommands.ts",
+       "diffRefs": {
+        "baseSha": "7f5bfdff0777657933ce8ce726a6becda35192f0",
+        "headSha": "ce1136db011f56878ccbd2c08cefec48573e93d2",
+        "startSha": "7f5bfdff0777657933ce8ce726a6becda35192f0"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4868ed06ca2abadaf225eea6390a84d7430ec726",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4454979010",
+      "body": "requested changes",
+      "createdAt": "2026-12-11T02:56:22Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/967c7a35f4c24d870cd8b43233501bfcc4a0b25a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4460784774",
+      "body": "left review comments",
+      "createdAt": "2026-12-11T16:23:00Z",
+      "system": true,
+      "author": {
+       "username": "ychen16",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/dc118cb9164a9912eedd504ea717fc9672b814c7",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4461814929",
+      "body": "added 1 commit\n\n<ul><li>7b0fd2f72bca3e5e5ea4619620b2d494ee96f52c - feat: list commands in alphabetic order and show prompt at start</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5086/diffs?diff_id=2273709617&start_sha=8e405ce8f9c9a757de529c027b9f83e759d8050b)",
+      "createdAt": "2026-12-11T18:26:28Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/99b139dc71f1e110740ed4e586856a56c77acfa0",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4461815172",
+      "body": "started session [13236346](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13236346) triggered by @gitlab-bot",
+      "createdAt": "2026-12-11T18:26:31Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/202df64b08f0551b100dd6e71e7edac03a70d742",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4461856650",
+      "body": "completed session [13236346](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13236346)",
+      "createdAt": "2026-12-11T18:31:42Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f144f41fb8597830010a2aec78e136064c4da668",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4462093463",
+      "body": "I reviewed the changes since my last review and found no new issues. Previous findings:\n\n- **Fixed:** `packages/ls/webview/app/src/features/duo-agent-platform/composables/useSlashCommands.ts`: `toSlashCommandMenu` now sorts every command by name, so a typed full name like `/deploy` comes before `/deploy-prod` and is highlighted first.\n- **Still outstanding:** `packages/ls/webview/app/src/features/duo-agent-platform/components/prompt_input/SlashCommandMenu.test.ts`: `warnSpy.mockRestore()` is still the last line of the test, so a failing assertion leaves `console.warn` silenced for later tests.",
+      "createdAt": "2026-12-11T19:03:47Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c840f08357a75a475bebcc8b9f4436e93d6aeed1",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4463250617",
+      "body": "mentioned in merge request !5186",
+      "createdAt": "2026-12-11T21:59:38Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/01b7284a0aeafda81db3ee78e5a08f9e5b7c5983",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4463437839",
+      "body": "added 1 commit\n\n<ul><li>3870bf6ff9dc6bdf6b4212905c1cbc8202b324d9 - feat: list commands in alphabetic order and show prompt at start</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5086/diffs?diff_id=2274160808&start_sha=7b0fd2f72bca3e5e5ea4619620b2d494ee96f52c)",
+      "createdAt": "2026-12-11T22:33:39Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/94b17da0fb291eb341965bfd3149f501a9c3ac2b",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4463437956",
+      "body": "started session [13250613](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13250613) triggered by @gitlab-bot",
+      "createdAt": "2026-12-11T22:33:41Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/96f296471f8178bb6663b9d6e04afe1d55b74ab6",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4463456830",
+      "body": "changed the description",
+      "createdAt": "2026-12-11T22:38:07Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/97e14930494c6a7adf93bbf4b63e215e24fc18ef",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4463459137",
+      "body": "completed session [13250613](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13250613)",
+      "createdAt": "2026-12-11T22:38:34Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/0dbcdfc7faf7f7a779a3a80015de8abe4eda5b1c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4463641191",
+      "body": "My comment is about how the slash command menu de-duplicates its warning logs in `duo_agent_platform_service.ts`.\n\nSince my last review, you fixed both earlier threads: the mock restore in the `SlashCommandMenu` test and the name sort in `toSlashCommandMenu`. Neither of them still stands.",
+      "createdAt": "2026-12-11T23:07:05Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/cf9c1224778dfa4db5d615eb7e395b59fd3d24de",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-14T20:30:52Z",
+   "resolvedBy": {
+    "username": "juhee.lee"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4463641158",
+      "body": "The same skipped-file warnings still go to the log on every menu open, so this de-duplication does not do its job. `DefaultSlashCommandCatalog` logs each source warning in `#loadSources` and each name clash in `#buildTable`, through a `[SlashCommandCatalog]` prefix on the same logger. `refreshSlashCommands` calls `invalidate()` before every list, so the catalog reloads and logs them again each time. The first time, this method then logs each warning a second time without the prefix. `listSlashCommands` also builds a second `withKinds(['command'])` table, and that table logs its own clash warnings too. The test 'logs the catalog warnings once, until they change' passes only because it matches the unprefixed message exactly; `logger.warn` still gets the prefixed line on both refreshes. Should the de-duplication live in the catalog instead, with this method and the returned `warnings` dropped?",
+      "createdAt": "2026-12-11T23:07:05Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 1667,
+       "oldLine": null,
+       "newPath": "packages/ls/duo_agent_platform/src/duo_agent_platform_service.ts",
+       "oldPath": "packages/ls/duo_agent_platform/src/duo_agent_platform_service.ts",
+       "diffRefs": {
+        "baseSha": "48ddb7c0ab27f49465f5471436d6c0968d7434d3",
+        "headSha": "3870bf6ff9dc6bdf6b4212905c1cbc8202b324d9",
+        "startSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4463703032",
+      "body": "changed this line in [version 11 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5086/diffs?diff_id=2274230390&start_sha=3870bf6ff9dc6bdf6b4212905c1cbc8202b324d9#e57c5cc4e4e602943df293a28485888d64bdd85a_1667_1666)",
+      "createdAt": "2026-12-11T23:20:48Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 1667,
+       "oldLine": null,
+       "newPath": "packages/ls/duo_agent_platform/src/duo_agent_platform_service.ts",
+       "oldPath": "packages/ls/duo_agent_platform/src/duo_agent_platform_service.ts",
+       "diffRefs": {
+        "baseSha": "48ddb7c0ab27f49465f5471436d6c0968d7434d3",
+        "headSha": "3870bf6ff9dc6bdf6b4212905c1cbc8202b324d9",
+        "startSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e8c34f14a7694b836aee37e84602b17eb1534163",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4463641208",
+      "body": "requested changes",
+      "createdAt": "2026-12-11T23:07:06Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f60d77d5672b28b5c4a337ae2e1671229cfa5282",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4463703104",
+      "body": "added 3 commits\n\n<ul><li>54174b206c6315434cb6b2658f87afdf92bc5fd9 - feat(dap): sort the slash menu by name and show the resolved command on send</li><li>33ee776bde87e8b9ba98072be47bf61a4ef3c39c - fix(dap): send an empty slash menu when commands cannot be listed</li><li>fa67aeb0f732ca6f3f7c954360e8883955832d77 - fix(duo-slash-commands): log each catalog warning once</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5086/diffs?diff_id=2274230390&start_sha=3870bf6ff9dc6bdf6b4212905c1cbc8202b324d9)",
+      "createdAt": "2026-12-11T23:20:49Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9d94479591178ccb74cbaaf13abd2d69b6e7100d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4463703243",
+      "body": "started session [13252486](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13252486) triggered by @gitlab-bot",
+      "createdAt": "2026-12-11T23:20:51Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ee4cb3837f4484d5883f2377eb476918a8a8bb89",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4463724708",
+      "body": "completed session [13252486](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13252486)",
+      "createdAt": "2026-12-11T23:25:26Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b53b5b5364a50c5271bb13154eb04271fb6447a9",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4463775208",
+      "body": "My comment is about how the slash command catalog keeps track of warnings it has already logged when two loads run at the same time.\n\nSince my last review, the test now restores its mocks in an `afterEach`. The menu is sorted by name, so an exact match gets the default highlight. And the catalog now logs each warning only once, while the service no longer logs warnings or returns them from `listSlashCommands`. All three of my earlier threads are fixed.",
+      "createdAt": "2026-12-11T23:39:02Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/92a1e0dd8d0553c0cb93aec4867effb8033e4e27",
+   "resolvable": true,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4463775192",
+      "body": "When two loads overlap, every warning is logged again. `#loadSources` swaps the two sets as soon as it starts. If `invalidate()` starts a second load before the first one finishes, the second load's \"previous\" set is the first load's set, which is still empty. The set from the last finished load is thrown away. The first load then finishes and logs all its warnings as new, along with the warnings from any tables built on it. This happens when the menu-open rescan is still running and the user sends a slash command, because `#encodeSlashCommand` calls `invalidate()` again. It also happens when the menu opens twice in quick succession. The cost is one extra copy of the warnings per overlap, so it is log noise only. Keeping the last finished load's set until the new load settles would avoid it. Do you expect these overlaps often enough to matter?",
+      "createdAt": "2026-12-11T23:39:02Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 178,
+       "oldLine": null,
+       "newPath": "packages/core/duo_slash_commands/src/slash_command_catalog.ts",
+       "oldPath": "packages/core/duo_slash_commands/src/slash_command_catalog.ts",
+       "diffRefs": {
+        "baseSha": "48ddb7c0ab27f49465f5471436d6c0968d7434d3",
+        "headSha": "fa67aeb0f732ca6f3f7c954360e8883955832d77",
+        "startSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4479278790",
+      "body": "changed this line in [version 12 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5086/diffs?diff_id=2277965941&start_sha=fa67aeb0f732ca6f3f7c954360e8883955832d77#300cb1623f037fbdf30c25daa47de26862eb564e_178_181)",
+      "createdAt": "2026-12-14T15:56:38Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 178,
+       "oldLine": null,
+       "newPath": "packages/core/duo_slash_commands/src/slash_command_catalog.ts",
+       "oldPath": "packages/core/duo_slash_commands/src/slash_command_catalog.ts",
+       "diffRefs": {
+        "baseSha": "48ddb7c0ab27f49465f5471436d6c0968d7434d3",
+        "headSha": "fa67aeb0f732ca6f3f7c954360e8883955832d77",
+        "startSha": "29d85810c32bd133053d3ec259c2f894b0b1a3db"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f7b606d3578d881f5cd206db5324866cc763a893",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4463775212",
+      "body": "requested changes",
+      "createdAt": "2026-12-11T23:39:02Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/35641729b0b1ac4bd371f35a0b1221476aa52bc7",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4478180958",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-14T14:30:24Z",
+      "system": true,
+      "author": {
+       "username": "ychen16",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3713cbe67243fd72a3f14ca7743a5265b5ea0283",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4479279148",
+      "body": "added 55 commits\n\n<ul><li>fa67aeb0f732ca6f3f7c954360e8883955832d77...7f5bfdff0777657933ce8ce726a6becda35192f0 - 49 commits from branch <code>main</code></li><li>240cce75d6dd84b96a078154b83dbb8680a57321 - feat(ls): list custom slash commands in the slash menu</li><li>af8683be55960b5257e1b618c24384a37dd449dc - feat(dap): resolve slash commands through duo-slash-commands</li><li>a799c5356ab89f65c6f4e88b7be318344b2810c5 - feat(dap): sort the slash menu by name and show the resolved command on send</li><li>b35fc44fcf28da3d62172fded69f3a1c0ee0dafe - fix(dap): send an empty slash menu when commands cannot be listed</li><li>879b63f886dd42bc424efe276b75318424c43b53 - fix(duo-slash-commands): log each catalog warning once</li><li>4001f8aa50e9c8678ac2fa3379d55ad5dd9f2d2d - fix(duo-slash-commands): keep logged warnings when rescans overlap</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5086/diffs?diff_id=2277965941&start_sha=fa67aeb0f732ca6f3f7c954360e8883955832d77)",
+      "createdAt": "2026-12-14T15:56:40Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f3488c4d7ca5f5f6d6628480266e23b3e35ec9b4",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4479279563",
+      "body": "started session [13340666](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13340666) triggered by @gitlab-bot",
+      "createdAt": "2026-12-14T15:56:42Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/0fba74246625752470c8503d433c76cca5b4a4a9",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4479282603",
+      "body": "reset approvals from @ychen16 by pushing to the branch",
+      "createdAt": "2026-12-14T15:56:55Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/70fe21c35ea40a72217019747067c7c8d16a1956",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4479328201",
+      "body": "completed session [13340666](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13340666)",
+      "createdAt": "2026-12-14T16:00:34Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c6f9c25866e6eeda91095fc6226b3a2a9e07fa4b",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4479780162",
+      "body": "My comments are about the `prepareUserMessage` change in the webview chat store and its test mocks, and about the warning logging in `slash_command_catalog.ts`.\n\nSince my last review, you fixed all four earlier threads: the `console.warn` spy restore, the menu sort order, de-duplicating warnings in the catalog, and overlapping rescans. None of them are still open.",
+      "createdAt": "2026-12-14T16:41:25Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e6757f683132e21d9daf8eaf1d3c3ebb20463a36",
+   "resolvable": true,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4479780059",
+      "body": "According to custom instructions in 'Comments match the changed behavior': The comment just above still says \"logging them as warnings here too would show each one twice\". This line now does log them at warn level, so the comment describes the old `debug` behavior. In the CLI the duplication is real: `run_controller`, `acp_session_service` and the TUI refresh all call `logger.warn` on the returned `warnings`. Each warning now reaches the log twice at warn level, once with the `[SlashCommandCatalog]` prefix. The once-per-change filter only stops the catalog's own copies. Should the table and source warnings stay at `debug` here, or should the comment be updated and the CLI consumers stop logging them?",
+      "createdAt": "2026-12-14T16:41:25Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 275,
+       "oldLine": null,
+       "newPath": "packages/core/duo_slash_commands/src/slash_command_catalog.ts",
+       "oldPath": "packages/core/duo_slash_commands/src/slash_command_catalog.ts",
+       "diffRefs": {
+        "baseSha": "7f5bfdff0777657933ce8ce726a6becda35192f0",
+        "headSha": "4001f8aa50e9c8678ac2fa3379d55ad5dd9f2d2d",
+        "startSha": "7f5bfdff0777657933ce8ce726a6becda35192f0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4481942950",
+      "body": "changed this line in [version 13 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5086/diffs?diff_id=2278589420&start_sha=4001f8aa50e9c8678ac2fa3379d55ad5dd9f2d2d#300cb1623f037fbdf30c25daa47de26862eb564e_275_256)",
+      "createdAt": "2026-12-14T19:32:34Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 275,
+       "oldLine": null,
+       "newPath": "packages/core/duo_slash_commands/src/slash_command_catalog.ts",
+       "oldPath": "packages/core/duo_slash_commands/src/slash_command_catalog.ts",
+       "diffRefs": {
+        "baseSha": "7f5bfdff0777657933ce8ce726a6becda35192f0",
+        "headSha": "4001f8aa50e9c8678ac2fa3379d55ad5dd9f2d2d",
+        "startSha": "7f5bfdff0777657933ce8ce726a6becda35192f0"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4c924513f6da3ab658e51055b59b8fd4c45a1167",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-14T20:24:33Z",
+   "resolvedBy": {
+    "username": "juhee.lee"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4479780096",
+      "body": "Webview tests that still mock `prepareUserMessage` with the old shape now fail. The default mock in `chatStore.test.ts` (line 93, in `beforeEach`) is still `prepareUserMessage: ({ content }) => ({ success: true, content })`. The request now takes a `RunWorkflowPayload` and must return `{ success, payload }`. That mock returns no `payload`, so `workflowPayload.goal` throws here. `submitMessage` then sets an error and never sends `startWorkflow`. Tests like 'a user-typed message clears a lingering warning and resumes with a real goal' fail as a result. The same stale handler is in `chatStore.test.ts` (2367, 2704, 2733), `chatAgentMode.test.ts` (77, 125, 432, 520) and `useChat.test.ts` (293, 481). `answerRequests` types these handlers against the contract, so typecheck should flag them too. The latest MR pipeline failed `typescript-compiles`, `unit-tests` and `unit-test-unified-webview`. Updating each mock to `(payload) => ({ success: true, payload })` should fix them.",
+      "createdAt": "2026-12-14T16:41:25Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 851,
+       "oldLine": null,
+       "newPath": "packages/ls/webview/app/src/features/duo-agent-platform/stores/chatStore.ts",
+       "oldPath": "packages/ls/webview/app/src/features/duo-agent-platform/stores/chatStore.ts",
+       "diffRefs": {
+        "baseSha": "7f5bfdff0777657933ce8ce726a6becda35192f0",
+        "headSha": "ce1136db011f56878ccbd2c08cefec48573e93d2",
+        "startSha": "7f5bfdff0777657933ce8ce726a6becda35192f0"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/d7e7e3170584b6ffec1ef02c940f7d7220b6df3d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4479780179",
+      "body": "requested changes",
+      "createdAt": "2026-12-14T16:41:26Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/d84fbb96e0e440c24a223e633d72de558db06b12",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4479918923",
+      "body": "mentioned in issue #3994",
+      "createdAt": "2026-12-14T16:53:47Z",
+      "system": true,
+      "author": {
+       "username": "mltheuser.gitlab",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ce63922b5537f8949e48dbc009a8d349cbdab744",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4481943311",
+      "body": "added 3 commits\n\n<ul><li>5ce735d923d06ba33c8f7183d5a163ecb6071447 - feat(dap): resolve slash commands through duo-slash-commands</li><li>29fa739df15425494d53a7ecfac1123610710f7f - feat(dap): sort the slash menu by name and show the resolved command on send</li><li>b5b2d8fab5378f6e82681971abb5ebdba9274426 - fix(dap): send an empty slash menu when commands cannot be listed</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5086/diffs?diff_id=2278589420&start_sha=4001f8aa50e9c8678ac2fa3379d55ad5dd9f2d2d)",
+      "createdAt": "2026-12-14T19:32:36Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/5f4e724b6805eac385e7c655616c0d91bc0682c3",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4481943863",
+      "body": "started session [13359920](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13359920) triggered by @gitlab-bot",
+      "createdAt": "2026-12-14T19:32:39Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/8ff91d63d7effaf2b1b6a30a80f6768afd8a8c1d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4481988866",
+      "body": "completed session [13359920](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13359920)",
+      "createdAt": "2026-12-14T19:37:01Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/25027c81f9f22839ccb2542018074c9bc922a144",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4482190171",
+      "body": "My comment is about how skipped command and skill files get logged when the slash command menu rescans in `duo_agent_platform_service.ts`.\n\nSince my last review, the `console.warn` spy in the menu test is now restored after each test. Exact matches now sort first and get the default highlight. Every `prepareUserMessage` mock returns `{ success: true, payload }`. The catalog log level is partly fixed: the catalog now logs at debug, but the resolvers still warn on every rescan.\n\n**Previous findings**\n- **Fixed:** `packages/ls/webview/app/src/features/duo-agent-platform/stores/chatStore.ts`: Every listed `prepareUserMessage` mock in chatStore, chatAgentMode and useChat tests now returns `{ success: true, payload }`.\n- **Partially fixed:** `packages/ls/duo_agent_platform/src/duo_agent_platform_service.ts`: The catalog now logs at debug and the test matches by path, but the resolvers still warn on every menu-open rescan; see the new comment.\n\n2 resolved threads are not listed.",
+      "createdAt": "2026-12-14T19:58:36Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a67b54e97031c6544d3b1194144860c37aac7a05",
+   "resolvable": true,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4482190017",
+      "body": "The catalog copies from the last review are gone, since the catalog now logs at debug, and the test counts by path. But skipped command and skill files still reach the log at warn level on every menu open. `refreshSlashCommands` calls `invalidate()`, so `DefaultCustomSlashCommandResolver` rescans and calls `this.#logger.warn` for each bad file in `#findCommandsInDir`, `#tryReadCommandFile` and `#parseDescription`. `DefaultAgentSkillsResolver` has no cache and warns in `#tryReadSkillFile` on every list. This method only suppresses its own copy. On first sight each problem is logged twice: once by the resolver and once here. So \"logged only when they change\" does not hold, and the new test passes only because the mocked resolvers never log. Should the resolvers log these at debug, since they already return their warnings to the caller, or should this method go away?",
+      "createdAt": "2026-12-14T19:58:36Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 1668,
+       "oldLine": null,
+       "newPath": "packages/ls/duo_agent_platform/src/duo_agent_platform_service.ts",
+       "oldPath": "packages/ls/duo_agent_platform/src/duo_agent_platform_service.ts",
+       "diffRefs": {
+        "baseSha": "7f5bfdff0777657933ce8ce726a6becda35192f0",
+        "headSha": "b5b2d8fab5378f6e82681971abb5ebdba9274426",
+        "startSha": "7f5bfdff0777657933ce8ce726a6becda35192f0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4482370637",
+      "body": "changed this line in [version 14 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5086/diffs?diff_id=2278694238&start_sha=b5b2d8fab5378f6e82681971abb5ebdba9274426#e57c5cc4e4e602943df293a28485888d64bdd85a_1668_1666)",
+      "createdAt": "2026-12-14T20:18:00Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 1668,
+       "oldLine": null,
+       "newPath": "packages/ls/duo_agent_platform/src/duo_agent_platform_service.ts",
+       "oldPath": "packages/ls/duo_agent_platform/src/duo_agent_platform_service.ts",
+       "diffRefs": {
+        "baseSha": "7f5bfdff0777657933ce8ce726a6becda35192f0",
+        "headSha": "b5b2d8fab5378f6e82681971abb5ebdba9274426",
+        "startSha": "7f5bfdff0777657933ce8ce726a6becda35192f0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4482419319",
+      "body": "@GitLabDuo :robot: : The method only hid its own copy. I removed it, along with the returned `warnings`: the resolvers already log every skipped file at warn level, and the menu shows name clashes greyed out. The repeat on every menu open comes from the resolvers, which the CLI and the older chat share, so I'll take that to a follow-up MR instead of changing their log level here.",
+      "createdAt": "2026-12-14T20:23:17Z",
+      "system": false,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 1668,
+       "oldLine": null,
+       "newPath": "packages/ls/duo_agent_platform/src/duo_agent_platform_service.ts",
+       "oldPath": "packages/ls/duo_agent_platform/src/duo_agent_platform_service.ts",
+       "diffRefs": {
+        "baseSha": "7f5bfdff0777657933ce8ce726a6becda35192f0",
+        "headSha": "b5b2d8fab5378f6e82681971abb5ebdba9274426",
+        "startSha": "7f5bfdff0777657933ce8ce726a6becda35192f0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4482419828",
+      "body": "I'm already reviewing this merge request. I'll post my feedback when I'm done.",
+      "createdAt": "2026-12-14T20:23:21Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 1668,
+       "oldLine": null,
+       "newPath": "packages/ls/duo_agent_platform/src/duo_agent_platform_service.ts",
+       "oldPath": "packages/ls/duo_agent_platform/src/duo_agent_platform_service.ts",
+       "diffRefs": {
+        "baseSha": "7f5bfdff0777657933ce8ce726a6becda35192f0",
+        "headSha": "b5b2d8fab5378f6e82681971abb5ebdba9274426",
+        "startSha": "7f5bfdff0777657933ce8ce726a6becda35192f0"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/56173097068fc7cf37bd8265c714169173028fbe",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4482190232",
+      "body": "requested changes",
+      "createdAt": "2026-12-14T19:58:38Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/16d3184e38c2aa92f79b154bebd6a2208e4b12ae",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4482370826",
+      "body": "added 3 commits\n\n<ul><li>0a284970235347a4d70f3cfa2b5576ac2f026165 - feat(dap): resolve slash commands through duo-slash-commands</li><li>bd5ccf8235a9941d7bdda8695ef5043defd43791 - feat(dap): sort the slash menu by name and show the resolved command on send</li><li>ce1136db011f56878ccbd2c08cefec48573e93d2 - fix(dap): send an empty slash menu when commands cannot be listed</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5086/diffs?diff_id=2278694238&start_sha=b5b2d8fab5378f6e82681971abb5ebdba9274426)",
+      "createdAt": "2026-12-14T20:18:02Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/02e2f77ff82d491d8d4fede9c103a87ce0ba1d7e",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4482371181",
+      "body": "started session [13363665](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13363665) triggered by @gitlab-bot",
+      "createdAt": "2026-12-14T20:18:04Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4e6ed226013c47a4786f5fb09663bfc270a133f1",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4482408765",
+      "body": "completed session [13363665](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13363665)",
+      "createdAt": "2026-12-14T20:22:06Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a6bfef7d854db7e59e9dc84dd8c3ec66c87392d3",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4482585881",
+      "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nSince my last review, all five earlier threads are fixed or checked, and none are still open.\n\n- `listSlashCommands` callers and tests all use the plain payload now that the warnings code is gone.\n- A malformed descriptor makes the catalog table reject, so `pushSlashCommands` falls back to empty lists.\n- `listSlashCommands` still skips custom commands that share a skill or built-in name, and names the right holder.",
+      "createdAt": "2026-12-14T20:43:30Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/bf848576266666c879ee05d1ff98d78c975d69eb",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4482585949",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-14T20:43:30Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/205a819af02fc2ea5da3fde36d20eae312ec1059",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4482788410",
+      "body": "requested review from @elwyn-gitlab",
+      "createdAt": "2026-12-14T21:06:51Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/dcb142b94ba0a79b8e283e11fa2fd80659946122",
+   "resolvable": true,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiscussionNote/4482793750",
+      "body": "@elwyn-gitlab Can you please review this MR? While resolving conflicts and re-working on it, this ended up sharing bunch of changes from https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5023 :sweat: The main difference is that it resolves the command in `prepareUserMessage` instead of `startWorkflow`, so the chat shows the resolved prompt right away as requested by Yi-ann.\n\n!5023 will conflict A LOT once this merges. Think it might be the best if we merge this and then create MR if there's anything missing from it?",
+      "createdAt": "2026-12-14T21:07:18Z",
+      "system": false,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4485322323",
+      "body": "Awesome @juhee.lee! Thanks for refactoring to align with the shared package.\n\nLGTM :rocket: \n\nI'll drop !5023 completely and just proceed with the rest of my MR stack, since the bulk of the !5023 work is already achieved in here",
+      "createdAt": "2026-12-15T04:12:28Z",
+      "system": false,
+      "author": {
+       "username": "elwyn-gitlab",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4493306839",
+      "body": "@elwyn-gitlab Thank you for the review! I will address your suggestions in the [other MR](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5087) soon :slight_smile:",
+      "createdAt": "2026-12-15T19:52:14Z",
+      "system": false,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/550404d8171ee7110344f0e4cd2707fec5127ed1",
+   "resolvable": true,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4485322262",
+      "body": "**question (non-blocking, extremely minor)**: could we avoid un-caching them on a new session? They're unique to the user/workspace vs any specific session so they could persist between `/new` etc? Currently we get the tiny \"jump\" as they load in after typing /new\n\n![2026-12-15-16-52-00](/uploads/e62ccf447a8df517e8acc8029f2dfe7f/2026-12-15-16-52-00.gif)",
+      "createdAt": "2026-12-15T04:12:27Z",
+      "system": false,
+      "author": {
+       "username": "elwyn-gitlab",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 456,
+       "oldLine": null,
+       "newPath": "packages/ls/webview/app/src/features/duo-agent-platform/stores/chatStore.ts",
+       "oldPath": "packages/ls/webview/app/src/features/duo-agent-platform/stores/chatStore.ts",
+       "diffRefs": {
+        "baseSha": "7f5bfdff0777657933ce8ce726a6becda35192f0",
+        "headSha": "ce1136db011f56878ccbd2c08cefec48573e93d2",
+        "startSha": "7f5bfdff0777657933ce8ce726a6becda35192f0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4493299546",
+      "body": "yes, definitely. We re-scan every time we open the menu so this is unnecessary.",
+      "createdAt": "2026-12-15T19:51:24Z",
+      "system": false,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 456,
+       "oldLine": null,
+       "newPath": "packages/ls/webview/app/src/features/duo-agent-platform/stores/chatStore.ts",
+       "oldPath": "packages/ls/webview/app/src/features/duo-agent-platform/stores/chatStore.ts",
+       "diffRefs": {
+        "baseSha": "7f5bfdff0777657933ce8ce726a6becda35192f0",
+        "headSha": "ce1136db011f56878ccbd2c08cefec48573e93d2",
+        "startSha": "7f5bfdff0777657933ce8ce726a6becda35192f0"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/54c0e401e726d2a94ec15b18853e32390a6cfcd1",
+   "resolvable": true,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4485322288",
+      "body": "**suggestion (non-blocking)**: this one import causes the whole slash command package to be bundled into the webview (and its dependency tree). We could avoid that with a dedicated package export - `@gitlab-org/lib-duo-agent-platform/webview` already has this pattern\n\n<details>\n<summary>:robot: :speech_balloon: More details for agents</summary>\n\nThe chat webview now depends on `@gitlab-org/duo-slash-commands` at runtime solely to import the `/skills` prompt string. Every other import from that package in the webview is a type import that compiles away.\nUnlike packages that expose a dedicated UI subpath, `@gitlab-org/duo-slash-commands` bundles its constants into the same root entry as its Dependency Injection catalog service. Because the catalog class decorators run when the module loads, the webview bundler cannot tree-shake them away and pulls `@gitlab-org/logging` and the full Gitleaks secret redaction engine into the frontend bundle.\n\nThis does not break the browser build today because those modules avoid Node built-ins, so the effect is coupling the UI bundle to Language Server service modules that exist specifically to run outside the webview.\n\nExport pure constants from a dedicated subpath such as `@gitlab-org/duo-slash-commands/constants`, matching how `@gitlab-org/lib-duo-agent-platform/webview` and `@gitlab-org/flow-builder/flow` separate UI-consumable exports from `@Injectable` services.\n\n- `packages/ls/webview/app/src/features/duo-agent-platform/utils/slashCommands.ts:9` imports runtime `SKILLS_INDEX_PROMPT` from `@gitlab-org/duo-slash-commands` (added in `packages/ls/webview/app/package.json:30`).\n- `packages/ls/webview/app/rsbuild.config.ts` resolves workspace packages via the `default` export condition (`dist/index.mjs`), not `_ts-source`.\n- `packages/core/duo_slash_commands/dist/index.mjs:1-4,340-347` evaluates `Injectable(SlashCommandCatalog, [Logger, collection(SlashCommandSource), SecretRedactor])` inside a top-level `static {}` block, importing `@gitlab-org/secret-redaction/dist/index.mjs` (~107 KB, which also runs top-level `const evaluator = new GitLeaksRuleEvaluator()` and `DefaultSecretRedactor` decorator initialization alongside `generated_gitleaks_rules.json`, `@monyone/aho-corasick`, and `vscode-languageserver-protocol`).\n- Note that re-exporting `SKILLS_INDEX_PROMPT` from `@gitlab-org/lib-duo-agent-platform/webview` alone would not avoid this, because `packages/tsdown.config.mts:31` sets `deps.neverBundle: true`, leaving `import { SKILLS_INDEX_PROMPT } from '@gitlab-org/duo-slash-commands'` in `dist/webview.mjs`.\n\nFix sketch:\n- add `constants: 'src/constants.ts'` to `packages/core/duo_slash_commands/tsdown.config.mts` and a `./constants` export in `packages/core/duo_slash_commands/package.json`, then import `SKILLS_INDEX_PROMPT` from `@gitlab-org/duo-slash-commands/constants`.\n- (judge) Confirmed: the package root `src/index.ts` exports `DefaultSlashCommandCatalog` next to the constants, and `package.json` has no `sideEffects: false`.\n</details>",
+      "createdAt": "2026-12-15T04:12:27Z",
+      "system": false,
+      "author": {
+       "username": "elwyn-gitlab",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 9,
+       "oldLine": null,
+       "newPath": "packages/ls/webview/app/src/features/duo-agent-platform/utils/slashCommands.ts",
+       "oldPath": "packages/ls/webview/app/src/features/duo-agent-platform/utils/slashCommands.ts",
+       "diffRefs": {
+        "baseSha": "7f5bfdff0777657933ce8ce726a6becda35192f0",
+        "headSha": "ce1136db011f56878ccbd2c08cefec48573e93d2",
+        "startSha": "7f5bfdff0777657933ce8ce726a6becda35192f0"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/31fcf0338ef2ea01e12c5b90b3dbee5724af1fb8",
+   "resolvable": true,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4485322307",
+      "body": "**thought (non-blocking)**: I'd love to refactor in a future branch so the catalog _can_ do this, so we don't write precedence rules in multiple places :thinking:",
+      "createdAt": "2026-12-15T04:12:28Z",
+      "system": false,
+      "author": {
+       "username": "elwyn-gitlab",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 12,
+       "oldLine": null,
+       "newPath": "packages/ls/duo_agent_platform/src/slash_commands.ts",
+       "oldPath": "packages/ls/duo_agent_platform/src/slash_commands.ts",
+       "diffRefs": {
+        "baseSha": "7f5bfdff0777657933ce8ce726a6becda35192f0",
+        "headSha": "ce1136db011f56878ccbd2c08cefec48573e93d2",
+        "startSha": "7f5bfdff0777657933ce8ce726a6becda35192f0"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3fb0bbc00c0e29d47f1db182e556a2ff4b28e730",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4485322813",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-15T04:12:33Z",
+      "system": true,
+      "author": {
+       "username": "elwyn-gitlab",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/719d47c9a55e92191d7eb172a4394fc38c2c3c5a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4485323512",
+      "body": "started a [merge train](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_trains)",
+      "createdAt": "2026-12-15T04:12:40Z",
+      "system": true,
+      "author": {
+       "username": "elwyn-gitlab",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/8ad876060c3fffe9527fa88f5b83547c9588d1af",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4485388776",
+      "body": "mentioned in commit 4ae12843a35373e9159de26ba0510bcee7fa16ea",
+      "createdAt": "2026-12-15T04:27:28Z",
+      "system": true,
+      "author": {
+       "username": "elwyn-gitlab",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4ee2d0fbf150f45f417fe9ae5749840a1300b58b",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4494294894",
+      "body": "mentioned in merge request !5024",
+      "createdAt": "2026-12-15T22:01:34Z",
+      "system": true,
+      "author": {
+       "username": "elwyn-gitlab",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/176d02fdce59b04fbb34246dc7be1745a6060bb3",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4494295438",
+      "body": "mentioned in merge request !5152",
+      "createdAt": "2026-12-15T22:01:40Z",
+      "system": true,
+      "author": {
+       "username": "elwyn-gitlab",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ca8a287305452ad9198bada2f52fbd102ae0e591",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4494953433",
+      "body": "mentioned in commit bab4bf5c5988b76876b7633c5c0bfbfc58c4b2da",
+      "createdAt": "2026-12-15T23:59:43Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/8cfd9b9ee949b46dde60f144e1edea7ddb4635e8",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4494953437",
+      "body": "mentioned in commit 36ca1b241b0c0ca8318060f73929c4ece518746f",
+      "createdAt": "2026-12-15T23:59:43Z",
+      "system": true,
+      "author": {
+       "username": "juhee.lee",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/cdacb50abe56e777004d7a33396c7fc4ebc77ca4",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4495396847",
+      "body": "mentioned in merge request !5226",
+      "createdAt": "2026-12-16T01:38:19Z",
+      "system": true,
+      "author": {
+       "username": "elwyn-gitlab",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b706bbc5ce598a5ec05deb526784f0849e8eeacd",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4521439576",
+      "body": ":tada: This MR is included in version 10.11.0 :tada:\n\nThe release is available on [GitLab release](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/releases/v10.11.0).\n\nYour **[semantic-release](https://github.com/semantic-release/semantic-release)** bot :package: :rocket:",
+      "createdAt": "2026-12-18T13:59:13Z",
+      "system": false,
+      "author": {
+       "username": "project_46519181_bot_ff7bba38e0eaf05d8bda03ad4a40d049",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  }
+ ]
+}

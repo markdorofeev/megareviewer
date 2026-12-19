@@ -1,0 +1,765 @@
+{
+ "project": "gitlab-org/cli",
+ "iid": "4746",
+ "title": "feat(minder): match OpenCode tool calls against the policy snapshot",
+ "description": "## Description\n\nFirst step towards AI tool-call policies in OpenCode. This MR teaches the policy hook to read OpenCode tool calls. A follow-up MR adds the `tool.execute.before` hook to the glab plugin for OpenCode, which pipes each call to this command and refuses it when a policy blocks it.\n\n`glab minder policy pre-tool-use --agent opencode` reads `{\"tool\":...,\"input\":...,\"directory\":...}` and prints `{\"decision\":\"deny\",\"message\":\"...\"}` when a policy blocks the call. Without `--agent`, the command reads Claude Code events as before.\n\n- The project is that of the OpenCode session's folder, then the shell's `workdir`. The Claude Code session folder in the environment is ignored, since OpenCode inherits it when Claude Code starts it.\n- `shell` calls are matched like `Bash` calls, on the command and each simple command in it.\n- `read`, `grep`, `write` and `edit` calls are matched on their path, resolved from the session's folder.\n- A `patch` call is matched on each file it adds (a write), updates (an edit), or deletes. A moved file is also checked as a delete, and its new path as a write. Header lines are trimmed of at least what OpenCode trims, including a byte order mark, so a header can't hide a file from the hook. The new `Matcher.DecideAll` decides them as one call: the strictest decision wins, and each policy is named once. `Decide` is now the one-call case of `DecideAll`.\n- `glob`, subagents, web tools and MCP tools aren't matched yet. MCP tools need their own normalisation and come later.\n\nOpenCode can't ask the developer from `tool.execute.before`, so a policy that asks blocks the call in OpenCode, and the message says it needs the developer to confirm it. OpenCode's `permission` hook can ask, and could take that over later. Letting the call run instead would ignore the policy. WDYT?\n\nThe OpenCode tool names and inputs come from OpenCode 2.1.2. OpenCode 1 plugins use a different hook, and are out of scope.\n\n## How has this been tested?\n\n- New `opencode_test.go` covers:\n  - Blocks, asks and a block over an ask.\n  - Simple commands inside a chained command.\n  - Each file tool and patch operation, including moves and a patch over several files.\n  - Patch headers with CRLF line endings, indentation, byte order marks and no-break spaces.\n  - Relative paths, a relative `workdir`, and an event without a session folder.\n  - The project of the session's folder over the `workdir`, and the Claude Code folder being ignored.\n  - Calls no rule reads, which don't run git.\n  - Failing open on an event or input that doesn't parse.\n- New `TestDecideAll` covers no calls, one matching call, the strictest decision, a policy that matches several calls, and the rule of the first matching call being reported. The existing `Decide` and Claude Code tests pass unchanged.\n- Each behaviour was also checked by breaking it in the code and seeing a test fail.\n- `go test -race ./internal/commands/govern/policy/... ./internal/commands/govern/internal/toolcallmatcher/` and golangci-lint.",
+ "createdAt": "2026-12-14T07:51:12Z",
+ "mergedAt": "2026-12-17T20:44:31Z",
+ "webUrl": "https://gitlab.com/gitlab-org/cli/-/merge_requests/4746",
+ "author": {
+  "username": "jeanvdw"
+ },
+ "diffRefs": {
+  "baseSha": "e09d3f0f0b03ae5ef674271bd91f2a1f0db62012",
+  "headSha": "15f43c620c831bf91ab6eea6a7777f92c6c20b15",
+  "startSha": "e09d3f0f0b03ae5ef674271bd91f2a1f0db62012"
+ },
+ "diffStatsSummary": {
+  "additions": 703,
+  "deletions": 44,
+  "fileCount": 6
+ },
+ "approvedBy": {
+  "nodes": [
+   {
+    "username": "andrew.jung"
+   },
+   {
+    "username": "GitLabDuo"
+   }
+  ]
+ },
+ "commits": {
+  "nodes": [
+   {
+    "sha": "15f43c620c831bf91ab6eea6a7777f92c6c20b15",
+    "committedDate": "2026-12-17T17:28:29+13:00",
+    "authoredDate": "2026-12-16T15:18:40+13:00"
+   },
+   {
+    "sha": "2bfb005e426a6c88f74a56c2bc7ea69b50bdbd76",
+    "committedDate": "2026-12-17T17:28:29+13:00",
+    "authoredDate": "2026-12-14T20:45:53+13:00"
+   }
+  ]
+ },
+ "discussions": [
+  {
+   "id": "gid://gitlab/Discussion/056affc56f70f5dced77359beb41691673de321d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4474169317",
+      "body": "assigned to @jeanvdw",
+      "createdAt": "2026-12-14T07:51:13Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/7133c1f8fdf4d0d7f7d38eb28787ba65baaf3777",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4474169606",
+      "body": "started session [13297221](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13297221) triggered by @jeanvdw",
+      "createdAt": "2026-12-14T07:51:15Z",
+      "system": true,
+      "author": {
+       "username": "duo-recommend-reviewers-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/73a2dcead86253f0f085bd87d8574e8ff3abdef8",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4474170281",
+      "body": "completed session [13297221](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13297221)",
+      "createdAt": "2026-12-14T07:51:24Z",
+      "system": true,
+      "author": {
+       "username": "duo-recommend-reviewers-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a11cb7888f8a43c34dcf5dadbb8f05c0c9345fb6",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4482358813",
+      "body": "mentioned in merge request !4751",
+      "createdAt": "2026-12-14T20:16:36Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/70bfd6941039a5dbaa942eb43308224e88654f6a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4495267055",
+      "body": "added 29 commits\n\n<ul><li>758631261db9065c89bed78d0a11811f9eb6a060...12ee50501c2dbe71211c769f98baad3323ec977a - 28 commits from branch <code>main</code></li><li>6c62261808b0ab7cbe4b428f47d2cc42784e512d - feat(minder): match OpenCode tool calls against the policy snapshot</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4746/diffs?diff_id=2282257625&start_sha=758631261db9065c89bed78d0a11811f9eb6a060)",
+      "createdAt": "2026-12-16T01:09:01Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a3bd815e0ac82ef3ed519d4c970e2841cb857c54",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4495344726",
+      "body": "marked this merge request as **ready**",
+      "createdAt": "2026-12-16T01:26:20Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/d3a1d08b3e320cb330a8d12ee5b0e027b59964f9",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4495344728",
+      "body": "requested review from @GitLabDuo",
+      "createdAt": "2026-12-16T01:26:20Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/886565119a34a6873fc1d46e6f61f51678978e93",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4495344948",
+      "body": "started session [13477274](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13477274) triggered by @gitlab-bot",
+      "createdAt": "2026-12-16T01:26:23Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/369d8d9cca6210e6038a3782409047cd339b4060",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4495349946",
+      "body": "completed session [13477274](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13477274)",
+      "createdAt": "2026-12-16T01:27:39Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/bde03ce9a89dbf927835b28c827d764347c53e9c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4495384422",
+      "body": "My comment is about how the OpenCode pre-tool-use hook reads the file headers in an apply-patch input.",
+      "createdAt": "2026-12-16T01:35:31Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3c5f79888468bb1c57325d4a590bc215a583632a",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-16T01:58:17Z",
+   "resolvedBy": {
+    "username": "jeanvdw"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4495384381",
+      "body": "A patch header with no space after the colon can hide a file from the hook. As far as I recall, OpenCode's patch parser matches `line.startsWith(\"*** Add File:\")` with no trailing space, then takes `line.split(\":\", 2)[1].trim()`. Here every header (`\"*** Add File: \"`, `\"*** Delete File: \"`, `\"*** Update File: \"`, `\"*** Move to: \"`) needs a literal space. So `*** Add File:/repo/.env` or `*** Add File:\\t/repo/.env` would write the file and return no call. If the parser really uses `split(\":\", 2)`, it also stops the path at the next colon. Then `*** Add File: .env:x` writes `.env`, but the hook checks `.env:x`, which `\\.env$` does not match. Both cases go against the MR's claim that a header can't hide a file. I could not read the OpenCode 2.1.2 source from here. Can you check its header parsing? If it matches what I describe, drop the trailing space from the prefixes, and also check the path cut at the next colon.",
+      "createdAt": "2026-12-16T01:35:31Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 140,
+       "oldLine": null,
+       "newPath": "internal/commands/govern/policy/pretooluse/opencode.go",
+       "oldPath": "internal/commands/govern/policy/pretooluse/opencode.go",
+       "diffRefs": {
+        "baseSha": "e09d3f0f0b03ae5ef674271bd91f2a1f0db62012",
+        "headSha": "15f43c620c831bf91ab6eea6a7777f92c6c20b15",
+        "startSha": "e09d3f0f0b03ae5ef674271bd91f2a1f0db62012"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/bb5dedae6f6041cbf7c45b621a7df28f7039cbd9",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4495384492",
+      "body": "requested changes",
+      "createdAt": "2026-12-16T01:35:33Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e8fe05ff452c2468d0ad41daa7b1829e9e4e5b33",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4495475385",
+      "body": "resolved all threads",
+      "createdAt": "2026-12-16T01:58:17Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/87c1577158034196c9797e822980c48c8e294478",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4495485416",
+      "body": "requested review from @GitLabDuo",
+      "createdAt": "2026-12-16T02:00:46Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/107cebab98dc6902edf985ab19f5f8489284ef7a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4495546115",
+      "body": "I reviewed the changes since my last review and found no new issues. Previous findings:\n\n- **Still outstanding:** `internal/commands/govern/policy/pretooluse/opencode.go`: The thread is marked resolved, but the code hasn't changed (both MR versions have the same patch ID). The header prefixes still need a space after the colon, and the path still isn't cut at the next colon. If the code is correct as written, please reply on the thread to say so.",
+      "createdAt": "2026-12-16T02:13:07Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/6e2297d6be062baa1691259906db5a206644f566",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4495577080",
+      "body": "added 1 commit\n\n<ul><li>3b09d79d9b4084d03fbf5017a33a187a1dcf85d3 - fix(minder): check OpenCode patch headers without a space after the colon</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4746/diffs?diff_id=2282343241&start_sha=6c62261808b0ab7cbe4b428f47d2cc42784e512d)",
+      "createdAt": "2026-12-16T02:19:31Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9700def16acd022378efba996b3e6eb258f8e357",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4495577167",
+      "body": "started session [13478632](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13478632) triggered by @gitlab-bot",
+      "createdAt": "2026-12-16T02:19:33Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b858d8faba0c816abf645d7d3b861516d85fd3f3",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4495582285",
+      "body": "resolved all threads",
+      "createdAt": "2026-12-16T02:20:40Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c8a6cf9bd1d0cf82ca4124ebadb3e5a5977499c4",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4495582331",
+      "body": "completed session [13478632](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13478632)",
+      "createdAt": "2026-12-16T02:20:40Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ce531d825c76dc4b9e0c1f6e527563990498a97a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4495604711",
+      "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- The four header prefixes no longer end in a space, and they can't overlap. Each line matches one header at most.\n- `patchPath` trims what follows the prefix, so spaces, tabs or no-break spaces never reach the path.\n- `DecideAll` stops at each policy's first matching call and keeps the strictest decision across calls.",
+      "createdAt": "2026-12-16T02:25:28Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c9ed96e18d82f9e7e90f98eac7d85fabb40bc59a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4495604823",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-16T02:25:29Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3d83c055a5a4f01603a1391599301265a217b926",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4495737767",
+      "body": "requested review from @andrew.jung",
+      "createdAt": "2026-12-16T02:51:28Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/8278a276e5dbd0255f111d330917f14c7c55d144",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4495739082",
+      "body": "@andrew.jung Are you able to review this one as well please?",
+      "createdAt": "2026-12-16T02:51:39Z",
+      "system": false,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/61e915614c6747d840671a8925ff6c0d4ec67e50",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4506688137",
+      "body": "<!-- triage-ops plan-mr-review-nudge-andrew.jung -->\n⏳ @andrew.jung: this merge request was assigned to you for review more than 1 business day ago. Please prioritize it or unassign yourself if you're not the right reviewer.\n\n---\n_[Improve this message](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/lib/mr_reviewer_response_helper.rb)_",
+      "createdAt": "2026-12-17T03:30:54Z",
+      "system": false,
+      "author": {
+       "username": "gitlab-bot",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2ebb770b7612cabd9dfaeec6b9cdfac4ffab5cc5",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4507131536",
+      "body": "added 37 commits\n\n<ul><li>3b09d79d9b4084d03fbf5017a33a187a1dcf85d3...e09d3f0f0b03ae5ef674271bd91f2a1f0db62012 - 35 commits from branch <code>main</code></li><li>2bfb005e426a6c88f74a56c2bc7ea69b50bdbd76 - feat(minder): match OpenCode tool calls against the policy snapshot</li><li>15f43c620c831bf91ab6eea6a7777f92c6c20b15 - fix(minder): check OpenCode patch headers without a space after the colon</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4746/diffs?diff_id=2285494050&start_sha=3b09d79d9b4084d03fbf5017a33a187a1dcf85d3)",
+      "createdAt": "2026-12-17T05:09:39Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/6dec033d96970125ed7df15786574dc212fe144b",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4507131688",
+      "body": "started session [13578889](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13578889) triggered by @gitlab-bot",
+      "createdAt": "2026-12-17T05:09:41Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2ece18451daecf362ec894da4790791e2607bca5",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4507136692",
+      "body": "completed session [13578889](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13578889)",
+      "createdAt": "2026-12-17T05:10:47Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/762162bf7236b8f89e2f5abcdc80578e147ca936",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4507180058",
+      "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nSince my last review, you fixed the header prefix issue. A space after the colon is no longer required, and new tests cover it. Nothing from my earlier review is still open.\n\n- `DecideAll` keeps the rules from `Decide`: deny beats ask, and each policy shows up once with its first matching rule.\n- `trimPatchSpace` strips everything JavaScript `trim` strips, including BOM and no-break spaces, so headers can't hide.\n- OpenCode requests take the project from the session folder, then workdir, and ignore `CLAUDE_PROJECT_DIR`.",
+      "createdAt": "2026-12-17T05:19:18Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e1978f539b70ee80016399ad261df35c6464867e",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4507180100",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-17T05:19:18Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/29c43a82fe530188423694f9e458786fbba815be",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4514488424",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-17T19:21:01Z",
+      "system": true,
+      "author": {
+       "username": "andrew.jung",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9b26dfde7bd3c7e263303dc55d4f93bc913ac04f",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4515017932",
+      "body": "started a [merge train](https://gitlab.com/gitlab-org/cli/-/merge_trains)",
+      "createdAt": "2026-12-17T20:30:32Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/52e2f65ce691f5c8b508ba98851a4b409a21d66c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4515119578",
+      "body": "mentioned in commit cedbc1bb37dfd85290ce96987f0713bbb2e8c649",
+      "createdAt": "2026-12-17T20:44:26Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  }
+ ]
+}

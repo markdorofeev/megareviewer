@@ -1,0 +1,3539 @@
+{
+ "project": "gitlab-org/gitlab",
+ "iid": "280228",
+ "title": "Group closed items in parent dropdown and show (closed) in sidebar",
+ "description": "## What does this MR do and why?\n\nGroups closed items separately from open items in the work item **Parent** dropdown (`Closed` then `Open` section headers when closed items are present, keeping open-only lists flat and items badge-free) and displays subtle `(closed)` text next to a closed selected parent in the sidebar, incorporating UX feedback from https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280228#note_4511448195.\n\n### Summary of changes\n- **GraphQL queries & fragments**:\n  - Keep `work_item_parent_fields.fragment.graphql` unchanged so `work_item_by_iid.query.graphql` stays within the unauthenticated GraphQL complexity limit (200).\n  - Add a dedicated lightweight `workItemParentState` query (`app/assets/javascripts/work_items/graphql/work_item_parent_state.query.graphql`) to fetch `{ id state }` for the currently selected parent when `parent?.id` is present.\n  - Add `state` to `group_work_items.query.graphql`, `project_work_items.query.graphql`, and `work_items_by_references.query.graphql` while keeping default dropdown search limited to `state: opened`.\n- **Parent widget (`app/assets/javascripts/work_items/components/work_item_parent.vue`)**:\n  - Fetch `parentState` via `workItemParentState` whenever `parent?.id` is present (skipping when there is no parent, matching `this.parentState?.id === this.parent.id` before applying state to `resolvedParent`, and reporting query failures via `Sentry.captureException(error)` while continuing to render the parent link).\n  - In `workItems`, group items under `{ text: __('Closed'), options: closedItems }` then `{ text: __('Open'), options: openItems }` (omitting an empty `Open` section if only closed items match) whenever closed items are present, while keeping all-open lists flat without section headers and keeping closed items selectable without item badges.\n  - In `#readonly`, show `(closed)` in `gl-text-subtle` (`gl-shrink-0`) next to a closed selected parent `<gl-link class=\"gl-min-w-0 gl-truncate\">` so long titles truncate while `(closed)` remains visible.\n  - Fall back `selectedParent` to `this.resolvedParent` when `localSelectedItem` is set and missing from `visibleWorkItems`, and use un-namespaced `__('None')`.\n- **Tests & GraphQL mock fixtures**:\n  - Add a dynamic `workItemParentState` handler in `ee/spec/frontend/integration/work_items/handlers.js` and update `spec/frontend/work_items/mock_data.js`, `spec/frontend/work_items/components/shared/work_item_token_input_spec.js`, and `ee/spec/frontend/vulnerability_report/components/attach_existing_issue_spec.js` so `group_work_items`, `project_work_items`, and `workItemsByReference` mocks include `state`.\n  - Update `spec/frontend/work_items/components/work_item_parent_spec.js` to cover `Closed`/`Open` dropdown section grouping, flat open-only lists, `(closed)` subtle sidebar text, `resolvedParent` and `None` fallbacks when the visible list updates while a mutation is pending, error handling, and pasted closed references.\n\n## Screenshots or screen recordings\n\n_(Recordings below were captured during the earlier badge iteration; current UI follows https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280228#note_4511448195 with `Closed`/`Open` dropdown sections and subtle `(closed)` sidebar text.)_\n\n| Step | Before (`master`) | After (earlier badge iteration) |\n| --- | --- | --- |\n| Paste closed parent `&2` into **Parent** | ![280228-master-paste-closed](/uploads/5f767b20cad4fae235272a1d06523eca/280228-master-paste-closed.webm) | ![280228-mr-paste-closed](/uploads/611609ff9e79216e483a0227157fe678/280228-mr-paste-closed.webm) |\n| Select closed parent in sidebar | ![280228-master-sidebar-badge](/uploads/8c3046e9b2672e87fa6342338e98203/280228-master-sidebar-badge.webm) | ![280228-mr-sidebar-badge](/uploads/be44d94059bd5170a00368cfc3c04d0d/280228-mr-sidebar-badge.webm) |\n| Reopen **Parent** dropdown | ![280228-master-reopen-dropdown](/uploads/e69a7314cd6950d250e7ca3f154f5e41/280228-master-reopen-dropdown.webm) | ![280228-mr-reopen-dropdown](/uploads/8c0bab7aa26222e87fa6342338e98203/280228-mr-reopen-dropdown.webm) |\n\n## References\n\n- Closes https://gitlab.com/gitlab-org/gitlab/-/work_items/561803\n- Related to !198798\n\n## How to set up and validate locally\n\n1. Open any work item (e.g. an Issue or Task) that can take a Parent (such as an Epic or Objective).\n2. Edit **Parent** and paste the URL or reference of a **closed** parent work item (e.g. `&123`) into the search box.\n3. Verify the pasted closed result appears under the `Closed` section header without a badge and remains selectable.\n4. Select the closed parent and verify the **Parent** field in the sidebar displays `(closed)` in subtle text (`gl-text-subtle`) after the title, with long titles truncating while `(closed)` stays visible.\n5. Reopen the **Parent** dropdown and verify closed items appear under **Closed** first, followed by open items under **Open** (whereas all-open lists render flat without section headers).\n\n## MR acceptance checklist\n\nEvaluate this MR against the [MR acceptance checklist](https://docs.gitlab.com/development/code_review/#acceptance-checklist).\nIt helps you analyze changes to reduce risks in quality, performance, reliability, security, and maintainability.",
+ "createdAt": "2026-12-10T14:39:58Z",
+ "mergedAt": "2026-12-18T19:48:58Z",
+ "webUrl": "https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280228",
+ "author": {
+  "username": "manishpatel00"
+ },
+ "diffRefs": {
+  "baseSha": "e98fd9d17975039ce0b07c9aa037f590f805a0f7",
+  "headSha": "299679f284de674b641d98a9a236d3d7fe16fc67",
+  "startSha": "e6b1ecbccaa92b7318a3244a8b38b792b9ca5233"
+ },
+ "diffStatsSummary": {
+  "additions": 653,
+  "deletions": 42,
+  "fileCount": 10
+ },
+ "approvedBy": {
+  "nodes": [
+   {
+    "username": "GitLabDuo"
+   },
+   {
+    "username": "sunjungp"
+   },
+   {
+    "username": "jivanvl"
+   }
+  ]
+ },
+ "commits": {
+  "nodes": [
+   {
+    "sha": "299679f284de674b641d98a9a236d3d7fe16fc67",
+    "committedDate": "2026-12-18T20:17:18+05:30",
+    "authoredDate": "2026-12-18T15:44:17+05:30"
+   }
+  ]
+ },
+ "discussions": [
+  {
+   "id": "gid://gitlab/Discussion/7460f9c378fc032ad25b694b5320fbfd5c2ac114",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4449411390",
+      "body": "mentioned in issue #561803",
+      "createdAt": "2026-12-10T14:40:05Z",
+      "system": true,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/7f1cf47dc84b28c7e03e377fb9c24975515832f5",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4449446422",
+      "body": "assigned to @manishpatel00",
+      "createdAt": "2026-12-10T14:43:12Z",
+      "system": true,
+      "author": {
+       "username": "gitlab-bot",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/8a0aacea1ab98d67ae0a031ea97852743bab2281",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4449446702",
+      "body": "<!-- triage-serverless ThankContribution -->\nThanks for your contribution to GitLab @manishpatel00! :tada:\n\n* Request a review, help or apply labels by [clicking here](https://contributors.gitlab.com/manage-merge-request?projectId=278964&mergeRequestIid=280228) or come say hi on [Discord](https://discord.gg/gitlab).\n* We welcome AI-generated contributions and offer [complimentary access to GitLab Duo](https://gitlab.com/gitlab-community/meta#gitlab-duo)!\n\n*This message was [generated automatically](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations).\n[Improve it](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/triage/processor/community/thank_contribution.rb)\nor [delete it](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations/#reactive-delete_bot_comment-command).*\n\n<!-- triage-serverless ContributionImpact -->\n<details>\n<summary markdown=\"span\">Contribution impact: Low</summary>\n\n| Issue | Issue impact | Delivered |\n| --- | --- | --- |\n| https://gitlab.com/gitlab-org/gitlab/-/work_items/561803+ | Low | Full |\n</details>",
+      "createdAt": "2026-12-10T14:43:13Z",
+      "system": false,
+      "author": {
+       "username": "gitlab-bot",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ea34ab57b6662ad597d5e17afe2d251ccf939da5",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4449446868",
+      "body": "started session [13119873](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13119873) triggered by @gitlab-bot",
+      "createdAt": "2026-12-10T14:43:14Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/dbe8f2eb7a2fe1ebd63cbef861474ecf1b8726ec",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4449473155",
+      "body": "<table>\n  <thead>\n    <tr>\n      <th width=\"5%\"></th>\n      <th width=\"95%\" data-danger-table=\"true\" data-kind=\"Warning\">\n          5 Warnings\n      </th>\n     </tr>\n  </thead>\n  <tbody>\n    <tr>\n      <td>:warning:</td>\n      <td data-sticky=\"false\">This MR changes code in <code>ee/</code>, but its Changelog commit is missing the <a href=\"https://docs.gitlab.com/development/changelog/#gitlab-enterprise-changes\"><code>EE: true</code> trailer</a>. Consider adding it to your Changelog commits.</td>\n    </tr>\n    <tr>\n      <td>:warning:</td>\n      <td data-sticky=\"false\">This merge request is quite big (695 lines changed), please consider splitting it into multiple merge requests.</td>\n    </tr>\n    <tr>\n      <td>:warning:</td>\n      <td data-sticky=\"false\"><p>~\"feature::addition\" and ~\"feature::enhancement\" merge requests typically have a documentation change. Consider adding a documentation update or confirming the documentation plan with the <a href=\"https://handbook.gitlab.com/handbook/marketing/product-and-technical-marketing/technical-writing/#assignments\">assigned Technical Writer</a>.</p>\n\n<p>For more information, see:</p>\n\n<ul>\n  <li>The Handbook page on <a href=\"https://handbook.gitlab.com/handbook/product/groups/product-analysis/engineering/metrics/#work-type-classification\">merge request types</a>.</li>\n  <li>The <a href=\"https://docs.gitlab.com/development/contributing/merge_request_workflow/#definition-of-done\">definition of done</a> documentation.</li>\n</ul></td>\n    </tr>\n    <tr>\n      <td>:warning:</td>\n      <td data-sticky=\"false\">This merge request contains lines with testid selectors. Please ensure <code>e2e:test-on-omnibus-ee</code> job is run.</td>\n    </tr>\n    <tr>\n      <td>:warning:</td>\n      <td data-sticky=\"false\">Labels missing: please ask a reviewer or maintainer to add ~\"roulette-experiment::reviewer-column-shown\" to this merge request.</td>\n    </tr>\n  </tbody>\n</table>\n\n\n\n### `testid` selectors\n\nThe following changed lines in this MR contain `testid` selectors:\n\n\n\n#### `app/assets/javascripts/work_items/components/work_item_parent.vue`\n\n```shell\n-          data-testid=\"work-item-parent-link\"\n+            data-testid=\"work-item-parent-link\"\n+            data-testid=\"work-item-parent-closed\"\n```\n\n\n\nIf the `e2e:test-on-omnibus-ee` job in the `qa` stage has run automatically, please ensure the tests are passing.\nIf the job has not run, please start the `manual:e2e-test-pipeline-generate` job in the `prepare` stage and ensure the tests in `follow-up:e2e:test-on-omnibus-ee` pipeline are passing.\n\nFor the list of known failures please refer to [the latest pipeline triage issue](https://gitlab.com/gitlab-org/quality/pipeline-triage/-/issues).\n\nIf your changes are under a feature flag, please check our [Testing with feature flags](https://docs.gitlab.com/development/testing_guide/end_to_end/feature_flags/#automatic-test-execution-when-a-feature-flag-definition-changes) documentation for instructions.\n\n\n\n## Reviewer roulette suggestions\n\n\n\n| Category | Reviewer | Maintainer |\n| -------- | -------- | ---------- |\n| ~\"frontend\" | `@anasshahid` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/anasshahid) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/anasshahid.png){width=12} (UTC-5) | `@jivanvl` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/jivanvl) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/jivanvl.png){width=12} (UTC-6) |\n| ~UX | No reviewer available | `@sunjungp` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/sunjungp) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/sunjungp.png){width=12} (UTC+1) |\n\n\nPlease refer to [documentation page](https://docs.gitlab.com/development/code_review/#reviewer-roulette)\nfor guidance on how you can benefit from the Reviewer Roulette, or use the\n[GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/)\nto find other available reviewers.\n\n\n\n**If needed, you can retry the [🔁 `danger-review` job](https://gitlab.com/gitlab-community/gitlab-org/gitlab/-/jobs/19121734704) that generated this comment.**\n\n<p align=\"right\" data-meta=\"generated_by_fa0c91\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+      "createdAt": "2026-12-10T14:45:36Z",
+      "system": false,
+      "author": {
+       "username": "service_account_group_60717473_b38ef9f68484407c811eba4a5088bc85",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/49b53c37d560828cb4307f5ce7c709310908bf9b",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-11T06:19:44Z",
+   "resolvedBy": {
+    "username": "manishpatel00"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiscussionNote/4449474418",
+      "body": "Hey @manishpatel00, thanks for requesting a review!\n\nPlease review all feedback from `@GitLabDuo`: apply the suggestions you're confident about, and leave a note on any you are unsure or disagree with. Then, come back to the [merge request management page](https://contributors.gitlab.com/manage-merge-request?projectId=278964&mergeRequestIid=280228) to request a human review.\n\n\n<!--\n@gitlab-bot ready @GitLabDuo\n-->\n\n\n\n_Posted via [contributors.gitlab.com](https://contributors.gitlab.com)._",
+      "createdAt": "2026-12-10T14:45:44Z",
+      "system": false,
+      "author": {
+       "username": "contributors.gitlab.com",
+       "bot": true
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4455777506",
+      "body": "Addressed all `@GitLabDuo` and `@fmccawley` review comments in `6339ae26cc36` and verified all affected Vue 2 and Vue 3 Jest suites + Prettier pass locally.",
+      "createdAt": "2026-12-11T06:19:42Z",
+      "system": false,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/03bc4f197ae9c56a2fa8cee4c019b7fbd25713b1",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4449475475",
+      "body": "requested review from @GitLabDuo",
+      "createdAt": "2026-12-10T14:45:50Z",
+      "system": true,
+      "author": {
+       "username": "gitlab-bot",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ce15e463331f75e31e2be782b435922d7bf849b1",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4449503354",
+      "body": "completed session [13119873](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13119873)",
+      "createdAt": "2026-12-10T14:48:15Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b0bcb2df877f396fcca2e6b6598cbadf51891f62",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4449778275",
+      "body": "My comments cover the new `state` field in the parent fragment and how it reaches the draft cache in the create work item form, plus a leftover option in the parent component spec.",
+      "createdAt": "2026-12-10T15:12:44Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/eda9288319a898c2dc4b20552b2fba49c5e80fda",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-11T06:19:12Z",
+   "resolvedBy": {
+    "username": "manishpatel00"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4449778070",
+      "body": "Picking a parent from the default dropdown list in the create work item form saves a parent without `state` into the draft cache. This fragment now asks for `state`, but `group_work_items.query.graphql` and `project_work_items.query.graphql` still don't select it (the updated spec expectations show `state: undefined` for those items). `updateParent` emits `visibleWorkItems.find(...)` as the draft parent, and `updateNewWorkItemCache` writes it into `workItemByIidQuery`, which spreads `WorkItemParentFields` through `BaseWorkItemFeatures`. Apollo logs \"Missing field 'state'\" and the cached query becomes incomplete. A cache-first read of an incomplete query then goes to the network for the placeholder `-issue-id` path, which can replace the draft. Saved localStorage drafts restored by `getNewWorkItemSharedCache` lack `state` for the same reason. Adding `state` to both namespace queries fixes this, and costs almost nothing because they already filter on `state: opened`. Did you test the create flow with a parent picked from the default list?",
+      "createdAt": "2026-12-10T15:12:44Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 8,
+       "oldLine": null,
+       "newPath": "app/assets/javascripts/work_items/graphql/work_item_parent_fields.fragment.graphql",
+       "oldPath": "app/assets/javascripts/work_items/graphql/work_item_parent_fields.fragment.graphql",
+       "diffRefs": {
+        "baseSha": "91b83bf07b9d5d4cea6e9be8933d8083aa274142",
+        "headSha": "6339ae26cc3672bdefb80eb4e6799dc928cd849f",
+        "startSha": "f3f7e75e05edab26ff297abe16ee12f43dad60f5"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4453805797",
+      "body": "**issue:** I can confirm this, and the effect is worse than an incomplete cache. On the new issue form, picking a parent from the default list makes the whole attribute sidebar disappear, and **Create issue** then throws and creates nothing. Could you add `state` to the `nodes` of `group_work_items.query.graphql` and `project_work_items.query.graphql` (under `workItems` and `workItemsByIid`), and to the specs' mocks for those queries?\n\n<details><summary>Why</summary>\n\n- New issue form, Parent > the open epic picked from the default list, then **Create issue**:\n  - master: the parent stays shown, and the issue is created with that parent. ![280228-master-create-flow](/uploads/62a8aa905f555d8f53885f0f6a74b9fb/280228-master-create-flow.webm)\n  - MR: the pick logs `Missing field 'state' while writing result { \"__typename\": \"WorkItem\", \"id\": \"gid://gitlab/WorkItem/30\", ...`, and Parent, Assignees, Labels and the other attributes disappear. **Create issue** logs `TypeError: Cannot read properties of undefined (reading 'isFixed')`, sends no request and creates nothing. ![280228-mr-create-flow](/uploads/df4a7f50fadcfad7df438538bc4ef633/280228-mr-create-flow.webm)\n- At `9c9e2e07`, `spec/frontend/work_items/graphql/resolvers_spec.js` \"updates parent if set\" fails with `parent: null` ([job](https://gitlab.com/gitlab-community/gitlab-org/gitlab/-/jobs/18848103996)). With only `work_item_parent_fields.fragment.graphql` reverted to master, it passes. Its parent input (lines 155-173) has no `state`, like the nodes of the two list queries, and that is what the create form writes into the draft cache through `updateNewWorkItemCache`.\n- With `state` added to both queries, that example also needs `state` on its parent input (after `titleHtml` on line 160), then it passes. Without `state` in the mocks, the queries come back with no items and 16 examples fail: `work_item_token_input_spec.js` (5), `work_item_bulk_edit_parent_spec.js` (3) and `work_item_parent_spec.js` (8).\n- `doc/development/fe_guide/troubleshooting.md:99`: \"If you see errors like `Missing field 'descriptionHtml' while writing result`, it means we are not adhering to the GraphQL response structure while writing to the Apollo client cache.\"\n\n</details>",
+      "createdAt": "2026-12-10T23:00:08Z",
+      "system": false,
+      "author": {
+       "username": "fmccawley",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 8,
+       "oldLine": null,
+       "newPath": "app/assets/javascripts/work_items/graphql/work_item_parent_fields.fragment.graphql",
+       "oldPath": "app/assets/javascripts/work_items/graphql/work_item_parent_fields.fragment.graphql",
+       "diffRefs": {
+        "baseSha": "91b83bf07b9d5d4cea6e9be8933d8083aa274142",
+        "headSha": "6339ae26cc3672bdefb80eb4e6799dc928cd849f",
+        "startSha": "f3f7e75e05edab26ff297abe16ee12f43dad60f5"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4455775606",
+      "body": "Added `state` to both `workItems` and `workItemsByIid` node selections in `group_work_items.query.graphql` and `project_work_items.query.graphql` (`6339ae26cc36`), updated all affected query mocks (`mock_data.js`, `work_item_token_input_spec.js`, `work_item_parent_spec.js`) and `resolvers_spec.js` parent input (`state: 'OPEN'`), and defaulted missing draft parent `state` in `getNewWorkItemSharedCache` (`cache_utils.js`). Verified `14/14` Jest suites passing (`400` tests) in both Vue 2 and Vue 3.",
+      "createdAt": "2026-12-11T06:19:10Z",
+      "system": false,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 8,
+       "oldLine": null,
+       "newPath": "app/assets/javascripts/work_items/graphql/work_item_parent_fields.fragment.graphql",
+       "oldPath": "app/assets/javascripts/work_items/graphql/work_item_parent_fields.fragment.graphql",
+       "diffRefs": {
+        "baseSha": "91b83bf07b9d5d4cea6e9be8933d8083aa274142",
+        "headSha": "6339ae26cc3672bdefb80eb4e6799dc928cd849f",
+        "startSha": "f3f7e75e05edab26ff297abe16ee12f43dad60f5"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4480338845",
+      "body": "changed this line in [version 3 of the diff](/gitlab-org/gitlab/-/merge_requests/280228/diffs?diff_id=2278240750&start_sha=6339ae26cc3672bdefb80eb4e6799dc928cd849f#e977fddc35b7b661abb6c701aff3779618a4dd4c_8_8)",
+      "createdAt": "2026-12-14T17:30:06Z",
+      "system": true,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 8,
+       "oldLine": null,
+       "newPath": "app/assets/javascripts/work_items/graphql/work_item_parent_fields.fragment.graphql",
+       "oldPath": "app/assets/javascripts/work_items/graphql/work_item_parent_fields.fragment.graphql",
+       "diffRefs": {
+        "baseSha": "91b83bf07b9d5d4cea6e9be8933d8083aa274142",
+        "headSha": "6339ae26cc3672bdefb80eb4e6799dc928cd849f",
+        "startSha": "f3f7e75e05edab26ff297abe16ee12f43dad60f5"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/67557426b20b6ef27ae5b99e9c5dd79ba0267880",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-11T06:19:17Z",
+   "resolvedBy": {
+    "username": "manishpatel00"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4449778124",
+      "body": "No test passes the new `workItemId` option to `createComponent`. The new closed-parent tests only pass `parent`, `searchQueryHandler`, `referencesQueryHandler` and `stubs`, so `customWorkItemId` always equals `workItemId`. Remove this line and restore `workItemId` in `propsData` at line 130, or add the test that needs it.",
+      "createdAt": "2026-12-10T15:12:44Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 115,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_parent_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_parent_spec.js",
+       "diffRefs": {
+        "baseSha": "91b83bf07b9d5d4cea6e9be8933d8083aa274142",
+        "headSha": "9c9e2e07510bed6a4db31e5cf4ca24d7989bb511",
+        "startSha": "017236907700edf2f14a16aaa9ff8b811504cce8"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4455775870",
+      "body": "Removed the unused `workItemId: customWorkItemId = workItemId` option and restored `workItemId` in `propsData` in `spec/frontend/work_items/components/work_item_parent_spec.js` (`6339ae26cc36`).",
+      "createdAt": "2026-12-11T06:19:14Z",
+      "system": false,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 115,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_parent_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_parent_spec.js",
+       "diffRefs": {
+        "baseSha": "91b83bf07b9d5d4cea6e9be8933d8083aa274142",
+        "headSha": "9c9e2e07510bed6a4db31e5cf4ca24d7989bb511",
+        "startSha": "017236907700edf2f14a16aaa9ff8b811504cce8"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4455784374",
+      "body": "changed this line in [version 2 of the diff](/gitlab-org/gitlab/-/merge_requests/280228/diffs?diff_id=2272035741&start_sha=9c9e2e07510bed6a4db31e5cf4ca24d7989bb511#291382c2ddb724a635760401b4b4da7e13629d15_115_115)",
+      "createdAt": "2026-12-11T06:21:16Z",
+      "system": true,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 115,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_parent_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_parent_spec.js",
+       "diffRefs": {
+        "baseSha": "91b83bf07b9d5d4cea6e9be8933d8083aa274142",
+        "headSha": "9c9e2e07510bed6a4db31e5cf4ca24d7989bb511",
+        "startSha": "017236907700edf2f14a16aaa9ff8b811504cce8"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ed49c0d5ceea7cc32b90c10ace7f17b6cc2a6454",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4449778324",
+      "body": "requested changes",
+      "createdAt": "2026-12-10T15:12:46Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ca6e81f9b794abf2270e9d8ed77add14ba034602",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-11T06:19:48Z",
+   "resolvedBy": {
+    "username": "manishpatel00"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiscussionNote/4451298314",
+      "body": "Hey @manishpatel00, thanks for requesting a review!\n\nHey @rcobb :wave:\n\n- Do you have capacity and domain expertise to review this? If not, find one or more [reviewers](https://gitlab-org.gitlab.io/gitlab-roulette/) and assign to them.\n- If you've reviewed it, add the ~\"workflow::in dev\" label if these changes need more work before the next review.\n- Please ensure the group's Product Manager has validated the linked issue.\n\n\n\n_Posted via [contributors.gitlab.com](https://contributors.gitlab.com)._",
+      "createdAt": "2026-12-10T17:38:15Z",
+      "system": false,
+      "author": {
+       "username": "contributors.gitlab.com",
+       "bot": true
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4455777743",
+      "body": "Addressed `@fmccawley`'s review comments in `6339ae26cc36`; ready for re-review.",
+      "createdAt": "2026-12-11T06:19:46Z",
+      "system": false,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/634b92ff636f15acfc896c44fd1417da4f3fa660",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4451298400",
+      "body": "requested review from @rcobb",
+      "createdAt": "2026-12-10T17:38:16Z",
+      "system": true,
+      "author": {
+       "username": "contributors.gitlab.com",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/1935ebb2441a56e3835bf48d3706f95bc0d8a08d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4452454798",
+      "body": "Hey @manishpatel00 👋 Thanks for the MR! I'm not familiar with this area, so I'm passing the review to @fmccawley from the reviewer roulette.\n\nOne thing before that review: `jest predictive 4/4` is failing on `updates parent if set` in `spec/frontend/work_items/graphql/resolvers_spec.js`, where the parent comes back as `null`. I think it's the same thing Duo's first thread describes, since the parent written to the draft cache doesn't have `state`. Could you take a look at that and reply on both Duo threads?",
+      "createdAt": "2026-12-10T19:58:27Z",
+      "system": false,
+      "author": {
+       "username": "rcobb",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/8c9afe2d478448ce435e310fcab02adfa10ceebb",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4452516955",
+      "body": "requested review from @fmccawley and removed review request for @rcobb",
+      "createdAt": "2026-12-10T20:05:52Z",
+      "system": true,
+      "author": {
+       "username": "rcobb",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b6bcf0b4431df16e084875450b7cf9877a9c3e8f",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-11T06:20:16Z",
+   "resolvedBy": {
+    "username": "manishpatel00"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4453804296",
+      "body": "**issue:** The new assertions compare against the imported `STATE_CLOSED` and `STATE_OPEN` (lines 438, 461, 826, 854, 881 and 897). Could you use the literal values `'CLOSED'` and `'OPEN'` in those expectations, and drop `STATE_OPEN` from the import on line 10? With the constants, a typo in a constant would still pass.\n\n<details><summary>Why</summary>\n\n- `doc/development/testing_guide/frontend_testing.md:179-184`:\n\n  > Don't use imported values in assertions\n  >\n  > Prefer literal values in assertions rather than importing constants. This makes tests easier to read, and resilient to changes.\n  >\n  > `// Bad: MY_CONSTANT could accidentally be set to undefined, have a typo etc. and test would still pass`\n\n- With `STATE_CLOSED` changed to `'CLOSD'` in `constants.js`, the `closed parent state indicator` examples still pass at `9c9e2e07`. With literals in the assertions, 3 of them fail.\n\n</details>",
+      "createdAt": "2026-12-10T22:59:47Z",
+      "system": false,
+      "author": {
+       "username": "fmccawley",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 826,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_parent_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_parent_spec.js",
+       "diffRefs": {
+        "baseSha": "91b83bf07b9d5d4cea6e9be8933d8083aa274142",
+        "headSha": "9c9e2e07510bed6a4db31e5cf4ca24d7989bb511",
+        "startSha": "017236907700edf2f14a16aaa9ff8b811504cce8"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4455779381",
+      "body": "Updated the assertions to literal `'OPEN'` and `'CLOSED'` and dropped the unused `STATE_OPEN` import from `spec/frontend/work_items/components/work_item_parent_spec.js` (`6339ae26cc36`).",
+      "createdAt": "2026-12-11T06:20:14Z",
+      "system": false,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 826,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_parent_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_parent_spec.js",
+       "diffRefs": {
+        "baseSha": "91b83bf07b9d5d4cea6e9be8933d8083aa274142",
+        "headSha": "9c9e2e07510bed6a4db31e5cf4ca24d7989bb511",
+        "startSha": "017236907700edf2f14a16aaa9ff8b811504cce8"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4455784391",
+      "body": "changed this line in [version 2 of the diff](/gitlab-org/gitlab/-/merge_requests/280228/diffs?diff_id=2272035741&start_sha=9c9e2e07510bed6a4db31e5cf4ca24d7989bb511#291382c2ddb724a635760401b4b4da7e13629d15_826_825)",
+      "createdAt": "2026-12-11T06:21:16Z",
+      "system": true,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 826,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_parent_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_parent_spec.js",
+       "diffRefs": {
+        "baseSha": "91b83bf07b9d5d4cea6e9be8933d8083aa274142",
+        "headSha": "9c9e2e07510bed6a4db31e5cf4ca24d7989bb511",
+        "startSha": "017236907700edf2f14a16aaa9ff8b811504cce8"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/edac9be189f1bf3cd8eba8f781396607f0345fb1",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-11T06:19:24Z",
+   "resolvedBy": {
+    "username": "manishpatel00"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4453804701",
+      "body": "**issue:** The new `it` titles at lines 821, 831 and 837 carry the condition (\"... when the selected parent is closed\"). Could you move each condition into its own `describe('when ...')` with a `beforeEach` that does the setup, so `it` keeps only the checks?\n\n<details><summary>Why</summary>\n\n`doc/development/testing_guide/frontend_testing.md:253-254`:\n\n> When \"when X\" appears inside an `it` block description, extract the condition into its own `describe` block with a `beforeEach` that performs the setup.\n\nFor example, the first one:\n\n```javascript\ndescribe('when the selected parent is closed', () => {\n  beforeEach(() => {\n    createComponent({ parent: closedParent });\n  });\n\n  it('shows a Closed badge in the sidebar', () => {\n    expect(findStateBadges()).toHaveLength(1);\n    expect(findStateBadges().at(0).props()).toMatchObject({\n      workItemState: 'CLOSED',\n      showIcon: false,\n    });\n  });\n});\n```\n\n</details>",
+      "createdAt": "2026-12-10T22:59:53Z",
+      "system": false,
+      "author": {
+       "username": "fmccawley",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 821,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_parent_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_parent_spec.js",
+       "diffRefs": {
+        "baseSha": "91b83bf07b9d5d4cea6e9be8933d8083aa274142",
+        "headSha": "9c9e2e07510bed6a4db31e5cf4ca24d7989bb511",
+        "startSha": "017236907700edf2f14a16aaa9ff8b811504cce8"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4455776355",
+      "body": "Extracted each condition into its own `describe('when ...')` block with `beforeEach` setup so each `it` block checks only the expected outcome (`6339ae26cc36`).",
+      "createdAt": "2026-12-11T06:19:21Z",
+      "system": false,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 821,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_parent_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_parent_spec.js",
+       "diffRefs": {
+        "baseSha": "91b83bf07b9d5d4cea6e9be8933d8083aa274142",
+        "headSha": "9c9e2e07510bed6a4db31e5cf4ca24d7989bb511",
+        "startSha": "017236907700edf2f14a16aaa9ff8b811504cce8"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4455784401",
+      "body": "changed this line in [version 2 of the diff](/gitlab-org/gitlab/-/merge_requests/280228/diffs?diff_id=2272035741&start_sha=9c9e2e07510bed6a4db31e5cf4ca24d7989bb511#291382c2ddb724a635760401b4b4da7e13629d15_821_820)",
+      "createdAt": "2026-12-11T06:21:16Z",
+      "system": true,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 821,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_parent_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_parent_spec.js",
+       "diffRefs": {
+        "baseSha": "91b83bf07b9d5d4cea6e9be8933d8083aa274142",
+        "headSha": "9c9e2e07510bed6a4db31e5cf4ca24d7989bb511",
+        "startSha": "017236907700edf2f14a16aaa9ff8b811504cce8"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/18c4918255640a9bb19bd66438aaf53a72698b26",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-11T06:19:30Z",
+   "resolvedBy": {
+    "username": "manishpatel00"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4453804928",
+      "body": "**issue:** A new-item draft saved in localStorage before this change has a parent without `state`, and `getNewWorkItemSharedCache` (`cache_utils.js:594-605`) puts that parent into the seeded work item unchanged. Now that `WorkItemParentFields` selects `state`, the seeded work item can't be read from the cache. Could you default `state` when restoring the draft parent, and add a spec for a draft without it? This fixture now has `state`, so no spec covers that case.\n\n<details><summary>Why</summary>\n\n- A Jest spec at `9c9e2e07` that seeds the draft through the real `setNewWorkItemCache`: with `state` on the draft parent, `workItemByIidQuery` reads back in full. Without it, the console logs `Missing field 'state' while writing result`, `readQuery` returns `undefined`, and the cache diff reports `Can't find field 'state' on WorkItem:gid://gitlab/WorkItem/618 object`.\n- `spec/frontend/work_items/graphql/cache_utils_spec.js:296-298`: \"A cache read is all-or-nothing, so a seed that misses one field sends the form to the network for an IID that does not exist yet.\"\n- One way to do it, in `getNewWorkItemSharedCache`:\n\n  ```javascript\n  const withState = (parent) => (parent ? { state: null, ...parent } : null);\n  const cachedParent = withState(draftWorkItemCache[WIDGET_TYPE_HIERARCHY]?.parent);\n  const typeSpecificParent = withState(workItemTypeSpecificFeatures[WIDGET_TYPE_HIERARCHY]?.parent);\n  ```\n\n</details>",
+      "createdAt": "2026-12-10T22:59:56Z",
+      "system": false,
+      "author": {
+       "username": "fmccawley",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 7994,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/mock_data.js",
+       "oldPath": "spec/frontend/work_items/mock_data.js",
+       "diffRefs": {
+        "baseSha": "91b83bf07b9d5d4cea6e9be8933d8083aa274142",
+        "headSha": "6339ae26cc3672bdefb80eb4e6799dc928cd849f",
+        "startSha": "f3f7e75e05edab26ff297abe16ee12f43dad60f5"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4455776611",
+      "body": "Updated `getNewWorkItemSharedCache` in `app/assets/javascripts/work_items/graphql/cache_utils.js` to default `state: null` when restoring a draft parent (`withState`), and added a spec under `setNewWorkItemCache` in `spec/frontend/work_items/graphql/cache_utils_spec.js` covering a localStorage draft parent without `state` (`6339ae26cc36`).",
+      "createdAt": "2026-12-11T06:19:26Z",
+      "system": false,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 7994,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/mock_data.js",
+       "oldPath": "spec/frontend/work_items/mock_data.js",
+       "diffRefs": {
+        "baseSha": "91b83bf07b9d5d4cea6e9be8933d8083aa274142",
+        "headSha": "6339ae26cc3672bdefb80eb4e6799dc928cd849f",
+        "startSha": "f3f7e75e05edab26ff297abe16ee12f43dad60f5"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4480338912",
+      "body": "changed this line in [version 3 of the diff](/gitlab-org/gitlab/-/merge_requests/280228/diffs?diff_id=2278240750&start_sha=6339ae26cc3672bdefb80eb4e6799dc928cd849f#d400c99d265213968d44620f1f09c3c478faae91_7994_8004)",
+      "createdAt": "2026-12-14T17:30:06Z",
+      "system": true,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 7994,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/mock_data.js",
+       "oldPath": "spec/frontend/work_items/mock_data.js",
+       "diffRefs": {
+        "baseSha": "91b83bf07b9d5d4cea6e9be8933d8083aa274142",
+        "headSha": "6339ae26cc3672bdefb80eb4e6799dc928cd849f",
+        "startSha": "f3f7e75e05edab26ff297abe16ee12f43dad60f5"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9d7bc53eb18fbcd704932382e2c2c68a9ee3d1b1",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-11T06:19:33Z",
+   "resolvedBy": {
+    "username": "manishpatel00"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4453805165",
+      "body": "**issue:** No example checks that an open item in the dropdown has no badge. This second item comes from the namespace query mock, which has no `state`, so the spec still passes if `v-if=\"isClosed(item)\"` becomes `v-if=\"item.state\"`. Could you add an example with an open pasted reference that asserts it has no badge?\n\n<details><summary>Why</summary>\n\n- With `isClosed(item)` replaced by `item.state` in `work_item_parent.vue:391`, `work_item_parent_spec.js` passes 49/49.\n- This example, added inside `closed parent state indicator`, passes at `9c9e2e07` and fails under that change:\n\n  ```javascript\n  describe('when an open work item reference is pasted', () => {\n    beforeEach(async () => {\n      createComponent({ stubs: { WorkItemSidebarDropdownWidget: dropdownItemsStub } });\n      showDropdown();\n      await waitForPromises();\n      findSidebarDropdownWidget().vm.$emit('search-started', 'gitlab-org/test-project-path#111');\n      await waitForPromises();\n    });\n\n    it('lists it without a state badge', () => {\n      const itemWrappers = wrapper.findAllByTestId('dropdown-list-item');\n      expect(itemWrappers).toHaveLength(1);\n      expect(itemWrappers.at(0).text()).toBe('Objective linked items 104');\n      expect(itemWrappers.at(0).findComponent(WorkItemStateBadge).exists()).toBe(false);\n    });\n  });\n  ```\n\n- If the list query mocks get `state: 'OPEN'` for the thread on `work_item_parent_fields.fragment.graphql`, this `.at(1)` check also fails under that change.\n\n</details>",
+      "createdAt": "2026-12-10T22:59:59Z",
+      "system": false,
+      "author": {
+       "username": "fmccawley",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 860,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_parent_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_parent_spec.js",
+       "diffRefs": {
+        "baseSha": "91b83bf07b9d5d4cea6e9be8933d8083aa274142",
+        "headSha": "9c9e2e07510bed6a4db31e5cf4ca24d7989bb511",
+        "startSha": "017236907700edf2f14a16aaa9ff8b811504cce8"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4455776921",
+      "body": "Added `describe('when an open work item reference is pasted')` in `spec/frontend/work_items/components/work_item_parent_spec.js` asserting no `WorkItemStateBadge` is rendered, in addition to the updated namespace query mocks having `state: 'OPEN'` (`6339ae26cc36`).",
+      "createdAt": "2026-12-11T06:19:31Z",
+      "system": false,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 860,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_parent_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_parent_spec.js",
+       "diffRefs": {
+        "baseSha": "91b83bf07b9d5d4cea6e9be8933d8083aa274142",
+        "headSha": "9c9e2e07510bed6a4db31e5cf4ca24d7989bb511",
+        "startSha": "017236907700edf2f14a16aaa9ff8b811504cce8"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4455784426",
+      "body": "changed this line in [version 2 of the diff](/gitlab-org/gitlab/-/merge_requests/280228/diffs?diff_id=2272035741&start_sha=9c9e2e07510bed6a4db31e5cf4ca24d7989bb511#291382c2ddb724a635760401b4b4da7e13629d15_860_875)",
+      "createdAt": "2026-12-11T06:21:16Z",
+      "system": true,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 860,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_parent_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_parent_spec.js",
+       "diffRefs": {
+        "baseSha": "91b83bf07b9d5d4cea6e9be8933d8083aa274142",
+        "headSha": "9c9e2e07510bed6a4db31e5cf4ca24d7989bb511",
+        "startSha": "017236907700edf2f14a16aaa9ff8b811504cce8"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/24adaa3e45c4d89131aa79f6d9b6d79bee79de4e",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-11T06:19:37Z",
+   "resolvedBy": {
+    "username": "manishpatel00"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4453805390",
+      "body": "**issue:** Once the list queries select `state` (the thread on `work_item_parent_fields.fragment.graphql`), every visible item carries its own `state`, so this merge with `this.parent` isn't needed. Could you return `matchedVisibleItem` directly? Today no spec covers the merge (the spec passes with it removed), and after that change its `?? this.parent.state` fallback can't be reached.\n\n<details><summary>Why</summary>\n\nWith `return this.parent?.id === this.localSelectedItem ? { ... } : matchedVisibleItem` changed to always return `matchedVisibleItem`, `work_item_parent_spec.js` passes 49/49 at `9c9e2e07`. The same happens with only `?? this.parent.state` removed. With `return matchedVisibleItem` in place of the merge, the spec, ESLint and Prettier pass.\n\n</details>",
+      "createdAt": "2026-12-10T23:00:02Z",
+      "system": false,
+      "author": {
+       "username": "fmccawley",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 129,
+       "oldLine": null,
+       "newPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "oldPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "diffRefs": {
+        "baseSha": "91b83bf07b9d5d4cea6e9be8933d8083aa274142",
+        "headSha": "9c9e2e07510bed6a4db31e5cf4ca24d7989bb511",
+        "startSha": "017236907700edf2f14a16aaa9ff8b811504cce8"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4455777145",
+      "body": "Simplified `selectedParent()` in `app/assets/javascripts/work_items/components/work_item_parent.vue` to return `matchedVisibleItem` directly (`6339ae26cc36`).",
+      "createdAt": "2026-12-11T06:19:35Z",
+      "system": false,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 129,
+       "oldLine": null,
+       "newPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "oldPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "diffRefs": {
+        "baseSha": "91b83bf07b9d5d4cea6e9be8933d8083aa274142",
+        "headSha": "9c9e2e07510bed6a4db31e5cf4ca24d7989bb511",
+        "startSha": "017236907700edf2f14a16aaa9ff8b811504cce8"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4455784446",
+      "body": "changed this line in [version 2 of the diff](/gitlab-org/gitlab/-/merge_requests/280228/diffs?diff_id=2272035741&start_sha=9c9e2e07510bed6a4db31e5cf4ca24d7989bb511#1e6b3da2ff07347dc5a26a274bd4342afbfee957_129_125)",
+      "createdAt": "2026-12-11T06:21:17Z",
+      "system": true,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 129,
+       "oldLine": null,
+       "newPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "oldPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "diffRefs": {
+        "baseSha": "91b83bf07b9d5d4cea6e9be8933d8083aa274142",
+        "headSha": "9c9e2e07510bed6a4db31e5cf4ca24d7989bb511",
+        "startSha": "017236907700edf2f14a16aaa9ff8b811504cce8"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e987ef3fdfde9bc08291f3dd17d27f8a2b3236bf",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-11T06:19:41Z",
+   "resolvedBy": {
+    "username": "manishpatel00"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4453805598",
+      "body": "**suggestion (non-blocking):** The parent link now follows the selected item (`selectedParent?.webUrl`), but no example checks the link or toggle text after a new selection: the spec still passes if `parentWebUrl`, `listboxText` or `selectedParentTitleHtml` read only `this.parent`. Could you add an example that selects a pasted reference while another parent is set?\n\n<details><summary>Why</summary>\n\n- Each of those three changes on its own leaves `work_item_parent_spec.js` at 49/49 passing.\n- This example, added inside `closed parent state indicator`, passes at `9c9e2e07` and fails under each change:\n\n  ```javascript\n  describe('when a pasted reference is selected while another parent is set', () => {\n    beforeEach(async () => {\n      createComponent({ parent: mockParentWidgetResponse });\n      showDropdown();\n      await waitForPromises();\n      findSidebarDropdownWidget().vm.$emit('search-started', 'gitlab-org/test-project-path#111');\n      await waitForPromises();\n      selectWorkItem('gid://gitlab/WorkItem/705');\n      await waitForPromises();\n    });\n\n    it('shows the selected work item in the sidebar link and toggle', () => {\n      expect(findLink().attributes('href')).toBe(\n        'http://127.0.0.1:3000/gitlab-org/gitlab-test/-/work_items/1',\n      );\n      expect(findLink().text()).toBe('Objective linked items 104');\n      expect(findSidebarDropdownWidget().props('toggleDropdownText')).toBe(\n        'Objective _linked_ items 104',\n      );\n    });\n  });\n  ```\n\n</details>",
+      "createdAt": "2026-12-10T23:00:05Z",
+      "system": false,
+      "author": {
+       "username": "fmccawley",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 171,
+       "oldLine": null,
+       "newPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "oldPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "diffRefs": {
+        "baseSha": "ca4c6fa49573d537d93e5de944d1b7a4ec447594",
+        "headSha": "8e759d3c710df44e7c260f2fad3704cc6a58b37c",
+        "startSha": "15e734e867002f4d9142dfd207ce6b63ed01df3b"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4455777305",
+      "body": "Added `describe('when a pasted reference is selected while another parent is set')` in `spec/frontend/work_items/components/work_item_parent_spec.js` verifying `findLink()` href/text and `toggleDropdownText` (`6339ae26cc36`).",
+      "createdAt": "2026-12-11T06:19:39Z",
+      "system": false,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 171,
+       "oldLine": null,
+       "newPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "oldPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "diffRefs": {
+        "baseSha": "ca4c6fa49573d537d93e5de944d1b7a4ec447594",
+        "headSha": "8e759d3c710df44e7c260f2fad3704cc6a58b37c",
+        "startSha": "15e734e867002f4d9142dfd207ce6b63ed01df3b"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4493449811",
+      "body": "changed this line in [version 5 of the diff](/gitlab-org/gitlab/-/merge_requests/280228/diffs?diff_id=2281729914&start_sha=8e759d3c710df44e7c260f2fad3704cc6a58b37c#1e6b3da2ff07347dc5a26a274bd4342afbfee957_171_170)",
+      "createdAt": "2026-12-15T20:09:44Z",
+      "system": true,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 171,
+       "oldLine": null,
+       "newPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "oldPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "diffRefs": {
+        "baseSha": "ca4c6fa49573d537d93e5de944d1b7a4ec447594",
+        "headSha": "8e759d3c710df44e7c260f2fad3704cc6a58b37c",
+        "startSha": "15e734e867002f4d9142dfd207ce6b63ed01df3b"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/20091cd3ef30ccaba218fdbb2720c54eb8697854",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4453807303",
+      "body": "Reviewing ~frontend at `9c9e2e07`.\n\nhttps://gitlab.com/gitlab-org/gitlab/-/merge_requests/280228#note_4453805797 (the new issue form breaks when a parent is picked from the default list), https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280228#note_4453804928, https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280228#note_4453805165, https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280228#note_4453805390, https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280228#note_4453804296 and https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280228#note_4453804701 need changes. https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280228#note_4453805598 is non-blocking.\n\n<details><summary>Validation</summary>\n\nCaproni edit mode with an Ultimate license. master is `fccbf467`, whose parent widget files match the base `91b83bf0`. The MR run has head's 4 app files on top. Fixtures: a group with an open epic `&1` and a closed epic `&2`, and a project issue.\n\n| Step | master | MR |\n|---|---|---|\n| Paste the closed `&2` into Parent | listed, no badge | listed with the info **Closed** badge, no icon, selectable |\n| Select it | sidebar link, no badge | link and **Closed** badge, still there after reload |\n| Reopen Parent | selected item, no badge | selected item with the badge |\n| Default list | open epic only | open epic only, no badge |\n\n- Paste the closed epic: master ![280228-master-paste-closed](/uploads/5f767b20cad4fae235272a1d06523eca/280228-master-paste-closed.webm) MR ![280228-mr-paste-closed](/uploads/611609ff9e79216e483a0227157fe678/280228-mr-paste-closed.webm)\n- Select it: master ![280228-master-sidebar-badge](/uploads/8c3046e9b26752f2d75526b3b8fb47ac/280228-master-sidebar-badge.webm) MR ![280228-mr-sidebar-badge](/uploads/be44d94059bd5170a00368cfc3c04d0d/280228-mr-sidebar-badge.webm)\n- Reopen Parent: master ![280228-master-reopen-dropdown](/uploads/e69a7314cd6950d250e7ca3f154f5e41/280228-master-reopen-dropdown.webm) MR ![280228-mr-reopen-dropdown](/uploads/8c0bab7aa26222e87fa6342338e98203/280228-mr-reopen-dropdown.webm)\n\nA 150-character closed parent title still truncates, and the badge stays visible. A task with a closed issue as parent shows the badge in the dropdown and the sidebar.\n\nJest at `9c9e2e07`: `work_item_parent_spec.js` 49/49, `attach_existing_issue_spec.js` 17/17, the 3 `work_item_ancestors` specs 32/32, EE `resolvers_spec.js` 18/18, CE `resolvers_spec.js` 8/9 (the failure in https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280228#note_4453805797).\n\n</details>",
+      "createdAt": "2026-12-10T23:00:29Z",
+      "system": false,
+      "author": {
+       "username": "fmccawley",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e43b135bc6406f852ea9402c7c2aa2e6fea1ff2e",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4453807739",
+      "body": "left review comments",
+      "createdAt": "2026-12-10T23:00:34Z",
+      "system": true,
+      "author": {
+       "username": "fmccawley",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9d683ebbc583015f4d559dee1b962e9c8b0bbbf0",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4454254363",
+      "body": "We've attempted to automatically add labels to this merge request.\nFurther tweak labels using our [community merge request management UI](https://contributors.gitlab.com/manage-merge-request?action=label&projectId=278964&mergeRequestIid=280228).\n\nTeam members, please indicate any mistakes by adding the `automation:ml wrong` label.\n\n<details><summary>View AI response JSON</summary>\n\n```json\n{\n  \"group\": {\n    \"existing\": \"group::portfolio planning\",\n    \"deduced\": \"group::portfolio planning\",\n    \"confidence\": 85\n  },\n  \"category\": {\n    \"existing\": null,\n    \"deduced\": \"Category:Portfolio Management\",\n    \"confidence\": 55\n  },\n  \"type\": {\n    \"existing\": null,\n    \"deduced\": \"type::feature\",\n    \"confidence\": 80\n  },\n  \"subtype\": {\n    \"existing\": null,\n    \"deduced\": \"feature::enhancement\",\n    \"confidence\": 80\n  },\n  \"areas\": {\n    \"existing\": [],\n    \"deduced\": [\n      \"frontend\",\n      \"backend\"\n    ],\n    \"confidence\": 70\n  }\n}\n```\n</details>\n\n---\n\n[This message was generated automatically using AI](https://gitlab.com/gitlab-community/gitlab-org/quality/triage-ops/-/blob/master/policies/stages/report/community-contribution-report.yml).",
+      "createdAt": "2026-12-11T00:15:34Z",
+      "system": false,
+      "author": {
+       "username": "gitlab-bot",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a510f8f5d1bcc4d0c794f4848eb7b14b0c0bfe27",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4455777995",
+      "body": "Hi @fmccawley — thanks for the detailed review and Catch on the create-form draft cache! Pushed `6339ae26cc36` addressing all items:\n- Added `state` to `workItems` and `workItemsByIid` in `group_work_items.query.graphql` and `project_work_items.query.graphql`, plus updated `mock_data.js`, `work_item_token_input_spec.js`, and `resolvers_spec.js` (`state: 'OPEN'`).\n- Defaulted `state: null` on restored draft parents via `withState` in `getNewWorkItemSharedCache` (`cache_utils.js`) and added a regression spec in `cache_utils_spec.js` for a saved localStorage draft parent without `state`.\n- Simplified `selectedParent()` in `work_item_parent.vue` to return `matchedVisibleItem` directly.\n- Cleaned up `work_item_parent_spec.js` (`createComponent` unused `workItemId` arg, literal `'OPEN'`/`'CLOSED'` assertions, `describe`/`beforeEach` blocks, open pasted reference check without a badge, and link/toggle update spec when switching parents).\n\nVerified locally with Prettier (`--check`) and `14/14` Jest suites (`400` tests) in both Vue 2 and Vue 3. Ready for re-review!",
+      "createdAt": "2026-12-11T06:19:50Z",
+      "system": false,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f89524e756e69dc71c57886c8f918ac089283678",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4455779479",
+      "body": "resolved all threads",
+      "createdAt": "2026-12-11T06:20:16Z",
+      "system": true,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/249f1f3c69420499e0357bb184ee694243e4494c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4455784486",
+      "body": "added 1 commit\n\n<ul><li>6339ae26cc3672bdefb80eb4e6799dc928cd849f - Select state in namespace work item queries and refine parent specs</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/280228/diffs?diff_id=2272035741&start_sha=9c9e2e07510bed6a4db31e5cf4ca24d7989bb511)",
+      "createdAt": "2026-12-11T06:21:17Z",
+      "system": true,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/953e3b81d759bbb896f9774503d1d83f33dba46e",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4455964339",
+      "body": "started session [13184970](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13184970) triggered by @manishpatel00",
+      "createdAt": "2026-12-11T07:02:38Z",
+      "system": true,
+      "author": {
+       "username": "duo-fix-ci-cd-pipeline-gitlab-community",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/d01bc8f3017401a5773ee57ca0fd6d69e05cee8b",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4456050128",
+      "body": "completed session [13184970](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13184970)",
+      "createdAt": "2026-12-11T07:18:48Z",
+      "system": true,
+      "author": {
+       "username": "duo-fix-ci-cd-pipeline-gitlab-community",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/585bd662ed4367475ed44ef6a3417907871d9c48",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4456947149",
+      "body": "requested review from @fmccawley",
+      "createdAt": "2026-12-11T09:27:41Z",
+      "system": true,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/006016a2fd415e0e57c953971b5734bd8ebdac5c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4463884296",
+      "body": "<!-- triage-serverless AutomatedReviewRequestUx -->\nThanks for helping us improve the UX of GitLab. Your contribution is appreciated! We have pinged our UX team, so stay tuned for their feedback.\n\n*This message was [generated automatically](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations).\n[Improve it](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/triage/processor/community/automated_review_request_ux.rb)\nor [delete it](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations/#reactive-delete_bot_comment-command).*",
+      "createdAt": "2026-12-12T00:09:17Z",
+      "system": false,
+      "author": {
+       "username": "gitlab-bot",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/078ac8bcce68bab8fcae35857c5875399370449c",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-14T17:28:13Z",
+   "resolvedBy": {
+    "username": "manishpatel00"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4472252243",
+      "body": "**issue:** This `state` takes the work item detail query (`work_item_by_iid.query.graphql`, which spreads this fragment through `BaseWorkItemFeatures`) to complexity 201, past the limit of 200 for signed-out requests. A signed-out visitor to an issue in a public project then gets a complexity error, and the issue page doesn't load. Could you keep the detail query within 200? For example, leave `state` out of this fragment and let the parent widget load its parent's state in a query of its own.\n\n<details><summary>Why</summary>\n\n- `rspec-ee unit predictive` fails in `ee/spec/graphql/all_queries_spec.rb` ([job](https://gitlab.com/gitlab-community/gitlab-org/gitlab/-/jobs/18872856350)): `work_item_by_iid.query.graphql does not exceed unauthenticated max complexity`, `expected: <= 200`, `got: 201`. The same example failed at `9c9e2e07`.\n- All 11 failures in `rspec system predictive` 2/6 to 6/6 open an issue in a public project while signed out. The real-time examples do it through a second session with no sign-in (`using_session :other_session`). Examples: `related_issues_spec.rb:43` (\"when not logged in shows widget when public project\"), `note_polling_spec.rb:12` and `user_views_designs_spec.rb:21`. Each one times out waiting for page content (title, notes, labels or designs). These specs failed at `9c9e2e07` too.\n- On a local rig at `6339ae26`, that `all_queries_spec.rb` example fails with `got: 201`. With only this line removed, it passes. A request spec that posts the detail query while signed out (with `__typename` added, as Apollo does) for an issue in a public project gets no data and `Query has complexity of 201, which exceeds max complexity of 200`. With only this line removed, it gets the work item.\n- `ee/spec/graphql/all_queries_spec.rb:223-224`: \"Anonymous visitors load the work item detail queries, so those are bound by the unauthenticated limit too\". An override in that spec wouldn't help, because `GitlabSchema` applies `DEFAULT_MAX_COMPLEXITY = 200` (`app/graphql/gitlab_schema.rb:4`) to signed-out requests at runtime.\n- `doc/development/fe_guide/graphql.md:366`: \"We have limits for GraphQL queries which should be adhered to.\" Lines 374-376 say the work item widgets [split their queries](https://docs.gitlab.com/development/work_items_widgets/#widget-responsibility-and-structure) \"for the same reason of query complexity\".\n\n</details>",
+      "createdAt": "2026-12-14T00:02:49Z",
+      "system": false,
+      "author": {
+       "username": "fmccawley",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 8,
+       "oldLine": null,
+       "newPath": "app/assets/javascripts/work_items/graphql/work_item_parent_fields.fragment.graphql",
+       "oldPath": "app/assets/javascripts/work_items/graphql/work_item_parent_fields.fragment.graphql",
+       "diffRefs": {
+        "baseSha": "91b83bf07b9d5d4cea6e9be8933d8083aa274142",
+        "headSha": "6339ae26cc3672bdefb80eb4e6799dc928cd849f",
+        "startSha": "f3f7e75e05edab26ff297abe16ee12f43dad60f5"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4480311617",
+      "body": "Fixed in `99655c6437f0`:\n\n- Reverted `state` from `work_item_parent_fields.fragment.graphql` (along with the temporary `cache_utils.js` / `cache_utils_spec.js` / `resolvers_spec.js` workarounds) so `work_item_by_iid.query.graphql` stays within the 200 unauthenticated complexity limit.\n- Added a dedicated lightweight `app/assets/javascripts/work_items/graphql/work_item_parent_state.query.graphql` query (`workItem(id: $id) { id state }`) in `WorkItemParent` that skips whenever `!parent?.id || Boolean(parent.state)` and resolves the selected parent's `state` for both the `#readonly` sidebar view and dropdown list when `shouldAddParent` applies.",
+      "createdAt": "2026-12-14T17:28:11Z",
+      "system": false,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 8,
+       "oldLine": null,
+       "newPath": "app/assets/javascripts/work_items/graphql/work_item_parent_fields.fragment.graphql",
+       "oldPath": "app/assets/javascripts/work_items/graphql/work_item_parent_fields.fragment.graphql",
+       "diffRefs": {
+        "baseSha": "91b83bf07b9d5d4cea6e9be8933d8083aa274142",
+        "headSha": "6339ae26cc3672bdefb80eb4e6799dc928cd849f",
+        "startSha": "f3f7e75e05edab26ff297abe16ee12f43dad60f5"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4480338997",
+      "body": "changed this line in [version 3 of the diff](/gitlab-org/gitlab/-/merge_requests/280228/diffs?diff_id=2278240750&start_sha=6339ae26cc3672bdefb80eb4e6799dc928cd849f#e977fddc35b7b661abb6c701aff3779618a4dd4c_8_8)",
+      "createdAt": "2026-12-14T17:30:06Z",
+      "system": true,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 8,
+       "oldLine": null,
+       "newPath": "app/assets/javascripts/work_items/graphql/work_item_parent_fields.fragment.graphql",
+       "oldPath": "app/assets/javascripts/work_items/graphql/work_item_parent_fields.fragment.graphql",
+       "diffRefs": {
+        "baseSha": "91b83bf07b9d5d4cea6e9be8933d8083aa274142",
+        "headSha": "6339ae26cc3672bdefb80eb4e6799dc928cd849f",
+        "startSha": "f3f7e75e05edab26ff297abe16ee12f43dad60f5"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/1618526e5469d4a5d51e271fe7acb8d2627fcef8",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-14T17:28:18Z",
+   "resolvedBy": {
+    "username": "manishpatel00"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4472252354",
+      "body": "**issue:** No spec fails if this `state` is removed. While `WorkItemParentFields` selects `state`, this line keeps the create form working when the parent type is a group type such as an epic, which was the path of the earlier create-form break. The matching line in `project_work_items.query.graphql` is covered by the `listItems` check in `work_item_parent_spec.js:319`. If `state` stays in that fragment after the complexity thread, could you add a similar example under `on group level`?\n\n<details><summary>Why</summary>\n\n- With this line removed, `work_item_parent_spec.js` and `work_item_bulk_edit_parent_spec.js` still pass at `6339ae26`. With line 20 of `project_work_items.query.graphql` removed, `work_item_parent_spec.js` fails.\n- This example, added under `describe('on group level')` after `calls group mutation when selecting a parent`, passes at `6339ae26` and fails with this line removed. ESLint and Prettier pass on the file.\n\n  ```javascript\n  describe('when the dropdown is shown', () => {\n    beforeEach(async () => {\n      showDropdown();\n      await waitForPromises();\n    });\n\n    it('lists the group work items with their state', () => {\n      expect(findSidebarDropdownWidget().props('listItems')).toStrictEqual([\n        { text: 'Epic 1', textHtml: 'Epic 1', value: 'gid://gitlab/WorkItem/58', state: 'OPEN' },\n        { text: 'Epic 2', textHtml: 'Epic 2', value: 'gid://gitlab/WorkItem/59', state: 'OPEN' },\n      ]);\n    });\n  });\n  ```\n\n</details>",
+      "createdAt": "2026-12-14T00:02:52Z",
+      "system": false,
+      "author": {
+       "username": "fmccawley",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 28,
+       "oldLine": null,
+       "newPath": "app/assets/javascripts/work_items/graphql/group_work_items.query.graphql",
+       "oldPath": "app/assets/javascripts/work_items/graphql/group_work_items.query.graphql",
+       "diffRefs": {
+        "baseSha": "ba36b87b03e867a5421fe7aef404176d960b2d6b",
+        "headSha": "621157a3fcc3c07e8097d030b5f373281179722c",
+        "startSha": "9972705e7a4b7bf4d63835a8fb312959a129bba5"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4480312315",
+      "body": "Added in `99655c6437f0` under `describe('on group level') -> describe('when the dropdown is shown')` in `spec/frontend/work_items/components/work_item_parent_spec.js`, verifying that `listItems` include each group work item's `state` (with literal `'OPEN'`/`'CLOSED'` assertions) and that the `Closed` badge renders only on closed items.",
+      "createdAt": "2026-12-14T17:28:15Z",
+      "system": false,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 28,
+       "oldLine": null,
+       "newPath": "app/assets/javascripts/work_items/graphql/group_work_items.query.graphql",
+       "oldPath": "app/assets/javascripts/work_items/graphql/group_work_items.query.graphql",
+       "diffRefs": {
+        "baseSha": "ba36b87b03e867a5421fe7aef404176d960b2d6b",
+        "headSha": "621157a3fcc3c07e8097d030b5f373281179722c",
+        "startSha": "9972705e7a4b7bf4d63835a8fb312959a129bba5"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4519714008",
+      "body": "changed this line in [version 8 of the diff](/gitlab-org/gitlab/-/merge_requests/280228/diffs?diff_id=2288887362&start_sha=621157a3fcc3c07e8097d030b5f373281179722c#64034ed5cac6b53bee0004cad1d67639d9aab1e9_28_0)",
+      "createdAt": "2026-12-18T10:32:26Z",
+      "system": true,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 28,
+       "oldLine": null,
+       "newPath": "app/assets/javascripts/work_items/graphql/group_work_items.query.graphql",
+       "oldPath": "app/assets/javascripts/work_items/graphql/group_work_items.query.graphql",
+       "diffRefs": {
+        "baseSha": "ba36b87b03e867a5421fe7aef404176d960b2d6b",
+        "headSha": "621157a3fcc3c07e8097d030b5f373281179722c",
+        "startSha": "9972705e7a4b7bf4d63835a8fb312959a129bba5"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/5deae151f5dbc8ee529ccdd3115a8c6b4e33c201",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4472252894",
+      "body": "I re-reviewed ~frontend at `6339ae26`.\n\nThe fixes for my first-round threads hold, and each one now has a spec that fails without it. https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280228#note_4472252243 (signed-out visitors can't open issues in public projects) needs a change. So does https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280228#note_4472252354, if `state` stays in `WorkItemParentFields`. Please also add before and after screenshots to the description, and resolve the merge conflicts.\n\n<details><summary>Validation</summary>\n\nJest at `6339ae26`, 13 suites: 270 passed, 3 todo (`work_item_parent_spec.js` 51/51, `work_item_token_input_spec.js` 21/21, `cache_utils_spec.js` 52 + 3 todo, `resolvers_spec.js` CE 9/9 and EE 18/18, the 3 `work_item_ancestors` specs, `work_item_bulk_edit_parent_spec.js` 30/30, `work_item_links_form_spec.js` CE 6/6 and EE 21/21, `attach_existing_issue_spec.js` 17/17).\n\nEach first-round fix, broken on purpose, now fails a spec:\n\n| Thread | Change | Result |\n|---|---|---|\n| https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280228#note_4453804296 | `STATE_CLOSED = 'CLOSD'` in `constants.js` | `work_item_parent_spec.js` fails |\n| https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280228#note_4453805165 | `isClosed(item)` replaced by `item.state` | fails |\n| https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280228#note_4453805598 | `parentWebUrl`, `listboxText` or `selectedParentTitleHtml` reading only `this.parent` | each fails |\n| https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280228#note_4453804928 | `withState` returning the parent unchanged | `cache_utils_spec.js` fails |\n| https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280228#note_4453805797 | `state` removed from `workItems` in `project_work_items.query.graphql` | `work_item_parent_spec.js` fails |\n\nI didn't record videos this round, because another run was using the local rig's edit mode. A local request spec and the CI system specs show the signed-out failure instead (details on https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280228#note_4472252243).\n\n</details>",
+      "createdAt": "2026-12-14T00:03:07Z",
+      "system": false,
+      "author": {
+       "username": "fmccawley",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a47426465d8bb8fa4874a2debb04ade858d6db1a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4472253140",
+      "body": "left review comments",
+      "createdAt": "2026-12-14T00:03:12Z",
+      "system": true,
+      "author": {
+       "username": "fmccawley",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/772066c5f7cd325a8bbe679d701dcf69dc95693c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4472257082",
+      "body": "requested review from @GitLabDuo",
+      "createdAt": "2026-12-14T00:04:11Z",
+      "system": true,
+      "author": {
+       "username": "fmccawley",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/bcbbf5585dd0a8aae048ef5d8d678509613cc127",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4472317769",
+      "body": "My comment is about how this MR's changes to `work_item_parent.vue` collide with recent work on master in the same file.\n\nSince my last review, you've fixed both earlier threads. Both namespace queries now select `state`, and the spec's `propsData` uses `workItemId` again. The merge conflict with master is the only thing left open.",
+      "createdAt": "2026-12-14T00:20:33Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/1e070e4d6e7e9c1a7666b046aad43ad6170d5ad8",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-14T17:28:22Z",
+   "resolvedBy": {
+    "username": "manishpatel00"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4472317744",
+      "body": "Taking this branch's side of the conflict would remove the parent epic context from the Parent dropdown. GitLab reports conflicts with master. Master commit `8b022577` (\"Show parent epic context in work item parent dropdown\") changed the same two places. It spreads `...item` in `workItems` (line 144 here) to add `parentTitle`/`parentTitleHtml`. It also adds a \"Parent: <epic>\" subtitle in this `#list-item` slot (`data-testid=\"work-item-parent-item-context\"`). This MR's version of both drops that. The merged code needs both: `state` plus the parent title fields in `workItems`. In the slot, the title and Closed badge share one row, with the parent subtitle below. Master's spec \"when candidate parent epics have a parent\" also needs `state` in its expected `listItems`. Can you keep both behaviours when you rebase?",
+      "createdAt": "2026-12-14T00:20:33Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 423,
+       "oldLine": 369,
+       "newPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "oldPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "diffRefs": {
+        "baseSha": "ba36b87b03e867a5421fe7aef404176d960b2d6b",
+        "headSha": "621157a3fcc3c07e8097d030b5f373281179722c",
+        "startSha": "9972705e7a4b7bf4d63835a8fb312959a129bba5"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4480313658",
+      "body": "Resolved in `99655c6437f0`: rebased onto `upstream/master` (`ca4c6fa49573`, including `8b022577`), preserved `findHierarchyWidget(item)?.parent` (`parentTitle` / `parentTitleHtml`) and the `work-item-parent-item-context` subtitle row in `work_item_parent.vue`, and updated the `'when candidate parent epics have a parent'` spec in `work_item_parent_spec.js` to expect `state` alongside `parentTitle` / `parentTitleHtml`.",
+      "createdAt": "2026-12-14T17:28:20Z",
+      "system": false,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 423,
+       "oldLine": 369,
+       "newPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "oldPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "diffRefs": {
+        "baseSha": "ba36b87b03e867a5421fe7aef404176d960b2d6b",
+        "headSha": "621157a3fcc3c07e8097d030b5f373281179722c",
+        "startSha": "9972705e7a4b7bf4d63835a8fb312959a129bba5"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4519714055",
+      "body": "changed this line in [version 8 of the diff](/gitlab-org/gitlab/-/merge_requests/280228/diffs?diff_id=2288887362&start_sha=621157a3fcc3c07e8097d030b5f373281179722c#1e6b3da2ff07347dc5a26a274bd4342afbfee957_423_0)",
+      "createdAt": "2026-12-18T10:32:26Z",
+      "system": true,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 423,
+       "oldLine": 369,
+       "newPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "oldPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "diffRefs": {
+        "baseSha": "ba36b87b03e867a5421fe7aef404176d960b2d6b",
+        "headSha": "621157a3fcc3c07e8097d030b5f373281179722c",
+        "startSha": "9972705e7a4b7bf4d63835a8fb312959a129bba5"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4612451e3494b7bbaaab77d69f6460c24ebe854f",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4472317787",
+      "body": "requested changes",
+      "createdAt": "2026-12-14T00:20:34Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f6600f55b00051e9aa5bbe581dbf16198704fadb",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4480311068",
+      "body": "changed the description",
+      "createdAt": "2026-12-14T17:28:08Z",
+      "system": true,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/cc472d36242867c4355b004fd1ccf1d801183d9a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4480314196",
+      "body": "resolved all threads",
+      "createdAt": "2026-12-14T17:28:22Z",
+      "system": true,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3427bc71aad1fdd57b990d93824e1f0e0543258f",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-15T19:17:08Z",
+   "resolvedBy": {
+    "username": "manishpatel00"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiscussionNote/4480314666",
+      "body": "@fmccawley Pushed `99655c6437f0` (rebased onto `master`, including `8b022577`) addressing all feedback:\n\n- Reverted `state` from `work_item_parent_fields.fragment.graphql` and moved selected-parent state loading into a dedicated `workItemParentState` query (`app/assets/javascripts/work_items/graphql/work_item_parent_state.query.graphql`) inside `work_item_parent.vue` so `work_item_by_iid.query.graphql` remains within the unauthenticated complexity limit (200), and dropped the now-unneeded `cache_utils.js` draft fallback.\n- Added the `'on group level' -> 'when the dropdown is shown' -> 'lists the group work items with their state'` spec plus specs for `workItemParentState` (omitted `parent.state`, skipped when `state` is present, and non-fatal error handling), using literal `'OPEN'`/`'CLOSED'` expectations.\n- Resolved the merge conflict with `8b022577` while preserving both the `Closed` badge and the parent-epic subtitle context in `#list-item`.\n\nNote on screenshots: I don't have a running local GDK instance in this workspace to capture live browser before/after screenshots, so the MR description relies on the Jest + CI verification details.",
+      "createdAt": "2026-12-14T17:28:24Z",
+      "system": false,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4484162839",
+      "body": "@manishpatel00 thanks for the update! Could you please get the [`jest-integration predictive`](https://gitlab.com/gitlab-community/gitlab-org/gitlab/-/jobs/18961808309) job passing before you re-request review? It fails because the new `workItemParentState` query has no handler in the board drawer integration specs.\n\nAbout screenshots: a local environment would let you capture them and also run these integration specs. [Choose a development environment](https://docs.gitlab.com/development/contributing/#choose-a-development-environment) explains how to set one up. If a full GDK install is hard to set up, the [GDK-in-a-box container image](https://docs.gitlab.com/development/contributing/first_contribution/configure-dev-env-gdk-in-a-box/) is a quicker option (the older VM images are deprecated).\n\n<details><summary>Failure details</summary>\n\n5 specs in 2 files fail with the same error:\n\n```\nThis test is missing handlers for operations:\n - workItemParentState\n```\n\n- `ee/spec/frontend/integration/boards/drawer/assignees_spec.js` (3 specs)\n- `ee/spec/frontend/integration/boards/drawer/parent_spec.js` (2 specs)\n\nThe frontend integration suite fails on any GraphQL operation without a handler. When the board drawer opens a card that has a parent, `work_item_parent.vue` now sends `workItemParentState`, and the drawer setup has nothing recorded for it. The drawer recordings come from `ee/spec/frontend/fixtures/boards_drawer_integration.rb`, and `ee/spec/frontend/integration/boards/handlers.js` serves them. The query asks for the parent epic's id rather than the card's, so it may not fit the existing `id_queries` as-is.\n\nTo run them locally: `yarn jest:integration ee/spec/frontend/integration/boards/drawer/`. [Frontend integration tests](https://docs.gitlab.com/development/testing_guide/frontend_testing/#frontend-integration-tests) explains how the handlers and fixtures fit together.\n\n</details>",
+      "createdAt": "2026-12-15T00:11:12Z",
+      "system": false,
+      "author": {
+       "username": "fmccawley",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4488219149",
+      "body": "@fmccawley Pushed `8e759d3c710d` addressing the `jest-integration predictive` failure and cleaning up the remaining `@GitLabDuo` review items:\n\n- **Integration handler (`ee/spec/frontend/integration/work_items/handlers.js`):** Added a dynamic `workItemParentState` handler in `DYNAMIC_OPERATION_HANDLERS` echoing `{ workItem: { __typename: 'WorkItem', id: variables.id, state: 'OPEN' } }` rather than forcing it into card-ID `id_queries` in `boards_drawer_integration.rb` (since the query requests the parent epic's ID, not the card's ID, and this covers both `boards/drawer` and any work-item integration suites falling through to `handleWorkItemOperation`).\n- **Unused GraphQL/mock `state` cleanup:** Dropped the unused `parent.state` field from `work_item_ancestors_hierarchy.fragment.graphql` (and matching edits in `work_item_ancestors/mock_data.js` + `mockAncestorWidgetResponse`), and removed leftover `state` properties from `WorkItemParentFields`-shaped mocks in `spec/frontend/work_items/mock_data.js` (`mockParentWidgetResponse`, `mockParent`, `workItemQueryResponse`, `workItemWithEpicParentQueryResponse`, `mockHierarchyChildren`, `workItemHierarchyTreeSingleClosedItemResponse`, `subChildBaseNodes`).\n- **`WorkItemParent` & specs:** Removed the unreachable `this.parent.state` branch in `work_item_parent.vue` and updated `closed parent state indicator` in `spec/frontend/work_items/components/work_item_parent_spec.js` so both sidebar and dropdown closed-parent tests run through the `workItemParentState` query path.\n\nVerified locally: `19` Jest unit suites (`632` tests passed, `3` pre-existing todo) and Prettier across all changed files. Waiting for the new CI pipeline to confirm `jest-integration predictive` passes before re-requesting review.",
+      "createdAt": "2026-12-15T11:23:32Z",
+      "system": false,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/815a3bc22291eb41f1af403f6a6c999b02be8c91",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4480339276",
+      "body": "added 2545 commits\n\n<ul><li>6339ae26cc3672bdefb80eb4e6799dc928cd849f...ca4c6fa49573d537d93e5de944d1b7a4ec447594 - 2544 commits from branch <code>gitlab-org:master</code></li><li>99655c6437f03d293712f7b6e1230d00987d7ddb - Show Closed badge on closed items in parent dropdown and sidebar</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/280228/diffs?diff_id=2278240750&start_sha=6339ae26cc3672bdefb80eb4e6799dc928cd849f)",
+      "createdAt": "2026-12-14T17:30:07Z",
+      "system": true,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f42c35d66ebb12ba699b7be915513780a50fab43",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4480614090",
+      "body": "requested review from @fmccawley",
+      "createdAt": "2026-12-14T17:53:52Z",
+      "system": true,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a77c63b959138c899651a387254b30b4a9ae749c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4484128031",
+      "body": "requested review from @GitLabDuo",
+      "createdAt": "2026-12-15T00:05:38Z",
+      "system": true,
+      "author": {
+       "username": "fmccawley",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/33a6e2b767e1d7b384722c9bfd2237e4997225b3",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4484165310",
+      "body": "left review comments",
+      "createdAt": "2026-12-15T00:11:27Z",
+      "system": true,
+      "author": {
+       "username": "fmccawley",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3b822f0f303aab04447180d636b311cbb23fb74c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4484299359",
+      "body": "My comments cover the new `workItemParentState` query in `work_item_parent.vue` and how the frontend integration suite handles it. They also cover the parent mocks in `spec/frontend/work_items/mock_data.js` and the new `state` field in the ancestors hierarchy fragment.\n\nSince my last review, the unused `workItemId` option is gone from `createComponent`. After the rebase, `parentTitle`/`parentTitleHtml` and the item context subtitle are back next to `state`. Both of those earlier threads are resolved.",
+      "createdAt": "2026-12-15T00:33:49Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a01b70c69ce034f53a10d07d1a71517856d41755",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-15T11:23:21Z",
+   "resolvedBy": {
+    "username": "manishpatel00"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4484299295",
+      "body": "The `jest-integration predictive` job fails on this head because the new `workItemParentState` query has no handler in the frontend integration suite. When a board drawer opens a card that has a parent, this smart query sends `workItemParentState`. The suite fails any GraphQL operation without a handler (\"This test is missing handlers for operations: workItemParentState\"). That breaks `ee/spec/frontend/integration/boards/drawer/assignees_spec.js` and `parent_spec.js`. The job log confirms the failure, and it is also raised on the MR. One fix: add a dynamic handler to `DYNAMIC_OPERATION_HANDLERS` in `ee/spec/frontend/integration/work_items/handlers.js` that echoes `{ workItem: { __typename: 'WorkItem', id: variables.id, state: 'OPEN' } }`. Another is to record a fixture for it in `boards_drawer_integration.rb`. A recorded fixture won't match by id, because the query asks for the parent's id, not the card's.",
+      "createdAt": "2026-12-15T00:33:49Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 297,
+       "oldLine": null,
+       "newPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "oldPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "diffRefs": {
+        "baseSha": "ba36b87b03e867a5421fe7aef404176d960b2d6b",
+        "headSha": "621157a3fcc3c07e8097d030b5f373281179722c",
+        "startSha": "9972705e7a4b7bf4d63835a8fb312959a129bba5"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4488216924",
+      "body": "Fixed in `8e759d3c710d`: added a dynamic `workItemParentState` handler to `DYNAMIC_OPERATION_HANDLERS` in `ee/spec/frontend/integration/work_items/handlers.js` returning `{ workItem: { __typename: 'WorkItem', id: variables.id, state: 'OPEN' } }` so board drawer and work item integration suites handle the lazy parent-state query.",
+      "createdAt": "2026-12-15T11:23:18Z",
+      "system": false,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 297,
+       "oldLine": null,
+       "newPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "oldPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "diffRefs": {
+        "baseSha": "ba36b87b03e867a5421fe7aef404176d960b2d6b",
+        "headSha": "621157a3fcc3c07e8097d030b5f373281179722c",
+        "startSha": "9972705e7a4b7bf4d63835a8fb312959a129bba5"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4519714084",
+      "body": "changed this line in [version 8 of the diff](/gitlab-org/gitlab/-/merge_requests/280228/diffs?diff_id=2288887362&start_sha=621157a3fcc3c07e8097d030b5f373281179722c#1e6b3da2ff07347dc5a26a274bd4342afbfee957_297_0)",
+      "createdAt": "2026-12-18T10:32:26Z",
+      "system": true,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 297,
+       "oldLine": null,
+       "newPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "oldPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "diffRefs": {
+        "baseSha": "ba36b87b03e867a5421fe7aef404176d960b2d6b",
+        "headSha": "621157a3fcc3c07e8097d030b5f373281179722c",
+        "startSha": "9972705e7a4b7bf4d63835a8fb312959a129bba5"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f53f49accb5a8c7083f6b580ac74030617249fba",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-15T11:23:25Z",
+   "resolvedBy": {
+    "username": "manishpatel00"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4484299309",
+      "body": "Nothing in the app reads this new `parent.state` in `WorkItemAncestorsHierarchy`. `work_item_ancestors.vue` reads `state` from the `ancestors.nodes`, which already select it. `work_item_token_input.vue` only uses ancestor ids. The parent widget gets its parent from `WorkItemParentFields`, not from this fragment. A search for `parent.state`/`parent?.state` finds no readers. The field adds payload and complexity to `workItemAncestorsQuery`, its subscription and `update_parent.mutation.graphql`, all for nothing. Is there a consumer I missed, or can this line be dropped (along with the matching mock edits in `work_item_ancestors/mock_data.js`)?",
+      "createdAt": "2026-12-15T00:33:49Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 9,
+       "oldLine": null,
+       "newPath": "app/assets/javascripts/work_items/graphql/work_item_ancestors_hierarchy.fragment.graphql",
+       "oldPath": "app/assets/javascripts/work_items/graphql/work_item_ancestors_hierarchy.fragment.graphql",
+       "diffRefs": {
+        "baseSha": "ca4c6fa49573d537d93e5de944d1b7a4ec447594",
+        "headSha": "99655c6437f03d293712f7b6e1230d00987d7ddb",
+        "startSha": "6f38623470325d1a30ca11e61b416a61b6394d86"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4488217442",
+      "body": "Fixed in `8e759d3c710d`: removed the unused `state` selection from `parent` in `app/assets/javascripts/work_items/graphql/work_item_ancestors_hierarchy.fragment.graphql` along with the corresponding `state` additions in `spec/frontend/work_items/components/work_item_ancestors/mock_data.js` and `mockAncestorWidgetResponse` in `spec/frontend/work_items/mock_data.js`.",
+      "createdAt": "2026-12-15T11:23:22Z",
+      "system": false,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 9,
+       "oldLine": null,
+       "newPath": "app/assets/javascripts/work_items/graphql/work_item_ancestors_hierarchy.fragment.graphql",
+       "oldPath": "app/assets/javascripts/work_items/graphql/work_item_ancestors_hierarchy.fragment.graphql",
+       "diffRefs": {
+        "baseSha": "ca4c6fa49573d537d93e5de944d1b7a4ec447594",
+        "headSha": "99655c6437f03d293712f7b6e1230d00987d7ddb",
+        "startSha": "6f38623470325d1a30ca11e61b416a61b6394d86"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4488250028",
+      "body": "changed this line in [version 4 of the diff](/gitlab-org/gitlab/-/merge_requests/280228/diffs?diff_id=2280293062&start_sha=99655c6437f03d293712f7b6e1230d00987d7ddb#623c4410deba5ba7524ff1c86033c792107063a7_9_9)",
+      "createdAt": "2026-12-15T11:26:55Z",
+      "system": true,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 9,
+       "oldLine": null,
+       "newPath": "app/assets/javascripts/work_items/graphql/work_item_ancestors_hierarchy.fragment.graphql",
+       "oldPath": "app/assets/javascripts/work_items/graphql/work_item_ancestors_hierarchy.fragment.graphql",
+       "diffRefs": {
+        "baseSha": "ca4c6fa49573d537d93e5de944d1b7a4ec447594",
+        "headSha": "99655c6437f03d293712f7b6e1230d00987d7ddb",
+        "startSha": "6f38623470325d1a30ca11e61b416a61b6394d86"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/cc4d7d9a3ded694b08136cbd8cee660994231ddd",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-15T11:23:30Z",
+   "resolvedBy": {
+    "username": "manishpatel00"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4484299326",
+      "body": "In production, `parent.state` is never set. The prop comes from `WorkItemParentFields` through `BaseWorkItemFeatures`, and this MR no longer adds `state` to that fragment. So the `Boolean(this.parent.state)` skip in `work_item_parent.vue` never fires, and the extra query runs on every detail view or drawer open with a parent. Most specs use `mockParentWidgetResponse` as the parent, and this fixture now carries `state`. Those specs skip the query, which production never does. The test \"shows a Closed badge in the sidebar without querying state if state is already present\" covers a case that can't happen. The same leftover `state` sits on other `WorkItemParentFields`-shaped mocks from the earlier fragment change (lines 339, 461, 818, 3578, 3958). Could you remove `state` from these parent mocks so the specs go through the `workItemParentState` path the app really uses?",
+      "createdAt": "2026-12-15T00:33:50Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 4669,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/mock_data.js",
+       "oldPath": "spec/frontend/work_items/mock_data.js",
+       "diffRefs": {
+        "baseSha": "ca4c6fa49573d537d93e5de944d1b7a4ec447594",
+        "headSha": "99655c6437f03d293712f7b6e1230d00987d7ddb",
+        "startSha": "6f38623470325d1a30ca11e61b416a61b6394d86"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4488218480",
+      "body": "Fixed in `8e759d3c710d`: removed `state` from `mockParentWidgetResponse`, `mockParent`, `workItemQueryResponse`, `workItemWithEpicParentQueryResponse`, `mockHierarchyChildren`, `workItemHierarchyTreeSingleClosedItemResponse`, and `subChildBaseNodes` in `spec/frontend/work_items/mock_data.js`. Also simplified `work_item_parent.vue` and updated `spec/frontend/work_items/components/work_item_parent_spec.js` so selected-parent specs exercise the real `workItemParentState` query path.",
+      "createdAt": "2026-12-15T11:23:27Z",
+      "system": false,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 4669,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/mock_data.js",
+       "oldPath": "spec/frontend/work_items/mock_data.js",
+       "diffRefs": {
+        "baseSha": "ca4c6fa49573d537d93e5de944d1b7a4ec447594",
+        "headSha": "99655c6437f03d293712f7b6e1230d00987d7ddb",
+        "startSha": "6f38623470325d1a30ca11e61b416a61b6394d86"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4488250071",
+      "body": "changed this line in [version 4 of the diff](/gitlab-org/gitlab/-/merge_requests/280228/diffs?diff_id=2280293062&start_sha=99655c6437f03d293712f7b6e1230d00987d7ddb#d400c99d265213968d44620f1f09c3c478faae91_4669_4664)",
+      "createdAt": "2026-12-15T11:26:55Z",
+      "system": true,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 4669,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/mock_data.js",
+       "oldPath": "spec/frontend/work_items/mock_data.js",
+       "diffRefs": {
+        "baseSha": "ca4c6fa49573d537d93e5de944d1b7a4ec447594",
+        "headSha": "99655c6437f03d293712f7b6e1230d00987d7ddb",
+        "startSha": "6f38623470325d1a30ca11e61b416a61b6394d86"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9c54f37c00ee59612325e93881e1e82497aab271",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4484299387",
+      "body": "requested changes",
+      "createdAt": "2026-12-15T00:33:50Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/cf180cfec324c65361cf54c337cde32e83e9e598",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4488250123",
+      "body": "added 1 commit\n\n<ul><li>8e759d3c710df44e7c260f2fad3704cc6a58b37c - Show Closed badge on closed items in parent dropdown and sidebar</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/280228/diffs?diff_id=2280293062&start_sha=99655c6437f03d293712f7b6e1230d00987d7ddb)",
+      "createdAt": "2026-12-15T11:26:56Z",
+      "system": true,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a08aa38a6c1c60f1266ae1158157859402c003aa",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4493006761",
+      "body": "resolved all threads",
+      "createdAt": "2026-12-15T19:17:08Z",
+      "system": true,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/03c2026891947f871df3c45c4188aab311d96637",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4493007043",
+      "body": "requested review from @fmccawley",
+      "createdAt": "2026-12-15T19:17:11Z",
+      "system": true,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/001176ad3ef4e761f36ab4c5eaaca2b6bd8449cb",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4493449933",
+      "body": "added 1264 commits\n\n<ul><li>8e759d3c710df44e7c260f2fad3704cc6a58b37c...ba36b87b03e867a5421fe7aef404176d960b2d6b - 1263 commits from branch <code>gitlab-org:master</code></li><li>986bf36e6ca9c428083578a86754a582b47d9487 - Show Closed badge on closed items in parent dropdown and sidebar</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/280228/diffs?diff_id=2281729914&start_sha=8e759d3c710df44e7c260f2fad3704cc6a58b37c)",
+      "createdAt": "2026-12-15T20:09:45Z",
+      "system": true,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/252dd593c481d605e05a6a9e95e201bff9dd824c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4494817067",
+      "body": "requested review from @GitLabDuo",
+      "createdAt": "2026-12-15T23:32:32Z",
+      "system": true,
+      "author": {
+       "username": "fmccawley",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/8e7345e5415247e95e7d0adf77526ccbc9bf3d4e",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4494940436",
+      "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nAll six threads from my last review are fixed, including the fragment and mock reverts and the new `workItemParentState` handler. None are still open.\n\n- `resolvedParent` only applies fetched state when its id matches the current parent, so badges stay correct.\n- `state` is a plain WorkItem enum column, so the list and reference queries add no per-row database queries.\n- Every Jest mock of the three changed queries includes `state`, so Apollo still returns the mocked items.",
+      "createdAt": "2026-12-15T23:56:47Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ecf9d55a7bf9a4cf0cebaa33f4709fedeb20c64f",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4494940469",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-15T23:56:47Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/449875e9a28502484140e25be33911cb26a5532c",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-16T19:21:49Z",
+   "resolvedBy": {
+    "username": "manishpatel00"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4495051472",
+      "body": "**issue:** This empty `error()` hides a failed state query completely: nothing goes to Sentry or the console, and a closed parent then shows no badge. Could you report it to Sentry, as `work_item_attributes_wrapper.vue` does for its participants and allowed parent types queries, and assert `Sentry.captureException` in the `when fetching parent state fails` example?\n\n```suggestion:-0+2\n      error(error) {\n        // Non-fatal: keep rendering the parent link even if fetching its state fails.\n        Sentry.captureException(error);\n      },\n```\n\n<details><summary>Why</summary>\n\n- `doc/development/fe_guide/sentry.md:52-53`: \"if that form submission fails because of a server error, this is an error we want Sentry to know about.\"\n- In `@vue/apollo-option`, any `error` option counts as handling the error, so the default `console.error` is skipped (`node_modules/@vue/apollo-option/dist/vue-apollo-option.umd.js:578-579` and `:597-602`). The app's Apollo provider sets no `errorHandler`.\n- `work_item_attributes_wrapper.vue:122-124` and `:136-138` use `error(e) { Sentry.captureException(e); }`.\n- With `error()` removed, `work_item_parent_spec.js` still passes at `986bf36e`, so the spec doesn't pin this handling.\n- For the spec, in `it('keeps rendering the parent link without emitting an error')`:\n\n  ```javascript\n  expect(Sentry.captureException).toHaveBeenCalledWith(expect.any(Error));\n  ```\n\n  With this suggestion and that line, the example passes and ESLint passes; with only that line, it fails.\n\n</details>",
+      "createdAt": "2026-12-16T00:20:17Z",
+      "system": false,
+      "author": {
+       "username": "fmccawley",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 300,
+       "oldLine": null,
+       "newPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "oldPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "diffRefs": {
+        "baseSha": "ba36b87b03e867a5421fe7aef404176d960b2d6b",
+        "headSha": "986bf36e6ca9c428083578a86754a582b47d9487",
+        "startSha": "35265c72df9c2e2d8163bc4ef91c3fd9b0fce133"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4503784084",
+      "body": "Applied in `519fd68b53de`: updated `parentState.error(error)` in `work_item_parent.vue` to call `Sentry.captureException(error)` and added `expect(Sentry.captureException).toHaveBeenCalledWith(expect.any(Error))` in `when fetching parent state fails`.",
+      "createdAt": "2026-12-16T19:21:46Z",
+      "system": false,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 300,
+       "oldLine": null,
+       "newPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "oldPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "diffRefs": {
+        "baseSha": "ba36b87b03e867a5421fe7aef404176d960b2d6b",
+        "headSha": "986bf36e6ca9c428083578a86754a582b47d9487",
+        "startSha": "35265c72df9c2e2d8163bc4ef91c3fd9b0fce133"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4503802923",
+      "body": "changed this line in [version 6 of the diff](/gitlab-org/gitlab/-/merge_requests/280228/diffs?diff_id=2284599565&start_sha=986bf36e6ca9c428083578a86754a582b47d9487#1e6b3da2ff07347dc5a26a274bd4342afbfee957_300_300)",
+      "createdAt": "2026-12-16T19:23:39Z",
+      "system": true,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 300,
+       "oldLine": null,
+       "newPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "oldPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "diffRefs": {
+        "baseSha": "ba36b87b03e867a5421fe7aef404176d960b2d6b",
+        "headSha": "986bf36e6ca9c428083578a86754a582b47d9487",
+        "startSha": "35265c72df9c2e2d8163bc4ef91c3fd9b0fce133"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c6c67601f6f878d1812573eded24db16b9a90d7e",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-16T19:21:54Z",
+   "resolvedBy": {
+    "username": "manishpatel00"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4495051616",
+      "body": "**issue:** No spec fails if this `id` check is removed. The check keeps the previous parent's Closed badge off a new parent, for example when the request for the new parent's state fails. Could you add an example for it under `closed parent state indicator`?\n\n<details><summary>Why</summary>\n\n- With ` && this.parentState.id === this.parent.id` removed, `work_item_parent_spec.js` passes 54/54 at `986bf36e`.\n- This example passes at `986bf36e` and fails with that change. ESLint passes on the file.\n\n  ```javascript\n      describe('when the parent changes and the new parent state cannot be fetched', () => {\n        beforeEach(async () => {\n          const parentStateQueryHandler = jest\n            .fn()\n            .mockResolvedValueOnce({\n              data: {\n                workItem: {\n                  id: 'gid://gitlab/WorkItem/716',\n                  state: 'CLOSED',\n                  __typename: 'WorkItem',\n                },\n              },\n            })\n            .mockRejectedValueOnce(new Error());\n          createComponent({ parent: mockParentWidgetResponse, parentStateQueryHandler });\n          await waitForPromises();\n\n          await wrapper.setProps({\n            parent: {\n              ...mockParentWidgetResponse,\n              id: 'gid://gitlab/WorkItem/717',\n              title: 'Objective 104',\n              titleHtml: 'Objective 104',\n            },\n          });\n          await waitForPromises();\n        });\n\n        it('shows the new parent without the previous parent Closed badge', () => {\n          expect(findLink().text()).toBe('Objective 104');\n          expect(findStateBadges()).toHaveLength(0);\n        });\n      });\n  ```\n\n</details>",
+      "createdAt": "2026-12-16T00:20:19Z",
+      "system": false,
+      "author": {
+       "username": "fmccawley",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 123,
+       "oldLine": null,
+       "newPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "oldPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "diffRefs": {
+        "baseSha": "ba36b87b03e867a5421fe7aef404176d960b2d6b",
+        "headSha": "621157a3fcc3c07e8097d030b5f373281179722c",
+        "startSha": "9972705e7a4b7bf4d63835a8fb312959a129bba5"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4503786054",
+      "body": "Added in `519fd68b53de`: added the `when the parent changes and the new parent state cannot be fetched` spec under `closed parent state indicator` in `work_item_parent_spec.js` to pin the `this.parentState.id === this.parent.id` guard.",
+      "createdAt": "2026-12-16T19:21:52Z",
+      "system": false,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 123,
+       "oldLine": null,
+       "newPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "oldPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "diffRefs": {
+        "baseSha": "ba36b87b03e867a5421fe7aef404176d960b2d6b",
+        "headSha": "621157a3fcc3c07e8097d030b5f373281179722c",
+        "startSha": "9972705e7a4b7bf4d63835a8fb312959a129bba5"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4519714118",
+      "body": "changed this line in [version 8 of the diff](/gitlab-org/gitlab/-/merge_requests/280228/diffs?diff_id=2288887362&start_sha=621157a3fcc3c07e8097d030b5f373281179722c#1e6b3da2ff07347dc5a26a274bd4342afbfee957_123_0)",
+      "createdAt": "2026-12-18T10:32:26Z",
+      "system": true,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 123,
+       "oldLine": null,
+       "newPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "oldPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "diffRefs": {
+        "baseSha": "ba36b87b03e867a5421fe7aef404176d960b2d6b",
+        "headSha": "621157a3fcc3c07e8097d030b5f373281179722c",
+        "startSha": "9972705e7a4b7bf4d63835a8fb312959a129bba5"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/7c4538c3534a5e13541d18f68abcd3885f0a277d",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-16T19:22:00Z",
+   "resolvedBy": {
+    "username": "manishpatel00"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4495051744",
+      "body": "**suggestion (non-blocking):** No spec fails if this `skip()` returns `false`. The query would then go out with `id: undefined` whenever this widget renders without a parent. Could you add an example that checks the query isn't sent when there's no parent?\n\n<details><summary>Why</summary>\n\n- With `return !this.parent?.id;` changed to `return false;`, `work_item_parent_spec.js` passes 54/54 at `986bf36e`.\n- This example passes at `986bf36e` and fails with that change. ESLint passes on the file.\n\n  ```javascript\n      describe('when there is no parent', () => {\n        let parentStateQueryHandler;\n\n        beforeEach(async () => {\n          parentStateQueryHandler = jest.fn();\n          createComponent({ parentStateQueryHandler });\n          await waitForPromises();\n        });\n\n        it('does not query parent state', () => {\n          expect(parentStateQueryHandler).not.toHaveBeenCalled();\n        });\n      });\n  ```\n\n</details>",
+      "createdAt": "2026-12-16T00:20:21Z",
+      "system": false,
+      "author": {
+       "username": "fmccawley",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 305,
+       "oldLine": null,
+       "newPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "oldPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "diffRefs": {
+        "baseSha": "ba36b87b03e867a5421fe7aef404176d960b2d6b",
+        "headSha": "621157a3fcc3c07e8097d030b5f373281179722c",
+        "startSha": "9972705e7a4b7bf4d63835a8fb312959a129bba5"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4503786625",
+      "body": "Added in `519fd68b53de`: added the `when there is no parent` spec under `closed parent state indicator` verifying `parentStateQueryHandler` is not called when there is no parent.",
+      "createdAt": "2026-12-16T19:21:56Z",
+      "system": false,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 305,
+       "oldLine": null,
+       "newPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "oldPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "diffRefs": {
+        "baseSha": "ba36b87b03e867a5421fe7aef404176d960b2d6b",
+        "headSha": "621157a3fcc3c07e8097d030b5f373281179722c",
+        "startSha": "9972705e7a4b7bf4d63835a8fb312959a129bba5"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4519714152",
+      "body": "changed this line in [version 8 of the diff](/gitlab-org/gitlab/-/merge_requests/280228/diffs?diff_id=2288887362&start_sha=621157a3fcc3c07e8097d030b5f373281179722c#1e6b3da2ff07347dc5a26a274bd4342afbfee957_305_0)",
+      "createdAt": "2026-12-18T10:32:27Z",
+      "system": true,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 305,
+       "oldLine": null,
+       "newPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "oldPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "diffRefs": {
+        "baseSha": "ba36b87b03e867a5421fe7aef404176d960b2d6b",
+        "headSha": "621157a3fcc3c07e8097d030b5f373281179722c",
+        "startSha": "9972705e7a4b7bf4d63835a8fb312959a129bba5"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/d5f7d121119d72bf113475b190b2909bfb04754f",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-16T19:22:07Z",
+   "resolvedBy": {
+    "username": "manishpatel00"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4495051846",
+      "body": "**issue:** This example mounts the component and opens the dropdown inside the `it`. Could you move that setup into a `beforeEach` of `when the dropdown is shown`, so the `it` holds only the checks? The suggestion also uses literal ids in the expectations.\n\n```suggestion:-0+59\n    describe('when the dropdown is shown', () => {\n      beforeEach(async () => {\n        const closedGroupEpic = {\n          ...firstParentOption,\n          id: 'gid://gitlab/WorkItem/902',\n          title: 'Closed group epic',\n          titleHtml: 'Closed group epic',\n          state: STATE_CLOSED,\n        };\n        const groupSearchHandler = jest.fn().mockResolvedValue({\n          data: {\n            namespace: {\n              id: groupEpicsWithMilestonesQueryResponseWithFeatures.data.namespace.id,\n              workItems: {\n                nodes: [firstParentOption, closedGroupEpic],\n              },\n            },\n          },\n        });\n\n        createComponent({\n          hasParent: false,\n          workItemType: 'Epic',\n          groupSearchQueryHandler: groupSearchHandler,\n          allowedParentTypesQueryHandler: jest.fn().mockResolvedValue(allowedParentTypesResponse),\n          stubs: {\n            WorkItemSidebarDropdownWidget: stubComponent(WorkItemSidebarDropdownWidget, {\n              template: `\n                <div>\n                  <div v-for=\"item in listItems\" :key=\"item.value\" data-testid=\"dropdown-list-item\">\n                    <slot name=\"list-item\" :item=\"item\"></slot>\n                  </div>\n                </div>\n              `,\n            }),\n          },\n        });\n\n        showDropdown();\n        await waitForPromises();\n      });\n\n      it('lists the group work items with their state', () => {\n        expect(findSidebarDropdownWidget().props('listItems')).toEqual([\n          expect.objectContaining({\n            value: 'gid://gitlab/WorkItem/58',\n            state: 'OPEN',\n          }),\n          expect.objectContaining({\n            value: 'gid://gitlab/WorkItem/902',\n            state: 'CLOSED',\n          }),\n        ]);\n\n        const renderedItems = wrapper.findAllByTestId('dropdown-list-item');\n        expect(renderedItems.at(0).findComponent(WorkItemStateBadge).exists()).toBe(false);\n        expect(renderedItems.at(1).findComponent(WorkItemStateBadge).props()).toMatchObject({\n          workItemState: 'CLOSED',\n          showIcon: false,\n        });\n      });\n    });\n```\n\n<details><summary>Why</summary>\n\n- `doc/development/testing_guide/frontend_testing.md:218-221`: \"The `beforeEach` of a `describe` block must perform the setup that the block's name promises, including mounting the component, so that every `it` inside it starts from that state.\"\n- `doc/development/testing_guide/frontend_testing.md:181`: \"Prefer literal values in assertions rather than importing constants.\"\n- With this suggestion, the `on group level` examples and ESLint pass. With it and `state` removed from line 28 of `group_work_items.query.graphql`, the example fails.\n\n</details>",
+      "createdAt": "2026-12-16T00:20:23Z",
+      "system": false,
+      "author": {
+       "username": "fmccawley",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 673,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_parent_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_parent_spec.js",
+       "diffRefs": {
+        "baseSha": "ba36b87b03e867a5421fe7aef404176d960b2d6b",
+        "headSha": "621157a3fcc3c07e8097d030b5f373281179722c",
+        "startSha": "9972705e7a4b7bf4d63835a8fb312959a129bba5"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4503787697",
+      "body": "Applied in `519fd68b53de`: moved the mount, `showDropdown()`, and `waitForPromises()` setup into `beforeEach` of `when the dropdown is shown` and used literal IDs (`gid://gitlab/WorkItem/58` and `gid://gitlab/WorkItem/902`) in the assertions.",
+      "createdAt": "2026-12-16T19:22:04Z",
+      "system": false,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 673,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_parent_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_parent_spec.js",
+       "diffRefs": {
+        "baseSha": "ba36b87b03e867a5421fe7aef404176d960b2d6b",
+        "headSha": "621157a3fcc3c07e8097d030b5f373281179722c",
+        "startSha": "9972705e7a4b7bf4d63835a8fb312959a129bba5"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4519714177",
+      "body": "changed this line in [version 8 of the diff](/gitlab-org/gitlab/-/merge_requests/280228/diffs?diff_id=2288887362&start_sha=621157a3fcc3c07e8097d030b5f373281179722c#291382c2ddb724a635760401b4b4da7e13629d15_673_0)",
+      "createdAt": "2026-12-18T10:32:27Z",
+      "system": true,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 673,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_parent_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_parent_spec.js",
+       "diffRefs": {
+        "baseSha": "ba36b87b03e867a5421fe7aef404176d960b2d6b",
+        "headSha": "621157a3fcc3c07e8097d030b5f373281179722c",
+        "startSha": "9972705e7a4b7bf4d63835a8fb312959a129bba5"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2231d1bcef7036c17608c77efaa6613883decea4",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4495053384",
+      "body": "I re-reviewed ~frontend at `986bf36e`.\n\nThe complexity fix holds: `WorkItemParentFields` no longer selects `state`, and the fork pipeline's `all_queries_spec.rb` and system specs pass. https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280228#note_4495051472 (failures of the new parent state query are swallowed), https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280228#note_4495051616 and https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280228#note_4495051846 need changes. https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280228#note_4495051744 is non-blocking. Please also update the description, which still mentions the `parent.state` skip and the ancestors fragment change. The master and MR recordings in https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280228#note_4453807303 show the before and after, so feel free to use them in the description. For future contributions, please set up a local development environment first. It helps catch UI and jest-integration problems before review, and cuts down on review back and forth.\n\n<details><summary>Validation</summary>\n\n- CI at `986bf36e` ([fork pipeline](https://gitlab.com/gitlab-community/gitlab-org/gitlab/-/pipelines/3204216257)): `rspec-ee unit predictive` ran `ee/spec/graphql/all_queries_spec.rb` (211 examples, 0 failures); `rspec system predictive` 1/7 to 7/7 and `jest-integration` pass.\n- Jest at `986bf36e`: `work_item_parent_spec.js` 54/54, `work_item_token_input_spec.js` 22/22, `attach_existing_issue_spec.js` 17/17, `work_item_bulk_edit_parent_spec.js` 30/30, `cache_utils_spec.js` CE 51 + 3 todo and EE 13/13, `resolvers_spec.js` CE 9/9 and EE 18/18.\n- Each of these changes, made on purpose, fails `work_item_parent_spec.js`: `resolvedParent` always returning `this.parent`; `isSelectedParentClosed` returning `false`; `workItems` dropping `state`; the dropdown using `this.parent` instead of `this.resolvedParent`; `state` removed from `work_item_parent_state.query.graphql`, `work_items_by_references.query.graphql`, or the text search of either namespace query.\n\nCaproni edit mode with an Ultimate license, signed in as root except for the signed-out case. The master run serves base's copy of the MR's app files, the MR run head's (checked in the served bundle: `workItemParentState` 0 hits on master, 4 on the MR). Fresh fixtures: a public group with an open epic and a closed epic `&2`, and a public project.\n\n| Case | master | MR |\n|---|---|---|\n| MR steps: paste `&2` into Parent, select it, reopen Parent | no badge anywhere | info **Closed** badge with no icon on the pasted item, in the sidebar (also after reload) and on the selected item when reopened; open epic has no badge; default list is open items only |\n| New issue, parent picked from the default list, **Create issue** | created with that parent | created with that parent, no `Missing field` logged |\n| Signed out, public issue whose parent is `&2` | 200, parent link, 0 GraphQL `errors` | 200, parent link and badge, 0 `errors`; one more operation (`workItemParentState`) |\n| Change the parent from `&2` to the open epic | no badge | badge goes away, and stays away after reload |\n\n`workItemParentState` requests on the MR (master sends none): detail page load 1, reload 1, list page 0, first drawer open 1, same drawer again 0, another item with the same parent 0, parent change 1. Each one goes out on its own, not batched. On page load the badge appears about 1 s after the parent link.\n\nThe MR steps look the same as in the round-1 recordings, so these cover only what's new:\n\n- Create flow, now fixed: ![280228-mr-create-flow](/uploads/df6b53b11b7428bb62eea0bb4af24343/280228-mr-create-flow.webm)\n- Signed out: master ![280228-master-signed-out](/uploads/d7c095cbac0335f39749947fdfb80a26/280228-master-signed-out.webm) MR ![280228-mr-signed-out](/uploads/1abb42af1bfc74906515d585aa0d53fd/280228-mr-signed-out.webm)\n- Request counts: ![280228-mr-request-counts](/uploads/8a347e28c27a48dbc5258432dfee77d2/280228-mr-request-counts.webm)\n- Change parent: ![280228-mr-switch-parent](/uploads/ec937801e49847931d376fec7967b391/280228-mr-switch-parent.webm)\n\n</details>",
+      "createdAt": "2026-12-16T00:20:47Z",
+      "system": false,
+      "author": {
+       "username": "fmccawley",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/fb0ac65579846fa98c274b1522916fbe5d95376f",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4495054211",
+      "body": "left review comments",
+      "createdAt": "2026-12-16T00:21:01Z",
+      "system": true,
+      "author": {
+       "username": "fmccawley",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b44a83525090aab0a2ee6074725f243ee63ce87e",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4503783546",
+      "body": "changed the description",
+      "createdAt": "2026-12-16T19:21:42Z",
+      "system": true,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4614a5b018ee801b2942960b9fb60efea846615d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4503788221",
+      "body": "resolved all threads",
+      "createdAt": "2026-12-16T19:22:07Z",
+      "system": true,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/990f5ff7def238a14100d9a8b96c288b0bc86557",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4503788716",
+      "body": "Hi @fmccawley, thanks for the thorough re-review and validation! I've pushed `519fd68b53de` addressing all four threads and updated the MR description:\n\n- Reported `parentState` query errors to `Sentry.captureException(error)` in `work_item_parent.vue` and pinned it in `work_item_parent_spec.js`.\n- Added specs for `when the parent changes and the new parent state cannot be fetched` (pinning the `id` match guard) and `when there is no parent` (pinning `skip()`).\n- Moved the `when the dropdown is shown` setup into `beforeEach` with literal IDs in the expectations.\n- Updated the MR description to remove the outdated `parent.state` skip / ancestors fragment mentions and included the before/after validation recordings.\n\nAll threads are resolved — ready for another look when you have a moment!",
+      "createdAt": "2026-12-16T19:22:10Z",
+      "system": false,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/8e465e9ba02ea7d4860b346bba049acc3b6a500a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4503803143",
+      "body": "added 1 commit\n\n<ul><li>519fd68b53de32bd3ab1d36de7a06ba4d9a43fd4 - Show Closed badge on closed items in parent dropdown and sidebar</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/280228/diffs?diff_id=2284599565&start_sha=986bf36e6ca9c428083578a86754a582b47d9487)",
+      "createdAt": "2026-12-16T19:23:40Z",
+      "system": true,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3baaac6e29307388c604d5cb95cda392faf5abcf",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4503815661",
+      "body": "requested review from @fmccawley",
+      "createdAt": "2026-12-16T19:25:02Z",
+      "system": true,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/32e75518cc0d5a7865456ae47851be87234c137b",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T09:54:13Z",
+   "resolvedBy": {
+    "username": "manishpatel00"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiscussionNote/4505977449",
+      "body": "I re-reviewed ~frontend at `519fd68b`.\n\nThe fixes for my round-3 threads hold, and each one has a spec that fails without it. No thread needs a change, so I'm approving.\n\nI'm a trainee frontend maintainer. @jivanvl, could you do the frontend maintainer review? @sunjungp, could you do the UX maintainer review? The MR follows your design in https://gitlab.com/gitlab-org/gitlab/-/work_items/561803#note_4230036074.\n\n<details><summary>Validation</summary>\n\n- CI at `519fd68b` ([fork pipeline](https://gitlab.com/gitlab-community/gitlab-org/gitlab/-/pipelines/3209485483)): `jest predictive` 1/4 to 4/4, `jest-integration`, `eslint-changed-files` and `graphql-verify` pass.\n- Jest at `519fd68b`: `work_item_parent_spec.js` 56/56. ESLint and Prettier pass on `work_item_parent.vue` and `work_item_parent_spec.js`.\n- Each round-3 fix, broken on purpose, now fails its example:\n\n  | Thread | Change | Failing example |\n  |---|---|---|\n  | https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280228#note_4495051472 | `Sentry.captureException(error);` removed | `keeps rendering the parent link without emitting an error` |\n  | https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280228#note_4495051616 | ` && this.parentState.id === this.parent.id` removed | `shows the new parent without the previous parent Closed badge` |\n  | https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280228#note_4495051744 | `skip()` returns `false` | `does not query parent state` |\n  | https://gitlab.com/gitlab-org/gitlab/-/merge_requests/280228#note_4495051846 | `state` removed from `group_work_items.query.graphql:28` | `lists the group work items with their state` |\n\n- Nothing on screen changed since `986bf36e`, so the round-3 recordings still apply.\n\n</details>",
+      "createdAt": "2026-12-17T00:40:11Z",
+      "system": false,
+      "author": {
+       "username": "fmccawley",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4513416831",
+      "body": "Thanks for the ping, and nice work @manishpatel00. Left a few inline notes :ping_pong:",
+      "createdAt": "2026-12-17T17:15:13Z",
+      "system": false,
+      "author": {
+       "username": "jivanvl",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4519384022",
+      "body": "@fmccawley @jivanvl Thanks for the reviews! I've pushed `621157a3fcc3c` addressing `@jivanvl`'s inline suggestions as well as `@sunjungp`'s UX updates (`Closed`/`Open` dropdown section grouping and subtle `(closed)` text in the sidebar).\n\nLocal checks on `621157a3fcc3c`: Prettier passes, and Jest passes across all 5 suites (`267/267` specs, including `58/58` in `work_item_parent_spec.js`).",
+      "createdAt": "2026-12-18T09:54:09Z",
+      "system": false,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ddf821c623cba682f3e527ee2d15e3f100656d97",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4505977482",
+      "body": "requested review from @jivanvl and @sunjungp",
+      "createdAt": "2026-12-17T00:40:12Z",
+      "system": true,
+      "author": {
+       "username": "fmccawley",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a372398e129ea941ee863059d95b4d8d49628548",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4505978480",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-17T00:40:24Z",
+      "system": true,
+      "author": {
+       "username": "fmccawley",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/792cd33bf2c222d527834555dcf307c2591c22e2",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4511448195",
+      "body": "Thanks @manishpatel00 for working on this, and for following the proposal so closely!\n\nI tested it locally and it works as I proposed. But now that I see it in the product,the badge takes space from the parent title in the sidebar, and it makes the dropdown items look heavy. I'm sorry for changing this so late. I'd suggest these two changes:\n\n**1. Dropdown: sections instead of the badge**\n\n![image](/uploads/b43d81620e04803f6b617b1441fa26ac/image.png){width=800 height=500}\n\n- When the results include a closed item, group the results under two section headers: \"Closed\" first, then \"Open\".\n- When all results are open, show the list without section headers, as it is today.\n- The items have no badge.\n\nThe Labels dropdown already groups items this way (\"Selected\").\n\n**2. Parent field in the sidebar: text instead of the badge**\n\n- When the selected parent is closed, show \"(closed)\" after the title, in the subtle text color. For the color, please use the `gl-text-subtle` utility from Pajamas [color](https://design.gitlab.com/product-foundations/color#utilities), not a fixed color value. Then it also works in dark mode.\n- A long title still truncates, and \"(closed)\" stays visible.\n\nThe Milestone field already does this for an expired milestone (\"(expired)\"). The small parent line under each item in this dropdown already uses the same subtle color.\n\nEverything else stays as it is: a closed item stays selectable, and the default list shows open items only.\n\nLet me know if it is unclear. Thank you!",
+      "createdAt": "2026-12-17T14:11:04Z",
+      "system": false,
+      "author": {
+       "username": "sunjungp",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/82b844b27233b91579b2fbe02a48d578038da64f",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T09:53:55Z",
+   "resolvedBy": {
+    "username": "manishpatel00"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4512903757",
+      "body": "**Suggestion** \n\n```suggestion:-0+0\n      return this.selectedParent?.title || __('None');\n```\n\nLet's remove namespaced strings from common words whenever possible",
+      "createdAt": "2026-12-17T16:29:12Z",
+      "system": false,
+      "author": {
+       "username": "jivanvl",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 147,
+       "oldLine": null,
+       "newPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "oldPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "diffRefs": {
+        "baseSha": "ba36b87b03e867a5421fe7aef404176d960b2d6b",
+        "headSha": "519fd68b53de32bd3ab1d36de7a06ba4d9a43fd4",
+        "startSha": "28b96acfff1842795702abd0a1e70bb3d4993b0c"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4519380901",
+      "body": "@jivanvl Done in `621157a3fcc3c` — updated both `listboxText` and the `#readonly` fallback in `work_item_parent.vue` to use `__('None')`.",
+      "createdAt": "2026-12-18T09:53:52Z",
+      "system": false,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 147,
+       "oldLine": null,
+       "newPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "oldPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "diffRefs": {
+        "baseSha": "ba36b87b03e867a5421fe7aef404176d960b2d6b",
+        "headSha": "519fd68b53de32bd3ab1d36de7a06ba4d9a43fd4",
+        "startSha": "28b96acfff1842795702abd0a1e70bb3d4993b0c"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4519396261",
+      "body": "changed this line in [version 7 of the diff](/gitlab-org/gitlab/-/merge_requests/280228/diffs?diff_id=2288797945&start_sha=519fd68b53de32bd3ab1d36de7a06ba4d9a43fd4#1e6b3da2ff07347dc5a26a274bd4342afbfee957_147_145)",
+      "createdAt": "2026-12-18T09:55:40Z",
+      "system": true,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 147,
+       "oldLine": null,
+       "newPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "oldPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "diffRefs": {
+        "baseSha": "ba36b87b03e867a5421fe7aef404176d960b2d6b",
+        "headSha": "519fd68b53de32bd3ab1d36de7a06ba4d9a43fd4",
+        "startSha": "28b96acfff1842795702abd0a1e70bb3d4993b0c"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ab24856d2208873ba0f52456abf1ae35e70aa9ba",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T09:54:00Z",
+   "resolvedBy": {
+    "username": "manishpatel00"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4513416677",
+      "body": "**question (non-blocking):** Is it intended that `selectedParent` can be `null` while `localSelectedItem` is set?\n\nThe old `selectedParentTitleHtml` always fell back to `this.parent?.titleHtml`, so a selection never read as empty. Now, if the selected id is neither in `visibleWorkItems` nor the current `parent` (for example, the dropdown is reopened and the list refetched while the mutation is still in flight), the link text and `listboxText` show \"None\" while `parentWebPath` still points at the old parent. If this is not intentional, could this branch fall back to `this.resolvedParent`?",
+      "createdAt": "2026-12-17T17:15:11Z",
+      "system": false,
+      "author": {
+       "username": "jivanvl",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 141,
+       "oldLine": null,
+       "newPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "oldPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "diffRefs": {
+        "baseSha": "ba36b87b03e867a5421fe7aef404176d960b2d6b",
+        "headSha": "519fd68b53de32bd3ab1d36de7a06ba4d9a43fd4",
+        "startSha": "28b96acfff1842795702abd0a1e70bb3d4993b0c"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4519382292",
+      "body": "@jivanvl Good catch! That wasn't intentional — `selectedParent` now falls back to `this.resolvedParent` in `621157a3fcc3c` (returning `this.resolvedParent` when `localSelectedItem` is set but absent from `visibleWorkItems`, which resolves to the current parent when set and `null` when unset, matching `parentWebPath`).",
+      "createdAt": "2026-12-18T09:53:58Z",
+      "system": false,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 141,
+       "oldLine": null,
+       "newPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "oldPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "diffRefs": {
+        "baseSha": "ba36b87b03e867a5421fe7aef404176d960b2d6b",
+        "headSha": "519fd68b53de32bd3ab1d36de7a06ba4d9a43fd4",
+        "startSha": "28b96acfff1842795702abd0a1e70bb3d4993b0c"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4519396305",
+      "body": "changed this line in [version 7 of the diff](/gitlab-org/gitlab/-/merge_requests/280228/diffs?diff_id=2288797945&start_sha=519fd68b53de32bd3ab1d36de7a06ba4d9a43fd4#1e6b3da2ff07347dc5a26a274bd4342afbfee957_141_139)",
+      "createdAt": "2026-12-18T09:55:40Z",
+      "system": true,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 141,
+       "oldLine": null,
+       "newPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "oldPath": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+       "diffRefs": {
+        "baseSha": "ba36b87b03e867a5421fe7aef404176d960b2d6b",
+        "headSha": "519fd68b53de32bd3ab1d36de7a06ba4d9a43fd4",
+        "startSha": "28b96acfff1842795702abd0a1e70bb3d4993b0c"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4de9c822fa7707bb694036f34eb8b16d22f7f7ff",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T09:54:06Z",
+   "resolvedBy": {
+    "username": "manishpatel00"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4513416711",
+      "body": "**suggestion:** Could we add an example for a selection that is neither visible nor the current parent?\n\nThe new link-text assertions only reach `selectedParent` through `resolvedParent`, and the closed-reference example asserts the badge, not the title. Nothing covers the `null` branch of `selectedParent`. An example that selects a referenced item, then replaces the list before `parent` updates, and checks `toggleDropdownText` and the link text would pin the intended behavior.",
+      "createdAt": "2026-12-17T17:15:12Z",
+      "system": false,
+      "author": {
+       "username": "jivanvl",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 976,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_parent_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_parent_spec.js",
+       "diffRefs": {
+        "baseSha": "ba36b87b03e867a5421fe7aef404176d960b2d6b",
+        "headSha": "621157a3fcc3c07e8097d030b5f373281179722c",
+        "startSha": "9972705e7a4b7bf4d63835a8fb312959a129bba5"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4519383291",
+      "body": "@jivanvl Added specs in `spec/frontend/work_items/components/work_item_parent_spec.js` (`621157a3fcc3c`) covering both cases when a selected referenced item is replaced before `parent` updates: falling back to `resolvedParent` when another parent is set, and falling back to `'None'` when no parent is set (asserting both `findLink().text()` and `toggleDropdownText`).",
+      "createdAt": "2026-12-18T09:54:03Z",
+      "system": false,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 976,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_parent_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_parent_spec.js",
+       "diffRefs": {
+        "baseSha": "ba36b87b03e867a5421fe7aef404176d960b2d6b",
+        "headSha": "621157a3fcc3c07e8097d030b5f373281179722c",
+        "startSha": "9972705e7a4b7bf4d63835a8fb312959a129bba5"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4519714208",
+      "body": "changed this line in [version 8 of the diff](/gitlab-org/gitlab/-/merge_requests/280228/diffs?diff_id=2288887362&start_sha=621157a3fcc3c07e8097d030b5f373281179722c#291382c2ddb724a635760401b4b4da7e13629d15_976_0)",
+      "createdAt": "2026-12-18T10:32:27Z",
+      "system": true,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 976,
+       "oldLine": null,
+       "newPath": "spec/frontend/work_items/components/work_item_parent_spec.js",
+       "oldPath": "spec/frontend/work_items/components/work_item_parent_spec.js",
+       "diffRefs": {
+        "baseSha": "ba36b87b03e867a5421fe7aef404176d960b2d6b",
+        "headSha": "621157a3fcc3c07e8097d030b5f373281179722c",
+        "startSha": "9972705e7a4b7bf4d63835a8fb312959a129bba5"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/af2373367883f6a751c6d3d8a2dc61c728b1bcd9",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4513416776",
+      "body": "left review comments",
+      "createdAt": "2026-12-17T17:15:12Z",
+      "system": true,
+      "author": {
+       "username": "jivanvl",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b584891a3fef49fc0ff193f97597a1f02c405516",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4519380385",
+      "body": "<p>changed title from <code class=\"idiff\"><span class=\"idiff left right deletion\">Show Closed badge on</span> closed items in parent dropdown and sidebar</code> to <code class=\"idiff\"><span class=\"idiff left addition\">Group</span> closed items in parent dropdown and <span class=\"idiff right addition\">show (closed) in </span>sidebar</code></p>",
+      "createdAt": "2026-12-18T09:53:48Z",
+      "system": true,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/83a53c2daef37e82731579bad0a3d086e4410c2a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4519380388",
+      "body": "changed the description",
+      "createdAt": "2026-12-18T09:53:48Z",
+      "system": true,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3a69b3af045685c0942ec62c3ef301cb0d72b006",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4519384457",
+      "body": "resolved all threads",
+      "createdAt": "2026-12-18T09:54:13Z",
+      "system": true,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/8d5722a53c572f0ddae55bc69019701a84110797",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4519384817",
+      "body": "@fmccawley Thanks for the detailed review! I have rebased onto `master` (`ac999e3a77dd`), resolved the merge conflicts cleanly, and updated the MR in `299679f284de`:\n\n- Grouped `workItems` in `app/assets/javascripts/work_items/components/work_item_parent.vue` under `__('Closed')` followed by `__('Open')` whenever closed items are present (omitting empty sections, and keeping open-only lists flat), and updated `#readonly` to render `{{ __('(closed)') }}` inline (`gl-shrink-0 gl-text-subtle`) next to the truncated `<gl-link>`.\n- Updated `none` fallback text in `selectedParent` and the widget template to `__('None')` / `this.resolvedParent`.\n- Re-verified Prettier formatting (`All matched files use Prettier code style!`) and fixed the two `local-rules/no-when-in-test-title` ESLint failures in `spec/frontend/work_items/components/work_item_parent_spec.js`.\n- Note: the pasted reference flow was already fixed in `work_item_parent.vue` (`resolvedParent` is populated via `workItemByReference`), and the MR title and description have been updated to match the current UI behavior.\n\nPlease take another look when you have a moment!",
+      "createdAt": "2026-12-18T09:54:16Z",
+      "system": false,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/7e7a60d21816eb5fad16f5eaff73377a250a9e10",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4519396382",
+      "body": "added 1 commit\n\n<ul><li>621157a3fcc3c07e8097d030b5f373281179722c - Group closed items in parent dropdown and show (closed) in sidebar</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/280228/diffs?diff_id=2288797945&start_sha=519fd68b53de32bd3ab1d36de7a06ba4d9a43fd4)",
+      "createdAt": "2026-12-18T09:55:41Z",
+      "system": true,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2b631448c9a3904b54d44a162b4e8628826ec62e",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4519714384",
+      "body": "added 3088 commits\n\n<ul><li>621157a3fcc3c07e8097d030b5f373281179722c...e98fd9d17975039ce0b07c9aa037f590f805a0f7 - 3087 commits from branch <code>gitlab-org:master</code></li><li>adb136ce6b4eb8f6d9f9f900017a7af2534c19ac - Group closed items in parent dropdown and show (closed) in sidebar</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/280228/diffs?diff_id=2288887362&start_sha=621157a3fcc3c07e8097d030b5f373281179722c)",
+      "createdAt": "2026-12-18T10:32:28Z",
+      "system": true,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c5b94674ec0c4117d2beea100292ed598394130e",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4519731913",
+      "body": "mentioned in issue Taucher2003/reporting#2183",
+      "createdAt": "2026-12-18T10:34:23Z",
+      "system": true,
+      "author": {
+       "username": "Taucher2003-Bot",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/38d83f0611b2d1a7f44fc651ab56b38afc1b6656",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4519745648",
+      "body": "reset approvals from @fmccawley by pushing to the branch",
+      "createdAt": "2026-12-18T10:35:47Z",
+      "system": true,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/5dba82b1c30551a1d7ae4fd8d88448c32cb986ae",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4521057271",
+      "body": "requested review from @fmccawley",
+      "createdAt": "2026-12-18T13:15:30Z",
+      "system": true,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/db7f47411564117c14cd705342efa2b326673b64",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4521059056",
+      "body": "requested review from @jivanvl",
+      "createdAt": "2026-12-18T13:15:44Z",
+      "system": true,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/87016a1cd58992a9fb53a5da4b764d3ef9ab2c9d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4521332683",
+      "body": "added 1 commit\n\n<ul><li>ec9783df6413d83e11a4e42e741e5cd101ce2f0c - Group closed items in parent dropdown and show (closed) in sidebar</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/280228/diffs?diff_id=2289332563&start_sha=adb136ce6b4eb8f6d9f9f900017a7af2534c19ac)",
+      "createdAt": "2026-12-18T13:46:53Z",
+      "system": true,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/31942fdcb260fc961f3933b0f2b5a8d03f424b35",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4521906427",
+      "body": "added 1 commit\n\n<ul><li>299679f284de674b641d98a9a236d3d7fe16fc67 - Group closed items in parent dropdown and show (closed) in sidebar</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/280228/diffs?diff_id=2289490758&start_sha=ec9783df6413d83e11a4e42e741e5cd101ce2f0c)",
+      "createdAt": "2026-12-18T14:50:13Z",
+      "system": true,
+      "author": {
+       "username": "manishpatel00",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a10e4b059bdf3e0c6dc1bb50d1dc37131c159cf7",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522842698",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-18T16:30:03Z",
+      "system": true,
+      "author": {
+       "username": "jivanvl",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c6b746bcfc2aaf726a96207a880a22571cc99735",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4522845676",
+      "body": "Thanks @manishpatel00 this looks good to me, we're just missing Sunjung's approval and I can set this to auto-merge :thumbsup:",
+      "createdAt": "2026-12-18T16:30:28Z",
+      "system": false,
+      "author": {
+       "username": "jivanvl",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/724e51d5ace3670f1c4ca1ec1641e65052b4e8c9",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4523870274",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-18T18:38:41Z",
+      "system": true,
+      "author": {
+       "username": "sunjungp",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4e18ac07802886f24deaa569ddda34402a885209",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4523875561",
+      "body": "Thanks @manishpatel00 for taking my feedback, LGTM!\n\n@jivanvl Could you merge this please? Thanks!",
+      "createdAt": "2026-12-18T18:39:21Z",
+      "system": false,
+      "author": {
+       "username": "sunjungp",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a727560963f0f8720a67ad14fa1819f510bf4e4a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4524044514",
+      "body": "enabled automatic add to merge train when checks pass",
+      "createdAt": "2026-12-18T18:58:58Z",
+      "system": true,
+      "author": {
+       "username": "jivanvl",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/42f1e037b5c9b9ba1c0e4ac040d04770bfc15c44",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4524095044",
+      "body": "<table>\n  <thead>\n    <tr>\n      <th width=\"5%\"></th>\n      <th width=\"95%\" data-danger-table=\"true\" data-kind=\"Warning\">\n          4 Warnings\n      </th>\n     </tr>\n  </thead>\n  <tbody>\n    <tr>\n      <td>:warning:</td>\n      <td data-sticky=\"false\">This MR changes code in <code>ee/</code>, but its Changelog commit is missing the <a href=\"https://docs.gitlab.com/development/changelog/#gitlab-enterprise-changes\"><code>EE: true</code> trailer</a>. Consider adding it to your Changelog commits.</td>\n    </tr>\n    <tr>\n      <td>:warning:</td>\n      <td data-sticky=\"false\">This merge request is quite big (695 lines changed), please consider splitting it into multiple merge requests.</td>\n    </tr>\n    <tr>\n      <td>:warning:</td>\n      <td data-sticky=\"false\"><p>~\"feature::addition\" and ~\"feature::enhancement\" merge requests typically have a documentation change. Consider adding a documentation update or confirming the documentation plan with the <a href=\"https://handbook.gitlab.com/handbook/marketing/product-and-technical-marketing/technical-writing/#assignments\">assigned Technical Writer</a>.</p>\n\n<p>For more information, see:</p>\n\n<ul>\n  <li>The Handbook page on <a href=\"https://handbook.gitlab.com/handbook/product/groups/product-analysis/engineering/metrics/#work-type-classification\">merge request types</a>.</li>\n  <li>The <a href=\"https://docs.gitlab.com/development/contributing/merge_request_workflow/#definition-of-done\">definition of done</a> documentation.</li>\n</ul></td>\n    </tr>\n    <tr>\n      <td>:warning:</td>\n      <td data-sticky=\"false\">This merge request contains lines with testid selectors. Please ensure <code>e2e:test-on-omnibus-ee</code> job is run.</td>\n    </tr>\n  </tbody>\n</table>\n\n\n\n### `testid` selectors\n\nThe following changed lines in this MR contain `testid` selectors:\n\n\n\n#### `app/assets/javascripts/work_items/components/work_item_parent.vue`\n\n```shell\n-          data-testid=\"work-item-parent-link\"\n+            data-testid=\"work-item-parent-link\"\n+            data-testid=\"work-item-parent-closed\"\n```\n\n\n\nIf the `e2e:test-on-omnibus-ee` job in the `qa` stage has run automatically, please ensure the tests are passing.\nIf the job has not run, please start the `manual:e2e-test-pipeline-generate` job in the `prepare` stage and ensure the tests in `follow-up:e2e:test-on-omnibus-ee` pipeline are passing.\n\nFor the list of known failures please refer to [the latest pipeline triage issue](https://gitlab.com/gitlab-org/quality/pipeline-triage/-/issues).\n\nIf your changes are under a feature flag, please check our [Testing with feature flags](https://docs.gitlab.com/development/testing_guide/end_to_end/feature_flags/#automatic-test-execution-when-a-feature-flag-definition-changes) documentation for instructions.\n\n\n\n## Reviewer roulette suggestions\n\n\n\n| Category | Maintainer |\n| -------- | ---------- |\n| ~\"frontend\" | `@anguslab` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/anguslab) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/anguslab.png){width=12} (UTC+0) |\n| ~UX | `@sunjungp` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/sunjungp) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/sunjungp.png){width=12} (UTC+1) |\n\n\nPlease refer to [documentation page](https://docs.gitlab.com/development/code_review/#reviewer-roulette)\nfor guidance on how you can benefit from the Reviewer Roulette, or use the\n[GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/)\nto find other available reviewers.\n\n\n\n**If needed, you can retry the [🔁 `danger-review` job](https://gitlab.com/gitlab-org/gitlab/-/jobs/19129987676) that generated this comment.**\n\n<p align=\"right\" data-meta=\"generated_by_480afa\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+      "createdAt": "2026-12-18T19:05:30Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/aff46b417c60a3fadd733c6b0fd856039981f490",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4524332040",
+      "body": "<!-- test-result-summary -->\n\n## Test Result Summary\n\n<!-- section:msw -->\n### Frontend Integration Test Result Summary\n\n**jest-integration**: ✅ [job log](https://gitlab.com/gitlab-org/gitlab/-/jobs/19129987739)\n\n> ℹ️ No master baseline available yet — runtime delta omitted.\n\n<details><summary>Full suite stats</summary>\n\n|  | Tests | Passed | Failed | Skipped | Suites | Test duration | CI job duration |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| ✅ | 2081 | 2074 | 0 | 7 | 249 | 29m 27s | 20m 41s |\n\n</details>\n\n<!-- /section:msw -->\n\n<!-- section:rspec -->\n### RSpec Test Result Summary\n\n**rspec:test-summary**: ✅ [job log](https://gitlab.com/gitlab-org/gitlab/-/jobs/19129987809)\n\nNo changed RSpec spec files detected in this MR.\n\n<!-- /section:rspec -->",
+      "createdAt": "2026-12-18T19:34:17Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_8ecac3c468424b967455acc91bac2215",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/40212d252d0a1954f2bd69753079960958dfd415",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4524440621",
+      "body": "started a [merge train](https://gitlab.com/gitlab-org/gitlab/-/merge_trains)",
+      "createdAt": "2026-12-18T19:48:08Z",
+      "system": true,
+      "author": {
+       "username": "jivanvl",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/045b5c5d61ff07ce3567ea251742f4bb10c257d0",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4524446984",
+      "body": "<!-- triage-serverless CodeReviewExperienceFeedback -->\nHi @manishpatel00 :wave:\n\n🎉 See where you rank! Check your spot on the [contributor leaderboard](https://contributors.gitlab.com/leaderboard/manishpatel00) and unlock rewards.\n\n---\n\nHow was your experience with this merge request? Please tell us how we can continue to [iterate](https://handbook.gitlab.com/handbook/values/#iteration) and improve:\n\n1. React with a :thumbsup: or a :thumbsdown: on this comment to describe your experience.\n1. Create a new comment starting with `@gitlab-bot feedback` below, and leave any additional feedback you have for us in the comment.\n\nAs a community contributor, you have complimentary access to [GitLab Duo Agent Platform](https://docs.gitlab.com/user/duo_agent_platform/): an AI teammate for understanding unfamiliar code, investigating a failed pipeline, and preparing a merge request for review.\n\nThanks for your help! :heart:\n\n*This message was [generated automatically](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations).\n[Improve it](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/triage/processor/community/code_review_experience_feedback.rb)\nor [delete it](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations/#reactive-delete_bot_comment-command).*",
+      "createdAt": "2026-12-18T19:49:02Z",
+      "system": false,
+      "author": {
+       "username": "gitlab-bot",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c801b59c23eca2316ad48ee3f3ce15e0015c753f",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4524447494",
+      "body": "mentioned in commit c66a946a91f25bef55211238471e4eba951203b7",
+      "createdAt": "2026-12-18T19:49:07Z",
+      "system": true,
+      "author": {
+       "username": "jivanvl",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  }
+ ]
+}

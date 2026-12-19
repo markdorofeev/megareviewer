@@ -1,0 +1,3430 @@
+{
+ "project": "gitlab-org/gitlab",
+ "iid": "262553",
+ "title": "Geo: Stop retrying verification of excluded records",
+ "description": "<!--\n**Not ready yet?** Add `[ci skip]` to your MR title to skip the pipeline and save CI resources. \nIt's a small habit that makes a big difference for our shared compute budget and overall system load. \nEvery pipeline counts! 🙌\n-->\n\n## What does this MR do and why?\n\nGeo: Stop retrying verification of excluded records\n\nWhen Geo tries to verify a record that is excluded from verification, the checksum raises `Geo::Errors::ReplicableExcludedFromVerificationError`. For example, a file in object storage while the `geo_object_storage_verification` feature flag is disabled, or an external merge request diff that moved to `without_files`.\n\nToday `track_checksum_attempt!` handles this like any other error and moves the record to `verification_failed`. The record can never pass, so the scheduler retries it about every hour, forever. At a large scale these retries degrade the verification scheduling queries on the primary site.\n\nThis MR moves these records to `verification_disabled` instead, so Geo stops retrying them. When a record is verifiable again, the verification state backfill moves it back to `verification_pending`.\n\n### Changes\n\n- `Geo::VerificationState#track_checksum_attempt!` rescues `ReplicableExcludedFromVerificationError` and calls the new `verification_disabled_with_message!`. This covers the primary's verification state rows and the secondary's registries. On a secondary, the registry stays synced and is not marked for resync.\n- New `verification_disabled_with_message!`: saves the error message (truncated to 255 characters), clears `verification_checksum`, `verification_retry_count` and `verification_retry_at`, then moves the row to `verification_disabled`.\n- `Geo::VerificationStateBackfillService#handle_differences_in_verifiables` now reads the state of each row through the new `pluck_verification_details_in_range`:\n  - A `verification_disabled` row whose record is verifiable again moves back to `verification_pending` through the new `mark_disabled_as_verification_pending`, which also clears `verification_failure`. The service updates these rows in slices of `RESUME_BATCH_SIZE` (100) ids, because a 1,000-row update takes more than 100 ms.\n  - A `verification_disabled` row whose record is still not verifiable is deleted, as before.\n  - The method returns `true` when a resume is the only change in the batch.\n- `PUT /api/v4/admin/data_management/:model_name/:record_identifier/checksum` now returns `400` when the record ends in `verification_disabled`, the same as for `verification_failed`. Without this, an excluded record would return `200` after this MR.\n- UI: the **Data management** detail page (`checksum_info.vue`) hides the \"Next checksum retry\" line for a record in the `verification_disabled` state. The record keeps its failure message but never retries, so the line showed \"Retry # scheduled\" with no time.\n- Docs:\n  - New \"Records excluded from verification\" section in [`datatypes.md`](https://gitlab.com/gitlab-org/gitlab/-/blob/master/doc/administration/geo/replication/datatypes.md).\n  - New \"Reverify all resources excluded from verification on the primary site\" section in [`resync_reverify.md`](https://gitlab.com/gitlab-org/gitlab/-/blob/master/doc/administration/geo/replication/resync_reverify.md), with a Rails console snippet for components with thousands of records.\n  - A note in the `File is not checksummable` entry of [`synchronization_verification.md`](https://gitlab.com/gitlab-org/gitlab/-/blob/master/doc/administration/geo/replication/troubleshooting/synchronization_verification.md).\n- Specs: `verification_state_backfill_service_spec.rb` now builds its model list from `Gitlab::Geo::REPLICATOR_CLASSES`. `verification_enabled_replicator_classes` returns `[]` at file load time, so the shared examples did not run for any model. The spec also stubs a real current Geo node, because some `verifiables` scopes (for example `Project`) apply selective sync.\n\nChangelog: fixed\nEE: true\n\n## References\n\n<!--\nInclude [links](https://handbook.gitlab.com/handbook/communication/#start-with-a-merge-request:~:text=Cross%20link%20issues,alternate%20if%20duplicate.) to any resources that are relevant to this MR.\nThis will give reviewers and future readers helpful context.\n-->\n\n- Issue: https://gitlab.com/gitlab-org/gitlab/-/work_items/628123\n- Proposal to show a count of `verification_disabled` records: https://gitlab.com/gitlab-org/gitlab/-/issues/363669\n\n## Screenshots or screen recordings\n\n<!---\nScreenshots are required for UI changes, and strongly recommended for all other merge requests.\n-->\n\nOne UI change: on the **Data management** detail page, a record in the `verification_disabled` state does not show the \"Next checksum retry\" line. Step 4 below shows how to see it. The other validation steps show the before and after in the Rails console.\n\n| Before | After  |\n| ------ | ------ |\n|        |        |\n\n<!--\nOPTIONAL: For responsive UI changes, you can use the viewport size table below.\nDelete this table if not needed or delete rows that are not relevant to your changes.\n\n| Viewport size   | Before     | After      |\n| ----------------| ---------- | ---------- |\n| `xs` (<576px)   |            |            |\n| `sm` (>=576px)  |            |            |\n| `md` (>=768px)  |            |            |\n| `lg` (>=992px)  |            |            |\n| `xl` (>=1200px) |            |            |\n-->\n\n## How to set up and validate locally\n\n<!--\nNumbered steps to set up and validate the change are strongly suggested.\n\nExample:\n\n1. In rails console enable the feature flag\n   ```ruby\n   Feature.enable(:member_areas_of_focus)\n   ```\n1. Visit any group or project member pages such as `http://127.0.0.1:3000/groups/flightjs/-/group_members`\n1. Click the `invite members` button.\n-->\n\nYou need a GDK that is a Geo primary site. See [Geo in GDK](https://gitlab.com/gitlab-org/gitlab-development-kit/-/blob/main/doc/howto/geo.md). Object storage is not needed.\n\nThese steps use project uploads (`Geo::ProjectUpload`). The `geo_project_upload_replication` feature flag is enabled by default. Do not use the legacy `Upload` model: its verification is off by default, so its backfill and the checksum API do nothing for it.\n\n1. In a Rails console on the primary (`gdk rails console`), check it is the primary and pick a project upload with a local file:\n\n   ```ruby\n   Gitlab::Geo.primary? # => true\n   upload = Geo::ProjectUpload.with_files_stored_locally.last\n   ```\n\n1. Exclude the upload from verification: mark it as stored in object storage and disable object storage verification:\n\n   ```ruby\n   Feature.disable(:geo_object_storage_verification)\n   Upload.where(id: upload.id).update_all(store: ObjectStorage::Store::REMOTE)\n   upload.reload.in_verifiables? # => false\n   ```\n\n1. Verify the upload and check its state:\n\n   ```ruby\n   upload.replicator.verify\n   state = upload.reload.verification_state_object\n   state.verification_disabled? # => true\n   state.verification_failure   # => \"File is not checksummable - Geo::ProjectUpload <ID> is excluded from verification\"\n   state.verification_retry_at  # => nil\n   Geo::ProjectUpload.needs_verification.where(id: upload.id).exists? # => false\n   ```\n\n   On `master`, `state.verification_failed?` is `true` and `verification_retry_at` is set, so the record is due again within about an hour.\n\n1. As an administrator, open `http://gdk.test:3000/admin/data_management/geo_project_uploads/<ID>`. In the **Checksum information** card, expect the error message and no \"Next checksum retry\" line.\n\n1. Call the checksum API for the upload. Use an admin personal access token with the `api` and `admin_mode` scopes:\n\n   ```sh\n   curl --request PUT --header \"PRIVATE-TOKEN: <admin-token>\" \\\n     \"http://gdk.test:3000/api/v4/admin/data_management/geo_project_uploads/<ID>/checksum\"\n   ```\n\n   Expect `400` with `\"Verifying geo_project_uploads/<ID> failed.\"`.\n\n1. Make the upload verifiable again and run the verification state backfill. The batch cursor can need more than one run to reach the upload's range:\n\n   ```ruby\n   Feature.enable(:geo_object_storage_verification)\n   upload.reload.in_verifiables? # => true\n   3.times { Geo::ProjectUploadReplicator.backfill_verification_state_table }\n   state = upload.reload.verification_state_object\n   state.verification_pending? # => true\n   state.verification_failure  # => nil\n   ```\n\n1. Restore the upload:\n\n   ```ruby\n   Upload.where(id: upload.id).update_all(store: ObjectStorage::Store::LOCAL)\n   ```\n\n## Rollback\n\nThis MR has no feature flag. To roll it back, revert the MR.\n\nAfter a revert, state rows on the primary site can stay in `verification_disabled` (state `4`) for records that are verifiable again. Without this MR, the verification state backfill does not move these rows back to pending, so Geo does not verify them. Rows for records that are still excluded are deleted by the backfill, as before.\n\nAn administrator of the instance (or Support, on GitLab Dedicated) moves these rows back to pending in a Rails console on the primary site:\n\n```ruby\nGitlab::Geo.verification_enabled_replicator_classes.each do |replicator|\n  model = replicator.model\n  disabled = model.verification_state_value(:verification_disabled)\n  pending = model.verification_state_value(:verification_pending)\n\n  model.verification_state_table_class.each_batch(of: 100) do |batch|\n    batch\n      .where('verification_state + 0 = ?', disabled)\n      .update_all(verification_state: pending, verification_failure: nil)\n  end\nend\n```\n\nThe snippet batches by primary key, 100 rows at a time, and filters on `verification_state` inside each batch. A filter on `verification_state` across the whole table is slow on large tables.\n\nRecords that are still excluded then fail verification and retry about every hour, which is the behavior before this MR.\n\nOn a secondary site, [reverify all resources for the component](https://docs.gitlab.com/administration/geo/replication/resync_reverify/#reverify-resources-for-the-selected-component).\n\n## MR acceptance checklist\n\nEvaluate this MR against the [MR acceptance checklist](https://docs.gitlab.com/development/code_review/#acceptance-checklist).\nIt helps you analyze changes to reduce risks in quality, performance, reliability, security, and maintainability.\n\n\nRelated to #628123\n\n<!-- flightdeck:query-plans -->\n### Database queries\n\nGeo is not active on GitLab.com. It runs only on GitLab Dedicated and GitLab Self-Managed. So the Geo verification state tables (`ci_job_artifact_states`, and the verification columns of `merge_request_diff_details`) and `geo_ci_job_artifact_verification_summaries` have no real Geo data in the postgres.ai snapshot. Every non-pending state in these plans was seeded by this run (see \"Where the rows came from\" and \"Seeding commands\").\n\nThe change applies to every Geo verifiable model. The plans use two models: `Ci::JobArtifact` (`ci_job_artifact_states`, ci database, with the `trigger_mark_geo_ci_job_artifact_summary_dirty` trigger enabled) and `MergeRequestDiff` (`merge_request_diff_details`, main database, with an index on `verification_state`). `ANALYZE` ran after seeding, before any plan. Joe runs `EXPLAIN ANALYZE` on DML inside a rolled-back transaction, so each plan sees the same data.\n\nAll SQL was generated from the branch's code (commit c15ff8b1) in a Rails console, with writes inside a rolled-back transaction. Only the id literals (and the id inside the failure message) change from the local run to the seeded ids.\n\n#### Query 1: pluck_verification_details_in_range (ci_job_artifact_states)\n\n`ee/app/models/concerns/geo/verifiable_model.rb`, `pluck_verification_details_in_range` (ci database)\n\nCalled by `Geo::VerificationStateBackfillService#handle_differences_in_verifiables` once per backfill batch (`DEFAULT_VERIFICATION_STATE_BACKFILL_BATCH_SIZE = 1000` ids). Replaces `pluck_verification_details_ids_in_range` and also plucks `verification_state`. Range of 1,000 ids, 1,000 rows, all `verification_state = 4`. Warm: the rows were seeded in this session.\n\n```sql\nSELECT \"ci_job_artifact_states\".\"job_artifact_id\", \"ci_job_artifact_states\".\"verification_state\" FROM \"ci_job_artifact_states\" WHERE \"ci_job_artifact_states\".\"job_artifact_id\" BETWEEN 22810121632 AND 22810122631\n```\n\n**Timing:** 2.448 ms total (1.243 ms planning, 1.205 ms execution); shared buffers: 2018 hits, 0 reads, 0 dirtied, 0 writes; I/O read 0.000 ms\n\n**Plan:** https://console.postgres.ai/gitlab/projects/gitlab-production-ci/sessions/189704/commands/287318\n\n<details><summary>Plan</summary>\n\n```plaintext\n Index Scan using ci_job_artifact_states_pkey on public.ci_job_artifact_states  (cost=0.42..668.60 rows=983 width=10) (actual time=0.050..1.125 rows=1000 loops=1)\n   Index Cond: ((ci_job_artifact_states.job_artifact_id >= '22810121632'::bigint) AND (ci_job_artifact_states.job_artifact_id <= '22810122631'::bigint))\n   Buffers: shared hit=2018\n   I/O Timings: read=0.000 write=0.000\nSettings: work_mem = '100MB', jit = 'off', random_page_cost = '1.5', seq_page_cost = '4', effective_cache_size = '338688MB'\nQuery ID: 2523368477191343177\n```\n\n</details>\n\n#### Query 2: pluck_verification_details_in_range (merge_request_diff_details)\n\n`ee/app/models/concerns/geo/verifiable_model.rb`, `pluck_verification_details_in_range` (main database)\n\nSame query on the main database, on the seeded range 258001000..258001999 (622 rows, all `verification_state = 4`). Warm: the seeding `UPDATE` read these pages. The cold run and the old query follow below.\n\n```sql\nSELECT \"merge_request_diff_details\".\"merge_request_diff_id\", \"merge_request_diff_details\".\"verification_state\" FROM \"merge_request_diff_details\" WHERE \"merge_request_diff_details\".\"merge_request_diff_id\" BETWEEN 258001000 AND 258001999\n```\n\n**Timing:** 1.754 ms total (0.723 ms planning, 1.031 ms execution); shared buffers: 755 hits, 0 reads, 0 dirtied, 0 writes; I/O read 0.000 ms\n\n**Plan:** https://console.postgres.ai/gitlab/projects/gitlab-production-main/sessions/189705/commands/287319\n\n<details><summary>Plan</summary>\n\n```plaintext\n Index Scan using merge_request_diff_details_pkey on public.merge_request_diff_details  (cost=0.56..496.10 rows=565 width=10) (actual time=0.042..0.974 rows=622 loops=1)\n   Index Cond: ((merge_request_diff_details.merge_request_diff_id >= 258001000) AND (merge_request_diff_details.merge_request_diff_id <= 258001999))\n   Buffers: shared hit=755\n   I/O Timings: read=0.000 write=0.000\nSettings: jit = 'off', seq_page_cost = '4', effective_cache_size = '472585MB', random_page_cost = '1.5', work_mem = '230MB'\nQuery ID: -4123303030401955996\n```\n\n</details>\n\n#### Query 2: cold and warm runs, compared with the old key-only query\n\nThe new query reads `verification_state`, so it fetches heap pages. The old `pluck_verification_details_ids_in_range` reads only `merge_request_diff_id`, so Postgres answers it with an index-only scan on the primary key (`Heap Fetches` 35 of 625 rows here). Each cold run below used a 1,000-id range that no earlier command in this Joe session had read, and all of them ran before any seeding on main.\n\n| Plan | Range | Time | Shared hits | Shared reads | I/O read | Link |\n|---|---|---|---|---|---|---|\n| Query 2, new query, cold | 258100000..258100999 (527 rows, untouched) | 94.379 ms | 343 | 154 | 92.799 ms | [plan](https://console.postgres.ai/gitlab/projects/gitlab-production-main/sessions/189705/commands/287264) |\n| Query 2, new query, warm (same range again) | 258100000..258100999 | 1.200 ms | 497 | 0 | 0.000 ms | [plan](https://console.postgres.ai/gitlab/projects/gitlab-production-main/sessions/189705/commands/287277) |\n| Query 2b, old key-only query, cold | 258200000..258200999 (625 rows, untouched) | 1.314 ms | 33 | 4 | 0.215 ms | [plan](https://console.postgres.ai/gitlab/projects/gitlab-production-main/sessions/189705/commands/287263) |\n| Query 2b, old key-only query, warm (same range again) | 258200000..258200999 | 1.055 ms | 37 | 0 | 0.000 ms | [plan](https://console.postgres.ai/gitlab/projects/gitlab-production-main/sessions/189705/commands/287278) |\n| Query 2, new query, right after Query 2b cold on the same range | 258200000..258200999 | 118.525 ms | 407 | 194 | 116.430 ms | [plan](https://console.postgres.ai/gitlab/projects/gitlab-production-main/sessions/189705/commands/287273) |\n| Query 2b, old query, right after Query 2 on the same range | 258100000..258100999 | 1.041 ms | 237 | 0 | 0.000 ms | [plan](https://console.postgres.ai/gitlab/projects/gitlab-production-main/sessions/189705/commands/287279) |\n\nCold, the new query takes 94 to 118 ms, almost all of it I/O (154 to 194 page reads). The old query takes about 1.3 ms cold, because it reads 4 pages. Warm, both take about 1 ms. The backfill worker runs this query once per batch of 1,000 ids, in the background.\n\n#### Query 2, new query, cold (merge_request_diff_details)\n\n`ee/app/models/concerns/geo/verifiable_model.rb`, `pluck_verification_details_in_range` (main database)\n\nRange 258100000..258100999 (527 rows, untouched).\n\n```sql\nSELECT \"merge_request_diff_details\".\"merge_request_diff_id\", \"merge_request_diff_details\".\"verification_state\" FROM \"merge_request_diff_details\" WHERE \"merge_request_diff_details\".\"merge_request_diff_id\" BETWEEN 258100000 AND 258100999\n```\n\n**Timing:** 94.379 ms total (0.721 ms planning, 93.658 ms execution); shared buffers: 343 hits, 154 reads, 3 dirtied, 0 writes; I/O read 92.799 ms\n\n**Plan:** https://console.postgres.ai/gitlab/projects/gitlab-production-main/sessions/189705/commands/287264\n\n<details><summary>Plan</summary>\n\n```plaintext\n Index Scan using merge_request_diff_details_pkey on public.merge_request_diff_details  (cost=0.56..463.98 rows=527 width=10) (actual time=1.142..93.581 rows=527 loops=1)\n   Index Cond: ((merge_request_diff_details.merge_request_diff_id >= 258100000) AND (merge_request_diff_details.merge_request_diff_id <= 258100999))\n   Buffers: shared hit=343 read=154 dirtied=3\n   WAL: records=3 fpi=3 bytes=23859\n   I/O Timings: read=92.799 write=0.000\nSettings: effective_cache_size = '472585MB', random_page_cost = '1.5', work_mem = '230MB', jit = 'off', seq_page_cost = '4'\nQuery ID: -4123303030401955996\n```\n\n</details>\n\n#### Query 2, new query, warm (same range again) (merge_request_diff_details)\n\n`ee/app/models/concerns/geo/verifiable_model.rb`, `pluck_verification_details_in_range` (main database)\n\nRange 258100000..258100999.\n\n```sql\nSELECT \"merge_request_diff_details\".\"merge_request_diff_id\", \"merge_request_diff_details\".\"verification_state\" FROM \"merge_request_diff_details\" WHERE \"merge_request_diff_details\".\"merge_request_diff_id\" BETWEEN 258100000 AND 258100999\n```\n\n**Timing:** 1.200 ms total (0.760 ms planning, 0.440 ms execution); shared buffers: 497 hits, 0 reads, 0 dirtied, 0 writes; I/O read 0.000 ms\n\n**Plan:** https://console.postgres.ai/gitlab/projects/gitlab-production-main/sessions/189705/commands/287277\n\n<details><summary>Plan</summary>\n\n```plaintext\n Index Scan using merge_request_diff_details_pkey on public.merge_request_diff_details  (cost=0.56..463.98 rows=527 width=10) (actual time=0.042..0.385 rows=527 loops=1)\n   Index Cond: ((merge_request_diff_details.merge_request_diff_id >= 258100000) AND (merge_request_diff_details.merge_request_diff_id <= 258100999))\n   Buffers: shared hit=497\n   I/O Timings: read=0.000 write=0.000\nSettings: work_mem = '230MB', jit = 'off', seq_page_cost = '4', effective_cache_size = '472585MB', random_page_cost = '1.5'\nQuery ID: -4123303030401955996\n```\n\n</details>\n\n#### Query 2b, old key-only query, cold (merge_request_diff_details)\n\n`ee/app/models/concerns/geo/verifiable_model.rb`, `pluck_verification_details_ids_in_range` (main database)\n\nRange 258200000..258200999 (625 rows, untouched).\n\n```sql\nSELECT \"merge_request_diff_details\".\"merge_request_diff_id\" FROM \"merge_request_diff_details\" WHERE \"merge_request_diff_details\".\"merge_request_diff_id\" BETWEEN 258200000 AND 258200999\n```\n\n**Timing:** 1.314 ms total (0.784 ms planning, 0.530 ms execution); shared buffers: 33 hits, 4 reads, 0 dirtied, 0 writes; I/O read 0.215 ms\n\n**Plan:** https://console.postgres.ai/gitlab/projects/gitlab-production-main/sessions/189705/commands/287263\n\n<details><summary>Plan</summary>\n\n```plaintext\n Index Only Scan using merge_request_diff_details_pkey on public.merge_request_diff_details  (cost=0.56..23.28 rows=701 width=8) (actual time=0.251..0.473 rows=625 loops=1)\n   Index Cond: ((merge_request_diff_details.merge_request_diff_id >= 258200000) AND (merge_request_diff_details.merge_request_diff_id <= 258200999))\n   Heap Fetches: 35\n   Buffers: shared hit=33 read=4\n   I/O Timings: read=0.215 write=0.000\nSettings: work_mem = '230MB', jit = 'off', seq_page_cost = '4', effective_cache_size = '472585MB', random_page_cost = '1.5'\nQuery ID: -149242815851003277\n```\n\n</details>\n\n#### Query 2b, old key-only query, warm (same range again) (merge_request_diff_details)\n\n`ee/app/models/concerns/geo/verifiable_model.rb`, `pluck_verification_details_ids_in_range` (main database)\n\nRange 258200000..258200999.\n\n```sql\nSELECT \"merge_request_diff_details\".\"merge_request_diff_id\" FROM \"merge_request_diff_details\" WHERE \"merge_request_diff_details\".\"merge_request_diff_id\" BETWEEN 258200000 AND 258200999\n```\n\n**Timing:** 1.055 ms total (0.800 ms planning, 0.255 ms execution); shared buffers: 37 hits, 0 reads, 0 dirtied, 0 writes; I/O read 0.000 ms\n\n**Plan:** https://console.postgres.ai/gitlab/projects/gitlab-production-main/sessions/189705/commands/287278\n\n<details><summary>Plan</summary>\n\n```plaintext\n Index Only Scan using merge_request_diff_details_pkey on public.merge_request_diff_details  (cost=0.56..23.28 rows=701 width=8) (actual time=0.065..0.201 rows=625 loops=1)\n   Index Cond: ((merge_request_diff_details.merge_request_diff_id >= 258200000) AND (merge_request_diff_details.merge_request_diff_id <= 258200999))\n   Heap Fetches: 35\n   Buffers: shared hit=37\n   I/O Timings: read=0.000 write=0.000\nSettings: effective_cache_size = '472585MB', random_page_cost = '1.5', work_mem = '230MB', jit = 'off', seq_page_cost = '4'\nQuery ID: -149242815851003277\n```\n\n</details>\n\n#### Query 2, new query, right after Query 2b cold on the same range (merge_request_diff_details)\n\n`ee/app/models/concerns/geo/verifiable_model.rb`, `pluck_verification_details_in_range` (main database)\n\nRange 258200000..258200999.\n\n```sql\nSELECT \"merge_request_diff_details\".\"merge_request_diff_id\", \"merge_request_diff_details\".\"verification_state\" FROM \"merge_request_diff_details\" WHERE \"merge_request_diff_details\".\"merge_request_diff_id\" BETWEEN 258200000 AND 258200999\n```\n\n**Timing:** 118.525 ms total (0.772 ms planning, 117.753 ms execution); shared buffers: 407 hits, 194 reads, 7 dirtied, 0 writes; I/O read 116.430 ms\n\n**Plan:** https://console.postgres.ai/gitlab/projects/gitlab-production-main/sessions/189705/commands/287273\n\n<details><summary>Plan</summary>\n\n```plaintext\n Index Scan using merge_request_diff_details_pkey on public.merge_request_diff_details  (cost=0.56..615.21 rows=701 width=10) (actual time=1.438..117.661 rows=625 loops=1)\n   Index Cond: ((merge_request_diff_details.merge_request_diff_id >= 258200000) AND (merge_request_diff_details.merge_request_diff_id <= 258200999))\n   Buffers: shared hit=407 read=194 dirtied=7\n   WAL: records=7 fpi=7 bytes=55371\n   I/O Timings: read=116.430 write=0.000\nSettings: effective_cache_size = '472585MB', random_page_cost = '1.5', work_mem = '230MB', jit = 'off', seq_page_cost = '4'\nQuery ID: -4123303030401955996\n```\n\n</details>\n\n#### Query 2b, old query, right after Query 2 on the same range (merge_request_diff_details)\n\n`ee/app/models/concerns/geo/verifiable_model.rb`, `pluck_verification_details_ids_in_range` (main database)\n\nRange 258100000..258100999.\n\n```sql\nSELECT \"merge_request_diff_details\".\"merge_request_diff_id\" FROM \"merge_request_diff_details\" WHERE \"merge_request_diff_details\".\"merge_request_diff_id\" BETWEEN 258100000 AND 258100999\n```\n\n**Timing:** 1.041 ms total (0.782 ms planning, 0.259 ms execution); shared buffers: 237 hits, 0 reads, 0 dirtied, 0 writes; I/O read 0.000 ms\n\n**Plan:** https://console.postgres.ai/gitlab/projects/gitlab-production-main/sessions/189705/commands/287279\n\n<details><summary>Plan</summary>\n\n```plaintext\n Index Only Scan using merge_request_diff_details_pkey on public.merge_request_diff_details  (cost=0.56..18.96 rows=527 width=8) (actual time=0.092..0.210 rows=527 loops=1)\n   Index Cond: ((merge_request_diff_details.merge_request_diff_id >= 258100000) AND (merge_request_diff_details.merge_request_diff_id <= 258100999))\n   Heap Fetches: 10\n   Buffers: shared hit=237\n   I/O Timings: read=0.000 write=0.000\nSettings: jit = 'off', seq_page_cost = '4', effective_cache_size = '472585MB', random_page_cost = '1.5', work_mem = '230MB'\nQuery ID: -149242815851003277\n```\n\n</details>\n\n#### Query 3: mark_disabled_as_verification_pending (ci_job_artifact_states)\n\n`ee/app/models/concerns/geo/verifiable_model.rb`, `mark_disabled_as_verification_pending` (ci database)\n\nCalled by `Geo::VerificationStateBackfillService#resume_verification_details` in slices of `RESUME_BATCH_SIZE = 100` ids. Worst case: all 100 rows are disabled and every one is updated; the summary rows start clean, so `trigger_mark_geo_ci_job_artifact_summary_dirty` writes on each call. The `+ 0` fence keeps the planner on the primary key.\n\n```sql\nUPDATE \"ci_job_artifact_states\" SET \"verification_state\" = 0, \"verification_failure\" = NULL WHERE \"ci_job_artifact_states\".\"job_artifact_id\" IN (22810121632, 22810121633, 22810121634, 22810121635, 22810121636, 22810121637, 22810121638, 22810121639, 22810121640, 22810121641, 22810121642, 22810121643, 22810121644, 22810121645, 22810121646, 22810121647, 22810121648, 22810121649, 22810121650, 22810121651, 22810121652, 22810121653, 22810121654, 22810121655, 22810121656, 22810121657, 22810121658, 22810121659, 22810121660, 22810121661, 22810121662, 22810121663, 22810121664, 22810121665, 22810121666, 22810121667, 22810121668, 22810121669, 22810121670, 22810121671, 22810121672, 22810121673, 22810121674, 22810121675, 22810121676, 22810121677, 22810121678, 22810121679, 22810121680, 22810121681, 22810121682, 22810121683, 22810121684, 22810121685, 22810121686, 22810121687, 22810121688, 22810121689, 22810121690, 22810121691, 22810121692, 22810121693, 22810121694, 22810121695, 22810121696, 22810121697, 22810121698, 22810121699, 22810121700, 22810121701, 22810121702, 22810121703, 22810121704, 22810121705, 22810121706, 22810121707, 22810121708, 22810121709, 22810121710, 22810121711, 22810121712, 22810121713, 22810121714, 22810121715, 22810121716, 22810121717, 22810121718, 22810121719, 22810121720, 22810121721, 22810121722, 22810121723, 22810121724, 22810121725, 22810121726, 22810121727, 22810121728, 22810121729, 22810121730, 22810121731) AND (\"ci_job_artifact_states\".\"verification_state\" + 0) = 4\n```\n\n**Timing:** 10.946 ms total (1.188 ms planning, 9.758 ms execution); shared buffers: 2517 hits, 0 reads, 4 dirtied, 4 writes; I/O read 0.000 ms\n\n**Plan:** https://console.postgres.ai/gitlab/projects/gitlab-production-ci/sessions/189704/commands/287320\n\n<details><summary>Plan</summary>\n\n```plaintext\n Update on public.ci_job_artifact_states  (cost=0.42..260.43 rows=0 width=0) (actual time=5.971..5.972 rows=0 loops=1)\n   Buffers: shared hit=2517 dirtied=4 written=4\n   WAL: records=935 fpi=0 bytes=82671\n   I/O Timings: read=0.000 write=0.455\n   ->  Index Scan using ci_job_artifact_states_pkey on public.ci_job_artifact_states  (cost=0.42..260.43 rows=1 width=40) (actual time=0.053..0.119 rows=100 loops=1)\n         Index Cond: (ci_job_artifact_states.job_artifact_id = ANY ('{22810121632,22810121633,22810121634,22810121635,22810121636,22810121637,22810121638,22810121639,22810121640,22810121641,22810121642,22810121643,22810121644,22810121645,22810121646,22810121647,22810121648,22810121649,22810121650,22810121651,22810121652,22810121653,22810121654,22810121655,22810121656,22810121657,22810121658,22810121659,22810121660,22810121661,22810121662,22810121663,22810121664,22810121665,22810121666,22810121667,22810121668,22810121669,22810121670,22810121671,22810121672,22810121673,22810121674,22810121675,22810121676,22810121677,22810121678,22810121679,22810121680,22810121681,22810121682,22810121683,22810121684,22810121685,22810121686,22810121687,22810121688,22810121689,22810121690,22810121691,22810121692,22810121693,22810121694,22810121695,22810121696,22810121697,22810121698,22810121699,22810121700,22810121701,22810121702,22810121703,22810121704,22810121705,22810121706,22810121707,22810121708,22810121709,22810121710,22810121711,22810121712,22810121713,22810121714,22810121715,22810121716,22810121717,22810121718,22810121719,22810121720,22810121721,22810121722,22810121723,22810121724,22810121725,22810121726,22810121727,22810121728,22810121729,22810121730,22810121731}'::bigint[]))\n         Filter: ((ci_job_artifact_states.verification_state + 0) = 4)\n         Buffers: shared hit=104\n         I/O Timings: read=0.000 write=0.000\nTrigger trigger_a465de38164e: time=0.361 calls=100\nTrigger trigger_mark_geo_ci_job_artifact_summary_dirty: time=3.659 calls=100\nSettings: effective_cache_size = '338688MB', work_mem = '100MB', jit = 'off', random_page_cost = '1.5', seq_page_cost = '4'\nQuery ID: -7666928425181547059\n```\n\n</details>\n\n#### Query 4: mark_disabled_as_verification_pending (merge_request_diff_details)\n\n`ee/app/models/concerns/geo/verifiable_model.rb`, `mark_disabled_as_verification_pending` (main database)\n\nSame update on the main database. 65 of the 100 rows are disabled. Most of the time is cold I/O (65 page reads, 65 ms). The planner statistics say state 4 is rare (623 rows in the table), the case where the `verification_state` index would look cheapest; the `+ 0` fence still keeps the plan on the primary key.\n\n```sql\nUPDATE \"merge_request_diff_details\" SET \"verification_state\" = 0, \"verification_failure\" = NULL WHERE \"merge_request_diff_details\".\"merge_request_diff_id\" IN (258001000, 258001001, 258001002, 258001003, 258001004, 258001005, 258001006, 258001007, 258001008, 258001009, 258001010, 258001011, 258001012, 258001013, 258001014, 258001015, 258001016, 258001017, 258001018, 258001019, 258001020, 258001021, 258001022, 258001023, 258001024, 258001025, 258001026, 258001027, 258001028, 258001029, 258001030, 258001031, 258001032, 258001033, 258001034, 258001035, 258001036, 258001037, 258001038, 258001039, 258001040, 258001041, 258001042, 258001043, 258001044, 258001045, 258001046, 258001047, 258001048, 258001049, 258001050, 258001051, 258001052, 258001053, 258001054, 258001055, 258001056, 258001057, 258001058, 258001059, 258001060, 258001061, 258001062, 258001063, 258001064, 258001065, 258001066, 258001067, 258001068, 258001069, 258001070, 258001071, 258001072, 258001073, 258001074, 258001075, 258001076, 258001077, 258001078, 258001079, 258001080, 258001081, 258001082, 258001083, 258001084, 258001085, 258001086, 258001087, 258001088, 258001089, 258001090, 258001091, 258001092, 258001093, 258001094, 258001095, 258001096, 258001097, 258001098, 258001099) AND (\"merge_request_diff_details\".\"verification_state\" + 0) = 4\n```\n\n**Timing:** 70.362 ms total (0.932 ms planning, 69.430 ms execution); shared buffers: 1876 hits, 65 reads, 68 dirtied, 0 writes; I/O read 65.309 ms\n\n**Plan:** https://console.postgres.ai/gitlab/projects/gitlab-production-main/sessions/189705/commands/287321\n\n<details><summary>Plan</summary>\n\n```plaintext\n Update on public.merge_request_diff_details  (cost=0.56..293.22 rows=0 width=0) (actual time=69.342..69.343 rows=0 loops=1)\n   Buffers: shared hit=1876 read=65 dirtied=68\n   WAL: records=564 fpi=68 bytes=457940\n   I/O Timings: read=65.309 write=0.000\n   ->  Index Scan using merge_request_diff_details_pkey on public.merge_request_diff_details  (cost=0.56..293.22 rows=1 width=40) (actual time=0.036..0.179 rows=65 loops=1)\n         Index Cond: (merge_request_diff_details.merge_request_diff_id = ANY ('{258001000,258001001,258001002,258001003,258001004,258001005,258001006,258001007,258001008,258001009,258001010,258001011,258001012,258001013,258001014,258001015,258001016,258001017,258001018,258001019,258001020,258001021,258001022,258001023,258001024,258001025,258001026,258001027,258001028,258001029,258001030,258001031,258001032,258001033,258001034,258001035,258001036,258001037,258001038,258001039,258001040,258001041,258001042,258001043,258001044,258001045,258001046,258001047,258001048,258001049,258001050,258001051,258001052,258001053,258001054,258001055,258001056,258001057,258001058,258001059,258001060,258001061,258001062,258001063,258001064,258001065,258001066,258001067,258001068,258001069,258001070,258001071,258001072,258001073,258001074,258001075,258001076,258001077,258001078,258001079,258001080,258001081,258001082,258001083,258001084,258001085,258001086,258001087,258001088,258001089,258001090,258001091,258001092,258001093,258001094,258001095,258001096,258001097,258001098,258001099}'::bigint[]))\n         Filter: ((merge_request_diff_details.verification_state + 0) = 4)\n         Buffers: shared hit=102\n         I/O Timings: read=0.000 write=0.000\nTrigger trigger_1eda1bc6ef53: time=0.307 calls=65\nSettings: effective_cache_size = '472585MB', random_page_cost = '1.5', work_mem = '230MB', jit = 'off', seq_page_cost = '4'\nQuery ID: -1030821517422353335\n```\n\n</details>\n\n#### Query 5: verification_disabled_with_message! (ci_job_artifact_states)\n\n`ee/app/models/concerns/geo/verification_state.rb`, `track_checksum_attempt!` -> `verification_disabled_with_message!` (ci database)\n\nOne row per verification attempt that raises `Geo::Errors::ReplicableExcludedFromVerificationError`. The row starts in state 1 (started) with a checksum, so the update also clears `verification_checksum`.\n\n```sql\nUPDATE \"ci_job_artifact_states\" SET \"verification_retry_at\" = NULL, \"verification_state\" = 4, \"verification_retry_count\" = 0, \"verification_checksum\" = NULL, \"verification_failure\" = 'File is not checksummable - Ci::JobArtifact 22810500001 is excluded from verification' WHERE \"ci_job_artifact_states\".\"job_artifact_id\" = 22810500001\n```\n\n**Timing:** 3.077 ms total (0.913 ms planning, 2.164 ms execution); shared buffers: 56 hits, 0 reads, 0 dirtied, 0 writes; I/O read 0.000 ms\n\n**Plan:** https://console.postgres.ai/gitlab/projects/gitlab-production-ci/sessions/189704/commands/287322\n\n<details><summary>Plan</summary>\n\n```plaintext\n Update on public.ci_job_artifact_states  (cost=0.42..3.44 rows=0 width=0) (actual time=1.227..1.228 rows=0 loops=1)\n   Buffers: shared hit=56\n   WAL: records=6 fpi=0 bytes=518\n   I/O Timings: read=0.000 write=0.000\n   ->  Index Scan using ci_job_artifact_states_pkey on public.ci_job_artifact_states  (cost=0.42..3.44 rows=1 width=82) (actual time=0.069..0.070 rows=1 loops=1)\n         Index Cond: (ci_job_artifact_states.job_artifact_id = '22810500001'::bigint)\n         Buffers: shared hit=6\n         I/O Timings: read=0.000 write=0.000\nTrigger trigger_a465de38164e: time=0.189 calls=1\nTrigger trigger_mark_geo_ci_job_artifact_summary_dirty: time=0.836 calls=1\nSettings: effective_cache_size = '338688MB', work_mem = '100MB', jit = 'off', random_page_cost = '1.5', seq_page_cost = '4'\nQuery ID: -3610633722696709138\n```\n\n</details>\n\n#### Query 6: verification_disabled_with_message! (merge_request_diff_details)\n\n`ee/app/models/concerns/geo/verification_state.rb`, `track_checksum_attempt!` -> `verification_disabled_with_message!` (main database)\n\nSame single-row update on the main database.\n\n```sql\nUPDATE \"merge_request_diff_details\" SET \"verification_retry_at\" = NULL, \"verification_retry_count\" = 0, \"verification_checksum\" = NULL, \"verification_failure\" = 'File is not checksummable - MergeRequestDiff 258000001 is excluded from verification', \"verification_state\" = 4 WHERE \"merge_request_diff_details\".\"merge_request_diff_id\" = 258000001\n```\n\n**Timing:** 1.750 ms total (0.715 ms planning, 1.035 ms execution); shared buffers: 67 hits, 0 reads, 0 dirtied, 0 writes; I/O read 0.000 ms\n\n**Plan:** https://console.postgres.ai/gitlab/projects/gitlab-production-main/sessions/189705/commands/287323\n\n<details><summary>Plan</summary>\n\n```plaintext\n Update on public.merge_request_diff_details  (cost=0.56..3.58 rows=0 width=0) (actual time=0.951..0.952 rows=0 loops=1)\n   Buffers: shared hit=67\n   WAL: records=6 fpi=0 bytes=479\n   I/O Timings: read=0.000 write=0.000\n   ->  Index Scan using merge_request_diff_details_pkey on public.merge_request_diff_details  (cost=0.56..3.58 rows=1 width=82) (actual time=0.036..0.037 rows=1 loops=1)\n         Index Cond: (merge_request_diff_details.merge_request_diff_id = 258000001)\n         Buffers: shared hit=8\n         I/O Timings: read=0.000 write=0.000\nTrigger trigger_1eda1bc6ef53: time=0.188 calls=1\nSettings: effective_cache_size = '472585MB', random_page_cost = '1.5', work_mem = '230MB', jit = 'off', seq_page_cost = '4'\nQuery ID: 6288005242494953040\n```\n\n</details>\n\n#### Query 7: Docs snippet: each_batch first boundary (ci_job_artifact_states)\n\n`doc/administration/geo/replication/resync_reverify.md`, `Reverify all resources excluded from verification on the primary site` (ci database)\n\nAdmin-run Rails console snippet, not app code. `ci_job_artifact_states` stands in for the per-model state table; 101,009 rows in state 4.\n\n```sql\nSELECT \"ci_job_artifact_states\".\"job_artifact_id\" FROM \"ci_job_artifact_states\" WHERE \"ci_job_artifact_states\".\"verification_state\" = 4 ORDER BY \"ci_job_artifact_states\".\"job_artifact_id\" ASC LIMIT 1\n```\n\n**Timing:** 1.224 ms total (1.077 ms planning, 0.147 ms execution); shared buffers: 7 hits, 0 reads, 0 dirtied, 0 writes; I/O read 0.000 ms\n\n**Plan:** https://console.postgres.ai/gitlab/projects/gitlab-production-ci/sessions/189704/commands/287324\n\n<details><summary>Plan</summary>\n\n```plaintext\n Limit  (cost=0.42..0.46 rows=1 width=8) (actual time=0.096..0.097 rows=1 loops=1)\n   Buffers: shared hit=7\n   I/O Timings: read=0.000 write=0.000\n   ->  Index Only Scan using index_on_job_artifact_id_partition_id_verification_state on public.ci_job_artifact_states  (cost=0.42..3057.72 rows=100410 width=8) (actual time=0.094..0.094 rows=1 loops=1)\n         Index Cond: (ci_job_artifact_states.verification_state = 4)\n         Heap Fetches: 0\n         Buffers: shared hit=7\n         I/O Timings: read=0.000 write=0.000\nSettings: work_mem = '100MB', jit = 'off', random_page_cost = '1.5', seq_page_cost = '4', effective_cache_size = '338688MB'\nQuery ID: 3066504800382839737\n```\n\n</details>\n\n#### Query 8: Docs snippet: each_batch next boundary (ci_job_artifact_states)\n\n`doc/administration/geo/replication/resync_reverify.md`, `Reverify all resources excluded from verification on the primary site` (ci database)\n\nBounds come from the clone (first state-4 id 22810000014).\n\n```sql\nSELECT \"ci_job_artifact_states\".\"job_artifact_id\" FROM \"ci_job_artifact_states\" WHERE \"ci_job_artifact_states\".\"verification_state\" = 4 AND \"ci_job_artifact_states\".\"job_artifact_id\" >= 22810000014 ORDER BY \"ci_job_artifact_states\".\"job_artifact_id\" ASC LIMIT 1 OFFSET 1000\n```\n\n**Timing:** 1.914 ms total (1.520 ms planning, 0.394 ms execution); shared buffers: 12 hits, 0 reads, 0 dirtied, 0 writes; I/O read 0.000 ms\n\n**Plan:** https://console.postgres.ai/gitlab/projects/gitlab-production-ci/sessions/189704/commands/287325\n\n<details><summary>Plan</summary>\n\n```plaintext\n Limit  (cost=33.37..33.41 rows=1 width=8) (actual time=0.354..0.355 rows=1 loops=1)\n   Buffers: shared hit=12\n   I/O Timings: read=0.000 write=0.000\n   ->  Index Only Scan using index_on_job_artifact_id_partition_id_verification_state on public.ci_job_artifact_states  (cost=0.42..3308.72 rows=100409 width=8) (actual time=0.084..0.306 rows=1001 loops=1)\n         Index Cond: ((ci_job_artifact_states.verification_state = 4) AND (ci_job_artifact_states.job_artifact_id >= '22810000014'::bigint))\n         Heap Fetches: 0\n         Buffers: shared hit=12\n         I/O Timings: read=0.000 write=0.000\nSettings: random_page_cost = '1.5', seq_page_cost = '4', effective_cache_size = '338688MB', work_mem = '100MB', jit = 'off'\nQuery ID: 1997336972754246152\n```\n\n</details>\n\n#### Query 9: Docs snippet: each_batch update_all (ci_job_artifact_states)\n\n`doc/administration/geo/replication/resync_reverify.md`, `Reverify all resources excluded from verification on the primary site` (ci database)\n\nOne batch of 1,000 rows (bounds 22810000014 and 22810010099 from the clone). Most of the time is the summary trigger and index upkeep for 1,000 rows. An administrator runs this once, in a loop that commits each batch.\n\n```sql\nUPDATE \"ci_job_artifact_states\" SET \"verification_state\" = 0, \"verification_failure\" = NULL WHERE \"ci_job_artifact_states\".\"verification_state\" = 4 AND \"ci_job_artifact_states\".\"job_artifact_id\" >= 22810000014 AND \"ci_job_artifact_states\".\"job_artifact_id\" < 22810010099\n```\n\n**Timing:** 56.687 ms total (1.220 ms planning, 55.467 ms execution); shared buffers: 24919 hits, 0 reads, 35 dirtied, 35 writes; I/O read 0.000 ms\n\n**Plan:** https://console.postgres.ai/gitlab/projects/gitlab-production-ci/sessions/189704/commands/287326\n\n<details><summary>Plan</summary>\n\n```plaintext\n Update on public.ci_job_artifact_states  (cost=0.42..1155.95 rows=0 width=0) (actual time=34.692..34.693 rows=0 loops=1)\n   Buffers: shared hit=24919 dirtied=35 written=35\n   WAL: records=9284 fpi=0 bytes=791746\n   I/O Timings: read=0.000 write=1.134\n   ->  Index Scan using index_on_job_artifact_id_partition_id_verification_state on public.ci_job_artifact_states  (cost=0.42..1155.95 rows=1026 width=40) (actual time=0.072..0.602 rows=1000 loops=1)\n         Index Cond: ((ci_job_artifact_states.verification_state = 4) AND (ci_job_artifact_states.job_artifact_id >= '22810000014'::bigint) AND (ci_job_artifact_states.job_artifact_id < '22810010099'::bigint))\n         Buffers: shared hit=110\n         I/O Timings: read=0.000 write=0.000\nTrigger trigger_a465de38164e: time=1.154 calls=1000\nTrigger trigger_mark_geo_ci_job_artifact_summary_dirty: time=20.584 calls=1000\nSettings: work_mem = '100MB', jit = 'off', random_page_cost = '1.5', seq_page_cost = '4', effective_cache_size = '338688MB'\nQuery ID: -7262931521060323643\n```\n\n</details>\n\n#### Where the rows came from\n\nBoth Joe clones were fresh when this run started: `ci_job_artifact_states` had 0 rows, and no `merge_request_diff_details` row had a `verification_state` other than 0. No plan depends on an earlier run.\n\n| Table | Project | Rows | Where the rows came from |\n|---|---|---|---|\n| `ci_job_artifact_states` | ci | 1,000,000 (state 0: 49,640; 1: 2; 2: 799,026; 3: 50,323; 4: 101,009) | Seeded by this run from `generate_series` (ids 22810000000..22810999999), with a random 80/5/5/10 mix of succeeded/failed/pending/disabled (states interleaved, not in contiguous ranges). The range used by Queries 1 and 3 is all disabled; rows 22810500001 and 22810500003 are started with a checksum. |\n| `geo_ci_job_artifact_verification_summaries` | ci | 100,000 | Bucket rows from the snapshot, inserted by post-deploy migration `20260415131541_backfill_geo_ci_job_artifact_verification_summaries` (counts are 0, no Geo data). This run set every row to clean (`state = 0`), so the trigger must dirty a summary row in each plan: the worst case. |\n| `merge_request_diff_details` | main | 36,713,212 (estimate); 623 rows not in state 0, all seeded | Rows from the production snapshot, all `verification_state = 0`. This run set the range 258001000..258001999 to disabled (622 rows) and row 258000001 to started with a checksum. The cold/warm plans for Query 2 and 2b ran before this seeding, on ranges the seeding does not touch. |\n\n1M rows on ci, because Queries 1 to 6 are primary-key lookups (a 1,000-id range, a 100-id `IN` list, one id): their cost is index depth plus per-row trigger and index upkeep, not table size. Queries 7 to 9 start at the low end of `index_on_job_artifact_id_partition_id_verification_state`, so their cost does not grow with table size either.\n\nThe foreign key `fk_rails_80a9cba3b2_p` was dropped on the ci clone to seed from `generate_series`. The planned updates never change a key column, so Postgres runs no foreign-key check for them either way. Both user triggers were enabled again before any plan, and the plans show their cost.\n\n#### Seeding commands\n\nAll commands below ran in this run.\n\nci (`gitlab-production-ci`, this run):\n\n```sql\nALTER TABLE ci_job_artifact_states DROP CONSTRAINT fk_rails_80a9cba3b2_p;  -- 805312\nALTER TABLE ci_job_artifact_states DISABLE TRIGGER trigger_mark_geo_ci_job_artifact_summary_dirty;  -- 805325\nALTER TABLE ci_job_artifact_states DISABLE TRIGGER trigger_a465de38164e;  -- 805334\nINSERT INTO ci_job_artifact_states (job_artifact_id, partition_id, project_id, verification_state, verified_at, verification_failure) SELECT 22810000000 + n, 100, 278964, CASE WHEN r < 0.80 THEN 2 WHEN r < 0.85 THEN 3 WHEN r < 0.90 THEN 0 ELSE 4 END, CASE WHEN r < 0.80 THEN now() - (random() * interval '30 days') END, CASE WHEN r >= 0.90 THEN 'Replicable is excluded from verification' WHEN r >= 0.80 AND r < 0.85 THEN 'Error during verification' END FROM (SELECT n, random() AS r FROM generate_series(0, 999999) AS n) s;  -- 805338\nUPDATE ci_job_artifact_states SET verification_state = 4, verification_failure = 'Excluded from verification', verified_at = NULL, verification_checksum = NULL WHERE job_artifact_id BETWEEN 22810121632 AND 22810122631;  -- 805349\nUPDATE ci_job_artifact_states SET verification_state = 1, verification_started_at = now(), verification_checksum = '\\x0123456789abcdef0123456789abcdef01234567'::bytea, verification_retry_count = 2, verification_retry_at = now() + interval '1 hour', verification_failure = NULL WHERE job_artifact_id IN (22810500001, 22810500003);  -- 805356\nVACUUM (ANALYZE) ci_job_artifact_states;  -- 805361\nALTER TABLE ci_job_artifact_states ENABLE TRIGGER trigger_a465de38164e;  -- 805371\nALTER TABLE ci_job_artifact_states ENABLE TRIGGER trigger_mark_geo_ci_job_artifact_summary_dirty;  -- 805379 (checked: both triggers tgenabled = 'O')\nUPDATE geo_ci_job_artifact_verification_summaries SET state = 0;  -- 805384\nANALYZE geo_ci_job_artifact_verification_summaries;  -- 805387\n```\n\nmain (`gitlab-production-main`, this run, after the Query 2 and 2b cold/warm plans):\n\n```sql\nUPDATE merge_request_diff_details SET verification_state = 4, verification_failure = 'Excluded from verification' WHERE merge_request_diff_id BETWEEN 258001000 AND 258001999;  -- 805313\nUPDATE merge_request_diff_details SET verification_state = 1, verification_started_at = now(), verification_checksum = '\\x0123456789abcdef0123456789abcdef01234567'::bytea, verification_retry_count = 2, verification_retry_at = now() + interval '1 hour' WHERE merge_request_diff_id = 258000001;  -- 805327\nANALYZE merge_request_diff_details;  -- 805335\n```\n\n#### Migrations\n\nNone. This MR adds no migrations, no indexes, and no schema changes.\n<!-- /flightdeck:query-plans -->",
+ "createdAt": "2026-10-15T17:16:23Z",
+ "mergedAt": "2026-12-19T00:31:56Z",
+ "webUrl": "https://gitlab.com/gitlab-org/gitlab/-/merge_requests/262553",
+ "author": {
+  "username": "s_murray"
+ },
+ "diffRefs": {
+  "baseSha": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+  "headSha": "c15ff8b1b34f1761205f6d2fafb2d6ca730021b1",
+  "startSha": "4d7dfec3937f45758af1679b23f44232309f37fd"
+ },
+ "diffStatsSummary": {
+  "additions": 481,
+  "deletions": 19,
+  "fileCount": 16
+ },
+ "approvedBy": {
+  "nodes": [
+   {
+    "username": "sriramkk"
+   },
+   {
+    "username": "imanpalsingh"
+   },
+   {
+    "username": "reza-marandi"
+   },
+   {
+    "username": "ankit.panchal"
+   },
+   {
+    "username": "dbalexandre"
+   }
+  ]
+ },
+ "commits": {
+  "nodes": [
+   {
+    "sha": "c15ff8b1b34f1761205f6d2fafb2d6ca730021b1",
+    "committedDate": "2026-12-17T09:41:41+00:00",
+    "authoredDate": "2026-12-17T09:41:41+00:00"
+   },
+   {
+    "sha": "c9ec93e2f2501e72acfb3e621ff8998645009666",
+    "committedDate": "2026-12-16T23:48:39+00:00",
+    "authoredDate": "2026-12-16T23:48:39+00:00"
+   },
+   {
+    "sha": "7e2b1a01845413733415dd065e389594c33d57dc",
+    "committedDate": "2026-12-16T23:20:40+00:00",
+    "authoredDate": "2026-12-16T23:20:40+00:00"
+   },
+   {
+    "sha": "fbbcffc49c6cc21051b976aee4c69cfcb6813994",
+    "committedDate": "2026-12-15T15:00:43+00:00",
+    "authoredDate": "2026-12-15T15:00:43+00:00"
+   },
+   {
+    "sha": "9dbad2a0b9f700a622f2169a721fa207f404929b",
+    "committedDate": "2026-12-14T23:48:24+00:00",
+    "authoredDate": "2026-12-14T23:48:24+00:00"
+   },
+   {
+    "sha": "4b4f3354a6e247cc85bf14699ca596e7be25497a",
+    "committedDate": "2026-12-14T19:02:24+00:00",
+    "authoredDate": "2026-12-14T19:02:24+00:00"
+   },
+   {
+    "sha": "31071dec4108a2d2e88c2e1882f2a1708de2e183",
+    "committedDate": "2026-12-11T21:21:56+00:00",
+    "authoredDate": "2026-12-11T21:21:56+00:00"
+   },
+   {
+    "sha": "7d4cf72f0a685ae0913945251126d79fa949c1b1",
+    "committedDate": "2026-12-11T19:49:08+00:00",
+    "authoredDate": "2026-12-11T19:49:08+00:00"
+   },
+   {
+    "sha": "6683804f28b63144f140fb4ad43dc9b5bba2198b",
+    "committedDate": "2026-12-11T16:53:08+00:00",
+    "authoredDate": "2026-12-11T16:53:08+00:00"
+   },
+   {
+    "sha": "097571801c82f8e4cdc1b914278a9caebbd00ab3",
+    "committedDate": "2026-12-11T00:21:29+00:00",
+    "authoredDate": "2026-12-11T00:21:29+00:00"
+   },
+   {
+    "sha": "b77a16161eca71f075c42ee9cc677237ef1a6497",
+    "committedDate": "2026-12-10T23:34:07+00:00",
+    "authoredDate": "2026-12-10T23:34:07+00:00"
+   }
+  ]
+ },
+ "discussions": [
+  {
+   "id": "gid://gitlab/Discussion/956150ad1c716da7f1175bf1b8d6f403bc16de61",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4022679967",
+      "body": "assigned to @s_murray",
+      "createdAt": "2026-10-15T17:16:24Z",
+      "system": true,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ea2bed02ed6a40687c57a078a864cb0ca1ea66b2",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4022680708",
+      "body": "started session [9551527](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/9551527) triggered by @s_murray",
+      "createdAt": "2026-10-15T17:16:30Z",
+      "system": true,
+      "author": {
+       "username": "duo-recommend-reviewers-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ce3be9f735ef94e365ad4119b296462df1620a93",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4022692746",
+      "body": "completed session [9551527](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/9551527)",
+      "createdAt": "2026-10-15T17:18:26Z",
+      "system": true,
+      "author": {
+       "username": "duo-recommend-reviewers-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e75af3f6af046d623444137362179d6dc871d806",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4022700266",
+      "body": "<table>\n  <thead>\n    <tr>\n      <th width=\"5%\"></th>\n      <th width=\"95%\" data-danger-table=\"true\" data-kind=\"Message\">\n          2 Messages\n      </th>\n     </tr>\n  </thead>\n  <tbody>\n    <tr>\n      <td>:book:</td>\n      <td data-sticky=\"false\">This merge request adds or changes files that require a review from the <a href=\"https://gitlab.com/groups/gl-database/-/group_members\">Database team</a>.</td>\n    </tr>\n    <tr>\n      <td>:book:</td>\n      <td data-sticky=\"false\">This merge request adds or changes documentation files and requires Technical Writing review. The review should happen before merge, but can be post-merge if the merge request is time sensitive.</td>\n    </tr>\n  </tbody>\n</table>\n\n\n\n## Database review\n\nThis merge request requires a database review. To make sure these\nchanges are reviewed, take the following steps:\n\n1. Ensure the merge request has ~database and ~\"database::review pending\" labels.\n   If the merge request modifies database files, Danger will do this for you.\n1. Prepare your MR for database review according to the\n   [docs](https://docs.gitlab.com/development/database_review/#how-to-prepare-the-merge-request-for-a-database-review).\n1. Assign and mention the suggested database reviewer below.\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@bauerdominic` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/bauerdominic) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/bauerdominic.png){width=12} (UTC+2, 1 hour ahead of author) | `@reza-marandi` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/reza-marandi) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/reza-marandi.png){width=12} (UTC+2, 1 hour ahead of author) |\n\n\nIf you no longer require a database review, you can remove this suggestion\nby removing the ~database label and re-running the [`danger-review` job](https://gitlab.com/gitlab-org/gitlab/-/jobs/17210311168).\n\n\n## Documentation review\n\nThe following files require a review from a technical writer:\n\n* `doc/administration/geo/replication/troubleshooting/synchronization_verification.md` ([Link to current live version](https://docs.gitlab.com/administration/geo/replication/troubleshooting/synchronization_verification/))\n\nThe review does not need to block merging this merge request. See the:\n\n- [Metadata for the `*.md` files](https://docs.gitlab.com/ee/development/documentation/#metadata) that you've changed. The first few lines of each `*.md` file identify the stage and group most closely associated with your docs change.\n- The [Technical Writer assigned](https://handbook.gitlab.com/handbook/product/ux/technical-writing/#assignments) for that stage and group.\n- [Documentation workflows](https://docs.gitlab.com/development/documentation/workflow/) for information on when to assign a merge request for review.\n\n\n## Reviewer roulette suggestions\n\n\n\n| Category | Maintainer |\n| -------- | ---------- |\n| ~\"backend\" | `@ck3g` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/ck3g) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/ck3g.png){width=12} (UTC+2, 1 hour ahead of author) |\n| ~\"group::geo\" | `@ibaum` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/ibaum) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/ibaum.png){width=12} (UTC-5, 6 hours behind author) |\n\n\nPlease refer to [documentation page](https://docs.gitlab.com/development/code_review/#reviewer-roulette)\nfor guidance on how you can benefit from the Reviewer Roulette, or use the\n[GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/)\nto find other available reviewers.\n\n\n\n**If needed, you can retry the [🔁 `danger-review` job](https://gitlab.com/gitlab-org/gitlab/-/jobs/17210311168) that generated this comment.**\n\n<p align=\"right\" data-meta=\"generated_by_437d2e\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+      "createdAt": "2026-10-15T17:19:35Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/1478a97869cda7d579213eb4f23eb66fb638bdb0",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4022851417",
+      "body": "<!-- test-result-summary -->\n\n## Test Result Summary\n\n<!-- section:msw -->\n### Frontend Integration Test Result Summary\n\n_Did not run for this merge request, or had nothing to report._\n<!-- /section:msw -->\n\n<!-- section:rspec -->\n### RSpec Test Result Summary\n\n**rspec:test-summary**: ✅ [job log](https://gitlab.com/gitlab-org/gitlab/-/jobs/17210311231)\n\nChanged 2 spec files | **−9s vs master**\n\n<details><summary>Per-file breakdown</summary>\n\n| File | Runtime (master -> now) | Delta Runtime |\n| --- | --- | --- |\n| `ee/spec/models/concerns/geo/verification_state_spec.rb` | 23s -> 15s | −9s |\n| `ee/spec/workers/geo/verification_state_backfill_service_spec.rb` | 1s -> 1s | within noise |\n\n</details>\n\n<!-- /section:rspec -->",
+      "createdAt": "2026-10-15T17:40:40Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_89f97e2c57b0b54a4f819e2d9d97018b",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/82d02484cb04eec9704018c072bb35b2b9f1f6b2",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4124824077",
+      "body": "added 1 commit\n\n<ul><li>c037409410b0ac9611cda466e8e45df8857323ef - Geo: Stop retrying verification of excluded records</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/262553/diffs?diff_id=2154666185&start_sha=affac8f5d10c0ce701b7e6c11776826c4625c2a0)",
+      "createdAt": "2026-10-30T13:02:10Z",
+      "system": true,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/69b6d0a010d35430eaacfa478662de512330c54b",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-19T00:30:43Z",
+   "resolvedBy": {
+    "username": "s_murray"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4124848213",
+      "body": "\n\nWhen using any of these:\n  - Commands: `insert`, `update`, `upsert`, `delete`, `destroy`\n  - Bulk commands: `bulk_insert`, `update_all`, etc.\n  - Defining a `scope`\n\nYou must:\n  1. Include the **full database query** in the merge request description\n     (including scopes, pagination, and limits)\n  2. Include the query execution plan\n  3. Request a ~database review\n\n----\n\nFor more information, see:\n1. [Tips for finding the SQL executed by the application](https://docs.gitlab.com/development/database_review/#tips-for-finding-the-sql-executed-by-the-application)\n2. [Database Review documentation](https://docs.gitlab.com/development/database_review/#preparation-when-using-bulk-update-operations)\n\n\n<!-- \"generated_by_480afa\" -->",
+      "createdAt": "2026-10-30T13:06:01Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 114,
+       "oldLine": null,
+       "newPath": "ee/app/models/concerns/geo/verifiable_model.rb",
+       "oldPath": "ee/app/models/concerns/geo/verifiable_model.rb",
+       "diffRefs": {
+        "baseSha": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+        "headSha": "c15ff8b1b34f1761205f6d2fafb2d6ca730021b1",
+        "startSha": "4d7dfec3937f45758af1679b23f44232309f37fd"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ee1eec69f7214c20940064b48dc16682716a16ad",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4124848328",
+      "body": "<table>\n  <thead>\n    <tr>\n      <th width=\"5%\"></th>\n      <th width=\"95%\" data-danger-table=\"true\" data-kind=\"Warning\">\n          1 Warning\n      </th>\n     </tr>\n  </thead>\n  <tbody>\n    <tr>\n      <td>:warning:</td>\n      <td data-sticky=\"false\">This merge request contains lines with testid selectors. Please ensure <code>e2e:test-on-omnibus-ee</code> job is run.</td>\n    </tr>\n  </tbody>\n</table>\n<table>\n  <thead>\n    <tr>\n      <th width=\"5%\"></th>\n      <th width=\"95%\" data-danger-table=\"true\" data-kind=\"Message\">\n          1 Message\n      </th>\n     </tr>\n  </thead>\n  <tbody>\n    <tr>\n      <td>:book:</td>\n      <td data-sticky=\"false\">This merge request makes documentation changes and requires Technical Writing review before merge. For time-sensitive exceptions, request a post-merge review. If possible, check GitLab Duo comments before assigning a writer.</td>\n    </tr>\n  </tbody>\n</table>\n\n\n\n## Documentation review\n\nThe following files require a review from a technical writer:\n\n* `doc/administration/geo/replication/troubleshooting/synchronization_verification.md` ([Link to current live version](https://docs.gitlab.com/administration/geo/replication/troubleshooting/synchronization_verification/))\n* `doc/administration/geo/replication/datatypes.md` ([Link to current live version](https://docs.gitlab.com/administration/geo/replication/datatypes/))\n* `doc/administration/geo/replication/resync_reverify.md` ([Link to current live version](https://docs.gitlab.com/administration/geo/replication/resync_reverify/))\n\nTechnical Writing review should happen before merge. For time-sensitive exceptions, request a post-merge review. If possible, check GitLab Duo comments before assigning a writer. See the:\n\n- [Metadata for the `*.md` files](https://docs.gitlab.com/development/documentation/metadata/) that you've changed. The first few lines of each `*.md` file identify the stage and group most closely associated with your documentation changes.\n- The [Technical Writer assigned](https://handbook.gitlab.com/handbook/marketing/product-and-technical-marketing/technical-writing/#assignments) for that stage and group.\n- [Documentation workflows](https://docs.gitlab.com/development/documentation/workflow/) for information on when to assign a merge request for review.\n\n\n### `testid` selectors\n\nThe following changed lines in this MR contain `testid` selectors:\n\n\n\n#### `ee/app/assets/javascripts/admin/data_management_item/components/checksum_info.vue`\n\n```shell\n-        <p class=\"gl-mb-0 gl-font-bold\" data-testid=\"checksum-retry\">\n+        <p v-if=\"!isChecksumDisabled\" class=\"gl-mb-0 gl-font-bold\" data-testid=\"checksum-retry\">\n```\n\n\n\nIf the `e2e:test-on-omnibus-ee` job in the `qa` stage has run automatically, please ensure the tests are passing.\nIf the job has not run, please start the `manual:e2e-test-pipeline-generate` job in the `prepare` stage and ensure the tests in `follow-up:e2e:test-on-omnibus-ee` pipeline are passing.\n\nFor the list of known failures please refer to [the latest pipeline triage issue](https://gitlab.com/gitlab-org/quality/pipeline-triage/-/issues).\n\nIf your changes are under a feature flag, please check our [Testing with feature flags](https://docs.gitlab.com/development/testing_guide/end_to_end/feature_flags/#automatic-test-execution-when-a-feature-flag-definition-changes) documentation for instructions.\n\n\n\n## Reviewer roulette suggestions\n\n\n\n| Category | Maintainer |\n| -------- | ---------- |\n| ~\"backend\" | `@gloria_odipo` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/gloria_odipo) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/gloria_odipo.png){width=12} (UTC+3, 3 hours ahead of author) (trainee maintainer) |\n| ~\"frontend\" | `@vburton` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/vburton) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/vburton.png){width=12} (UTC-6, 6 hours behind author) (trainee maintainer) |\n| ~\"group::geo\" | `@yashxyz` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/yashxyz) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/yashxyz.png){width=12} (UTC+0, same timezone as author) |\n\n### Trainee maintainer suggestions\n\nThe roulette suggests a trainee maintainer for the maintainer review when the MR risk is medium or higher,\nor when the risk is not known yet. This gives trainee maintainers more review practice\n([details](https://gitlab.com/gitlab-org/gitlab/-/work_items/639580)).\nA trainee maintainer cannot approve as a maintainer.\n\nIf you are the trainee maintainer, review the MR first. Then assign a maintainer of the same category to approve and merge it.\nUse the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/) to find an available maintainer.\n\n\n\n\nPlease refer to [documentation page](https://docs.gitlab.com/development/code_review/#reviewer-roulette)\nfor guidance on how you can benefit from the Reviewer Roulette, or use the\n[GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/)\nto find other available reviewers.\n\n\n\n**If needed, you can retry the [🔁 `danger-review` job](https://gitlab.com/gitlab-org/gitlab/-/jobs/19136423208) that generated this comment.**\n\n<p align=\"right\" data-meta=\"generated_by_480afa\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+      "createdAt": "2026-10-30T13:06:02Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/dd373370f5100f13c7c878633fb90f67f0d026bd",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4297058456",
+      "body": "Hi @s_murray :wave:,\n\nThis merge request has had no development activity in 24 days.\n\nActivity will reset the clock, and includes commits, comments, description edits, and reviewer changes/approvals. With no activity this will be closed in 7 days to keep open MRs reflective of active work.\n\nClosing doesn't delete anything. The MR and its branch stay exactly as they are, and reopening it is one click away.\n\n*To prevent this from being closed automatically regardless of inactivity, add the `automation:prevent-auto-close` label. This is an automated message ([details](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations)). Suggestions to [improve it](https://gitlab.com/gitlab-org/quality/triage-ops/-/tree/master/policies/stages/hygiene/close-stale-team-member-mrs.yml) are welcome.*\n\n<!-- triage-ops close-stale-team-member-mrs-warning -->",
+      "createdAt": "2026-11-23T01:28:53Z",
+      "system": false,
+      "author": {
+       "username": "gitlab-bot",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9f83021d0f6d7e432208ad124d5bdefa4b0a9d56",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4351320529",
+      "body": "This merge request has had no activity since the earlier inactivity reminder, so it's being closed to keep open MRs reflective of active work.\n\nThis doesn't delete anything. The MR and its branch stay exactly as they are, and you can reopen it any time.\n\n*This is an automated message ([details](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations)). Suggestions to [improve it](https://gitlab.com/gitlab-org/quality/triage-ops/-/tree/master/policies/stages/hygiene/close-stale-team-member-mrs.yml) are welcome.*",
+      "createdAt": "2026-11-30T01:30:35Z",
+      "system": false,
+      "author": {
+       "username": "gitlab-bot",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/221094beb698e1e8bd6d044b6926b16c892ce88a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4442327482",
+      "body": "added 29836 commits\n\n<ul><li>c037409410b0ac9611cda466e8e45df8857323ef...32b7339d07634b393448fd2c0e5a5e7b228cfd3b - 29835 commits from branch <code>master</code></li><li>36f9009aae5e2611254acd2bcbff5babb256c4f7 - Geo: Stop retrying verification of excluded records</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/262553/diffs?diff_id=2268417622&start_sha=c037409410b0ac9611cda466e8e45df8857323ef)",
+      "createdAt": "2026-12-09T21:58:28Z",
+      "system": true,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/52d79c4576990d0a17a36addaa2a6d4ad954b9ff",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4442497487",
+      "body": "<!-- test-result-summary -->\n\n## Test Result Summary\n\n<!-- section:msw -->\n### Frontend Integration Test Result Summary\n\n**jest-integration**: ✅ [job log](https://gitlab.com/gitlab-org/gitlab/-/jobs/19059875312)\n\n> ℹ️ No master baseline available yet — runtime delta omitted.\n\n<details><summary>Full suite stats</summary>\n\n|  | Tests | Passed | Failed | Skipped | Suites | Test duration | CI job duration |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| ✅ | 0 | 0 | 0 | 0 | 0 | 0s | 11s |\n\n</details>\n\n<!-- /section:msw -->\n\n<!-- section:rspec -->\n### RSpec Test Result Summary\n\n**rspec:test-summary**: ✅ [job log](https://gitlab.com/gitlab-org/gitlab/-/jobs/19059875568)\n\nChanged 65 spec files | **−3m 27s vs master**\n\n<details><summary>Per-file breakdown</summary>\n\n| File | Runtime (master -> now) | Delta Runtime |\n| --- | --- | --- |\n| `ee/spec/models/concerns/geo/verifiable_model_spec.rb` | 1m 10s -> 1m 49s | +40s |\n| `ee/spec/models/concerns/geo/verification_state_spec.rb` | 32s -> 20s | −12s |\n| `ee/spec/requests/api/admin/data_management/record_checksum_spec.rb` | 14s -> 16s | within noise |\n| `ee/spec/workers/geo/verification_state_backfill_service_spec.rb` | 2s -> 23s | +21s |\n| `ee/spec/lib/generators/geo/blob_replicator_generator_spec.rb` (via shared examples) | 5s -> 2s | within noise |\n| `ee/spec/models/geo/abuse_report_upload_registry_spec.rb` (via shared examples) | 19s -> 22s | +3s |\n| `ee/spec/models/geo/achievement_upload_registry_spec.rb` (via shared examples) | 22s -> 22s | within noise |\n| `ee/spec/models/geo/alert_management_metric_image_upload_registry_spec.rb` (via shared examples) | 42s -> 34s | −8s |\n| `ee/spec/models/geo/appearance_upload_registry_spec.rb` (via shared examples) | 12s -> 31s | +20s |\n| `ee/spec/models/geo/bulk_import_export_upload_upload_registry_spec.rb` (via shared examples) | 45s -> 49s | +5s |\n| `ee/spec/models/geo/ci_secure_file_registry_spec.rb` (via shared examples) | 31s -> 29s | within noise |\n| `ee/spec/models/geo/container_repository_registry_spec.rb` (via shared examples) | 37s -> 36s | within noise |\n| `ee/spec/models/geo/dependency_list_export_part_upload_registry_spec.rb` (via shared examples) | 33s -> 22s | −11s |\n| `ee/spec/models/geo/dependency_list_export_upload_registry_spec.rb` (via shared examples) | 40s -> 41s | within noise |\n| `ee/spec/models/geo/dependency_proxy_blob_registry_spec.rb` (via shared examples) | 16s -> 13s | within noise |\n| `ee/spec/models/geo/dependency_proxy_manifest_registry_spec.rb` (via shared examples) | 19s -> 12s | −7s |\n| `ee/spec/models/geo/design_management_action_upload_registry_spec.rb` (via shared examples) | 36s -> 19s | −16s |\n| `ee/spec/models/geo/design_management_repository_registry_spec.rb` (via shared examples) | 31s -> 27s | −4s |\n| `ee/spec/models/geo/duo_workflows_session_file_registry_spec.rb` (via shared examples) | 25s -> 43s | +18s |\n| `ee/spec/models/geo/group_upload_registry_spec.rb` (via shared examples) | 16s -> 14s | within noise |\n| `ee/spec/models/geo/group_wiki_repository_registry_spec.rb` (via shared examples) | 9s -> 9s | within noise |\n| `ee/spec/models/geo/import_export_upload_upload_registry_spec.rb` (via shared examples) | 37s -> 22s | −15s |\n| `ee/spec/models/geo/issuable_metric_image_upload_registry_spec.rb` (via shared examples) | 42s -> 19s | −23s |\n| `ee/spec/models/geo/job_artifact_registry_spec.rb` (via shared examples) | 43s -> 36s | −7s |\n| `ee/spec/models/geo/lfs_object_registry_spec.rb` (via shared examples) | 16s -> 11s | −5s |\n| `ee/spec/models/geo/merge_request_diff_registry_spec.rb` (via shared examples) | 51s -> 32s | −19s |\n| `ee/spec/models/geo/organization_detail_upload_registry_spec.rb` (via shared examples) | 17s -> 15s | within noise |\n| `ee/spec/models/geo/package_file_registry_spec.rb` (via shared examples) | 38s -> 38s | within noise |\n| `ee/spec/models/geo/packages_debian_project_component_file_registry_spec.rb` (via shared examples) | 34s -> 40s | +6s |\n| `ee/spec/models/geo/packages_helm_metadata_cache_registry_spec.rb` (via shared examples) | 31s -> 28s | −3s |\n| `ee/spec/models/geo/packages_nuget_symbol_registry_spec.rb` (via shared examples) | 24s -> 26s | within noise |\n| `ee/spec/models/geo/pages_deployment_registry_spec.rb` (via shared examples) | 32s -> 29s | −3s |\n| `ee/spec/models/geo/personal_snippet_upload_registry_spec.rb` (via shared examples) | 23s -> 14s | −10s |\n| `ee/spec/models/geo/pipeline_artifact_registry_spec.rb` (via shared examples) | 32s -> 26s | −6s |\n| `ee/spec/models/geo/project_import_export_relation_export_upload_upload_registry_spec.rb` (via shared examples) | 34s -> 33s | within noise |\n| `ee/spec/models/geo/project_repository_registry_spec.rb` (via shared examples) | 55s -> 39s | −16s |\n| `ee/spec/models/geo/project_topic_upload_registry_spec.rb` (via shared examples) | 16s -> 14s | within noise |\n| `ee/spec/models/geo/project_upload_registry_spec.rb` (via shared examples) | 44s -> 29s | −15s |\n| `ee/spec/models/geo/project_wiki_repository_registry_spec.rb` (via shared examples) | 1m 54s -> 1m 37s | −17s |\n| `ee/spec/models/geo/snippet_repository_registry_spec.rb` (via shared examples) | 34s -> 19s | −15s |\n| `ee/spec/models/geo/supply_chain_attestation_registry_spec.rb` (via shared examples) | 32s -> 28s | −4s |\n| `ee/spec/models/geo/terraform_state_version_registry_spec.rb` (via shared examples) | 31s -> 26s | −5s |\n| `ee/spec/models/geo/upload_registry_spec.rb` (via shared examples) | 40s -> 26s | −15s |\n| `ee/spec/models/geo/user_permission_export_upload_upload_registry_spec.rb` (via shared examples) | 19s -> 18s | within noise |\n| `ee/spec/models/geo/user_upload_registry_spec.rb` (via shared examples) | 23s -> 16s | −7s |\n| `ee/spec/models/geo/vulnerability_archive_export_upload_registry_spec.rb` (via shared examples) | 38s -> 36s | within noise |\n| `ee/spec/models/geo/vulnerability_export_part_upload_registry_spec.rb` (via shared examples) | 38s -> 35s | within noise |\n| `ee/spec/models/geo/vulnerability_export_upload_registry_spec.rb` (via shared examples) | 35s -> 17s | −18s |\n| `ee/spec/models/geo/vulnerability_remediation_upload_registry_spec.rb` (via shared examples) | 32s -> 30s | within noise |\n| `ee/spec/replicators/geo/ci_secure_file_replicator_spec.rb` (via shared examples) | 1m 42s -> 1m 29s | −13s |\n| `ee/spec/replicators/geo/dependency_proxy_blob_replicator_spec.rb` (via shared examples) | 44s -> 31s | −13s |\n| `ee/spec/replicators/geo/dependency_proxy_manifest_replicator_spec.rb` (via shared examples) | 43s -> 40s | within noise |\n| `ee/spec/replicators/geo/duo_workflows_session_file_replicator_spec.rb` (via shared examples) | 1m 50s -> 2m 35s | +44s |\n| `ee/spec/replicators/geo/job_artifact_replicator_spec.rb` (via shared examples) | 2m 9s -> 2m 17s | within noise |\n| `ee/spec/replicators/geo/lfs_object_replicator_spec.rb` (via shared examples) | 28s -> 29s | within noise |\n| `ee/spec/replicators/geo/merge_request_diff_replicator_spec.rb` (via shared examples) | 2m 28s -> 3m 49s | +1m 21s |\n| `ee/spec/replicators/geo/package_file_replicator_spec.rb` (via shared examples) | 1m 43s -> 2m 2s | +19s |\n| `ee/spec/replicators/geo/packages_debian_project_component_file_replicator_spec.rb` (via shared examples) | 2m 8s -> 2m 6s | within noise |\n| `ee/spec/replicators/geo/packages_helm_metadata_cache_replicator_spec.rb` (via shared examples) | 2m 17s -> 1m 56s | −20s |\n| `ee/spec/replicators/geo/packages_nuget_symbol_replicator_spec.rb` (via shared examples) | 2m 19s -> 1m 44s | −35s |\n| `ee/spec/replicators/geo/pages_deployment_replicator_spec.rb` (via shared examples) | 2m 45s -> 2m 40s | within noise |\n| `ee/spec/replicators/geo/pipeline_artifact_replicator_spec.rb` (via shared examples) | 3m 4s -> 1m 37s | −1m 27s |\n| `ee/spec/replicators/geo/supply_chain_attestation_replicator_spec.rb` (via shared examples) | 2m 57s -> 1m 57s | −1m 0s |\n| `ee/spec/replicators/geo/terraform_state_version_replicator_spec.rb` (via shared examples) | 1m 34s -> 1m 24s | within noise |\n| `ee/spec/replicators/geo/upload_replicator_spec.rb` (via shared examples) | 2m 29s -> 2m 53s | +24s |\n\n</details>\n\n<!-- /section:rspec -->",
+      "createdAt": "2026-12-09T22:23:46Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_8ecac3c468424b967455acc91bac2215",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/de9f37d9a51284477791f4f0cd173377230806ac",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4448353684",
+      "body": "added 1 commit\n\n<ul><li>2b4c214bb61ec8e405ed502712852abc646761b6 - Geo: Stop retrying verification of excluded records</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/262553/diffs?diff_id=2269975691&start_sha=36f9009aae5e2611254acd2bcbff5babb256c4f7)",
+      "createdAt": "2026-12-10T13:01:49Z",
+      "system": true,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/57e30c8d854bc4338bc113c9d3024100f494d14a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4451090930",
+      "body": "changed the description",
+      "createdAt": "2026-12-10T17:17:00Z",
+      "system": true,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/1a801f72b3cac14f26cf4d55430814da214689a5",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4451243819",
+      "body": "changed the description",
+      "createdAt": "2026-12-10T17:32:25Z",
+      "system": true,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/fdf2a7d11059ef1b6bdca5bad243966fef48e346",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4453659603",
+      "body": "changed the description",
+      "createdAt": "2026-12-10T22:33:02Z",
+      "system": true,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/45ab84a2fcd7282ca39cb3e2f1357ee45376c442",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4454026683",
+      "body": "added 1 commit\n\n<ul><li>b77a16161eca71f075c42ee9cc677237ef1a6497 - Geo: Stop retrying verification of excluded records</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/262553/diffs?diff_id=2271555866&start_sha=2b4c214bb61ec8e405ed502712852abc646761b6)",
+      "createdAt": "2026-12-10T23:34:51Z",
+      "system": true,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f5a72232e84aa22face3388d981b673180da428b",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4454035083",
+      "body": "marked this merge request as **ready**",
+      "createdAt": "2026-12-10T23:36:29Z",
+      "system": true,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/29245b0b238f568ab0bfcc75232ccf42d504aa1b",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4454035110",
+      "body": "requested review from @GitLabDuo and @duo-security-review-gitlab-org",
+      "createdAt": "2026-12-10T23:36:29Z",
+      "system": true,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/20bd74643bda1af17f87b24cb855a2eeea74376e",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4454035436",
+      "body": "✅ Duo Security Review has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13170517\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+      "createdAt": "2026-12-10T23:36:31Z",
+      "system": false,
+      "author": {
+       "username": "duo-security-review-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/8580629db9e5601c0e38c85cb0d2ac348b60df29",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4454035530",
+      "body": "started session [13170517](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13170517) triggered by @s_murray",
+      "createdAt": "2026-12-10T23:36:33Z",
+      "system": true,
+      "author": {
+       "username": "duo-security-review-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a26b935bcc5a20f6cd731250dab81a2acc0e0166",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4454035919",
+      "body": "started session [13170526](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13170526) triggered by @gitlab-bot",
+      "createdAt": "2026-12-10T23:36:36Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/389de3628ff33e9a120754bf967adf77be6cd0b6",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4454064477",
+      "body": "completed session [13170526](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13170526)",
+      "createdAt": "2026-12-10T23:41:23Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3229748fff6deb3ab8b028de6445e2b062764655",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4454074920",
+      "body": "left review comments",
+      "createdAt": "2026-12-10T23:43:27Z",
+      "system": true,
+      "author": {
+       "username": "duo-security-review-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/6c889299cd62139ac865555a9309bda3daed2c14",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4454075339",
+      "body": "completed session [13170517](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13170517)",
+      "createdAt": "2026-12-10T23:43:33Z",
+      "system": true,
+      "author": {
+       "username": "duo-security-review-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4f2644768e37d869fb703c5501eb73511fc5f5e1",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4454215492",
+      "body": "My comments are about the method comments and YARD tags added or changed in the Geo verification concerns and the backfill service.",
+      "createdAt": "2026-12-11T00:08:44Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a8f30b351b19d38afaaf587a42b25c43b777e8b6",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-19T00:30:31Z",
+   "resolvedBy": {
+    "username": "s_murray"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4454215358",
+      "body": "According to custom instructions in 'Code Comments': The new `mark_disabled_as_verification_pending` method has a prose description plus `@param` and `@return` tags above it. The project rules say to keep only YARD tags above a method, put the \"why\" in a `@note`, and drop `@param`/`@return`. The method name already says what it does. Only the reason it clears `verification_failure` is worth keeping. The file is on the `Gitlab/MethodCommentYardOnly` to-do list, so RuboCop won't flag this.\n```suggestion:-0+5\n      # @note Clears verification_failure like the disabled -> pending state machine transition does.\n```",
+      "createdAt": "2026-12-11T00:08:44Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 106,
+       "oldLine": null,
+       "newPath": "ee/app/models/concerns/geo/verifiable_model.rb",
+       "oldPath": "ee/app/models/concerns/geo/verifiable_model.rb",
+       "diffRefs": {
+        "baseSha": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+        "headSha": "b77a16161eca71f075c42ee9cc677237ef1a6497",
+        "startSha": "c2a850827b09ed9439bc832616af8d83fbb50ba0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4454290980",
+      "body": "changed this line in [version 7 of the diff](/gitlab-org/gitlab/-/merge_requests/262553/diffs?diff_id=2271623950&start_sha=b77a16161eca71f075c42ee9cc677237ef1a6497#5d0a6d11696f851789922e9143883cf529933e8e_106_106)",
+      "createdAt": "2026-12-11T00:21:32Z",
+      "system": true,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 106,
+       "oldLine": null,
+       "newPath": "ee/app/models/concerns/geo/verifiable_model.rb",
+       "oldPath": "ee/app/models/concerns/geo/verifiable_model.rb",
+       "diffRefs": {
+        "baseSha": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+        "headSha": "b77a16161eca71f075c42ee9cc677237ef1a6497",
+        "startSha": "c2a850827b09ed9439bc832616af8d83fbb50ba0"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ee8e12538c6e6817e57e4805f4605cbc530e576c",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-19T00:30:29Z",
+   "resolvedBy": {
+    "username": "s_murray"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4454215380",
+      "body": "According to custom instructions in 'Backend Ruby': This MR rewrites the `@return` tag here, and in `verification_state_backfill_service.rb` at lines 19 and 66. It also extends the \"what\" prose above `handle_differences_in_verifiables` (lines 46 and 61-65). The Backend Ruby rules say to remove `@param`/`@return` tags when you change a method that has them, and to avoid prose that describes what a method does. If the resume behavior needs a reason, put it in a `@note`. Otherwise, the spec names already cover it.",
+      "createdAt": "2026-12-11T00:08:44Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 128,
+       "oldLine": null,
+       "newPath": "ee/app/models/concerns/geo/verifiable_replicator.rb",
+       "oldPath": "ee/app/models/concerns/geo/verifiable_replicator.rb",
+       "diffRefs": {
+        "baseSha": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+        "headSha": "b77a16161eca71f075c42ee9cc677237ef1a6497",
+        "startSha": "c2a850827b09ed9439bc832616af8d83fbb50ba0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4454290999",
+      "body": "changed this line in [version 7 of the diff](/gitlab-org/gitlab/-/merge_requests/262553/diffs?diff_id=2271623950&start_sha=b77a16161eca71f075c42ee9cc677237ef1a6497#9d2107eee6e5795cb2d3d3f2579fb26cda324875_128_127)",
+      "createdAt": "2026-12-11T00:21:32Z",
+      "system": true,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 128,
+       "oldLine": null,
+       "newPath": "ee/app/models/concerns/geo/verifiable_replicator.rb",
+       "oldPath": "ee/app/models/concerns/geo/verifiable_replicator.rb",
+       "diffRefs": {
+        "baseSha": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+        "headSha": "b77a16161eca71f075c42ee9cc677237ef1a6497",
+        "startSha": "c2a850827b09ed9439bc832616af8d83fbb50ba0"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4bb1ff56d8cebf09902fc8a5b0106fadf7ad2fff",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-19T00:30:27Z",
+   "resolvedBy": {
+    "username": "s_murray"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4454215452",
+      "body": "According to custom instructions in 'Code Comments': The new `verification_disabled_with_message!` method has a prose comment that restates its name, plus a `@param` tag. The project rules forbid both on new Ruby methods. The name and body already explain it, so the comment can go.\n```suggestion:-0+4\n    def verification_disabled_with_message!(message)\n```",
+      "createdAt": "2026-12-11T00:08:44Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 356,
+       "oldLine": null,
+       "newPath": "ee/app/models/concerns/geo/verification_state.rb",
+       "oldPath": "ee/app/models/concerns/geo/verification_state.rb",
+       "diffRefs": {
+        "baseSha": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+        "headSha": "b77a16161eca71f075c42ee9cc677237ef1a6497",
+        "startSha": "c2a850827b09ed9439bc832616af8d83fbb50ba0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4454291005",
+      "body": "changed this line in [version 7 of the diff](/gitlab-org/gitlab/-/merge_requests/262553/diffs?diff_id=2271623950&start_sha=b77a16161eca71f075c42ee9cc677237ef1a6497#c3786392ec72e71eedfbccfe2a49a2d739c82cc7_356_356)",
+      "createdAt": "2026-12-11T00:21:32Z",
+      "system": true,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 356,
+       "oldLine": null,
+       "newPath": "ee/app/models/concerns/geo/verification_state.rb",
+       "oldPath": "ee/app/models/concerns/geo/verification_state.rb",
+       "diffRefs": {
+        "baseSha": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+        "headSha": "b77a16161eca71f075c42ee9cc677237ef1a6497",
+        "startSha": "c2a850827b09ed9439bc832616af8d83fbb50ba0"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/6442ead5f016341a3fc86e433babe26df5d01811",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4454215507",
+      "body": "requested changes",
+      "createdAt": "2026-12-11T00:08:45Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a15892c084c33ba3ee351a8ed9ecd31ecde57a73",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4454230396",
+      "body": "started session [13172182](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13172182) triggered by @gitlab-bot",
+      "createdAt": "2026-12-11T00:11:28Z",
+      "system": true,
+      "author": {
+       "username": "ai-database-mr-reviewer-queries-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/67db5efabfe64f1aec5305eaceaa449180bb08c7",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4454291039",
+      "body": "added 1 commit\n\n<ul><li>097571801c82f8e4cdc1b914278a9caebbd00ab3 - Trim method comments to YARD-only in Geo verification</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/262553/diffs?diff_id=2271623950&start_sha=b77a16161eca71f075c42ee9cc677237ef1a6497)",
+      "createdAt": "2026-12-11T00:21:33Z",
+      "system": true,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/40f17b82c91221cf1fea56309f336f658938552c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4454291534",
+      "body": "started session [13172571](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13172571) triggered by @gitlab-bot",
+      "createdAt": "2026-12-11T00:21:37Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/1612c1cda89e0fe1c90ee2352163d417b97fd183",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4454315766",
+      "body": "completed session [13172182](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13172182)",
+      "createdAt": "2026-12-11T00:26:07Z",
+      "system": true,
+      "author": {
+       "username": "ai-database-mr-reviewer-queries-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/05fed52279a8f1b56bea237da827725b09955afa",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4454318141",
+      "body": "completed session [13172571](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13172571)",
+      "createdAt": "2026-12-11T00:26:34Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3c1ccb753c3cf8c56e06f88807e561d10c374a4f",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-19T00:30:23Z",
+   "resolvedBy": {
+    "username": "s_murray"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4454327220",
+      "body": ":pencil: - The `update_all` here gets at most 1,000 IDs as the only caller passes IDs from one backfill batch, and the batcher caps each batch at 1,000 rows per table. Plans for the full 1,000-ID case are in the MR description under Query 2.",
+      "createdAt": "2026-12-11T00:28:42Z",
+      "system": false,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 107,
+       "oldLine": null,
+       "newPath": "ee/app/models/concerns/geo/verifiable_model.rb",
+       "oldPath": "ee/app/models/concerns/geo/verifiable_model.rb",
+       "diffRefs": {
+        "baseSha": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+        "headSha": "c15ff8b1b34f1761205f6d2fafb2d6ca730021b1",
+        "startSha": "4d7dfec3937f45758af1679b23f44232309f37fd"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/6566a1287746485bdca5fc05d6aafa8380adac11",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4454335913",
+      "body": "requested review from @sriramkk",
+      "createdAt": "2026-12-11T00:30:43Z",
+      "system": true,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3f30f2ab7869b538a2ef1009805c65d3997f4ff4",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4454336546",
+      "body": "requested review from @imanpalsingh",
+      "createdAt": "2026-12-11T00:30:53Z",
+      "system": true,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f6234cad183e70e5e08797698edbf0f64cebcdd9",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T13:41:34Z",
+   "resolvedBy": {
+    "username": "reza-marandi"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiscussionNote/4454342283",
+      "body": "@sriramkk :waves: would you mind doing the initial reviews for ~\"group::geo\" & ~backend?\n\n@imanpalsingh :waves: would you mind doing the initial ~database review?  \n\nThanks both :ty:",
+      "createdAt": "2026-12-11T00:32:01Z",
+      "system": false,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4505577433",
+      "body": "@sriramkk @imanpalsingh :waves: - thanks both for the reviews - would you mind taking another look when you have a sec?  TIA :ty:",
+      "createdAt": "2026-12-16T23:22:45Z",
+      "system": false,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4505655709",
+      "body": "@ankit.panchal :waves: - would you mind doing the ~frontend review here please?  Thanks!",
+      "createdAt": "2026-12-16T23:38:00Z",
+      "system": false,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4509261076",
+      "body": "@s_murray Thanks\n\nHeads-up that I might not get to this until tomorrow. If it's urgent, feel free to reassign it to someone else. Otherwise I'll pick it up tomorrow.",
+      "createdAt": "2026-12-17T10:17:20Z",
+      "system": false,
+      "author": {
+       "username": "sriramkk",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4511119786",
+      "body": "@reza-marandi could you please do the ~database maintainer review?",
+      "createdAt": "2026-12-17T13:38:11Z",
+      "system": false,
+      "author": {
+       "username": "imanpalsingh",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4521284169",
+      "body": "Absoluteluy @imanpalsingh :blush:",
+      "createdAt": "2026-12-18T13:41:34Z",
+      "system": false,
+      "author": {
+       "username": "reza-marandi",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ec599580401b186070494dbe9d09c04466a1bbd6",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4454396484",
+      "body": "I reviewed the changes since my last review and found no new issues. Previous findings:\n\n- **Fixed:** `ee/app/models/concerns/geo/verifiable_model.rb`: The prose and `@param`/`@return` tags are gone; only the `@note` about clearing `verification_failure` remains, and it is accurate.\n- **Fixed:** `ee/app/models/concerns/geo/verification_state.rb`: `verification_disabled_with_message!` no longer has the prose comment or the `@param` tag above it.\n- **Partially fixed:** `ee/app/models/concerns/geo/verifiable_replicator.rb`: The `@return` tags and the extra prose above `handle_differences_in_verifiables` are gone. The rewritten comments in `verifiable_replicator.rb` (lines 125-126) and the backfill service (lines 16-17 and 44) still describe what the code does.",
+      "createdAt": "2026-12-11T00:43:50Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/d5d94cb42e7afe715bd6f9b059ab9390af2e41e1",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4456489698",
+      "body": "Thanks @s_murray , This looks good.\n\nNothing blocking from me. I left a question and a couple of small non blocking suggestions.\n\nLet me know what you think.",
+      "createdAt": "2026-12-11T08:29:33Z",
+      "system": false,
+      "author": {
+       "username": "sriramkk",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/7de78234c82bb95a04316d7ab3398c725eb7109f",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-19T00:30:19Z",
+   "resolvedBy": {
+    "username": "s_murray"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiscussionNote/4456489547",
+      "body": "**question (non-blocking):** On the primary, a `verification_disabled` row for a record that stays excluded is still deleted by the backfill later. Is that mix intended?\n\nI read the visibility note in the issue and #363669, so I understand the plan to show these records in the UI. I'm still asking, because on the primary the row that the UI would show goes away once the backfill reaches it.",
+      "createdAt": "2026-12-11T08:29:33Z",
+      "system": false,
+      "author": {
+       "username": "sriramkk",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4473885280",
+      "body": "+1, this also affects the new docs. They say the record moves to `verification_disabled` and is included in the primary total, but on the primary the backfill later deletes the state row of a record that stays excluded, so it drops out of the total. Could the docs mention that once we know which behavior is intended?",
+      "createdAt": "2026-12-14T07:04:23Z",
+      "system": false,
+      "author": {
+       "username": "imanpalsingh",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4505506201",
+      "body": "> Is that mix intended?\n\nYup, it's intended: on the primary `verification_disabled` only holds the row until the backfill deletes it, as it did for failed rows.  The docs now mention this :thumbsup:",
+      "createdAt": "2026-12-16T23:10:12Z",
+      "system": false,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4520051853",
+      "body": "Hi @s_murray, thanks for the explanation.\n\n**C**ould you help me understand why we are taking this approach here? \n\nI tried it locally. Until the backfill reaches the row, the Data management page shows \"File is not checksummable - \\<type\\> is excluded from verification\". After the backfill deletes the row, that message goes away and the record shows as Pending, which might confuse admins.\n\nThis doesn't need to block the MR. Happy to take it as a follow up",
+      "createdAt": "2026-12-18T11:11:06Z",
+      "system": false,
+      "author": {
+       "username": "sriramkk",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4526070292",
+      "body": "Thanks @sriramkk :thankyou: - so `verification_disabled` is only there to stop the hourly retries straight away. Deleting the primary's state rows for records outside `verifiables` is already the backfill's job ([`verification_state_backfill_service.rb`](https://gitlab.com/gitlab-org/gitlab/-/blob/master/ee/app/services/geo/verification_state_backfill_service.rb#L56-68)), and on a big instance it can take a long time to reach a row - that's how #627442 ended up with ~22M failed ones.\n\nWe could keep the rows instead, but then every model's state table would hold rows for records Geo never verifies, and they'd stay in the primary total. I'd rather not change that here.  Maybe a larger discussion to be had in https://gitlab.com/gitlab-org/gitlab/-/work_items/363669 if we ever put that on the roadmap.\n\nOn Pending - Data management lists every record and shows a default pending state when there's no row. `master` already shows the same for any record that was excluded when it was created, e.g. a file uploaded straight to object storage while `geo_object_storage_verification` is off. So once the row goes, these records look like every other excluded record, and I'd leave it as is :thumbsup:\n\nFor a bit more context - records only end up in `verification_disabled` when they're excluded from verification, which shouldn't normally happen. In #627442, `geo_object_storage_verification` was turned off years ago as the workaround for #429242, and never turned back on after the fix.",
+      "createdAt": "2026-12-19T00:11:54Z",
+      "system": false,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/86c41078fd28499d3b9cd5618d54f9cc0a470b21",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-18T11:05:39Z",
+   "resolvedBy": {
+    "username": "sriramkk"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4456489606",
+      "body": "**suggestion (non-blocking):** Could this method return the `update_all` result directly? The backfill service already logs the resume through `log_resumed`.\n\n```suggestion:-0+12\n        verification_state_table_class\n          .where(verification_state_model_key => primary_keys)\n          .with_verification_state(:verification_disabled)\n          .update_all(\n            verification_state: verification_state_value(:verification_pending),\n            verification_failure: nil\n          )\n```",
+      "createdAt": "2026-12-11T08:29:33Z",
+      "system": false,
+      "author": {
+       "username": "sriramkk",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 109,
+       "oldLine": null,
+       "newPath": "ee/app/models/concerns/geo/verifiable_model.rb",
+       "oldPath": "ee/app/models/concerns/geo/verifiable_model.rb",
+       "diffRefs": {
+        "baseSha": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+        "headSha": "c15ff8b1b34f1761205f6d2fafb2d6ca730021b1",
+        "startSha": "4d7dfec3937f45758af1679b23f44232309f37fd"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4505511844",
+      "body": "Thanks Sri!  I kept this one as-is to match [`mark_as_verification_pending`](https://gitlab.com/gitlab-org/gitlab/-/blob/master/ee/app/models/concerns/geo/verification_state.rb#L237-248), which logs its batch transition through `log_batch_update` the same way. The two logs carry different details too - `log_batch_update` has the state change and count, `log_resumed` has the backfill range and IDs. \n\nHappy to drop it if you feel strongly though :ping_pong:",
+      "createdAt": "2026-12-16T23:11:12Z",
+      "system": false,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 109,
+       "oldLine": null,
+       "newPath": "ee/app/models/concerns/geo/verifiable_model.rb",
+       "oldPath": "ee/app/models/concerns/geo/verifiable_model.rb",
+       "diffRefs": {
+        "baseSha": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+        "headSha": "c15ff8b1b34f1761205f6d2fafb2d6ca730021b1",
+        "startSha": "4d7dfec3937f45758af1679b23f44232309f37fd"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4520007404",
+      "body": "Thanks @s_murray , that makes sense: keeping it consistent with `mark_as_verification_pending`.",
+      "createdAt": "2026-12-18T11:05:38Z",
+      "system": false,
+      "author": {
+       "username": "sriramkk",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 109,
+       "oldLine": null,
+       "newPath": "ee/app/models/concerns/geo/verifiable_model.rb",
+       "oldPath": "ee/app/models/concerns/geo/verifiable_model.rb",
+       "diffRefs": {
+        "baseSha": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+        "headSha": "c15ff8b1b34f1761205f6d2fafb2d6ca730021b1",
+        "startSha": "4d7dfec3937f45758af1679b23f44232309f37fd"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c61b0e739d95563fcfaa0e45492e6d293047571d",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-16T23:23:23Z",
+   "resolvedBy": {
+    "username": "s_murray"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4456489624",
+      "body": "**suggestion (non-blocking):** Could the records be created once per model with `let_it_be`?.The test summary shows this file going from 1s to 7m 41s, which is over the 5 minute line for a slow test file.\n\n```suggestion:-0+0\n    # Created once per model on a stubbed primary, so that each record gets its\n    # state row.\n    let_it_be(:verifiables) do\n      RSpec::Mocks.with_temporary_scope do\n        stub_primary_node\n        stub_current_geo_node(primary_node)\n        stub_container_registry_config(enabled: true)\n\n        create_list(factory_name(model), 3)\n      end\n    end\n```",
+      "createdAt": "2026-12-11T08:29:33Z",
+      "system": false,
+      "author": {
+       "username": "sriramkk",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 12,
+       "oldLine": 10,
+       "newPath": "ee/spec/workers/geo/verification_state_backfill_service_spec.rb",
+       "oldPath": "ee/spec/workers/geo/verification_state_backfill_service_spec.rb",
+       "diffRefs": {
+        "baseSha": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+        "headSha": "097571801c82f8e4cdc1b914278a9caebbd00ab3",
+        "startSha": "d735417cbf8cd4d211f3adaf20607a57872bb656"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4462553909",
+      "body": "changed this line in [version 8 of the diff](/gitlab-org/gitlab/-/merge_requests/262553/diffs?diff_id=2273914784&start_sha=097571801c82f8e4cdc1b914278a9caebbd00ab3#93bdcf787c770cd9e048541d02a2207622fb46e2_12_24)",
+      "createdAt": "2026-12-11T20:16:13Z",
+      "system": true,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 12,
+       "oldLine": 10,
+       "newPath": "ee/spec/workers/geo/verification_state_backfill_service_spec.rb",
+       "oldPath": "ee/spec/workers/geo/verification_state_backfill_service_spec.rb",
+       "diffRefs": {
+        "baseSha": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+        "headSha": "097571801c82f8e4cdc1b914278a9caebbd00ab3",
+        "startSha": "d735417cbf8cd4d211f3adaf20607a57872bb656"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4505543751",
+      "body": "Yup nice catch - done!\n\nThe jump in time though is because the old model list was empty, so no examples ran before (that was a result of adding the `models = Gitlab::Geo::REPLICATOR_CLASSES.map(&:model).uniq` line :pencil:)",
+      "createdAt": "2026-12-16T23:16:30Z",
+      "system": false,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 12,
+       "oldLine": 10,
+       "newPath": "ee/spec/workers/geo/verification_state_backfill_service_spec.rb",
+       "oldPath": "ee/spec/workers/geo/verification_state_backfill_service_spec.rb",
+       "diffRefs": {
+        "baseSha": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+        "headSha": "097571801c82f8e4cdc1b914278a9caebbd00ab3",
+        "startSha": "d735417cbf8cd4d211f3adaf20607a57872bb656"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a0b0a5de297e242b907497115eef50c2b9590854",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4456489797",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-11T08:29:35Z",
+      "system": true,
+      "author": {
+       "username": "sriramkk",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9690285a7ba8cebfe941acde29b003ee05f801b3",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4462553975",
+      "body": "added 2 commits\n\n<ul><li>6683804f28b63144f140fb4ad43dc9b5bba2198b - Create Geo backfill spec records once per model</li><li>7d4cf72f0a685ae0913945251126d79fa949c1b1 - Resume Geo verification of disabled records in batches of 100</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/262553/diffs?diff_id=2273914784&start_sha=097571801c82f8e4cdc1b914278a9caebbd00ab3)",
+      "createdAt": "2026-12-11T20:16:14Z",
+      "system": true,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/506e286072fa2e73efb6f7d0d8c08b7a5337d3aa",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4462554792",
+      "body": "started session [13243489](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13243489) triggered by @gitlab-bot",
+      "createdAt": "2026-12-11T20:16:19Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a96ecea596364d99f9bbd87a839d67a4aedb67fe",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4462555605",
+      "body": "reset approvals from @sriramkk by pushing to the branch",
+      "createdAt": "2026-12-11T20:16:27Z",
+      "system": true,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e35146e95e7c4471743b06c4b074655a1e2a7a71",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4462560311",
+      "body": "changed the description",
+      "createdAt": "2026-12-11T20:17:07Z",
+      "system": true,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/fa7e5727751f99faaff8cf05e818c9efd70a4085",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4462567856",
+      "body": "changed the description",
+      "createdAt": "2026-12-11T20:18:24Z",
+      "system": true,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f6baa530fdafa560a6bbf065ea9df3b8d095ca32",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4462587697",
+      "body": "completed session [13243489](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13243489)",
+      "createdAt": "2026-12-11T20:21:33Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c560fcdf434048cdc2ac11e332b5a1af673301e6",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4462658568",
+      "body": "My comments cover the batch size comment in `VerificationStateBackfillService` and the slice example in its spec. Since my last review, the doc comments in `verifiable_model.rb` and `verification_state.rb` are trimmed, and the `@return` tags are gone from `verifiable_replicator.rb`. The long prose there, including the line above `handle_differences_in_verifiables`, is still in place.\n\n**Previous findings**\n- **Fixed:** `ee/app/models/concerns/geo/verifiable_model.rb`: The prose and the `@param`/`@return` tags are gone. Only a `@note` remains, explaining why `verification_failure` is cleared.\n- **Fixed:** `ee/app/models/concerns/geo/verification_state.rb`: The prose comment and `@param` tag above `verification_disabled_with_message!` are removed.\n- **Partially fixed:** `ee/app/models/concerns/geo/verifiable_replicator.rb`: The `@return` tags are removed from all three methods. The prose describing what the methods do is still extended: the \"inserts, deletes, and updates\" comments and the \"creates, deletes, or resumes\" line above `handle_differences_in_verifiables` remain.",
+      "createdAt": "2026-12-11T20:33:04Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f358b222b0167c68b39fce9206bf708947b54e7d",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-16T23:23:19Z",
+   "resolvedBy": {
+    "username": "s_murray"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4462658500",
+      "body": "This comment blames per-row triggers for the slow UPDATE, but the MR's own query plans show otherwise. On `ci_job_artifact_states`, the summary trigger costs about 30 to 38 ms of a 159 to 215 ms UPDATE. On `merge_request_diff_details`, the trigger costs about 5 ms of a 669 ms cold run. The MR description says most of the time goes to index and heap upkeep, because each row changes the indexed `verification_state`. A future editor could read this comment and raise the batch size for tables without the summary trigger, which brings back the slow UPDATE on `main`.\n```suggestion:-0+0\n    # A 1,000-row resume UPDATE exceeds 100 ms, mostly from index and heap upkeep of verification_state.\n```",
+      "createdAt": "2026-12-11T20:33:05Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 7,
+       "oldLine": null,
+       "newPath": "ee/app/services/geo/verification_state_backfill_service.rb",
+       "oldPath": "ee/app/services/geo/verification_state_backfill_service.rb",
+       "diffRefs": {
+        "baseSha": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+        "headSha": "7d4cf72f0a685ae0913945251126d79fa949c1b1",
+        "startSha": "d369cc9a8518e7482e4f64f91aa035f86889a46c"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4505432672",
+      "body": "changed this line in [version 9 of the diff](/gitlab-org/gitlab/-/merge_requests/262553/diffs?diff_id=2285043982&start_sha=7d4cf72f0a685ae0913945251126d79fa949c1b1#597d9c89af72adeef5677d4b37b20636a317ae08_7_7)",
+      "createdAt": "2026-12-16T22:57:19Z",
+      "system": true,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 7,
+       "oldLine": null,
+       "newPath": "ee/app/services/geo/verification_state_backfill_service.rb",
+       "oldPath": "ee/app/services/geo/verification_state_backfill_service.rb",
+       "diffRefs": {
+        "baseSha": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+        "headSha": "7d4cf72f0a685ae0913945251126d79fa949c1b1",
+        "startSha": "d369cc9a8518e7482e4f64f91aa035f86889a46c"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/d6a104863fbb41444f3a6bce8ff9a73230c31552",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-16T23:23:14Z",
+   "resolvedBy": {
+    "username": "s_murray"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4462658513",
+      "body": "This example has three expectations (slice sizes, resumed ids, final states), but it lacks `:aggregate_failures`. The RSpec guidelines ask for it whenever an example has more than one expectation. Without it, a wrong slice size hides whether the rows still reached `verification_pending`. That makes failures in this shared example harder to diagnose, and it runs once per replicator model.\n```suggestion:-0+0\n          it 'moves the records back to verification_pending in slices', :aggregate_failures do\n```",
+      "createdAt": "2026-12-11T20:33:05Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 139,
+       "oldLine": null,
+       "newPath": "ee/spec/workers/geo/verification_state_backfill_service_spec.rb",
+       "oldPath": "ee/spec/workers/geo/verification_state_backfill_service_spec.rb",
+       "diffRefs": {
+        "baseSha": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+        "headSha": "7d4cf72f0a685ae0913945251126d79fa949c1b1",
+        "startSha": "d369cc9a8518e7482e4f64f91aa035f86889a46c"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4505432687",
+      "body": "changed this line in [version 9 of the diff](/gitlab-org/gitlab/-/merge_requests/262553/diffs?diff_id=2285043982&start_sha=7d4cf72f0a685ae0913945251126d79fa949c1b1#93bdcf787c770cd9e048541d02a2207622fb46e2_139_139)",
+      "createdAt": "2026-12-16T22:57:19Z",
+      "system": true,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 139,
+       "oldLine": null,
+       "newPath": "ee/spec/workers/geo/verification_state_backfill_service_spec.rb",
+       "oldPath": "ee/spec/workers/geo/verification_state_backfill_service_spec.rb",
+       "diffRefs": {
+        "baseSha": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+        "headSha": "7d4cf72f0a685ae0913945251126d79fa949c1b1",
+        "startSha": "d369cc9a8518e7482e4f64f91aa035f86889a46c"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/0b68962cc05ca8ab0cb94fd40a169d7ff573865c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4462658577",
+      "body": "requested changes",
+      "createdAt": "2026-12-11T20:33:05Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c226274a9bd9230110aa78f40f4e616fc3c62b57",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4472364319",
+      "body": "<!-- triage-ops plan-mr-review-nudge-imanpalsingh -->\n⏳ @imanpalsingh: this merge request was assigned to you for review more than 1 business day ago. Please prioritize it or unassign yourself if you're not the right reviewer.\n\n---\n_[Improve this message](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/lib/mr_reviewer_response_helper.rb)_",
+      "createdAt": "2026-12-14T00:35:15Z",
+      "system": false,
+      "author": {
+       "username": "gitlab-bot",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3b685d1d79d2621233207d57b5eaf488e0cce20e",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-17T13:34:00Z",
+   "resolvedBy": {
+    "username": "imanpalsingh"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4473885184",
+      "body": "**question (blocking):** On a production clone, one 100-id slice of this UPDATE took 1.98 s and 1.55 s on `merge_request_diff_details` ([plan](https://console.postgres.ai/gitlab/projects/gitlab-production-main/sessions/169594/commands/269864), [plan](https://console.postgres.ai/gitlab/projects/gitlab-production-main/sessions/169594/commands/269865)), over the 1 s limit for background statements.\n\nThe stats didn't show state 4 yet, so Postgres picked the single-column `verification_state` index and read all \\~297K parked rows for every slice. \n\nAfter `ANALYZE` it used the primary key and took 17 ms ([plan](https://console.postgres.ai/gitlab/projects/gitlab-production-main/sessions/169594/commands/269867)). Most state tables have that index (the two CI artifact state tables don't), and the window is after the upgrade parks the failed rows, until autovacuum re-analyzes. \n\nCould we make this independent of the stats, or do you think that window is small enough?",
+      "createdAt": "2026-12-14T07:04:23Z",
+      "system": false,
+      "author": {
+       "username": "imanpalsingh",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 107,
+       "oldLine": null,
+       "newPath": "ee/app/models/concerns/geo/verifiable_model.rb",
+       "oldPath": "ee/app/models/concerns/geo/verifiable_model.rb",
+       "diffRefs": {
+        "baseSha": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+        "headSha": "c15ff8b1b34f1761205f6d2fafb2d6ca730021b1",
+        "startSha": "4d7dfec3937f45758af1679b23f44232309f37fd"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4505486615",
+      "body": "Done!  The state filter can't use the `verification_state` index now, so each slice goes through the primary key whatever the stats say.",
+      "createdAt": "2026-12-16T23:06:48Z",
+      "system": false,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 107,
+       "oldLine": null,
+       "newPath": "ee/app/models/concerns/geo/verifiable_model.rb",
+       "oldPath": "ee/app/models/concerns/geo/verifiable_model.rb",
+       "diffRefs": {
+        "baseSha": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+        "headSha": "c15ff8b1b34f1761205f6d2fafb2d6ca730021b1",
+        "startSha": "4d7dfec3937f45758af1679b23f44232309f37fd"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4511073385",
+      "body": "Thanks! I checked it on a clone whose stats didn't know about state 4 yet. The old shape still went through the `verification_state` index and took 3.36 s ([plan](https://console.postgres.ai/gitlab/projects/gitlab-production-main/sessions/181823/commands/279956)), and the fenced one used the primary key and took 22 ms ([plan](https://console.postgres.ai/gitlab/projects/gitlab-production-main/sessions/181823/commands/279959)).",
+      "createdAt": "2026-12-17T13:33:55Z",
+      "system": false,
+      "author": {
+       "username": "imanpalsingh",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 107,
+       "oldLine": null,
+       "newPath": "ee/app/models/concerns/geo/verifiable_model.rb",
+       "oldPath": "ee/app/models/concerns/geo/verifiable_model.rb",
+       "diffRefs": {
+        "baseSha": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+        "headSha": "c15ff8b1b34f1761205f6d2fafb2d6ca730021b1",
+        "startSha": "4d7dfec3937f45758af1679b23f44232309f37fd"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/77ab42342be33d6f64764eabb4356ab9f8d44862",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-17T13:34:18Z",
+   "resolvedBy": {
+    "username": "imanpalsingh"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4473885246",
+      "body": "**suggestion (non-blocking):** `rspec:coverage` failed on the `if num_updated > 0` branch ([job](https://gitlab.com/gitlab-org/gitlab/-/jobs/18875448052)), and locally the specs still pass with it changed to `if true`. Taking `@sriramkk'`s  s suggestion to return the `update_all` result directly would remove the branch, otherwise could we add a spec where none of the ids is disabled? The last two commits haven't had a pipeline yet either.",
+      "createdAt": "2026-12-14T07:04:23Z",
+      "system": false,
+      "author": {
+       "username": "imanpalsingh",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 119,
+       "oldLine": null,
+       "newPath": "ee/app/models/concerns/geo/verifiable_model.rb",
+       "oldPath": "ee/app/models/concerns/geo/verifiable_model.rb",
+       "diffRefs": {
+        "baseSha": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+        "headSha": "c15ff8b1b34f1761205f6d2fafb2d6ca730021b1",
+        "startSha": "4d7dfec3937f45758af1679b23f44232309f37fd"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4505479123",
+      "body": "Agreed, thanks!  I've kept the log to match `mark_as_verification_pending` and added a spec where none of the ids is disabled.",
+      "createdAt": "2026-12-16T23:05:24Z",
+      "system": false,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 119,
+       "oldLine": null,
+       "newPath": "ee/app/models/concerns/geo/verifiable_model.rb",
+       "oldPath": "ee/app/models/concerns/geo/verifiable_model.rb",
+       "diffRefs": {
+        "baseSha": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+        "headSha": "c15ff8b1b34f1761205f6d2fafb2d6ca730021b1",
+        "startSha": "4d7dfec3937f45758af1679b23f44232309f37fd"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/94d5bea87810f113c07cd8427e157a148bcd1632",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-17T13:34:41Z",
+   "resolvedBy": {
+    "username": "imanpalsingh"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4473885258",
+      "body": "**nitpick (non-blocking):** The milestone moved to 19.8, so unless this makes the 19.7 cut, should these say \"19.8 and later\" and \"19.7 and earlier\"? Same in `troubleshooting/synchronization_verification.md`.",
+      "createdAt": "2026-12-14T07:04:23Z",
+      "system": false,
+      "author": {
+       "username": "imanpalsingh",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 269,
+       "oldLine": null,
+       "newPath": "doc/administration/geo/replication/datatypes.md",
+       "oldPath": "doc/administration/geo/replication/datatypes.md",
+       "diffRefs": {
+        "baseSha": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+        "headSha": "7d4cf72f0a685ae0913945251126d79fa949c1b1",
+        "startSha": "d369cc9a8518e7482e4f64f91aa035f86889a46c"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4505432713",
+      "body": "changed this line in [version 9 of the diff](/gitlab-org/gitlab/-/merge_requests/262553/diffs?diff_id=2285043982&start_sha=7d4cf72f0a685ae0913945251126d79fa949c1b1#da76a9b44c15122a848faf09facb3893430e27d5_269_269)",
+      "createdAt": "2026-12-16T22:57:20Z",
+      "system": true,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 269,
+       "oldLine": null,
+       "newPath": "doc/administration/geo/replication/datatypes.md",
+       "oldPath": "doc/administration/geo/replication/datatypes.md",
+       "diffRefs": {
+        "baseSha": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+        "headSha": "7d4cf72f0a685ae0913945251126d79fa949c1b1",
+        "startSha": "d369cc9a8518e7482e4f64f91aa035f86889a46c"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4505475047",
+      "body": "Ah yup, both pages now say 19.8 and later, and 19.7 and earlier.  Thanks!",
+      "createdAt": "2026-12-16T23:04:48Z",
+      "system": false,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 269,
+       "oldLine": null,
+       "newPath": "doc/administration/geo/replication/datatypes.md",
+       "oldPath": "doc/administration/geo/replication/datatypes.md",
+       "diffRefs": {
+        "baseSha": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+        "headSha": "7d4cf72f0a685ae0913945251126d79fa949c1b1",
+        "startSha": "d369cc9a8518e7482e4f64f91aa035f86889a46c"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/65991692409499d5d6e3323190b45e0cca7eef5a",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-19T00:30:15Z",
+   "resolvedBy": {
+    "username": "s_murray"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4473885295",
+      "body": "**question (non-blocking):** For components with thousands of records, these docs leave only the backfill, which handles 1,000 ids per run with runs at least 5 s apart, so weeks for the \\~324M job artifacts from the incident. The batched reset in `resync_reverify.md` filters on `verification_state: 3`, so it no longer matches these rows. \n\nCould we document a `verification_state: 4` variant, like the Rollback snippet in the description? Step 3 of the work item asks for that route too.",
+      "createdAt": "2026-12-14T07:04:24Z",
+      "system": false,
+      "author": {
+       "username": "imanpalsingh",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 277,
+       "oldLine": null,
+       "newPath": "doc/administration/geo/replication/datatypes.md",
+       "oldPath": "doc/administration/geo/replication/datatypes.md",
+       "diffRefs": {
+        "baseSha": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+        "headSha": "c15ff8b1b34f1761205f6d2fafb2d6ca730021b1",
+        "startSha": "4d7dfec3937f45758af1679b23f44232309f37fd"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4505475283",
+      "body": "Agrred, thanks! `resync_reverify.md` now has a `verification_state: 4` variant, and the new section links to it for large components :thumbsup:",
+      "createdAt": "2026-12-16T23:04:51Z",
+      "system": false,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 277,
+       "oldLine": null,
+       "newPath": "doc/administration/geo/replication/datatypes.md",
+       "oldPath": "doc/administration/geo/replication/datatypes.md",
+       "diffRefs": {
+        "baseSha": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+        "headSha": "c15ff8b1b34f1761205f6d2fafb2d6ca730021b1",
+        "startSha": "4d7dfec3937f45758af1679b23f44232309f37fd"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2317a76363a13681f315ad9c1a437685a0346d10",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4473885310",
+      "body": "left review comments",
+      "createdAt": "2026-12-14T07:04:24Z",
+      "system": true,
+      "author": {
+       "username": "imanpalsingh",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c236bd457730296ab4243b39e9d35b014a038933",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4492690174",
+      "body": "changed the description",
+      "createdAt": "2026-12-15T18:40:13Z",
+      "system": true,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/dc8b76bc43e6876d49dbbf62a416ce88bbe80b1e",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4505432789",
+      "body": "added 4 commits\n\n<ul><li>31071dec4108a2d2e88c2e1882f2a1708de2e183 - Fix Geo resume batch comment and aggregate spec failures</li><li>4b4f3354a6e247cc85bf14699ca596e7be25497a - Fence Geo resume query from stale stats and fix excluded-record docs</li><li>9dbad2a0b9f700a622f2169a721fa207f404929b - Document bulk reset of Geo records excluded from verification</li><li>fbbcffc49c6cc21051b976aee4c69cfcb6813994 - Hide Geo checksum retry line for disabled records</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/262553/diffs?diff_id=2285043982&start_sha=7d4cf72f0a685ae0913945251126d79fa949c1b1)",
+      "createdAt": "2026-12-16T22:57:20Z",
+      "system": true,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f8b69ea340cf929d6453cb105349dd61c6335448",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4505433185",
+      "body": "started session [13566607](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13566607) triggered by @gitlab-bot",
+      "createdAt": "2026-12-16T22:57:25Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/6b1d4e6fb2488e77f15cf56d9efd24e5e0703f85",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4505473921",
+      "body": "completed session [13566607](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13566607)",
+      "createdAt": "2026-12-16T23:04:34Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/655ca2bc63b92774138f9835f42bfcc25a2aacd0",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-16T23:22:58Z",
+   "resolvedBy": {
+    "username": "s_murray"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4505496458",
+      "body": "\n```suggestion\n            expect(resumed_slices.map(&:size)).to match_array([2, 1])\n```\n\nIf order of the result is not important, please consider using `match_array` to avoid flakiness.\n\n\n<!-- \"generated_by_480afa\" -->",
+      "createdAt": "2026-12-16T23:08:26Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 148,
+       "oldLine": null,
+       "newPath": "ee/spec/workers/geo/verification_state_backfill_service_spec.rb",
+       "oldPath": "ee/spec/workers/geo/verification_state_backfill_service_spec.rb",
+       "diffRefs": {
+        "baseSha": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+        "headSha": "fbbcffc49c6cc21051b976aee4c69cfcb6813994",
+        "startSha": "9e3dad7bd88a7fa9eb7192d67b7c8f35628feb3b"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4505565746",
+      "body": "changed this line in [version 10 of the diff](/gitlab-org/gitlab/-/merge_requests/262553/diffs?diff_id=2285085557&start_sha=fbbcffc49c6cc21051b976aee4c69cfcb6813994#93bdcf787c770cd9e048541d02a2207622fb46e2_148_148)",
+      "createdAt": "2026-12-16T23:20:43Z",
+      "system": true,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 148,
+       "oldLine": null,
+       "newPath": "ee/spec/workers/geo/verification_state_backfill_service_spec.rb",
+       "oldPath": "ee/spec/workers/geo/verification_state_backfill_service_spec.rb",
+       "diffRefs": {
+        "baseSha": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+        "headSha": "fbbcffc49c6cc21051b976aee4c69cfcb6813994",
+        "startSha": "9e3dad7bd88a7fa9eb7192d67b7c8f35628feb3b"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/8f89213488de7aabcc038209e63e16903e43b5ba",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4505520177",
+      "body": "I reviewed the changes since my last review and found no new issues. Previous findings:\n\n- **Fixed:** `ee/app/models/concerns/geo/verifiable_model.rb`: Only a `@note` explaining why `verification_failure` is cleared now sits above `mark_disabled_as_verification_pending`. The prose and the `@param`/`@return` tags are gone.\n- **Fixed:** `ee/app/models/concerns/geo/verification_state.rb`: `verification_disabled_with_message!` no longer has the prose comment or the `@param` tag.\n- **Fixed:** `ee/app/services/geo/verification_state_backfill_service.rb`: The `RESUME_BATCH_SIZE` comment now says index and heap upkeep of `verification_state` cause most of the cost, which matches the query plans.\n- **Fixed:** `ee/spec/workers/geo/verification_state_backfill_service_spec.rb`: The resume-in-slices example now has `:aggregate_failures`.\n- **Partially fixed:** `ee/app/models/concerns/geo/verifiable_replicator.rb`: The `@return` tags are gone from all three methods. The longer prose describing what each method does is still above `backfill_verification_state_table`, `execute`, and `handle_differences_in_verifiables`.",
+      "createdAt": "2026-12-16T23:12:40Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b97c979ebc5105e8f503fe6de0277e6e51ce8c3b",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4505565794",
+      "body": "added 1 commit\n\n<ul><li>7e2b1a01845413733415dd065e389594c33d57dc - Drop what-comments from Geo verification backfill methods</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/262553/diffs?diff_id=2285085557&start_sha=fbbcffc49c6cc21051b976aee4c69cfcb6813994)",
+      "createdAt": "2026-12-16T23:20:44Z",
+      "system": true,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3a9a5dce84cd74ad3e0660d64e13db41aa8a347f",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4505566050",
+      "body": "started session [13567742](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13567742) triggered by @gitlab-bot",
+      "createdAt": "2026-12-16T23:20:48Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ff7b6126296fc7930fc58a67678989db931c9d93",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4505577600",
+      "body": "requested review from @imanpalsingh",
+      "createdAt": "2026-12-16T23:22:47Z",
+      "system": true,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/83bbbab9e1ab22fa93a06efd4debc534151d59c1",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4505577752",
+      "body": "requested review from @sriramkk",
+      "createdAt": "2026-12-16T23:22:49Z",
+      "system": true,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ec1a7834dba4cf38a43758b97989a58573aebb72",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4505628103",
+      "body": "completed session [13567742](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13567742)",
+      "createdAt": "2026-12-16T23:32:38Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2152e02affb09416191b4a1f86bc93c4a070c25c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4505656125",
+      "body": "requested review from @ankit.panchal",
+      "createdAt": "2026-12-16T23:38:05Z",
+      "system": true,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/fce5c0eb5fbe59e6ca657a870f42152037fc6338",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4505675966",
+      "body": "My comment is about how the new verification-disable update in `Geo::VerifiableModel` gets to the state table.\n\nSince my last review, the extra doc comments are gone from the model, replicator, verification state and backfill service. The `RESUME_BATCH_SIZE` comment now matches the query plans, and the slice spec example has `:aggregate_failures`. None of my earlier threads are still open.",
+      "createdAt": "2026-12-16T23:42:36Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/1d1442909b1b3db412c6d4c0ebbb234af01a245e",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-16T23:48:42Z",
+   "resolvedBy": {
+    "username": "s_murray"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4505675947",
+      "body": "`state_table` copies the existing `verification_arel_table` class method. `Geo::VerificationState` already defines that method as `verification_state_table_class.arel_table`, and the rest of this concern uses it (for example `with_verification_state`). The SQL is the same either way. But a second way to reach the state table's Arel node is one more place to update if the state table lookup ever changes. Using the helper also removes the local variable.\n```suggestion:-0+5\n        # The `+ 0` fence keeps stale stats from picking the verification_state index over the primary key.\n        num_updated = verification_state_table_class\n          .where(verification_state_model_key => primary_keys)\n          .where((verification_arel_table[:verification_state] + 0).eq(verification_state_value(:verification_disabled)))\n```",
+      "createdAt": "2026-12-16T23:42:37Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 108,
+       "oldLine": null,
+       "newPath": "ee/app/models/concerns/geo/verifiable_model.rb",
+       "oldPath": "ee/app/models/concerns/geo/verifiable_model.rb",
+       "diffRefs": {
+        "baseSha": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+        "headSha": "7e2b1a01845413733415dd065e389594c33d57dc",
+        "startSha": "7742348d56f369a4a03d798b913201d969f54f75"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4505707381",
+      "body": "changed this line in [version 11 of the diff](/gitlab-org/gitlab/-/merge_requests/262553/diffs?diff_id=2285128619&start_sha=7e2b1a01845413733415dd065e389594c33d57dc#5d0a6d11696f851789922e9143883cf529933e8e_108_108)",
+      "createdAt": "2026-12-16T23:48:43Z",
+      "system": true,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 108,
+       "oldLine": null,
+       "newPath": "ee/app/models/concerns/geo/verifiable_model.rb",
+       "oldPath": "ee/app/models/concerns/geo/verifiable_model.rb",
+       "diffRefs": {
+        "baseSha": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+        "headSha": "7e2b1a01845413733415dd065e389594c33d57dc",
+        "startSha": "7742348d56f369a4a03d798b913201d969f54f75"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c2c168a3d868bda6532cf58ae594d724101c09c2",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4505675983",
+      "body": "requested changes",
+      "createdAt": "2026-12-16T23:42:37Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/cfdd8d19deb53ff2ce74b69e86a7892aa0c32921",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4505707471",
+      "body": "added 1 commit\n\n<ul><li>c9ec93e2f2501e72acfb3e621ff8998645009666 - Apply 1 suggestion(s) to 1 file(s)</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/262553/diffs?diff_id=2285128619&start_sha=7e2b1a01845413733415dd065e389594c33d57dc)",
+      "createdAt": "2026-12-16T23:48:44Z",
+      "system": true,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/91875bbfa7be1ff88c19187d8c0abca5d3ba865c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4505708152",
+      "body": "started session [13568922](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13568922) triggered by @gitlab-bot",
+      "createdAt": "2026-12-16T23:48:48Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/5a2322e21a871f3d576a2ab907a3e9ef7161e3c7",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4505738178",
+      "body": "completed session [13568922](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13568922)",
+      "createdAt": "2026-12-16T23:55:30Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2ce5fdcaa49af1346be4682b5fd38e952495c234",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4505824587",
+      "body": "My comment is about the disabled-state query in `ee/app/models/concerns/geo/verifiable_model.rb`. Since my last review, the doc comment cleanup in the Geo verification concerns is done, and the `RESUME_BATCH_SIZE` comment and the slice spec's `:aggregate_failures` both hold up. A new style issue in that query still stands, and my earlier suggestion caused it.",
+      "createdAt": "2026-12-17T00:12:44Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f346e4bf92c33a1984f2049952c52d7266095c41",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-17T09:41:44Z",
+   "resolvedBy": {
+    "username": "s_murray"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4505824529",
+      "body": "This line is 121 characters, so the `rubocop` job will fail on it. My earlier suggestion to switch to `verification_arel_table` caused it, sorry. `gitlab-styles` sets `Layout/LineLength` to `Max: 120`. The root `.rubocop.yml` doesn't raise that limit, and this file isn't on the `.rubocop_todo/layout/line_length.yml` exclusion list. Putting the condition on its own line keeps the SQL the same and brings the line under the limit.\n```suggestion:-0+0\n          .where(\n            (verification_arel_table[:verification_state] + 0).eq(verification_state_value(:verification_disabled))\n          )\n```",
+      "createdAt": "2026-12-17T00:12:44Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 111,
+       "oldLine": null,
+       "newPath": "ee/app/models/concerns/geo/verifiable_model.rb",
+       "oldPath": "ee/app/models/concerns/geo/verifiable_model.rb",
+       "diffRefs": {
+        "baseSha": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+        "headSha": "c9ec93e2f2501e72acfb3e621ff8998645009666",
+        "startSha": "acc641812361b45e6ce13ba061d978eab07d878a"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4508935877",
+      "body": "changed this line in [version 12 of the diff](/gitlab-org/gitlab/-/merge_requests/262553/diffs?diff_id=2285948199&start_sha=c9ec93e2f2501e72acfb3e621ff8998645009666#5d0a6d11696f851789922e9143883cf529933e8e_111_111)",
+      "createdAt": "2026-12-17T09:41:45Z",
+      "system": true,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 111,
+       "oldLine": null,
+       "newPath": "ee/app/models/concerns/geo/verifiable_model.rb",
+       "oldPath": "ee/app/models/concerns/geo/verifiable_model.rb",
+       "diffRefs": {
+        "baseSha": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+        "headSha": "c9ec93e2f2501e72acfb3e621ff8998645009666",
+        "startSha": "acc641812361b45e6ce13ba061d978eab07d878a"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c10c486b9a4d877c78da73229dfb90426503bdd9",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4505824609",
+      "body": "requested changes",
+      "createdAt": "2026-12-17T00:12:45Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/fc75cd912b26ecaabaeac5a7be5058ead04efd6a",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-17T12:31:50Z",
+   "resolvedBy": {
+    "username": "s_murray"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4507939913",
+      "body": "Thanks @s_murray, hiding the retry line here LGTM. **question (non-blocking):** should a `disabled` record still show its message under the red `Error:` label (L82-89)? wdyt?\n\nWith this MR, an excluded record lands here with a neutral `Disabled` badge, but the message `File is not checksummable - Upload <ID> is excluded from verification` still renders as `Error:` in `gl-text-danger`. The new docs say this is expected and not a failure. Something like `Reason: %{message}` without the danger colour when `isChecksumDisabled` would match the badge. Happy for this to be a follow-up :ping_pong:",
+      "createdAt": "2026-12-17T07:49:48Z",
+      "system": false,
+      "author": {
+       "username": "ankit.panchal",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 103,
+       "oldLine": null,
+       "newPath": "ee/app/assets/javascripts/admin/data_management_item/components/checksum_info.vue",
+       "oldPath": "ee/app/assets/javascripts/admin/data_management_item/components/checksum_info.vue",
+       "diffRefs": {
+        "baseSha": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+        "headSha": "c15ff8b1b34f1761205f6d2fafb2d6ca730021b1",
+        "startSha": "4d7dfec3937f45758af1679b23f44232309f37fd"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4510484372",
+      "body": "Thank you @ankit.panchal! Yes, good idea - I'll open a follow-up for this UI tweak :rocket:",
+      "createdAt": "2026-12-17T12:31:46Z",
+      "system": false,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 103,
+       "oldLine": null,
+       "newPath": "ee/app/assets/javascripts/admin/data_management_item/components/checksum_info.vue",
+       "oldPath": "ee/app/assets/javascripts/admin/data_management_item/components/checksum_info.vue",
+       "diffRefs": {
+        "baseSha": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+        "headSha": "c15ff8b1b34f1761205f6d2fafb2d6ca730021b1",
+        "startSha": "4d7dfec3937f45758af1679b23f44232309f37fd"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/cff74669b456dc0579b32017b851b4a23e66e600",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4507944459",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-17T07:50:30Z",
+      "system": true,
+      "author": {
+       "username": "ankit.panchal",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/54f33cb8d032476e7f68b99eb89340d84cfbd7d0",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4508935968",
+      "body": "added 1 commit\n\n<ul><li>c15ff8b1b34f1761205f6d2fafb2d6ca730021b1 - Apply 1 suggestion(s) to 1 file(s)</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/262553/diffs?diff_id=2285948199&start_sha=c9ec93e2f2501e72acfb3e621ff8998645009666)",
+      "createdAt": "2026-12-17T09:41:46Z",
+      "system": true,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3f7c76ad6964515102f4b53416ac279644130467",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4508938185",
+      "body": "started session [13592255](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13592255) triggered by @gitlab-bot",
+      "createdAt": "2026-12-17T09:42:03Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/843d8522c2d317a1995b6a5e20455873dc1c4162",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4508994002",
+      "body": "completed session [13592255](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13592255)",
+      "createdAt": "2026-12-17T09:48:38Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3567fc1abed70450baaf903d3837de98bd597fb6",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4509345022",
+      "body": "<!-- test-result-summary -->\n\n## Test Result Summary\n\n<!-- section:msw -->\n### Frontend Integration Test Result Summary\n\n**jest-integration**: ✅ [job log](https://gitlab.com/gitlab-org/gitlab/-/jobs/19117915671)\n\nNo changed integration spec files detected in this MR.\n\n<details><summary>Full suite stats</summary>\n\n|  | Tests | Passed | Failed | Skipped | Suites | Test duration | CI job duration |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| ✅ | 0 | 0 | 0 | 0 | 0 | 0s | 7s |\n\n</details>\n\n<!-- /section:msw -->\n\n<!-- section:rspec -->\n### RSpec Test Result Summary\n\n**rspec:test-summary**: ✅ [job log](https://gitlab.com/gitlab-org/gitlab/-/jobs/19117915937)\n\nChanged 65 spec files | **−3m 55s vs master**\n\n<details><summary>Per-file breakdown</summary>\n\n| File | Runtime (master -> now) | Delta Runtime |\n| --- | --- | --- |\n| `ee/spec/models/concerns/geo/verifiable_model_spec.rb` | 1m 20s -> 1m 15s | within noise |\n| `ee/spec/models/concerns/geo/verification_state_spec.rb` | 30s -> 25s | −5s |\n| `ee/spec/requests/api/admin/data_management/record_checksum_spec.rb` | 15s -> 8s | −7s |\n| `ee/spec/workers/geo/verification_state_backfill_service_spec.rb` | 2s -> 46s | +44s |\n| `ee/spec/lib/generators/geo/blob_replicator_generator_spec.rb` (via shared examples) | 6s -> 4s | within noise |\n| `ee/spec/models/geo/abuse_report_upload_registry_spec.rb` (via shared examples) | 26s -> 27s | within noise |\n| `ee/spec/models/geo/achievement_upload_registry_spec.rb` (via shared examples) | 24s -> 18s | −6s |\n| `ee/spec/models/geo/alert_management_metric_image_upload_registry_spec.rb` (via shared examples) | 39s -> 36s | within noise |\n| `ee/spec/models/geo/appearance_upload_registry_spec.rb` (via shared examples) | 15s -> 13s | within noise |\n| `ee/spec/models/geo/bulk_import_export_upload_upload_registry_spec.rb` (via shared examples) | 31s -> 20s | −11s |\n| `ee/spec/models/geo/ci_secure_file_registry_spec.rb` (via shared examples) | 40s -> 21s | −19s |\n| `ee/spec/models/geo/container_repository_registry_spec.rb` (via shared examples) | 35s -> 46s | +12s |\n| `ee/spec/models/geo/dependency_list_export_part_upload_registry_spec.rb` (via shared examples) | 31s -> 36s | +5s |\n| `ee/spec/models/geo/dependency_list_export_upload_registry_spec.rb` (via shared examples) | 42s -> 34s | −8s |\n| `ee/spec/models/geo/dependency_proxy_blob_registry_spec.rb` (via shared examples) | 19s -> 10s | −9s |\n| `ee/spec/models/geo/dependency_proxy_manifest_registry_spec.rb` (via shared examples) | 25s -> 23s | within noise |\n| `ee/spec/models/geo/design_management_action_upload_registry_spec.rb` (via shared examples) | 39s -> 24s | −15s |\n| `ee/spec/models/geo/design_management_repository_registry_spec.rb` (via shared examples) | 28s -> 27s | within noise |\n| `ee/spec/models/geo/duo_workflows_session_file_registry_spec.rb` (via shared examples) | 36s -> 43s | +6s |\n| `ee/spec/models/geo/group_upload_registry_spec.rb` (via shared examples) | 16s -> 22s | +5s |\n| `ee/spec/models/geo/group_wiki_repository_registry_spec.rb` (via shared examples) | 15s -> 31s | +15s |\n| `ee/spec/models/geo/import_export_upload_upload_registry_spec.rb` (via shared examples) | 30s -> 38s | +8s |\n| `ee/spec/models/geo/issuable_metric_image_upload_registry_spec.rb` (via shared examples) | 41s -> 30s | −11s |\n| `ee/spec/models/geo/job_artifact_registry_spec.rb` (via shared examples) | 36s -> 25s | −12s |\n| `ee/spec/models/geo/lfs_object_registry_spec.rb` (via shared examples) | 12s -> 6s | −6s |\n| `ee/spec/models/geo/merge_request_diff_registry_spec.rb` (via shared examples) | 41s -> 37s | −4s |\n| `ee/spec/models/geo/organization_detail_upload_registry_spec.rb` (via shared examples) | 15s -> 11s | −3s |\n| `ee/spec/models/geo/package_file_registry_spec.rb` (via shared examples) | 33s -> 38s | +6s |\n| `ee/spec/models/geo/packages_debian_project_component_file_registry_spec.rb` (via shared examples) | 42s -> 46s | within noise |\n| `ee/spec/models/geo/packages_helm_metadata_cache_registry_spec.rb` (via shared examples) | 38s -> 19s | −19s |\n| `ee/spec/models/geo/packages_nuget_symbol_registry_spec.rb` (via shared examples) | 31s -> 22s | −9s |\n| `ee/spec/models/geo/pages_deployment_registry_spec.rb` (via shared examples) | 31s -> 37s | +6s |\n| `ee/spec/models/geo/personal_snippet_upload_registry_spec.rb` (via shared examples) | 26s -> 24s | within noise |\n| `ee/spec/models/geo/pipeline_artifact_registry_spec.rb` (via shared examples) | 40s -> 24s | −16s |\n| `ee/spec/models/geo/project_import_export_relation_export_upload_upload_registry_spec.rb` (via shared examples) | 48s -> 45s | within noise |\n| `ee/spec/models/geo/project_repository_registry_spec.rb` (via shared examples) | 51s -> 43s | −8s |\n| `ee/spec/models/geo/project_topic_upload_registry_spec.rb` (via shared examples) | 18s -> 14s | −4s |\n| `ee/spec/models/geo/project_upload_registry_spec.rb` (via shared examples) | 30s -> 30s | within noise |\n| `ee/spec/models/geo/project_wiki_repository_registry_spec.rb` (via shared examples) | 1m 44s -> 3m 4s | +1m 20s |\n| `ee/spec/models/geo/snippet_repository_registry_spec.rb` (via shared examples) | 30s -> 14s | −16s |\n| `ee/spec/models/geo/supply_chain_attestation_registry_spec.rb` (via shared examples) | 36s -> 44s | +8s |\n| `ee/spec/models/geo/terraform_state_version_registry_spec.rb` (via shared examples) | 43s -> 22s | −22s |\n| `ee/spec/models/geo/upload_registry_spec.rb` (via shared examples) | 35s -> 26s | −10s |\n| `ee/spec/models/geo/user_permission_export_upload_upload_registry_spec.rb` (via shared examples) | 27s -> 10s | −17s |\n| `ee/spec/models/geo/user_upload_registry_spec.rb` (via shared examples) | 17s -> 14s | within noise |\n| `ee/spec/models/geo/vulnerability_archive_export_upload_registry_spec.rb` (via shared examples) | 29s -> 29s | within noise |\n| `ee/spec/models/geo/vulnerability_export_part_upload_registry_spec.rb` (via shared examples) | 30s -> 14s | −16s |\n| `ee/spec/models/geo/vulnerability_export_upload_registry_spec.rb` (via shared examples) | 42s -> 25s | −17s |\n| `ee/spec/models/geo/vulnerability_remediation_upload_registry_spec.rb` (via shared examples) | 29s -> 33s | +4s |\n| `ee/spec/replicators/geo/ci_secure_file_replicator_spec.rb` (via shared examples) | 2m 45s -> 2m 4s | −42s |\n| `ee/spec/replicators/geo/dependency_proxy_blob_replicator_spec.rb` (via shared examples) | 1m 17s -> 49s | −28s |\n| `ee/spec/replicators/geo/dependency_proxy_manifest_replicator_spec.rb` (via shared examples) | 1m 7s -> 1m 9s | within noise |\n| `ee/spec/replicators/geo/duo_workflows_session_file_replicator_spec.rb` (via shared examples) | 2m 54s -> 2m 36s | −19s |\n| `ee/spec/replicators/geo/job_artifact_replicator_spec.rb` (via shared examples) | 3m 41s -> 4m 9s | +28s |\n| `ee/spec/replicators/geo/lfs_object_replicator_spec.rb` (via shared examples) | 56s -> 39s | −17s |\n| `ee/spec/replicators/geo/merge_request_diff_replicator_spec.rb` (via shared examples) | 3m 53s -> 2m 44s | −1m 9s |\n| `ee/spec/replicators/geo/package_file_replicator_spec.rb` (via shared examples) | 2m 45s -> 2m 13s | −32s |\n| `ee/spec/replicators/geo/packages_debian_project_component_file_replicator_spec.rb` (via shared examples) | 2m 21s -> 3m 10s | +49s |\n| `ee/spec/replicators/geo/packages_helm_metadata_cache_replicator_spec.rb` (via shared examples) | 3m 10s -> 2m 58s | within noise |\n| `ee/spec/replicators/geo/packages_nuget_symbol_replicator_spec.rb` (via shared examples) | 2m 23s -> 3m 22s | +59s |\n| `ee/spec/replicators/geo/pages_deployment_replicator_spec.rb` (via shared examples) | 2m 37s -> 2m 0s | −37s |\n| `ee/spec/replicators/geo/pipeline_artifact_replicator_spec.rb` (via shared examples) | 2m 5s -> 2m 18s | +13s |\n| `ee/spec/replicators/geo/supply_chain_attestation_replicator_spec.rb` (via shared examples) | 3m 7s -> 2m 20s | −47s |\n| `ee/spec/replicators/geo/terraform_state_version_replicator_spec.rb` (via shared examples) | 1m 37s -> 1m 51s | +13s |\n| `ee/spec/replicators/geo/upload_replicator_spec.rb` (via shared examples) | 2m 19s -> 1m 45s | −34s |\n\n</details>\n\n<!-- /section:rspec -->",
+      "createdAt": "2026-12-17T10:25:32Z",
+      "system": false,
+      "author": {
+       "username": "project_278964_bot_8ecac3c468424b967455acc91bac2215",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/32dfc1a7da0af3bcf277abd662a7247c109f27bc",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4511103312",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-17T13:36:53Z",
+      "system": true,
+      "author": {
+       "username": "imanpalsingh",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b9a77189145bb6eab6102a3bcdb21f24ec46139c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4511108367",
+      "body": "requested review from @reza-marandi",
+      "createdAt": "2026-12-17T13:37:19Z",
+      "system": true,
+      "author": {
+       "username": "imanpalsingh",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/428f618ddf62f1fbb8fac105e4c1a070ad08ccd3",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4513872757",
+      "body": "changed the description",
+      "createdAt": "2026-12-17T18:05:37Z",
+      "system": true,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/af64012035747ec0a8a2a46ec5b35eff8088d256",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4520492977",
+      "body": "Thanks @s_murray \n\nLooks good to me :white_check_mark: \n\nLeft a couple of small nits, let me know what you think",
+      "createdAt": "2026-12-18T12:07:08Z",
+      "system": false,
+      "author": {
+       "username": "sriramkk",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/8f89b2f2522b54c05838fd93d9cd8bb3132db1f6",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-19T00:30:10Z",
+   "resolvedBy": {
+    "username": "s_murray"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4520492897",
+      "body": "**nit (non-blocking):** In this example, `allow(subject).to receive(:resource_exists?).and_return(true)` is never reached: `checksummable?` is `in_verifiables? && resource_exists?`, and `in_verifiables?` is stubbed false.  Could we drop the stub?",
+      "createdAt": "2026-12-18T12:07:08Z",
+      "system": false,
+      "author": {
+       "username": "sriramkk",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 528,
+       "oldLine": null,
+       "newPath": "ee/spec/support/shared_examples/models/concerns/blob_replicator_strategy_shared_examples.rb",
+       "oldPath": "ee/spec/support/shared_examples/models/concerns/blob_replicator_strategy_shared_examples.rb",
+       "diffRefs": {
+        "baseSha": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+        "headSha": "c15ff8b1b34f1761205f6d2fafb2d6ca730021b1",
+        "startSha": "4d7dfec3937f45758af1679b23f44232309f37fd"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4526112354",
+      "body": "Thanks Sri!  To keep the approvals I'll drop it in #650132 as a quick follow-up :thumbsup:",
+      "createdAt": "2026-12-19T00:24:18Z",
+      "system": false,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 528,
+       "oldLine": null,
+       "newPath": "ee/spec/support/shared_examples/models/concerns/blob_replicator_strategy_shared_examples.rb",
+       "oldPath": "ee/spec/support/shared_examples/models/concerns/blob_replicator_strategy_shared_examples.rb",
+       "diffRefs": {
+        "baseSha": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+        "headSha": "c15ff8b1b34f1761205f6d2fafb2d6ca730021b1",
+        "startSha": "4d7dfec3937f45758af1679b23f44232309f37fd"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/1a7fdfe0ccbcb06f9c572a5daead7b5a3b128ec8",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-19T00:30:08Z",
+   "resolvedBy": {
+    "username": "s_murray"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4520492927",
+      "body": "**nit (non-blocking):** Could the snippet use `each_batch(of: 100)`, to match the slice size the backfill uses? The default is 1,000 rows.",
+      "createdAt": "2026-12-18T12:07:08Z",
+      "system": false,
+      "author": {
+       "username": "sriramkk",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 367,
+       "oldLine": null,
+       "newPath": "doc/administration/geo/replication/resync_reverify.md",
+       "oldPath": "doc/administration/geo/replication/resync_reverify.md",
+       "diffRefs": {
+        "baseSha": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+        "headSha": "c15ff8b1b34f1761205f6d2fafb2d6ca730021b1",
+        "startSha": "4d7dfec3937f45758af1679b23f44232309f37fd"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4526114159",
+      "body": "Agreed - I'll do this in #650132 with the other nit to batch by primary key, so it's 100 ids per batch either way :thumbsup:",
+      "createdAt": "2026-12-19T00:24:56Z",
+      "system": false,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 367,
+       "oldLine": null,
+       "newPath": "doc/administration/geo/replication/resync_reverify.md",
+       "oldPath": "doc/administration/geo/replication/resync_reverify.md",
+       "diffRefs": {
+        "baseSha": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+        "headSha": "c15ff8b1b34f1761205f6d2fafb2d6ca730021b1",
+        "startSha": "4d7dfec3937f45758af1679b23f44232309f37fd"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2d77368881d7a544c40705ae40fd3f9c008b4ecd",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4520493032",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-18T12:07:09Z",
+      "system": true,
+      "author": {
+       "username": "sriramkk",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c47771be7deb1f59407e07e84b67acf9985389bc",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-19T00:30:05Z",
+   "resolvedBy": {
+    "username": "s_murray"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiscussionNote/4520519587",
+      "body": "@dbalexandre Could you review for backend maintainer please?",
+      "createdAt": "2026-12-18T12:10:39Z",
+      "system": false,
+      "author": {
+       "username": "sriramkk",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4520955071",
+      "body": "Thanks @s_murray. First pass only, not a verdict. The logic looks sound and I did not find new issues beyond the existing threads.\n\n- Please confirm the secondary behavior is intended: a registry that becomes verifiable again can stay `verification_disabled` until the primary recalculates its checksum. The docs say this.\n- Please resolve sriramkk's two open nits and imanpalsingh's docs question before merge.",
+      "createdAt": "2026-12-18T13:02:47Z",
+      "system": false,
+      "author": {
+       "username": "dbalexandre",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4526129489",
+      "body": "Thanks @dbalexandre :thankyou: - yup, that's intended. Once the record is verifiable again, the primary's backfill moves it back to pending and the primary verifies it. \n\nI'll address the other nits in #650132 :thumbsup:",
+      "createdAt": "2026-12-19T00:29:19Z",
+      "system": false,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/55300f6cca9c7b4e203953d48f22c0dd46518b0d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4520519629",
+      "body": "requested review from @dbalexandre",
+      "createdAt": "2026-12-18T12:10:39Z",
+      "system": true,
+      "author": {
+       "username": "sriramkk",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/6ae6382b95db35c02b56eecb729a403c6e17fbfe",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4520940943",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-18T13:01:01Z",
+      "system": true,
+      "author": {
+       "username": "dbalexandre",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/23e91687e4b58eacaa9bbdf58ebae94c2b7aa3a6",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-19T00:30:02Z",
+   "resolvedBy": {
+    "username": "s_murray"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4521284224",
+      "body": "**suggestion:** on state tables without the `ci_job_artifact_states` index this can be slow, the first query took 35 s on `merge_request_diff_details` when the disabled rows are the newest ([plan](https://console.postgres.ai/gitlab/projects/gitlab-production-main/sessions/187957/commands/285753)).\n\nNot blocking, wdyt about batching by primary key and reusing the new method, here or in a follow-up?\n\n```ruby\nLfsObject.verification_state_table_class.each_batch do |relation|\n  LfsObject.mark_disabled_as_verification_pending(relation.pluck(LfsObject.verification_state_model_key))\nend\n```",
+      "createdAt": "2026-12-18T13:41:34Z",
+      "system": false,
+      "author": {
+       "username": "reza-marandi",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 367,
+       "oldLine": null,
+       "newPath": "doc/administration/geo/replication/resync_reverify.md",
+       "oldPath": "doc/administration/geo/replication/resync_reverify.md",
+       "diffRefs": {
+        "baseSha": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+        "headSha": "c15ff8b1b34f1761205f6d2fafb2d6ca730021b1",
+        "startSha": "4d7dfec3937f45758af1679b23f44232309f37fd"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4526116840",
+      "body": "Thanks @reza-marandi :thankyou: - agreed, I'll take this in #650132 :bow:",
+      "createdAt": "2026-12-19T00:25:38Z",
+      "system": false,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 367,
+       "oldLine": null,
+       "newPath": "doc/administration/geo/replication/resync_reverify.md",
+       "oldPath": "doc/administration/geo/replication/resync_reverify.md",
+       "diffRefs": {
+        "baseSha": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+        "headSha": "c15ff8b1b34f1761205f6d2fafb2d6ca730021b1",
+        "startSha": "4d7dfec3937f45758af1679b23f44232309f37fd"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/317094f0677267d3d4a0fd781a985aa766c1468d",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-19T00:30:01Z",
+   "resolvedBy": {
+    "username": "s_murray"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4521284258",
+      "body": "**nitpick:** Query 2 in the description is a warm run. Cold it took 103 ms for me ([plan](https://console.postgres.ai/gitlab/projects/gitlab-production-main/sessions/187957/commands/285807)), and the old key-only query took 3 ms ([plan](https://console.postgres.ai/gitlab/projects/gitlab-production-main/sessions/187957/commands/285802)).\n\nFine for a background job I think, could you add both to the description?",
+      "createdAt": "2026-12-18T13:41:34Z",
+      "system": false,
+      "author": {
+       "username": "reza-marandi",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 86,
+       "oldLine": null,
+       "newPath": "ee/app/models/concerns/geo/verifiable_model.rb",
+       "oldPath": "ee/app/models/concerns/geo/verifiable_model.rb",
+       "diffRefs": {
+        "baseSha": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+        "headSha": "c15ff8b1b34f1761205f6d2fafb2d6ca730021b1",
+        "startSha": "4d7dfec3937f45758af1679b23f44232309f37fd"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4526126018",
+      "body": "Thanks @reza-marandi - added both to the description under Query 2 :thumbsup:",
+      "createdAt": "2026-12-19T00:28:18Z",
+      "system": false,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 86,
+       "oldLine": null,
+       "newPath": "ee/app/models/concerns/geo/verifiable_model.rb",
+       "oldPath": "ee/app/models/concerns/geo/verifiable_model.rb",
+       "diffRefs": {
+        "baseSha": "32b7339d07634b393448fd2c0e5a5e7b228cfd3b",
+        "headSha": "c15ff8b1b34f1761205f6d2fafb2d6ca730021b1",
+        "startSha": "4d7dfec3937f45758af1679b23f44232309f37fd"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/db6d0fb0f714aee416ed123f7e7eff5a9e3a589d",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-19T00:30:00Z",
+   "resolvedBy": {
+    "username": "s_murray"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiscussionNote/4521284401",
+      "body": "Thanks for all the work on the plans @s_murray, ~database LGTM :rocket: :thankyou:",
+      "createdAt": "2026-12-18T13:41:35Z",
+      "system": false,
+      "author": {
+       "username": "reza-marandi",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4c72f318daa7c3e2e0b20d8d9f7a5fdd22c45779",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4521284457",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-18T13:41:36Z",
+      "system": true,
+      "author": {
+       "username": "reza-marandi",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/335295846d00045a8d8668c1e6db2ca86067e9d9",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4521284550",
+      "body": "left review comments",
+      "createdAt": "2026-12-18T13:41:36Z",
+      "system": true,
+      "author": {
+       "username": "reza-marandi",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a3b18085260c92a3caada307843012f1defd6e11",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4526105591",
+      "body": "mentioned in issue #650132",
+      "createdAt": "2026-12-19T00:22:00Z",
+      "system": true,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2466c9da9829477da9b2c33b60781e7e148fcdca",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4526121711",
+      "body": "changed the description",
+      "createdAt": "2026-12-19T00:27:05Z",
+      "system": true,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/d0a498e60f61d3dc0d4dadc8ee2a31d987d44b9b",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4526133667",
+      "body": "resolved all threads",
+      "createdAt": "2026-12-19T00:30:43Z",
+      "system": true,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f597cd71dce9314071950c255c95a5ed1c16a079",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4526134460",
+      "body": "bypassed reviews on this merge request",
+      "createdAt": "2026-12-19T00:30:58Z",
+      "system": true,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/5a3e95d6bcfcd1e72d91ec9e84896ffea5d7ab61",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4526134597",
+      "body": "added this merge request to the [merge train](https://gitlab.com/gitlab-org/gitlab/-/merge_trains) at position 2",
+      "createdAt": "2026-12-19T00:31:00Z",
+      "system": true,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/7a2eaeea2e6923a267254979d6bfd06f091ffdc0",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4526137419",
+      "body": "Hi @s_murray, thank you for addressing this high severity bug.\n\nGiven the impact of the bug fix, consider backporting this fix to all affected maintained versions' stable branches, as applicable. ([internal Grafana dashboard to view current patch release versions](https://dashboards.gitlab.net/goto/ef4euy75j99moe?orgId=1)) \nThis helps to improve quality across the release versions in the upcoming [patch release](https://handbook.gitlab.com/handbook/engineering/releases/patch-releases).\n\n**Release Environment Testing**\n\nOnce your backport MR is merged and deployed, please validate the bug fix in the respective release environment to ensure reliability and stability on GitLab releases. \nYou can find the release environment deployment status by exploring the `start-release-environment-security-pipeline` downstream pipeline in the [GitLab security mirror stable branch pipeline](https://gitlab.com/gitlab-org/security/gitlab/-/branches?state=all&sort=updated_desc&search=stable).\n\n**Additional Resources**\n\n- [Documentation for backporting bug fixes to maintained versions](https://gitlab.com/gitlab-org/release/docs/-/blob/master/general/patch/engineers.md)\n- [Announcement for opening up maintained stable branches for backporting bug fixes](https://gitlab.com/gitlab-com/gl-infra/delivery/-/issues/21474)\n- [Documentation for connecting to the release environments](https://gitlab.com/gitlab-org/release/docs/-/blob/master/runbooks/release-environment/get/connect-to-instance.md)\n\nIf you need further assistance, feel free to reach out to the #releases Slack channel.\n\n*This message was [generated automatically](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations).\n[Improve it](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/triage/processor/workflow/bug_backport_nudger.rb)\nor [delete it](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations/#reactive-delete_bot_comment-command).*",
+      "createdAt": "2026-12-19T00:32:00Z",
+      "system": false,
+      "author": {
+       "username": "gitlab-bot",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e21463a49bc22b9557cb9c487824c6604b027f8a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4526137592",
+      "body": "mentioned in commit 8f54335ea73dd629b43b6c938b248cf924fb2bc1",
+      "createdAt": "2026-12-19T00:32:04Z",
+      "system": true,
+      "author": {
+       "username": "s_murray",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  }
+ ]
+}

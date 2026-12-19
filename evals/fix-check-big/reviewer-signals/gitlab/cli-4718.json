@@ -1,0 +1,1534 @@
+{
+ "project": "gitlab-org/cli",
+ "iid": "4718",
+ "title": "fix(dependency-firewall): keep time for the call when a rate-limit pause ends",
+ "description": "## What does this MR do and why?\n\nFollow-ups from @arpitgogia's review of !4712, which pauses Dependency Firewall checks while GitLab rate limits them.\n\n### Keep time for the call when a pause ends\n\n[Thread](https://gitlab.com/gitlab-org/cli/-/merge_requests/4712#note_4444407636). In !4712, a paused check gave up with `errRateLimited` only when the pause itself ended after its deadline. When the deadline fell just after the pause, the check slept and then sent its call, or waited on another call's probe, with less time left than the call needs. It then failed with its own `context.DeadlineExceeded`. `isUnreachable` doesn't count that error, so `CachingChecker` blocked the package, even where the project's fallback allows or warns.\n\nWhile the checks are paused, each call now keeps `AttemptTimeout` of its deadline for its own call. This matches how `CheckTimeout` is split: `AttemptTimeout` plus five minutes of pauses. If the pause would end inside that reserve, the call returns `errRateLimited` at once. If it is waiting on a probe, it stops at the reserve and returns `errRateLimited`, which the unreachable fallback covers. A caller that gives up still gets its own context's error.\n\n### Tests pin `AttemptTimeout`\n\n[Thread](https://gitlab.com/gitlab-org/cli/-/merge_requests/4712#note_4444407778). New synctest cases run over a fake transport whose calls never answer:\n\n- `TestRESTCheckBoundsEachCallByAttemptTimeout`: `Check` under `CheckTimeout` fails after `AttemptTimeout`.\n- `TestLoadSummaryBoundsTheCallByAttemptTimeout`: covers the same bound for the enablement call.\n- `TestRateLimitKeepsTimeForTheCallAfterThePause` and `TestRateLimitStopsWaitingForTheProbeInTimeForItsOwnCall`: a deadline falling between the end of a pause and the probe's answer, with an `allow` fallback, gets the fallback.\n\nEach test fails without its fix. Deleting either `WithTimeout(ctx, AttemptTimeout)` fails the matching bound test.\n\n### `sleep` versus `cmdutils.Wait`\n\n[Thread](https://gitlab.com/gitlab-org/cli/-/merge_requests/4712#note_4444407967). Not changed. `depguard`'s `cmdutils-only-in-commands` rule rejects importing `cmdutils` from `internal/dependencyfirewall/policy`. Passing a `cmdutils.WaitFunc` into `newRateLimitGate` hits the same rule, because `policy.New`'s callers in `pm` and `session` aren't under `internal/commands/` either. A one-line comment on `sleep` now says so.\n\n### Telling users about a pause\n\n[Thread](https://gitlab.com/gitlab-org/cli/-/merge_requests/4712#note_4444573320). The wrapper commands (`glab dependency-firewall npm`, `pip`, `cargo` and so on) already print a message when the checks pause and when they resume:\n\n```\nwarning: GitLab rate limited Dependency Firewall checks (limit dependency_firewall_evaluation), pausing them for 1m3s\nDependency Firewall checks resumed after GitLab's rate limit.\n```\n\nThe job-level proxy (`job-proxy start`) was the gap. Its daemon writes to `daemon.log` in its state directory, which reaches the job log only when `start` fails, so a CI/CD job showed nothing while a pause held the package manager. [`e9fcb627`](https://gitlab.com/gitlab-org/cli/-/commit/e9fcb6276c7f4a555c3728a14ea1ea4f61668302) closes it:\n\n- `policy.New` takes a new option, `WithRateLimitPauses`. The gate calls it for each pause, without holding its lock.\n- `ci-log.json` gains an optional `rateLimitPauses` list (`start`, `seconds`, `limit`). It skips duplicates, as verdicts do. The schema version stays 1: older readers ignore the field.\n- The job-level proxy writes each pause as it starts, using the same locked update it uses for verdicts. The wrapper commands write theirs with their verdicts at the end of the run.\n- `ci-summary` prints one warning when the log holds pauses, for example:\n\n  ```\n  warning: GitLab rate limited Dependency Firewall checks during this job (limit dependency_firewall_evaluation), pausing them 2 times for 2m4s in total. Package downloads waited during each pause. A check that couldn't wait for the limit to reset used the project's unreachable fallback, or was blocked without one; an allow fallback let its package download without a policy check.\n  ```\n\n  A log with pauses and no verdicts prints only this warning, not \"no Dependency Firewall activity recorded\". Pauses don't change its exit code.\n- The help for `dependency-firewall` and `ci-summary` mentions the report. Docs are regenerated.\n\nTests:\n\n- The gate reports a pause through the new option.\n- The CI log skips duplicate pauses and keeps them through a round trip.\n- `writeLog` keeps pauses from several runs.\n- `ci-summary` prints the notice when the log holds pauses, and doesn't when it holds none. Separate tests cover the notice's wording.\n- An end-to-end `Serve` test gets a 429 from a fake GitLab and finds the pause in `ci-log.json`. That test fails when the job proxy doesn't write the pause.\n\n## How to set up and validate locally\n\n```shell\ngo test ./internal/dependencyfirewall/policy/ -race -count=2\n```\n\n## MR acceptance checklist\n\n- [x] Tests added. Each fails without its fix.\n- [x] `golangci-lint run --new-from-rev=origin/main`: 0 issues.\n- [x] `comment-overlap`: 0 findings.\n- [x] Help text changed in the Go source. `make gen-docs` regenerated `docs/source/`.\n\n:robot: Generated with [Claude Code](https://claude.com/claude-code)",
+ "createdAt": "2026-12-10T14:15:24Z",
+ "mergedAt": "2026-12-14T15:59:44Z",
+ "webUrl": "https://gitlab.com/gitlab-org/cli/-/merge_requests/4718",
+ "author": {
+  "username": "ryaanwells"
+ },
+ "diffRefs": {
+  "baseSha": "2eed45c28bd063d79aa3fdf3bdc05b7af9267784",
+  "headSha": "678c4ee527aa7d0120d2b00c56cfe8d063015b62",
+  "startSha": "3c0f70bf3015cc642019b458a5086f1eb6227bd8"
+ },
+ "diffStatsSummary": {
+  "additions": 615,
+  "deletions": 44,
+  "fileCount": 15
+ },
+ "approvedBy": {
+  "nodes": [
+   {
+    "username": "GitLabDuo"
+   },
+   {
+    "username": "bala.kumar"
+   }
+  ]
+ },
+ "commits": {
+  "nodes": [
+   {
+    "sha": "678c4ee527aa7d0120d2b00c56cfe8d063015b62",
+    "committedDate": "2026-12-14T13:54:13+00:00",
+    "authoredDate": "2026-12-14T13:54:13+00:00"
+   },
+   {
+    "sha": "bbcd7f66972ea14627a712bb575bec1e6ec4c18f",
+    "committedDate": "2026-12-11T21:15:41+00:00",
+    "authoredDate": "2026-12-11T14:03:14+00:00"
+   },
+   {
+    "sha": "a51e26265d817b6dd5dc7bf96297f63fefa923be",
+    "committedDate": "2026-12-11T21:15:41+00:00",
+    "authoredDate": "2026-12-11T14:03:04+00:00"
+   },
+   {
+    "sha": "9d75e38ae65fe8512d7583124002d756b2c96f2f",
+    "committedDate": "2026-12-11T21:15:41+00:00",
+    "authoredDate": "2026-12-11T12:14:55+00:00"
+   },
+   {
+    "sha": "e9fcb6276c7f4a555c3728a14ea1ea4f61668302",
+    "committedDate": "2026-12-11T21:15:41+00:00",
+    "authoredDate": "2026-12-10T14:25:04+00:00"
+   },
+   {
+    "sha": "c28204832e08bde5ad3b51e7980f1b7323ab7ed7",
+    "committedDate": "2026-12-11T21:15:40+00:00",
+    "authoredDate": "2026-12-10T14:12:51+00:00"
+   }
+  ]
+ },
+ "discussions": [
+  {
+   "id": "gid://gitlab/Discussion/9115b8ded8b09e1d875ad2cbe8d1f1c052e191fe",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4449134063",
+      "body": "assigned to @ryaanwells",
+      "createdAt": "2026-12-10T14:15:24Z",
+      "system": true,
+      "author": {
+       "username": "ryaanwells",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f6c4dead6cd8eca6c6a008831b82cd35276fab1a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4449136151",
+      "body": "started session [13115910](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13115910) triggered by @ryaanwells",
+      "createdAt": "2026-12-10T14:15:35Z",
+      "system": true,
+      "author": {
+       "username": "duo-recommend-reviewers-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/22375c6a1b41a7593672197b0eb8a42e68d01cdf",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4449138980",
+      "body": "completed session [13115910](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13115910)",
+      "createdAt": "2026-12-10T14:15:52Z",
+      "system": true,
+      "author": {
+       "username": "duo-recommend-reviewers-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/318e5bc1922172443b58a67b2eae65e79e6b4ce4",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4449264328",
+      "body": "added 1 commit\n\n<ul><li>d36a2c476f0fe0f9cf30f09a089dd25a2531b571 - feat(dependency-firewall): report rate-limit pauses in ci-summary</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4718/diffs?diff_id=2270229990&start_sha=6ca4fe08301df91292c14640430ab929c325b7af)",
+      "createdAt": "2026-12-10T14:27:20Z",
+      "system": true,
+      "author": {
+       "username": "ryaanwells",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/636b123a20865e21f473d6f972c54450e70dc769",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4449267790",
+      "body": "changed the description",
+      "createdAt": "2026-12-10T14:27:37Z",
+      "system": true,
+      "author": {
+       "username": "ryaanwells",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a16804b48d9a91e0c704769c1a97e98c0c083e4b",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4449271017",
+      "body": "changed the description",
+      "createdAt": "2026-12-10T14:27:47Z",
+      "system": true,
+      "author": {
+       "username": "ryaanwells",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/18f82733c63de6646ea5b32afeb021f37567747b",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4450053962",
+      "body": "added 18 commits\n\n<ul><li>d36a2c476f0fe0f9cf30f09a089dd25a2531b571...e10a8fa321315a6bf394cfd10a006603c5f2ec6f - 16 commits from branch <code>main</code></li><li>7a5ef87a6b1bb8cb34d3ddf9732043c6da2ae149 - fix(dependency-firewall): keep time for the call when a rate-limit pause ends</li><li>6e3fefceb21348df266afdbb7e101147656b6e00 - feat(dependency-firewall): report rate-limit pauses in ci-summary</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4718/diffs?diff_id=2270449397&start_sha=d36a2c476f0fe0f9cf30f09a089dd25a2531b571)",
+      "createdAt": "2026-12-10T15:38:56Z",
+      "system": true,
+      "author": {
+       "username": "ryaanwells",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/aa09a83127647bce9eb244d67033240787576934",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4453265647",
+      "body": "marked this merge request as **ready**",
+      "createdAt": "2026-12-10T21:34:06Z",
+      "system": true,
+      "author": {
+       "username": "ryaanwells",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/bf1d3aae96ca8321d05d417da1f98127747a2f0a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4453265656",
+      "body": "changed the description",
+      "createdAt": "2026-12-10T21:34:06Z",
+      "system": true,
+      "author": {
+       "username": "ryaanwells",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/06e9257189d03f603d982a162d8a9b269a301baa",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4453265675",
+      "body": "requested review from @GitLabDuo",
+      "createdAt": "2026-12-10T21:34:06Z",
+      "system": true,
+      "author": {
+       "username": "ryaanwells",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/931fe465932f03d8840831fdb0540c5e25a18b14",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4453266106",
+      "body": "started session [13163077](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13163077) triggered by @gitlab-bot",
+      "createdAt": "2026-12-10T21:34:09Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/63d9f79ce2d556f000387d6f760e351b2a12f6b3",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4453277377",
+      "body": "completed session [13163077](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13163077)",
+      "createdAt": "2026-12-10T21:35:25Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3eef5d0ffed02d67e57c34c896bcb8bb5407ff31",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4453467080",
+      "body": "My comments are about what `ci-summary` prints when a job's checks were paused but no entries were logged, and about the `writeLog` godoc in `pm.go` now that pauses are merged too.",
+      "createdAt": "2026-12-10T22:02:19Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/25f212be5883978d0d34244aeed1bc26b559c60f",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-11T12:17:20Z",
+   "resolvedBy": {
+    "username": "ryaanwells"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4453467015",
+      "body": "When a job's checks were paused but every package was allowed, `ci-summary` prints two lines that contradict each other. First comes \"no Dependency Firewall activity recorded\", then \"warning: GitLab rate limited Dependency Firewall checks during this job...\". This is the case the MR targets: the job-level proxy records no entry for an allowed package, so a job that only paused and then allowed everything has no entries. `summary.Render` prints its empty-log line for zero entries before this notice runs. `TestCISummaryReportsTheJobProxysRateLimitPauses` includes a warning entry, so no test covers the pause-only case. Should `Render`'s empty message be skipped when pauses exist?",
+      "createdAt": "2026-12-10T22:02:19Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 127,
+       "oldLine": null,
+       "newPath": "internal/commands/df/cisummary/cisummary.go",
+       "oldPath": "internal/commands/df/cisummary/cisummary.go",
+       "diffRefs": {
+        "baseSha": "2eed45c28bd063d79aa3fdf3bdc05b7af9267784",
+        "headSha": "678c4ee527aa7d0120d2b00c56cfe8d063015b62",
+        "startSha": "3c0f70bf3015cc642019b458a5086f1eb6227bd8"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4458554275",
+      "body": "Agreed. ci-summary now skips the \"no Dependency Firewall activity recorded\" line when the log has pauses, so a pause-only job prints just the pause warning. Fixed in https://gitlab.com/gitlab-org/cli/-/commit/24fdd21ed0e9f7601d45aebe5ef3fc1a42ffdf03, with `TestCISummaryWithOnlyPausesReportsThemAsActivity`, which fails without the fix.",
+      "createdAt": "2026-12-11T12:17:17Z",
+      "system": false,
+      "author": {
+       "username": "ryaanwells",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 127,
+       "oldLine": null,
+       "newPath": "internal/commands/df/cisummary/cisummary.go",
+       "oldPath": "internal/commands/df/cisummary/cisummary.go",
+       "diffRefs": {
+        "baseSha": "2eed45c28bd063d79aa3fdf3bdc05b7af9267784",
+        "headSha": "678c4ee527aa7d0120d2b00c56cfe8d063015b62",
+        "startSha": "3c0f70bf3015cc642019b458a5086f1eb6227bd8"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/02fb294999c57fb44d847179e959969ba7cb9685",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-11T12:17:24Z",
+   "resolvedBy": {
+    "username": "ryaanwells"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4453467040",
+      "body": "The godoc above `writeLog` still says it \"merges this run's verdicts into the CI log\". It now also merges the run's rate-limit pauses. A reader of the comment won't learn that pauses accumulate across runs and are deduplicated the same way verdicts are. Please mention pauses in the godoc.",
+      "createdAt": "2026-12-10T22:02:19Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 578,
+       "oldLine": null,
+       "newPath": "internal/dependencyfirewall/pm/pm.go",
+       "oldPath": "internal/dependencyfirewall/pm/pm.go",
+       "diffRefs": {
+        "baseSha": "2eed45c28bd063d79aa3fdf3bdc05b7af9267784",
+        "headSha": "678c4ee527aa7d0120d2b00c56cfe8d063015b62",
+        "startSha": "3c0f70bf3015cc642019b458a5086f1eb6227bd8"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4458554974",
+      "body": "Done in https://gitlab.com/gitlab-org/cli/-/commit/24fdd21ed0e9f7601d45aebe5ef3fc1a42ffdf03: the godoc now says writeLog merges the run's rate-limit pauses as well as its verdicts, and that cilog dedupes pauses by value, so they accumulate across runs too.",
+      "createdAt": "2026-12-11T12:17:22Z",
+      "system": false,
+      "author": {
+       "username": "ryaanwells",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 578,
+       "oldLine": null,
+       "newPath": "internal/dependencyfirewall/pm/pm.go",
+       "oldPath": "internal/dependencyfirewall/pm/pm.go",
+       "diffRefs": {
+        "baseSha": "2eed45c28bd063d79aa3fdf3bdc05b7af9267784",
+        "headSha": "678c4ee527aa7d0120d2b00c56cfe8d063015b62",
+        "startSha": "3c0f70bf3015cc642019b458a5086f1eb6227bd8"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/5f563e973fd1ac03f325f1cb02314575b92015a0",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4453467098",
+      "body": "requested changes",
+      "createdAt": "2026-12-10T22:02:19Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/942d54918ccea27de23ebab888fc21a281b362eb",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4456995361",
+      "body": "requested review from @arpitgogia",
+      "createdAt": "2026-12-11T09:33:31Z",
+      "system": true,
+      "author": {
+       "username": "arpitgogia",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/222a0168bb1442a456be55927527d76f9a3782ff",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-14T05:11:28Z",
+   "resolvedBy": {
+    "username": "arpitgogia"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4457165106",
+      "body": "[:robot: :claude:] **question:** Should this sentence also cover checks that didn't wait? With an `allow` fallback, a check that can't keep `AttemptTimeout` after a pause returns `errRateLimited` straight away, and `CachingChecker` applies the fallback, so the package downloads without a policy check. In the job-level proxy nothing records that: the fallback warning goes to the daemon's `daemon.log`, and the proxy writes CI-log entries only for blocked and warned packages. A job that ran past the pause budget then reads \"Package downloads waited during each pause\" while some of its downloads went through unchecked. (A `warn` fallback is fine, since those packages get a warning entry.) The reserve makes this happen 60 s sooner than on `main`.\n\nA few options: drop the sentence; qualify it, for example \"Checks that couldn't wait for the limit to reset used the project's unreachable fallback.\"; or record fallback-applied checks next to the pauses so the notice can count them. The second is the smallest change, and the third tells operators how many packages it affected.",
+      "createdAt": "2026-12-11T09:54:19Z",
+      "system": false,
+      "author": {
+       "username": "arpitgogia",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 163,
+       "oldLine": null,
+       "newPath": "internal/commands/df/cisummary/cisummary.go",
+       "oldPath": "internal/commands/df/cisummary/cisummary.go",
+       "diffRefs": {
+        "baseSha": "e10a8fa321315a6bf394cfd10a006603c5f2ec6f",
+        "headSha": "24fdd21ed0e9f7601d45aebe5ef3fc1a42ffdf03",
+        "startSha": "238da1b028d689e0befe9b71f9d32a65a34117dc"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4459513882",
+      "body": "changed this line in [version 5 of the diff](/gitlab-org/cli/-/merge_requests/4718/diffs?diff_id=2273056240&start_sha=24fdd21ed0e9f7601d45aebe5ef3fc1a42ffdf03#5b2aa45d68c4eabf44f43a489482b76529dd8e83_163_163)",
+      "createdAt": "2026-12-11T14:04:13Z",
+      "system": true,
+      "author": {
+       "username": "ryaanwells",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 163,
+       "oldLine": null,
+       "newPath": "internal/commands/df/cisummary/cisummary.go",
+       "oldPath": "internal/commands/df/cisummary/cisummary.go",
+       "diffRefs": {
+        "baseSha": "e10a8fa321315a6bf394cfd10a006603c5f2ec6f",
+        "headSha": "24fdd21ed0e9f7601d45aebe5ef3fc1a42ffdf03",
+        "startSha": "238da1b028d689e0befe9b71f9d32a65a34117dc"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4459624741",
+      "body": "Agreed, the sentence claimed more than holds with an `allow` fallback. I took the second option in https://gitlab.com/gitlab-org/cli/-/commit/501d5ebe03ac2dccc12b71947e3efe7d5630e224: the notice now ends \"A check that couldn't wait for the limit to reset used the project's unreachable fallback, or was blocked without one; an allow fallback let its package download without a policy check.\" Counting those checks would need the job-level proxy to record fallback-allowed checks in the CI log. I can do that as a follow-up if operators need the number.",
+      "createdAt": "2026-12-11T14:16:57Z",
+      "system": false,
+      "author": {
+       "username": "ryaanwells",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 163,
+       "oldLine": null,
+       "newPath": "internal/commands/df/cisummary/cisummary.go",
+       "oldPath": "internal/commands/df/cisummary/cisummary.go",
+       "diffRefs": {
+        "baseSha": "e10a8fa321315a6bf394cfd10a006603c5f2ec6f",
+        "headSha": "24fdd21ed0e9f7601d45aebe5ef3fc1a42ffdf03",
+        "startSha": "238da1b028d689e0befe9b71f9d32a65a34117dc"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b4b6b3301d792c1fdd79dd1266d1a05af3cd8ae8",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-14T05:11:32Z",
+   "resolvedBy": {
+    "username": "arpitgogia"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4457165489",
+      "body": "[:robot: :claude:] **suggestion:** Two of the new branches in `wait` have no test, so \"each test fails without its fix\" doesn't quite hold yet:\n\n- **This guard:** a check that reaches the gate after the pause has ended, with no probe in flight and less than `AttemptTimeout` left. The alternate candidates in `proxy.checkPolicy` get here: they start after the primary and share its `CheckTimeout` deadline. Without the guard, such a check becomes the probe with too little time; if GitLab is slow, it fails with its own `DeadlineExceeded` and the package is blocked despite an `allow` fallback, which is the case this MR fixes. `TestRateLimitKeepsTimeForTheCallAfterThePause` and `TestRateLimitStopsWaitingForTheProbeInTimeForItsOwnCall` leave `wait` through the `until` and probe-wait branches instead.\n- **`pausedErr`'s `ctx.Err()` branch:** only a direct caller of the REST checker can reach it with a cancelled context, which today means `glab dependency-firewall package` interrupted during a pause. `CachingChecker` runs checks under `context.WithoutCancel`, so the proxy's checks never get there. The only `context.Canceled` assertion is the `retryUnsent` one, which doesn't enter the gate.\n\nFor the first, a synctest case could trigger a pause with a 429, let it lapse with no probe running, then check through `fallbackChecker` with less than `AttemptTimeout` left, and assert the allow fallback with no further call. For the second, cancel a `limitedChecker` check during the pause and assert `context.Canceled`.",
+      "createdAt": "2026-12-11T09:54:22Z",
+      "system": false,
+      "author": {
+       "username": "arpitgogia",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 92,
+       "oldLine": null,
+       "newPath": "internal/dependencyfirewall/policy/ratelimit.go",
+       "oldPath": "internal/dependencyfirewall/policy/ratelimit.go",
+       "diffRefs": {
+        "baseSha": "2eed45c28bd063d79aa3fdf3bdc05b7af9267784",
+        "headSha": "678c4ee527aa7d0120d2b00c56cfe8d063015b62",
+        "startSha": "3c0f70bf3015cc642019b458a5086f1eb6227bd8"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4459625181",
+      "body": "Added in https://gitlab.com/gitlab-org/cli/-/commit/4b448bb9ecaf2a0a46aa9e71c47cc05f0d2d0050:\n- `TestRateLimitDoesNotProbeWithoutTimeForTheCall`: a 429's pause lapses with no probe running, then a check with 30 s left gets the allow fallback with no further call. It fails without the guard.\n- `TestRateLimitCheckCancelledDuringThePauseReturnsCanceled`: your suggested case. It passes even without `pausedErr`'s `ctx.Err()` branch, because the cancelled sleep already returns `context.Canceled`.\n- `TestRateLimitCheckPastItsOwnDeadlineReturnsItsDeadline`: this is what pins that branch. A check whose own deadline has passed while the checks are limited gets `context.DeadlineExceeded` rather than `errRateLimited`, and it fails without the branch.",
+      "createdAt": "2026-12-11T14:17:00Z",
+      "system": false,
+      "author": {
+       "username": "ryaanwells",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 92,
+       "oldLine": null,
+       "newPath": "internal/dependencyfirewall/policy/ratelimit.go",
+       "oldPath": "internal/dependencyfirewall/policy/ratelimit.go",
+       "diffRefs": {
+        "baseSha": "2eed45c28bd063d79aa3fdf3bdc05b7af9267784",
+        "headSha": "678c4ee527aa7d0120d2b00c56cfe8d063015b62",
+        "startSha": "3c0f70bf3015cc642019b458a5086f1eb6227bd8"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/353cfa82500fe78b046b7731ce21e695ed39bc4f",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4457936706",
+      "body": "mentioned in merge request !4731",
+      "createdAt": "2026-12-11T11:18:18Z",
+      "system": true,
+      "author": {
+       "username": "ryaanwells",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e1038d3c066a6779c53221c324cc044b4d97a2fa",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4458553504",
+      "body": "added 1 commit\n\n<ul><li>24fdd21ed0e9f7601d45aebe5ef3fc1a42ffdf03 - fix(dependency-firewall): don&#39;t call a pause-only job inactive in ci-summary</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4718/diffs?diff_id=2272780461&start_sha=6e3fefceb21348df266afdbb7e101147656b6e00)",
+      "createdAt": "2026-12-11T12:17:11Z",
+      "system": true,
+      "author": {
+       "username": "ryaanwells",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/27cf33f539a5e57ce8890c613ec63bf53ce63959",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4458554633",
+      "body": "started session [13206419](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13206419) triggered by @gitlab-bot",
+      "createdAt": "2026-12-11T12:17:20Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/0157fdbb6906e93b84aa03cd68fcb25121e09d84",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4458565085",
+      "body": "completed session [13206419](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13206419)",
+      "createdAt": "2026-12-11T12:18:32Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c4d5e61c4630475cef48fceffdae470e9c885b6a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4458587675",
+      "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- A log with only pauses skips the empty-activity line and still prints the pause warning.\n- The new pause-only test fails without the fix and expects the right total: 63s shown as 1m3s.\n- Callers waiting through a pause keep `AttemptTimeout` for their call, then give up with the error the fallback covers.",
+      "createdAt": "2026-12-11T12:21:13Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3f95e02ee9469a7b1681637aede68563e62ee7c3",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4458587758",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-11T12:21:14Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/18faabcd0919e04e26d57ccdb1f4ded072d389a6",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4459513967",
+      "body": "added 2 commits\n\n<ul><li>501d5ebe03ac2dccc12b71947e3efe7d5630e224 - fix(dependency-firewall): say in ci-summary what a check that couldn&#39;t wait did</li><li>4b448bb9ecaf2a0a46aa9e71c47cc05f0d2d0050 - test(dependency-firewall): cover the rate-limit gate&#39;s untested branches</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4718/diffs?diff_id=2273056240&start_sha=24fdd21ed0e9f7601d45aebe5ef3fc1a42ffdf03)",
+      "createdAt": "2026-12-11T14:04:14Z",
+      "system": true,
+      "author": {
+       "username": "ryaanwells",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4d6325fa1453e5a76af056504b9faeb0e0db3d95",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4459514225",
+      "body": "started session [13214823](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13214823) triggered by @gitlab-bot",
+      "createdAt": "2026-12-11T14:04:16Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/fce5a3ccdeb239cb7ffc85e7c7752452f9780d68",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4459528564",
+      "body": "completed session [13214823](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13214823)",
+      "createdAt": "2026-12-11T14:05:51Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/1de22e1303ef976a7c7dd9bdc6b2ede8e352f323",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4459581994",
+      "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nBoth threads from my last review are fixed: `ci-summary` handles pause-only logs, and the `writeLog` godoc now mentions pauses. Nothing from them still stands.\n\n- The new wait-guard tests match `rateLimitGate.wait`: expected errors, timings and call counts line up.\n- `ci-summary` skips the empty-activity line only when the log has pauses but no entries.\n- The `writeLog` godoc matches `cilog`, which dedupes entries by key and pauses by value.",
+      "createdAt": "2026-12-11T14:11:57Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/14f9ac31d865b6bc8488a3ca9bedff63efb2f23c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4459582418",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-11T14:12:00Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/8abd898ff9bcbab1f2b68d1e926bf3c0af0ef5c5",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4462976273",
+      "body": "added 38 commits\n\n<ul><li>4b448bb9ecaf2a0a46aa9e71c47cc05f0d2d0050...2eed45c28bd063d79aa3fdf3bdc05b7af9267784 - 33 commits from branch <code>main</code></li><li>c28204832e08bde5ad3b51e7980f1b7323ab7ed7 - fix(dependency-firewall): keep time for the call when a rate-limit pause ends</li><li>e9fcb6276c7f4a555c3728a14ea1ea4f61668302 - feat(dependency-firewall): report rate-limit pauses in ci-summary</li><li>9d75e38ae65fe8512d7583124002d756b2c96f2f - fix(dependency-firewall): don&#39;t call a pause-only job inactive in ci-summary</li><li>a51e26265d817b6dd5dc7bf96297f63fefa923be - fix(dependency-firewall): say in ci-summary what a check that couldn&#39;t wait did</li><li>bbcd7f66972ea14627a712bb575bec1e6ec4c18f - test(dependency-firewall): cover the rate-limit gate&#39;s untested branches</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4718/diffs?diff_id=2274039941&start_sha=4b448bb9ecaf2a0a46aa9e71c47cc05f0d2d0050)",
+      "createdAt": "2026-12-11T21:21:14Z",
+      "system": true,
+      "author": {
+       "username": "ryaanwells",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4881a29f6968e077e11892b2f57f698012f25c0c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4462976496",
+      "body": "started session [13247040](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13247040) triggered by @gitlab-bot",
+      "createdAt": "2026-12-11T21:21:17Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a0749f6069179f2504e791395a4d72657105a1bd",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4462982268",
+      "body": "completed session [13247040](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13247040)",
+      "createdAt": "2026-12-11T21:22:25Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b3c896d29549f7a368a846c47bf002f1819ffd03",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4463104963",
+      "body": "My comment is about how the rate-limit gate in `ratelimit.go` handles a caller whose context has already ended while the gate is paused.\n\nSince my last review, the CI summary no longer prints the empty-log line when the log holds only pauses, and the `writeLog` godoc now describes how pauses are merged. Both earlier threads are resolved.",
+      "createdAt": "2026-12-11T21:37:39Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/704bf80e1a470df0cce1a761412fecca3e9ed335",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-14T13:59:46Z",
+   "resolvedBy": {
+    "username": "ryaanwells"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4463104933",
+      "body": "A caller whose context is already cancelled or expired gets `errRateLimited` here, not its own context's error, if the gate is still paused. The `paused` deadline is then in the past, so this branch returns `rateLimited(name)` without checking `ctx.Err()`. The other two exits go through `pausedErr`, which returns `ctx.Err()` first. The MR says a caller that gives up still gets its own context's error. `TestRateLimitCheckPastItsOwnDeadlineReturnsItsDeadline` only covers the case where the pause has already ended. `CachingChecker` still blocks either way, because `isUnreachable` checks `ctx.Err()` first. A direct caller like `df package` would report a rate limit when its real problem is the deadline or a cancel.\n```suggestion:-0+2\n\t\t\tif deadline, ok := paused.Deadline(); ok && time.Now().Add(wait).After(deadline) {\n\t\t\t\tif err := ctx.Err(); err != nil {\n\t\t\t\t\treturn false, err\n\t\t\t\t}\n\t\t\t\treturn false, rateLimited(name)\n\t\t\t}\n```",
+      "createdAt": "2026-12-11T21:37:39Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 77,
+       "oldLine": null,
+       "newPath": "internal/dependencyfirewall/policy/ratelimit.go",
+       "oldPath": "internal/dependencyfirewall/policy/ratelimit.go",
+       "diffRefs": {
+        "baseSha": "2eed45c28bd063d79aa3fdf3bdc05b7af9267784",
+        "headSha": "678c4ee527aa7d0120d2b00c56cfe8d063015b62",
+        "startSha": "3c0f70bf3015cc642019b458a5086f1eb6227bd8"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4473315516",
+      "body": "**Suggestion** (non-blocking)\n\n@ryaanwells this one holds: I reproduced it locally. A shorter form of Duo's fix sends all three exits through [`pausedErr`](https://gitlab.com/gitlab-org/cli/-/blob/bbcd7f66972ea14627a712bb575bec1e6ec4c18f/internal/dependencyfirewall/policy/ratelimit.go#L112), so a caller that gave up always gets its own error:\n\n```suggestion:-0+1\n\t\t\tif deadline, ok := paused.Deadline(); ok && time.Now().Add(wait).After(deadline) {\n\t\t\t\treturn false, pausedErr(ctx, context.DeadlineExceeded, name)\n```\n\nDuo's request for changes still holds the merge, so after the push, re-request its review.\n\n<details>\n<summary><small>🤖 Details</small></summary>\n\nI reproduced it with a synctest case: a 429 with `Retry-After: 60` starts a pause, then a second check runs with a context whose deadline has already passed.\n\n- At `bbcd7f66` it returns `GitLab rate limited Dependency Firewall checks, and the limit didn't reset in time for this check` instead of `context.DeadlineExceeded`.\n- With the suggestion applied, the case passes, and `go test ./internal/dependencyfirewall/policy/ -race` stays green.\n\nThe proxy behaves the same either way: [`isUnreachable`](https://gitlab.com/gitlab-org/cli/-/blob/bbcd7f66972ea14627a712bb575bec1e6ec4c18f/internal/dependencyfirewall/policy/summary.go#L173) checks `ctx.Err()` first, so `CachingChecker` blocks in both cases. What changes is the message a direct caller such as `glab dependency-firewall package` reports. It also makes the description's \"a caller that gives up still gets its own context's error\" true on every path.\n\n</details>",
+      "createdAt": "2026-12-14T04:48:38Z",
+      "system": false,
+      "author": {
+       "username": "bala.kumar",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 77,
+       "oldLine": null,
+       "newPath": "internal/dependencyfirewall/policy/ratelimit.go",
+       "oldPath": "internal/dependencyfirewall/policy/ratelimit.go",
+       "diffRefs": {
+        "baseSha": "2eed45c28bd063d79aa3fdf3bdc05b7af9267784",
+        "headSha": "678c4ee527aa7d0120d2b00c56cfe8d063015b62",
+        "startSha": "3c0f70bf3015cc642019b458a5086f1eb6227bd8"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4477834296",
+      "body": "Thanks @bala.kumar, I took your one-line form in 678c4ee52, so all three ways out of `wait` go through `pausedErr`. `TestRateLimitCheckPastItsOwnDeadlineDuringAPauseReturnsItsDeadline` starts a 60s pause with a 429, then checks with an already expired context. It got `errRateLimited` at bbcd7f66 and gets `context.DeadlineExceeded` now.",
+      "createdAt": "2026-12-14T13:59:42Z",
+      "system": false,
+      "author": {
+       "username": "ryaanwells",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 77,
+       "oldLine": null,
+       "newPath": "internal/dependencyfirewall/policy/ratelimit.go",
+       "oldPath": "internal/dependencyfirewall/policy/ratelimit.go",
+       "diffRefs": {
+        "baseSha": "2eed45c28bd063d79aa3fdf3bdc05b7af9267784",
+        "headSha": "678c4ee527aa7d0120d2b00c56cfe8d063015b62",
+        "startSha": "3c0f70bf3015cc642019b458a5086f1eb6227bd8"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/86ddbbe8538265a76f4be6d64344e564f1785968",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4463104987",
+      "body": "requested changes",
+      "createdAt": "2026-12-11T21:37:39Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e44b1614052be7c7bce5f9936e7d8d2affb89cd9",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4473287148",
+      "body": "requested review from @bala.kumar",
+      "createdAt": "2026-12-14T04:38:59Z",
+      "system": true,
+      "author": {
+       "username": "bala.kumar",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4a5b919e07c491905de3e5fc0bbdfdc5cfab5097",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-14T15:42:45Z",
+   "resolvedBy": {
+    "username": "ryaanwells"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiscussionNote/4473315626",
+      "body": "**Verification**\n\nVerified locally at [`bbcd7f66`](https://gitlab.com/gitlab-org/cli/-/commit/bbcd7f66972ea14627a712bb575bec1e6ec4c18f):\n\n- `ci-summary` prints the pause notice for a log with only pauses, and doesn't print the \"no activity\" line before it.\n- A log with no pauses still prints \"no Dependency Firewall activity recorded\".\n- Pauses don't change the exit code (`0`).\n- The gate gap from [this thread](https://gitlab.com/gitlab-org/cli/-/merge_requests/4718#note_4463104933) reproduces, and the suggested fix closes it.\n\n<details>\n<summary><small>🤖 Reproducible steps</small></summary>\n\n1. `go build -o glab-4718 ./cmd/glab` at `bbcd7f66`.\n2. Write a `.gitlab/df/ci-log.json` with `\"entries\": []` and two `rateLimitPauses` (63 s and 61 s, limit `dependency_firewall_evaluation`), then run `glab-4718 dependency-firewall ci-summary` in that directory. It prints `warning: GitLab rate limited Dependency Firewall checks during this job (limit dependency_firewall_evaluation), pausing them 2 times for 2m4s in total. Package downloads waited during each pause. A check that couldn't wait ...` and exits 0.\n3. Repeat with no pauses, and with no log at all: both print `no Dependency Firewall activity recorded` and exit 0.\n4. Gate: a synctest case in `internal/dependencyfirewall/policy` starts a 60 s pause with a 429, then checks with an already expired context. It gets `errRateLimited` at head and `context.DeadlineExceeded` with the suggestion.\n5. `go test ./internal/dependencyfirewall/... ./internal/commands/df/...` passes at head.\n\nI didn't run the path where the job-level proxy writes a pause to `ci-log.json` after a real 429 by hand. [`TestServeWritesRateLimitPausesToTheCILog`](https://gitlab.com/gitlab-org/cli/-/blob/bbcd7f66972ea14627a712bb575bec1e6ec4c18f/internal/dependencyfirewall/session/serve_test.go#L58) covers it, and it passes in CI.\n\n</details>",
+      "createdAt": "2026-12-14T04:48:41Z",
+      "system": false,
+      "author": {
+       "username": "bala.kumar",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4479110622",
+      "body": "**Verification update**\n\nRe-verified at [`678c4ee5`](https://gitlab.com/gitlab-org/cli/-/commit/678c4ee527aa7d0120d2b00c56cfe8d063015b62): a check whose deadline has already passed during a pause now gets `context.DeadlineExceeded` instead of `errRateLimited`. The new test passes on the new head, also with `-race`, and fails with the old `ratelimit.go`. Nothing else changed since `bbcd7f66`.",
+      "createdAt": "2026-12-14T15:42:45Z",
+      "system": false,
+      "author": {
+       "username": "bala.kumar",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c19202b4db5f41107ca53edcc6520e3d0b14d1e9",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-14T15:42:48Z",
+   "resolvedBy": {
+    "username": "ryaanwells"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiscussionNote/4473320632",
+      "body": "**Review summary**\n\n@ryaanwells one optional fix: [return the caller's own error when its deadline passes during a pause](https://gitlab.com/gitlab-org/cli/-/merge_requests/4718#note_4473315516). The rest looks good.\n\n- **Optional:** take Duo's fix, or the one-line form in [the thread](https://gitlab.com/gitlab-org/cli/-/merge_requests/4718#note_4473315516), then re-request Duo's review. Its request for changes holds the merge until then, or until it's bypassed.\n- **Note:** @arpitgogia's two threads are answered and are waiting for Arpit to resolve them.\n- **Done:** updated the description: the dead `d36a2c476` link now points to [`e9fcb627`](https://gitlab.com/gitlab-org/cli/-/commit/e9fcb6276c7f4a555c3728a14ea1ea4f61668302), and the `ci-summary` example now shows the fallback sentence and the pause-only output.\n- **Verified locally:** [Verification](https://gitlab.com/gitlab-org/cli/-/merge_requests/4718#note_4473315626).\n\nApproving. Happy for you to merge with or without the suggestion, whichever you prefer.\n\n<details>\n<summary><small>🤖 Details</small></summary>\n\n- The rest of the gate change holds up. While a pause runs, a call keeps `AttemptTimeout` of its deadline for itself, which fits `CheckTimeout = AttemptTimeout + maxRateLimitWait`. Only the probe can record a pause, so the total in `ci-summary` doesn't double count.\n- `rateLimitPauses` is optional in `ci-log.json`, and `json.Unmarshal` ignores fields it doesn't know, so older readers don't break.\n- https://gitlab.com/gitlab-org/cli/-/merge_requests/4724 (fail open) also changes `policy.go`, `pm.go`, `session/serve.go` and the `ci-summary` tests. Whichever merges second should check that the notice's \"or was blocked without one\" still holds.\n\n</details>",
+      "createdAt": "2026-12-14T04:49:51Z",
+      "system": false,
+      "author": {
+       "username": "bala.kumar",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4477835515",
+      "body": "Thanks for the review, the local verification and the description fixes. I took the suggestion in 678c4ee52. On !4724: whichever merges second, I'll check that the notice's \"or was blocked without one\" still holds.",
+      "createdAt": "2026-12-14T13:59:48Z",
+      "system": false,
+      "author": {
+       "username": "ryaanwells",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4479111402",
+      "body": "**Update**\n\n@ryaanwells thanks. [`678c4ee5`](https://gitlab.com/gitlab-org/cli/-/commit/678c4ee527aa7d0120d2b00c56cfe8d063015b62) closes the last point, and Duo has approved. Re-approving at that commit, so the MR can join the merge train you set. Verified again locally: [Verification update](https://gitlab.com/gitlab-org/cli/-/merge_requests/4718#note_4479110622).",
+      "createdAt": "2026-12-14T15:42:48Z",
+      "system": false,
+      "author": {
+       "username": "bala.kumar",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/34b548a0aac34c4d5d3ae5af188e84222806a90a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4473321768",
+      "body": "changed the description",
+      "createdAt": "2026-12-14T04:50:10Z",
+      "system": true,
+      "author": {
+       "username": "bala.kumar",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/26130271bdec5a73322d0516ec4a9da455040e73",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4473322419",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-14T04:50:22Z",
+      "system": true,
+      "author": {
+       "username": "bala.kumar",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/51a288def479768b79ac9ba53a7bb66240da3bdb",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4473396044",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-14T05:11:34Z",
+      "system": true,
+      "author": {
+       "username": "arpitgogia",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/bf28a642a79d44578900726a19c83f81f64c1d34",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4477799772",
+      "body": "added 1 commit\n\n<ul><li>678c4ee527aa7d0120d2b00c56cfe8d063015b62 - fix(dependency-firewall): return a caller&#39;s own error when it gave up during a pause</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4718/diffs?diff_id=2277598469&start_sha=bbcd7f66972ea14627a712bb575bec1e6ec4c18f)",
+      "createdAt": "2026-12-14T13:56:47Z",
+      "system": true,
+      "author": {
+       "username": "ryaanwells",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/80215df6e496ef521d4b5692273c85a6f75ef6d0",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4477800345",
+      "body": "started session [13326805](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13326805) triggered by @gitlab-bot",
+      "createdAt": "2026-12-14T13:56:50Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/fd4c636973b8d7eaaa93d889f7c85310478e655b",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4477802174",
+      "body": "reset approvals from @bala.kumar and @arpitgogia by pushing to the branch",
+      "createdAt": "2026-12-14T13:57:00Z",
+      "system": true,
+      "author": {
+       "username": "ryaanwells",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3e023fcfff1193a8dadaad31364a7599238997fa",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4477817196",
+      "body": "completed session [13326805](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13326805)",
+      "createdAt": "2026-12-14T13:58:08Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9eb5c5ea58a9a9afa7388bf375bf01764ef5bb65",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4477823860",
+      "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nSince my last review, the `ci-summary` pause case, the `writeLog` godoc and the expired-caller error in the rate limiter are all fixed. None of my earlier comments are still open.\n\n- All three exits from `wait` return the caller's context error before `errRateLimited`.\n- The new test gets `context.DeadlineExceeded` mid-pause with one mock call, and fails without the fix.\n- `restChecker.Check` wraps the gate's error with `%w`, so `errors.Is` still matches the deadline.",
+      "createdAt": "2026-12-14T13:58:45Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/eb3fd4b15d190b654de01b497d991908654eea4d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4477824045",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-14T13:58:45Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/12ce8db59c8b8a716848657e22af4b5237916200",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4478056497",
+      "body": "resolved all threads",
+      "createdAt": "2026-12-14T14:19:38Z",
+      "system": true,
+      "author": {
+       "username": "ryaanwells",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/cf6e9df7365faa8a24718268292a6c6b049e0232",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4478057469",
+      "body": "enabled automatic add to merge train when checks pass",
+      "createdAt": "2026-12-14T14:19:43Z",
+      "system": true,
+      "author": {
+       "username": "ryaanwells",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/187251f831d6f1c9fef01357f3ffaf0f409375d6",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4479113098",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-14T15:42:56Z",
+      "system": true,
+      "author": {
+       "username": "bala.kumar",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/598ee7b54c37573a1da28f6b00c14ebfe37d5892",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4479120041",
+      "body": "started a [merge train](https://gitlab.com/gitlab-org/cli/-/merge_trains)",
+      "createdAt": "2026-12-14T15:43:27Z",
+      "system": true,
+      "author": {
+       "username": "ryaanwells",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/0efa4e2dea722aa52abfad86215ee2c3f65132fc",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4479318584",
+      "body": "mentioned in commit a43e15383fc5b9fb9a1bc1b1b192553192c3198f",
+      "createdAt": "2026-12-14T15:59:39Z",
+      "system": true,
+      "author": {
+       "username": "ryaanwells",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/fa57aafce30101ecd58aefacff01f7bf368832cd",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4479773917",
+      "body": "mentioned in merge request !4724",
+      "createdAt": "2026-12-14T16:40:50Z",
+      "system": true,
+      "author": {
+       "username": "bala.kumar",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a4de7dc084b560e366ad14102313ce94ff7eb11f",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4499939996",
+      "body": "mentioned in merge request gitlab!282835",
+      "createdAt": "2026-12-16T13:05:20Z",
+      "system": true,
+      "author": {
+       "username": "ryaanwells",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  }
+ ]
+}

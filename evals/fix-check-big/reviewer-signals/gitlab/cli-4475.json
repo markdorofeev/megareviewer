@@ -1,0 +1,2046 @@
+{
+ "project": "gitlab-org/cli",
+ "iid": "4475",
+ "title": "feat(minder): spool policy decisions for upload",
+ "description": "## Description\n\nThis MR adds the `policydecisions` package, which keeps the policy matches that the Claude Code `PreToolUse` hook records until `glab minder audit sync` uploads them. It is the first MR for https://gitlab.com/gitlab-org/gitlab/-/work_items/634683, which reports each policy match to GitLab as an AI audit event so that local enforcement shows in the audit trail. The next MRs in the stack upload the records and make the hook write them.\n\nEach session has a spool file of JSON lines in the glab configuration directory, under `gaig/policy-decisions`. The folder is readable only by the user. The hook appends to it in a single write per tool call, and no write takes a session's spool past 1 MiB, so records a sync writes back after GitLab fails cannot grow it either. A record cut off by a full disk or a killed hook does not damage the next one. The sync renames the spool aside before reading it, so the hook never waits for the sync and matches recorded during an upload are kept for the next one.\n\n## How has this been tested?\n\nSpool tests cover appending, claims, releases, failed uploads, unreadable and cut off lines, the size cap, a write that would pass the cap, a full spool that a sync claims, matches recorded while one or two syncs run, and the removal of a session's spools and of stale spools.",
+ "createdAt": "2026-11-18T07:06:33Z",
+ "mergedAt": "2026-12-11T01:25:52Z",
+ "webUrl": "https://gitlab.com/gitlab-org/cli/-/merge_requests/4475",
+ "author": {
+  "username": "jeanvdw"
+ },
+ "diffRefs": {
+  "baseSha": "a3dc6e42e63cbba29b62f0e61094315b371eaba3",
+  "headSha": "aa4abfdc9986d0944221e39ec7bf15fc5994801d",
+  "startSha": "725e12a105223ebc28d42f3886115d8792009248"
+ },
+ "diffStatsSummary": {
+  "additions": 907,
+  "deletions": 0,
+  "fileCount": 2
+ },
+ "approvedBy": {
+  "nodes": [
+   {
+    "username": "andrew.jung"
+   },
+   {
+    "username": "GitLabDuo"
+   }
+  ]
+ },
+ "commits": {
+  "nodes": [
+   {
+    "sha": "aa4abfdc9986d0944221e39ec7bf15fc5994801d",
+    "committedDate": "2026-12-11T10:54:30+13:00",
+    "authoredDate": "2026-12-11T10:54:30+13:00"
+   },
+   {
+    "sha": "8a09bf4f5b14fab4b086aeef59a865e12cc8a823",
+    "committedDate": "2026-12-11T10:12:22+13:00",
+    "authoredDate": "2026-12-11T10:08:00+13:00"
+   },
+   {
+    "sha": "9171686539a8195f9be7d78292e5ecf11a2c3dd2",
+    "committedDate": "2026-12-10T15:03:31+13:00",
+    "authoredDate": "2026-12-10T15:03:31+13:00"
+   },
+   {
+    "sha": "9dc1bb07bf61eb3c5eeddb3960d39438f8205313",
+    "committedDate": "2026-12-10T14:12:22+13:00",
+    "authoredDate": "2026-11-26T12:02:29+13:00"
+   },
+   {
+    "sha": "7032311ebc9ba569c79db20d70cd6e634478317c",
+    "committedDate": "2026-12-10T14:12:22+13:00",
+    "authoredDate": "2026-11-18T19:49:59+13:00"
+   }
+  ]
+ },
+ "discussions": [
+  {
+   "id": "gid://gitlab/Discussion/2cc8a8ac8de92a5bc48fb8cb7ccd92fbfe00e74e",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4261729787",
+      "body": "assigned to @jeanvdw",
+      "createdAt": "2026-11-18T07:06:33Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/0ecdcabf305f27a84fb75089d0c11f56ef86872d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4261730031",
+      "body": "started session [11547038](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/11547038) triggered by @jeanvdw",
+      "createdAt": "2026-11-18T07:06:37Z",
+      "system": true,
+      "author": {
+       "username": "duo-recommend-reviewers-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/8b317bcfb15a523737f5060e2bc67a00a8447136",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4261730262",
+      "body": "mentioned in merge request !4476",
+      "createdAt": "2026-11-18T07:06:38Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/7e37c74eb67915a63551b936a3afbe90b7c7906a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4261730805",
+      "body": "completed session [11547038](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/11547038)",
+      "createdAt": "2026-11-18T07:06:43Z",
+      "system": true,
+      "author": {
+       "username": "duo-recommend-reviewers-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/be780cd3131b71c7115d3ad3f52845373eb2ab62",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4261731979",
+      "body": "mentioned in merge request !4468",
+      "createdAt": "2026-11-18T07:06:55Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/1b1be8b3aa4cad37681c604e2b5ccb8e1d27aad9",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4261810046",
+      "body": "started session [11547553](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/11547553) triggered by @jeanvdw",
+      "createdAt": "2026-11-18T07:19:14Z",
+      "system": true,
+      "author": {
+       "username": "duo-fix-ci-cd-pipeline-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/bbbfa812164c040cb8b788ca87b278d9390e514d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4261817531",
+      "body": "completed session [11547553](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/11547553)",
+      "createdAt": "2026-11-18T07:20:25Z",
+      "system": true,
+      "author": {
+       "username": "duo-fix-ci-cd-pipeline-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ca6e5195ef73fc6e231736e883685868eab8928d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4270341693",
+      "body": "added 20 commits\n\n<ul><li>d74b0050edbff3844bd83ef2c737af5d91bba2fa...16452b89a315707e6bb4d58ea770998963787371 - 19 commits from branch <code>634679-agent-hook-exit-status</code></li><li>8e27a92b1823b67127ef48f13bb2d4fd964bfa0c - feat(minder): spool policy decisions for upload</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4475/diffs?diff_id=2221993423&start_sha=d74b0050edbff3844bd83ef2c737af5d91bba2fa)",
+      "createdAt": "2026-11-19T00:13:02Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/6d62cb141272ddf77ba3ce91ca295597ab17391a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4270482904",
+      "body": "added 6 commits\n\n<ul><li>8e27a92b1823b67127ef48f13bb2d4fd964bfa0c...66f8f6697f5a55c33957db7e81d73992cb7a0ac9 - 5 commits from branch <code>634679-agent-hook-exit-status</code></li><li>6cdc1ac1e708a2cd2f57351c858ff7cd53bf6303 - feat(minder): spool policy decisions for upload</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4475/diffs?diff_id=2222064614&start_sha=8e27a92b1823b67127ef48f13bb2d4fd964bfa0c)",
+      "createdAt": "2026-11-19T00:45:03Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/0251f39821b8dbd287665b83d4138c39c5b301d8",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4271976417",
+      "body": "added 20 commits\n\n<ul><li>6cdc1ac1e708a2cd2f57351c858ff7cd53bf6303...0b4d45626353c0251ac470ec6742d8c1f63493fc - 19 commits from branch <code>634679-agent-hook-exit-status</code></li><li>8bf3148c7df4707232cfc1d7911aba1b562c6a81 - feat(minder): spool policy decisions for upload</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4475/diffs?diff_id=2222708653&start_sha=6cdc1ac1e708a2cd2f57351c858ff7cd53bf6303)",
+      "createdAt": "2026-11-19T06:14:05Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/252627423185bc705f7c9f75a93132dc66aaabc0",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4278331971",
+      "body": "added 18 commits\n\n<ul><li>8bf3148c7df4707232cfc1d7911aba1b562c6a81...d6f9dd55c634afff98219d25e75cdaa26d19c5ca - 17 commits from branch <code>634679-agent-hook-exit-status</code></li><li>83c3eaaa23df47b32a0c6026eee675c5d833069a - feat(minder): spool policy decisions for upload</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4475/diffs?diff_id=2225651356&start_sha=8bf3148c7df4707232cfc1d7911aba1b562c6a81)",
+      "createdAt": "2026-11-19T18:06:44Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f0fa2597be40d01b2589c41ab794ba7232f61cd0",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4280656809",
+      "body": "changed the description",
+      "createdAt": "2026-11-19T23:20:30Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/23723b107b4e8cf18401d053a3191f41c32e4718",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4281437844",
+      "body": "added 13 commits\n\n<ul><li>83c3eaaa23df47b32a0c6026eee675c5d833069a...c2ec76af874decdc571c02de2045373010461dab - 12 commits from branch <code>634679-agent-hook-exit-status</code></li><li>7fbb76023028102255b27508f9e10f873542bc4a - feat(minder): spool policy decisions for upload</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4475/diffs?diff_id=2226942648&start_sha=83c3eaaa23df47b32a0c6026eee675c5d833069a)",
+      "createdAt": "2026-11-20T02:32:05Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/0dfc4865964aab0b5ae389e3956f1e0eae62fc41",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4326909515",
+      "body": "added 105 commits\n\n<ul><li>7fbb76023028102255b27508f9e10f873542bc4a...ed8edac623114e580456f8425f817b8fff90710f - 104 commits from branch <code>634679-agent-hook-exit-status</code></li><li>8a0d95f8ded69e3a2d35e328a996c008cbe93e9f - feat(minder): spool policy decisions for upload</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4475/diffs?diff_id=2238124401&start_sha=7fbb76023028102255b27508f9e10f873542bc4a)",
+      "createdAt": "2026-11-25T22:51:00Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/27f4aafd455523449e127df01ae4c44a597f7ab4",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4328367292",
+      "body": "added 18 commits\n\n<ul><li>8a0d95f8ded69e3a2d35e328a996c008cbe93e9f...a8e36553cd7bf8557c2520ec9e4088fb476e1ce8 - 16 commits from branch <code>634679-agent-hook-exit-status</code></li><li>25d232e1823eb2a46256f25f2d5d30d646c18a12 - feat(minder): spool policy decisions for upload</li><li>a5b85a05846899c101402560cedb0d04ad6e7bbf - fix(minder): record the project of each policy decision</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4475/diffs?diff_id=2238477987&start_sha=8a0d95f8ded69e3a2d35e328a996c008cbe93e9f)",
+      "createdAt": "2026-11-26T04:54:33Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/8ce44cd165ea53221fa826e7bd920d27aa6a1f36",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4329499176",
+      "body": "added 15 commits\n\n<ul><li>a5b85a05846899c101402560cedb0d04ad6e7bbf...26cb5c4fa4a75c2e2f7315f3cf890280358dfdce - 13 commits from branch <code>634679-agent-hook-exit-status</code></li><li>e4be93b5d5ba173b9fd4d68068ac50ce43340946 - feat(minder): spool policy decisions for upload</li><li>27dff741e385a68b702053aca4caa5ec2a942c42 - fix(minder): record the project of each policy decision</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4475/diffs?diff_id=2238749978&start_sha=a5b85a05846899c101402560cedb0d04ad6e7bbf)",
+      "createdAt": "2026-11-26T08:34:26Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/1300276ba40c3185ce62dbaf55362103847a9d8f",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4334356932",
+      "body": "added 15 commits\n\n<ul><li>27dff741e385a68b702053aca4caa5ec2a942c42...070658daf3f6fc089eb30f2e9eecbc165df2afa2 - 13 commits from branch <code>634679-agent-hook-exit-status</code></li><li>721ad89d79f3c020cc49d8b8c4671bc3f99b2367 - feat(minder): spool policy decisions for upload</li><li>15e4006ab2d2de3cfb1da3b1f5d1d6b5232a8191 - fix(minder): record the project of each policy decision</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4475/diffs?diff_id=2240067757&start_sha=27dff741e385a68b702053aca4caa5ec2a942c42)",
+      "createdAt": "2026-11-26T17:53:47Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/0404e2ab8d5ec0b2052a400910afac9ebde82476",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4334528495",
+      "body": "added 15 commits\n\n<ul><li>15e4006ab2d2de3cfb1da3b1f5d1d6b5232a8191...af2b882cd515afdace5d7bcf16748ae413e72895 - 13 commits from branch <code>634679-agent-hook-exit-status</code></li><li>9d54d866c55a4031d0d1d8990616d33b86dd8540 - feat(minder): spool policy decisions for upload</li><li>e0108a59d6c49aaaeba29ed22cbd3a33fd5e1260 - fix(minder): record the project of each policy decision</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4475/diffs?diff_id=2240111410&start_sha=15e4006ab2d2de3cfb1da3b1f5d1d6b5232a8191)",
+      "createdAt": "2026-11-26T18:20:43Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/fa2db9b0a56edf596af6c2f437f0a4ed20d4dc8a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4334590203",
+      "body": "started session [12192198](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12192198) triggered by @jeanvdw",
+      "createdAt": "2026-11-26T18:30:59Z",
+      "system": true,
+      "author": {
+       "username": "duo-fix-ci-cd-pipeline-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/26a2dbf4a7f14c9d3f0c05e89820d4c62e7a1228",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4334598010",
+      "body": "completed session [12192198](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12192198)",
+      "createdAt": "2026-11-26T18:32:05Z",
+      "system": true,
+      "author": {
+       "username": "duo-fix-ci-cd-pipeline-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/26fd20a2c34aafe2eb8e6ceb9f140f8a14d36e6f",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4335323284",
+      "body": "added 15 commits\n\n<ul><li>e0108a59d6c49aaaeba29ed22cbd3a33fd5e1260...3de02be8caf9ddf8de204d3ed362e55397d29c39 - 13 commits from branch <code>634679-agent-hook-exit-status</code></li><li>7d787ecc5b4753f8d6bf7a3abbb23eb6e5e9fd26 - feat(minder): spool policy decisions for upload</li><li>3dc35e8332ab653ae1da58339f787083ef4cc544 - fix(minder): record the project of each policy decision</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4475/diffs?diff_id=2240318585&start_sha=e0108a59d6c49aaaeba29ed22cbd3a33fd5e1260)",
+      "createdAt": "2026-11-26T20:48:59Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ebb1222af5fda544ee1f5a57053c013d872acfd8",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4336033985",
+      "body": "added 16 commits\n\n<ul><li>3dc35e8332ab653ae1da58339f787083ef4cc544...a188b3a20cd880f342c94835dde1b7221f503680 - 14 commits from branch <code>634679-agent-hook-exit-status</code></li><li>04d782f952484460f0ae7b4b73e285fcfe38810f - feat(minder): spool policy decisions for upload</li><li>d474ea58f5307ec25a263095acf92a5ac6349f91 - fix(minder): record the project of each policy decision</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4475/diffs?diff_id=2240510887&start_sha=3dc35e8332ab653ae1da58339f787083ef4cc544)",
+      "createdAt": "2026-11-27T00:14:22Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/94a7d0d0352ce63d3e24e35953c4e478ac6949d5",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4336389780",
+      "body": "added 15 commits\n\n<ul><li>d474ea58f5307ec25a263095acf92a5ac6349f91...b26f16388400de34fa7e71444c0ea12823d49b64 - 13 commits from branch <code>634679-agent-hook-exit-status</code></li><li>752bd806e18d56596642d0d8d97181daf6c6bc8e - feat(minder): spool policy decisions for upload</li><li>4b2523abce07adf90ed088bd95891148eb5acdcd - fix(minder): record the project of each policy decision</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4475/diffs?diff_id=2240558594&start_sha=d474ea58f5307ec25a263095acf92a5ac6349f91)",
+      "createdAt": "2026-11-27T01:18:22Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/06fc0178f5e31a7fb7bbbfbe775b8f9ce03c6593",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4350464783",
+      "body": "added 15 commits\n\n<ul><li>4b2523abce07adf90ed088bd95891148eb5acdcd...267899a64bf91fe720186847b276d4620eff89b4 - 13 commits from branch <code>634679-agent-hook-exit-status</code></li><li>6c5ff77bf8ec666629a7065f7b7c05ec70cd4e77 - feat(minder): spool policy decisions for upload</li><li>3369ed4912f48ab091f9dd9e6b5dcd240960e7c4 - fix(minder): record the project of each policy decision</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4475/diffs?diff_id=2244050797&start_sha=4b2523abce07adf90ed088bd95891148eb5acdcd)",
+      "createdAt": "2026-11-29T20:22:14Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/af5ee0bcbb0df1001c828f65fce2207021fa6bd1",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4350560027",
+      "body": "added 15 commits\n\n<ul><li>3369ed4912f48ab091f9dd9e6b5dcd240960e7c4...ceaeeddbb0e5c9d4cc78f2d9122924dac93948e9 - 13 commits from branch <code>634679-agent-hook-exit-status</code></li><li>dd0f42676473f539ec29eca6786b729c3ed94d03 - feat(minder): spool policy decisions for upload</li><li>f398368b1d75898ce578a0b34a3f2fad37018ad8 - fix(minder): record the project of each policy decision</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4475/diffs?diff_id=2244074839&start_sha=3369ed4912f48ab091f9dd9e6b5dcd240960e7c4)",
+      "createdAt": "2026-11-29T21:02:36Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/1a631a9f7e2b23f379257a8d69c678f9f8fea353",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4350846272",
+      "body": "added 15 commits\n\n<ul><li>f398368b1d75898ce578a0b34a3f2fad37018ad8...ba78215c9849bf3846cdded1e88a75511d5c5555 - 13 commits from branch <code>634679-agent-hook-exit-status</code></li><li>f2402609d3874aba72ed6809f639e008c966ee39 - feat(minder): spool policy decisions for upload</li><li>f71400d2ec78d3b1f5fa4a9020d529f7494a662e - fix(minder): record the project of each policy decision</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4475/diffs?diff_id=2244151458&start_sha=f398368b1d75898ce578a0b34a3f2fad37018ad8)",
+      "createdAt": "2026-11-29T22:45:49Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/189fb954f4e29865efe1ad5f27edad81ed2419ae",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4350880870",
+      "body": "added 15 commits\n\n<ul><li>f71400d2ec78d3b1f5fa4a9020d529f7494a662e...89e41c9f8af9ddbed3e189657e218dda048a2831 - 13 commits from branch <code>634679-agent-hook-exit-status</code></li><li>83e264e76087489edd8b4bec0071aa4e234a83d4 - feat(minder): spool policy decisions for upload</li><li>4cbdec60f3a67db175ff125aa5d3d0e74ab2a3cc - fix(minder): record the project of each policy decision</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4475/diffs?diff_id=2244161473&start_sha=f71400d2ec78d3b1f5fa4a9020d529f7494a662e)",
+      "createdAt": "2026-11-29T23:00:43Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a842d40cb5e6d90aadca531c3c537500dcd576b7",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4391496453",
+      "body": "added 148 commits\n\n<ul><li>4cbdec60f3a67db175ff125aa5d3d0e74ab2a3cc...a02650cd181fde3a302ad9c9fc9f8bd248593923 - 146 commits from branch <code>634679-agent-hook-exit-status</code></li><li>d476b006c4777ab30c798819bab4232ab28784c3 - feat(minder): spool policy decisions for upload</li><li>298a140c0a8526c062818a4e9fab58774c27b5ca - fix(minder): record the project of each policy decision</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4475/diffs?diff_id=2255210820&start_sha=4cbdec60f3a67db175ff125aa5d3d0e74ab2a3cc)",
+      "createdAt": "2026-12-03T22:22:33Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4cfa789bd85f1a3e5f7f81774802c85c6749605b",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4391748970",
+      "body": "added 11 commits\n\n<ul><li>298a140c0a8526c062818a4e9fab58774c27b5ca...1c82019ea3bec0b6909c61d16af32ee6691024b3 - 9 commits from branch <code>634679-agent-hook-exit-status</code></li><li>5f9fd15132d6df826560209408a878fc6693c01e - feat(minder): spool policy decisions for upload</li><li>2313914c3bf16376742e64f1f10d369e62bc536c - fix(minder): record the project of each policy decision</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4475/diffs?diff_id=2255290154&start_sha=298a140c0a8526c062818a4e9fab58774c27b5ca)",
+      "createdAt": "2026-12-03T23:08:50Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e206c7a541608270f19ae177b745f422fff3e9ca",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4392099210",
+      "body": "added 11 commits\n\n<ul><li>2313914c3bf16376742e64f1f10d369e62bc536c...22200dbd6b6c8a19dec298cb5e9adb9f7852d0bd - 9 commits from branch <code>634679-agent-hook-exit-status</code></li><li>15c88b7d2c8c05e48fa749c79f89295142283d3b - feat(minder): spool policy decisions for upload</li><li>e0728b6f62145bbd36e5d7ef8e1f7d2ac0d6af18 - fix(minder): record the project of each policy decision</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4475/diffs?diff_id=2255406636&start_sha=2313914c3bf16376742e64f1f10d369e62bc536c)",
+      "createdAt": "2026-12-04T00:24:37Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/1bf927da7562535cca22c1a4528b75fd8117cf44",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4392517095",
+      "body": "added 22 commits\n\n<ul><li>e0728b6f62145bbd36e5d7ef8e1f7d2ac0d6af18...3edda14890c450ab8980207afd7fb6de08dd8895 - 20 commits from branch <code>634679-agent-hook-exit-status</code></li><li>b5f8ad0e9e901e0dfa64ddd2094736d29c38bc9f - feat(minder): spool policy decisions for upload</li><li>0c5361ae17a78b50d6af7bd03e210aff1f731df0 - fix(minder): record the project of each policy decision</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4475/diffs?diff_id=2255543986&start_sha=e0728b6f62145bbd36e5d7ef8e1f7d2ac0d6af18)",
+      "createdAt": "2026-12-04T02:09:31Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3ebe6a9daef2510a2553420e73ddb535fd9ca666",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4409555713",
+      "body": "added 11 commits\n\n<ul><li>0c5361ae17a78b50d6af7bd03e210aff1f731df0...f3c0da7c0075a8a181cb4fdb22d9cb1b80436627 - 9 commits from branch <code>634679-agent-hook-exit-status</code></li><li>5c84318e2d30dc7c9a6aaf32662e2878a866e421 - feat(minder): spool policy decisions for upload</li><li>62863e3b7ed765c8bd95370de1e5b88a1ee7ff41 - fix(minder): record the project of each policy decision</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4475/diffs?diff_id=2259825344&start_sha=0c5361ae17a78b50d6af7bd03e210aff1f731df0)",
+      "createdAt": "2026-12-06T19:38:51Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/124ac213e1c4b7efa0c7a968348bc3118723957a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4409683642",
+      "body": "added 11 commits\n\n<ul><li>62863e3b7ed765c8bd95370de1e5b88a1ee7ff41...ecf5e95be66b23197687fc1015af85faf514cfe4 - 9 commits from branch <code>634679-agent-hook-exit-status</code></li><li>7260e064da08ab4b88d832fe9e965996b97489a5 - feat(minder): spool policy decisions for upload</li><li>8d451f0e0de3bfd1725edf8e32fe5a061f9d83fb - fix(minder): record the project of each policy decision</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4475/diffs?diff_id=2259858356&start_sha=62863e3b7ed765c8bd95370de1e5b88a1ee7ff41)",
+      "createdAt": "2026-12-06T20:27:19Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3e751d7cb695b585fc6bf6f2c349895483ef7480",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4409871729",
+      "body": "added 11 commits\n\n<ul><li>8d451f0e0de3bfd1725edf8e32fe5a061f9d83fb...86c182e11efb63c4c5c5bbeb7eb6e3553d3a3beb - 9 commits from branch <code>634679-agent-hook-exit-status</code></li><li>4fd20a32913c7d95670facd75a29bc48371bbe33 - feat(minder): spool policy decisions for upload</li><li>239a1a8e43a18a95aabc3468dcb0ae686a2d29c6 - fix(minder): record the project of each policy decision</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4475/diffs?diff_id=2259907891&start_sha=8d451f0e0de3bfd1725edf8e32fe5a061f9d83fb)",
+      "createdAt": "2026-12-06T21:39:15Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/42604b6ee6371a5354886e3cc0792a6210e009a5",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4443372988",
+      "body": "deleted the `634679-agent-hook-exit-status` branch. This merge request now targets the `main` branch",
+      "createdAt": "2026-12-10T01:03:42Z",
+      "system": true,
+      "author": {
+       "username": "jay_mccure",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/7a03f529e473087d05325f65ed8ab6bfd43ab338",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4443437020",
+      "body": "added 99 commits\n\n<ul><li>239a1a8e43a18a95aabc3468dcb0ae686a2d29c6...a3dc6e42e63cbba29b62f0e61094315b371eaba3 - 97 commits from branch <code>main</code></li><li>7032311ebc9ba569c79db20d70cd6e634478317c - feat(minder): spool policy decisions for upload</li><li>9dc1bb07bf61eb3c5eeddb3960d39438f8205313 - fix(minder): record the project of each policy decision</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4475/diffs?diff_id=2268714216&start_sha=239a1a8e43a18a95aabc3468dcb0ae686a2d29c6)",
+      "createdAt": "2026-12-10T01:16:16Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a7c7fd5ca6565c0d09a1190dd519a3575af90be5",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4443443244",
+      "body": "marked this merge request as **ready**",
+      "createdAt": "2026-12-10T01:17:21Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/09ebb04204ba913171b6355f74a4cc9d8b79d3f4",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4443443270",
+      "body": "requested review from @GitLabDuo",
+      "createdAt": "2026-12-10T01:17:21Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4d3b4401ba92f6bbac479c078e9955cc2dd29a7d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4443443572",
+      "body": "started session [13069100](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13069100) triggered by @gitlab-bot",
+      "createdAt": "2026-12-10T01:17:25Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/7976ef1e065ed4b4810937e27ca04f504ca2dc0d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4443448332",
+      "body": "completed session [13069100](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13069100)",
+      "createdAt": "2026-12-10T01:18:32Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/05af77da971c2253eaf5e239ba35b0cb0f2b35b0",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4443560026",
+      "body": "My comment is about the size cap check in `policydecisions.go`, and how it interacts with the retry path that !4476 adds.",
+      "createdAt": "2026-12-10T01:45:31Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9eb02affdca7aeca5f472edf82f7b1412b480cba",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-10T02:04:18Z",
+   "resolvedBy": {
+    "username": "jeanvdw"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4443560010",
+      "body": "The cap only bounds the spool if every write is small. The check looks at the spool size before the write, so one big batch always goes in whole. The hook writes a few records per call, so the bound in the `maxBytes` comment (under 3 times `maxBytes`) holds for the hook. But in !4476, `pushPolicyDecisions` writes the records of a failed part back with `policydecisions.Append` and then calls `Release`. Nothing is left claimed, so `claimedBytes` drops to 0 and every later `Claim` renames the spool again. While GitLab keeps failing (5xx, 429, refused token), the kept set grows by each sync's new matches. The claimed-bytes stop never applies, which defeats \"cannot fill the disk\". Counting the incoming bytes would make that write return `errFull`. !4476 then keeps the claim, and the existing stop takes over. The `Append` doc and the `maxBytes` comment would need updating to match. Should the cap count the batch here, or should !4476 handle it?\n```suggestion:-0+0\n\tif opened.Size()+int64(len(data)) > maxBytes {\n```",
+      "createdAt": "2026-12-10T01:45:31Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 142,
+       "oldLine": null,
+       "newPath": "internal/commands/govern/internal/policydecisions/policydecisions.go",
+       "oldPath": "internal/commands/govern/internal/policydecisions/policydecisions.go",
+       "diffRefs": {
+        "baseSha": "a3dc6e42e63cbba29b62f0e61094315b371eaba3",
+        "headSha": "9dc1bb07bf61eb3c5eeddb3960d39438f8205313",
+        "startSha": "a3dc6e42e63cbba29b62f0e61094315b371eaba3"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4443640498",
+      "body": "changed this line in [version 57 of the diff](/gitlab-org/cli/-/merge_requests/4475/diffs?diff_id=2268768264&start_sha=9dc1bb07bf61eb3c5eeddb3960d39438f8205313#4f41944791e25f9a3fbb4642053afe83ad4e455a_142_142)",
+      "createdAt": "2026-12-10T02:04:15Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 142,
+       "oldLine": null,
+       "newPath": "internal/commands/govern/internal/policydecisions/policydecisions.go",
+       "oldPath": "internal/commands/govern/internal/policydecisions/policydecisions.go",
+       "diffRefs": {
+        "baseSha": "a3dc6e42e63cbba29b62f0e61094315b371eaba3",
+        "headSha": "9dc1bb07bf61eb3c5eeddb3960d39438f8205313",
+        "startSha": "a3dc6e42e63cbba29b62f0e61094315b371eaba3"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ea96c94f002f1fb263b920a9ecf9d649baea472b",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4443560036",
+      "body": "requested changes",
+      "createdAt": "2026-12-10T01:45:31Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/908e6e38c2fe475f158a1aebab3148f538d06516",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4443640530",
+      "body": "added 1 commit\n\n<ul><li>9171686539a8195f9be7d78292e5ecf11a2c3dd2 - fix(minder): never write past the policy decision spool&#39;s cap</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4475/diffs?diff_id=2268768264&start_sha=9dc1bb07bf61eb3c5eeddb3960d39438f8205313)",
+      "createdAt": "2026-12-10T02:04:16Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/506da4becbc562d013f980799acfcdd737825f20",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4443640656",
+      "body": "resolved all threads",
+      "createdAt": "2026-12-10T02:04:18Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/15597566e8d675d63fcff9eae3959cd5754864cc",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4443640811",
+      "body": "changed the description",
+      "createdAt": "2026-12-10T02:04:20Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9a5ae70793fe05bd8ceb667ce94b71c55457a100",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4443641122",
+      "body": "started session [13070769](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13070769) triggered by @gitlab-bot",
+      "createdAt": "2026-12-10T02:04:25Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9c812470c1bbc6f72ac1551e9e08c6e6c4a5d9e1",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4443647160",
+      "body": "resolved all threads",
+      "createdAt": "2026-12-10T02:05:38Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/5b6a90b164f576eb29f31c3570313cd6e94d5542",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4443647259",
+      "body": "completed session [13070769](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13070769)",
+      "createdAt": "2026-12-10T02:05:40Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4774e3c4592cd0e11d9f957e22ff1fd3dec82e30",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4443664181",
+      "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nSince my last review, the cap counts the incoming bytes, and the `Append` doc and `maxBytes` comment now match. My earlier thread is fixed, and nothing from it still stands.\n\n- The cap tests end at exactly `maxBytes`, `maxBytes`+1, and `maxBytes`+1 with the added newline.\n- The cap counts the newline added for a cut-off line, because the check runs after the prefix.\n- The comment's bound of under 3 times `maxBytes` holds, given Claim's claimed-bytes stop and the per-write cap.",
+      "createdAt": "2026-12-10T02:09:36Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/dbf62f194c6a0ccb4416df916599a646e86d11fc",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4443664290",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-10T02:09:37Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a8c2fcc70380f42b63ddb9f63d1b110dfed6a392",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4443733883",
+      "body": "requested review from @andrew.jung",
+      "createdAt": "2026-12-10T02:25:01Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/8c0e891b4c833163c7c480a92b0a07cb19a6ed6a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4443735221",
+      "body": "@andrew.jung Another smaller MR for review if you have a moment :pray:",
+      "createdAt": "2026-12-10T02:25:18Z",
+      "system": false,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2280acf7344199f50dedfaf3f0a22e2c3f6cda4f",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-10T21:42:26Z",
+   "resolvedBy": {
+    "username": "jeanvdw"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4450783680",
+      "body": "Question: should a claim be exclusive to the sync that made it? `Claim` returns every `*.claimed` file still on disk, including one that another sync claimed and is still uploading. Maybe only pick up orphaned claims older than some age, or take a lock file? Is it worth settling before !4476 builds on it?\n\n<details>\n<summary>Why I ask</summary>\n\nIf the Stop hook sync and the periodic sync overlap (the case the two-sync test already covers) and the upload fails, both write the same records back with `Append`. The next spool then has two copies of each record, and repeated overlapping failures keep doubling until the 1 MiB cap stops it.\n\nWhen GitLab is up, overlapping syncs post each record twice. PostgreSQL drops the duplicate on `cloud_event_id`, but streaming and `audit_json.log` get both, and ClickHouse only collapses them at merge time.\n</details>",
+      "createdAt": "2026-12-10T16:46:13Z",
+      "system": false,
+      "author": {
+       "username": "andrew.jung",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 205,
+       "oldLine": null,
+       "newPath": "internal/commands/govern/internal/policydecisions/policydecisions.go",
+       "oldPath": "internal/commands/govern/internal/policydecisions/policydecisions.go",
+       "diffRefs": {
+        "baseSha": "a3dc6e42e63cbba29b62f0e61094315b371eaba3",
+        "headSha": "aa4abfdc9986d0944221e39ec7bf15fc5994801d",
+        "startSha": "725e12a105223ebc28d42f3886115d8792009248"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/0d1373d0b9c74b2dd9ad45ad22b82514461914aa",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-10T21:42:28Z",
+   "resolvedBy": {
+    "username": "jeanvdw"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4450783926",
+      "body": "Small one: \"GitLab deduplicates by their event ID\" is only true for PostgreSQL storage (unique on `cloud_event_id` and `created_at`, with `skip_duplicates`). Streaming and the audit log see every copy, and ClickHouse only dedupes on merge. Could we soften the comment, maybe \"storage may deduplicate by event ID\"?",
+      "createdAt": "2026-12-10T16:46:15Z",
+      "system": false,
+      "author": {
+       "username": "andrew.jung",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 97,
+       "oldLine": null,
+       "newPath": "internal/commands/govern/internal/policydecisions/policydecisions.go",
+       "oldPath": "internal/commands/govern/internal/policydecisions/policydecisions.go",
+       "diffRefs": {
+        "baseSha": "a3dc6e42e63cbba29b62f0e61094315b371eaba3",
+        "headSha": "9171686539a8195f9be7d78292e5ecf11a2c3dd2",
+        "startSha": "20a335baace59aa50cb40c10aab8c82c99a516d6"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4453276383",
+      "body": "changed this line in [version 58 of the diff](/gitlab-org/cli/-/merge_requests/4475/diffs?diff_id=2271323618&start_sha=9171686539a8195f9be7d78292e5ecf11a2c3dd2#4f41944791e25f9a3fbb4642053afe83ad4e455a_97_104)",
+      "createdAt": "2026-12-10T21:35:19Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 97,
+       "oldLine": null,
+       "newPath": "internal/commands/govern/internal/policydecisions/policydecisions.go",
+       "oldPath": "internal/commands/govern/internal/policydecisions/policydecisions.go",
+       "diffRefs": {
+        "baseSha": "a3dc6e42e63cbba29b62f0e61094315b371eaba3",
+        "headSha": "9171686539a8195f9be7d78292e5ecf11a2c3dd2",
+        "startSha": "20a335baace59aa50cb40c10aab8c82c99a516d6"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/5e858cc1dd44ab47d30b81dfe6ae6e64cdf77c31",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4450797142",
+      "body": "Nice, approving with a couple of questions below.",
+      "createdAt": "2026-12-10T16:47:26Z",
+      "system": false,
+      "author": {
+       "username": "andrew.jung",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/0a687fb04bc1c8d857c06ee1f5aad91b355c898f",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4450797599",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-10T16:47:27Z",
+      "system": true,
+      "author": {
+       "username": "andrew.jung",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e142815c39f155422d3e586097fad7a17cd4676b",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-11T01:05:13Z",
+   "resolvedBy": {
+    "username": "jeanvdw"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiscussionNote/4450936166",
+      "body": "Question: gitlab-org/gitlab#634683 (https://gitlab.com/gitlab-org/gitlab/-/work_items/634683) wants OpenCode evaluators to report too, but `Record` has no agent type, the spool is keyed only by session ID, and in !4476 only Claude Code sessions look for spooled decisions. Would OpenCode write to this same spool, and if so should `Record` carry the agent now? Quick check on the \"ask\" answer: is it meant to come from the tool call's approval source, joined by `tool_use_id`?\n\n<details>\n<summary>Why I ask</summary>\n\nOnce !4477 writes spools, this format is what old spools hold, so adding the field later means handling records without it.\n</details>",
+      "createdAt": "2026-12-10T17:00:45Z",
+      "system": false,
+      "author": {
+       "username": "andrew.jung",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4453566845",
+      "body": "Thanks @andrew.jung, updated!",
+      "createdAt": "2026-12-10T22:17:51Z",
+      "system": false,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/bdb4cee0eaafc9c0acb4c135f4faf5fad750dea9",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4453276463",
+      "body": "added 1 commit\n\n<ul><li>8a09bf4f5b14fab4b086aeef59a865e12cc8a823 - fix(minder): keep each policy decision spool claim to the sync that made it</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4475/diffs?diff_id=2271323618&start_sha=9171686539a8195f9be7d78292e5ecf11a2c3dd2)",
+      "createdAt": "2026-12-10T21:35:19Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/d7450c481a17c85e3369077be30effbc2c2391f7",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4453276870",
+      "body": "started session [13163148](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13163148) triggered by @gitlab-bot",
+      "createdAt": "2026-12-10T21:35:22Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/369dc62324b15d020af2f4d1aafcbe7254345ed8",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4453278950",
+      "body": "reset approvals from @andrew.jung by pushing to the branch",
+      "createdAt": "2026-12-10T21:35:36Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/d6ea3a3c6e7954b007870f181e6c8216cbc232df",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4453287523",
+      "body": "completed session [13163148](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13163148)",
+      "createdAt": "2026-12-10T21:36:33Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/03bd7598ddec20d470f3772dcf1cc722fa4a7565",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4453334702",
+      "body": "resolved all threads",
+      "createdAt": "2026-12-10T21:42:28Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/5aa6b2384fea230c7ed0e1dcca3a9afbefd3cfa9",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4453397449",
+      "body": "My comments cover how long a periodic sync can hold a claim before someone takes it over, and one case in the claim-time tests. Since my last review, `appendToFile` counts the incoming batch against `maxBytes`, so the earlier thread on the size cap is resolved. Nothing else from that review is still open.",
+      "createdAt": "2026-12-10T21:51:51Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2ddc4747db60f85645958d9c77a683fb363f2b9f",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-10T21:55:21Z",
+   "resolvedBy": {
+    "username": "jeanvdw"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4453397363",
+      "body": "A claim that a periodic sync still holds can be taken over after 10 minutes, so two syncs post the same records. The comment above says a sync gives up \"well before this age\", but nothing enforces that. In this checkout, `postBatch` in `audit/sync/sync.go` lets a `--all` sync wait out rate limits for up to `maxRateLimitWaitPerRun` (20 minutes per run). A single request can wait 5 × 90 seconds. Also, the HTTP transport has dial and TLS timeouts but no response timeout. In !4476, `pushSession` claims the decisions before it pushes the transcript and releases them only after `pushPolicyDecisions`. So the claim is held through every rate-limit wait for that session. Meanwhile a Stop-hook sync for the same session never waits on rate limits. After 10 minutes it renames the claim, posts the records, and releases them. The first sync then posts the same records too. `Release` ignores `ErrNotExist`, so the first sync cannot tell its claim was taken. If both posts fail, both write the records back, and the spool doubles. That is the bug this commit set out to fix. Should `staleClaimAge` be raised above the sync's worst case, or should the sync bound how long it holds a claim (for example, claim only after the transcript push)?",
+      "createdAt": "2026-12-10T21:51:51Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 44,
+       "oldLine": null,
+       "newPath": "internal/commands/govern/internal/policydecisions/policydecisions.go",
+       "oldPath": "internal/commands/govern/internal/policydecisions/policydecisions.go",
+       "diffRefs": {
+        "baseSha": "a3dc6e42e63cbba29b62f0e61094315b371eaba3",
+        "headSha": "8a09bf4f5b14fab4b086aeef59a865e12cc8a823",
+        "startSha": "725e12a105223ebc28d42f3886115d8792009248"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4453420709",
+      "body": "changed this line in [version 59 of the diff](/gitlab-org/cli/-/merge_requests/4475/diffs?diff_id=2271361125&start_sha=8a09bf4f5b14fab4b086aeef59a865e12cc8a823#4f41944791e25f9a3fbb4642053afe83ad4e455a_44_40)",
+      "createdAt": "2026-12-10T21:55:16Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 44,
+       "oldLine": null,
+       "newPath": "internal/commands/govern/internal/policydecisions/policydecisions.go",
+       "oldPath": "internal/commands/govern/internal/policydecisions/policydecisions.go",
+       "diffRefs": {
+        "baseSha": "a3dc6e42e63cbba29b62f0e61094315b371eaba3",
+        "headSha": "8a09bf4f5b14fab4b086aeef59a865e12cc8a823",
+        "startSha": "725e12a105223ebc28d42f3886115d8792009248"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/50adcd812a48bb20d37fca369fd9fb6a80167dd9",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-10T21:55:22Z",
+   "resolvedBy": {
+    "username": "jeanvdw"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4453397392",
+      "body": "This case passes because `claimTime` cannot read the name, not because the claim is a day old. The base name here is `<nanos>.claimed`. `claimTime` cuts at `-`, finds none, and passes `<nanos>.claimed` to `ParseInt`, which fails. It then returns the zero time. A name without a random part dated now would also be taken over at once. The case is the same as \"a name without a time\" and does not test parsing such a name. Did you mean `claimTime` to strip `claimSuffix` before parsing? If not, could the case be renamed or dropped?",
+      "createdAt": "2026-12-10T21:51:52Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 223,
+       "oldLine": null,
+       "newPath": "internal/commands/govern/internal/policydecisions/policydecisions_test.go",
+       "oldPath": "internal/commands/govern/internal/policydecisions/policydecisions_test.go",
+       "diffRefs": {
+        "baseSha": "a3dc6e42e63cbba29b62f0e61094315b371eaba3",
+        "headSha": "8a09bf4f5b14fab4b086aeef59a865e12cc8a823",
+        "startSha": "725e12a105223ebc28d42f3886115d8792009248"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4453420732",
+      "body": "changed this line in [version 59 of the diff](/gitlab-org/cli/-/merge_requests/4475/diffs?diff_id=2271361125&start_sha=8a09bf4f5b14fab4b086aeef59a865e12cc8a823#16caf7a7fe96ab4c15b1d1ef157125ba7814a3ea_223_224)",
+      "createdAt": "2026-12-10T21:55:16Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 223,
+       "oldLine": null,
+       "newPath": "internal/commands/govern/internal/policydecisions/policydecisions_test.go",
+       "oldPath": "internal/commands/govern/internal/policydecisions/policydecisions_test.go",
+       "diffRefs": {
+        "baseSha": "a3dc6e42e63cbba29b62f0e61094315b371eaba3",
+        "headSha": "8a09bf4f5b14fab4b086aeef59a865e12cc8a823",
+        "startSha": "725e12a105223ebc28d42f3886115d8792009248"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4353968f1415b86248e3647858d1ff9c16e83d91",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4453397473",
+      "body": "requested changes",
+      "createdAt": "2026-12-10T21:51:53Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f57aa5b900cd889a0dd688bf7ca9e7c8d39511be",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4453420802",
+      "body": "added 1 commit\n\n<ul><li>aa4abfdc9986d0944221e39ec7bf15fc5994801d - fix(minder): keep a policy decision claim through the sync&#39;s rate-limit waits</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4475/diffs?diff_id=2271361125&start_sha=8a09bf4f5b14fab4b086aeef59a865e12cc8a823)",
+      "createdAt": "2026-12-10T21:55:16Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ea8efcf71bc869e24b9a095cdc537ff25042132f",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4453421086",
+      "body": "started session [13164330](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13164330) triggered by @gitlab-bot",
+      "createdAt": "2026-12-10T21:55:19Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c5a79278aca841452169d11ce9b517203e18da6e",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4453421483",
+      "body": "resolved all threads",
+      "createdAt": "2026-12-10T21:55:22Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e3dd63420ea27e88994991d3fb1b578d47fab9a3",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4453429611",
+      "body": "completed session [13164330](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13164330)",
+      "createdAt": "2026-12-10T21:56:30Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/97b41a16c8203eaa693bf85438e03138badfdced",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-10T22:17:39Z",
+   "resolvedBy": {
+    "username": "jeanvdw"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiscussionNote/4453447347",
+      "body": "I reviewed the changes since my last review and found no new issues. Previous findings:\n\n- **Partially fixed:** `internal/commands/govern/internal/policydecisions/policydecisions.go`: `staleClaimAge` is now an hour, above the 20-minute rate-limit cap. Only a comment still ties the two values, and a stalled request has no deadline.\n\n2 resolved threads are not listed.",
+      "createdAt": "2026-12-10T21:59:19Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4453485526",
+      "body": "@GitLabDuo The sync in !4476 holds a claim only under a deadline shorter than the hour a claim stays with it, so a stalled request cannot outlive the claim.",
+      "createdAt": "2026-12-10T22:05:12Z",
+      "system": false,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/378b3ec4a49554e88b8c3b2f3db28996a060d55a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4453485855",
+      "body": "requested review from @GitLabDuo",
+      "createdAt": "2026-12-10T22:05:16Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/8e8805a16fc94f05a8d18f8bf2775bec6fc11045",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4453511557",
+      "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nSince my last review, the size cap check counts the incoming batch and `claimTime` handles names without a random part. On `staleClaimAge`, the author's point about the shorter sync deadline in !4476 holds up.\n\n- `claimTime` strips `.claimed` before parsing, so timed names parse with or without a random part.\n- The new boundary cases with an age after now match the strict `age > -staleClaimAge` comparison.\n- The `staleClaimAge` comment names `maxRateLimitWaitPerRun`, which is 20 minutes in audit/sync, under the hour.",
+      "createdAt": "2026-12-10T22:09:07Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/aec47908a748f58a0140d2e9808d793c757e325a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4453511649",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-10T22:09:07Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/1ebfac1848d54ee32ffd86a5f4033db0461d64a6",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4453565682",
+      "body": "resolved all threads",
+      "createdAt": "2026-12-10T22:17:39Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/755f779c2c1856907f81f13e4e710c9bc6c93889",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4453565810",
+      "body": "requested review from @andrew.jung",
+      "createdAt": "2026-12-10T22:17:40Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a0f8b162193f33fff509a514105a34602814f493",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4453850472",
+      "body": "Thanks, this fixes the doubling: with a failing and a succeeding sync overlapping while hooks append, duplicates dropped a lot and no longer compound (at most two copies of a record, none lost). One question: the hour relies on !4476 letting go of its claim in time, but nothing there bounds how long a sync holds it, so should !4476 put a deadline under `staleClaimAge` on the claimed section, or should the holder notice a takeover before it writes back? Fine to settle that in !4476, not blocking here. Separately, you replied \"updated!\" on my gitlab-org/gitlab#634683 thread but `Record` has no agent field yet, is that planned for a later MR?\n\n<details>\n<summary>Details</summary>\n\n- The comment at `policydecisions.go:39-43` says a sync must give up its claim well before `staleClaimAge`. At !4476's head (`f4b5b981`), `pushSession` claims at `sync.go:581`, before the transcript parts are pushed, and releases at `sync.go:964`, after the decisions post.\n- In between there is the transcript upload, up to 20 minutes of rate-limit waits, and HTTP requests with no overall deadline. The client has dial, TLS and idle timeouts but no `Client.Timeout` or `ResponseHeaderTimeout`, and the only `context.WithTimeout` in the sync package is the OpenCode export.\n- If a sync holds a claim past the hour, another sync takes it over. If both then fail, both write the records back, which is the original doubling.\n- Having the holder notice the takeover is sturdier than a deadline. Claim age is wall-clock time (`UnixNano` in the file name), while Go timers are monotonic and stop while a laptop sleeps, so a sleep of an hour or more mid-sync beats any deadline.\n- Today `Claimed.Release` treats `ErrNotExist` as success, and !4476 calls `Append` before `Release`, so the holder couldn't stop the write-back even if it noticed.\n- Smaller side effect: a claim left by a killed sync now waits an hour before the next sync retries it, and `Pending` stays true for that hour. In !4476 that means `completeParts` holds the session open that long (e.g. after a Stop hook timeout). Probably fine for at-least-once delivery, maybe worth a line in the `Pending` doc.\n\n</details>",
+      "createdAt": "2026-12-10T23:07:28Z",
+      "system": false,
+      "author": {
+       "username": "andrew.jung",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/439d9e7d477eb8b90787953471ac5de8df4d3ccf",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4453850612",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-10T23:07:29Z",
+      "system": true,
+      "author": {
+       "username": "andrew.jung",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/63bea194a4831e7d2ab6ee0f8f91f2092dc117e1",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4454487377",
+      "body": "resolved all threads",
+      "createdAt": "2026-12-11T01:05:13Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e8725acf542b6134677a6c445a79398cd5452101",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4454487729",
+      "body": "started a [merge train](https://gitlab.com/gitlab-org/cli/-/merge_trains)",
+      "createdAt": "2026-12-11T01:05:20Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9d856c6a2f4c1dfdf9411e2bc92365be350085b0",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4454585559",
+      "body": "mentioned in commit 5024a39b5038c5cbd2d43296d4482d3531cc7a19",
+      "createdAt": "2026-12-11T01:25:52Z",
+      "system": true,
+      "author": {
+       "username": "jeanvdw",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  }
+ ]
+}

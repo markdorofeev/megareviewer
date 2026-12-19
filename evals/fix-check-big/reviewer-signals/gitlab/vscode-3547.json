@@ -1,0 +1,1129 @@
+{
+ "project": "gitlab-org/gitlab-vscode-extension",
+ "iid": "3547",
+ "title": "feat: Adds drafts to the MR diff view",
+ "description": "## Description\n\nDepends on !3530 \n\nThis MR is the second of three which adds drafts to the VSCode extension. This one allows the user to create drafts in the MR diff view against specific lines of code. It also allows a user to create a draft against a section of code.\n\n## Related Issues\n\nRelated to #526 \n\n## How has this been tested?\n\nSimilar to the first MR, this does not modify a lot of existing code so I've mainly tested the new feature. \nUnit tests have been added for testing the new features, aligning with the existing test. I have run VSCode with this feature on Windows, Linux and MacOS with Gitlab.com and a self-hosted instance.\n\n- [ ] If `src/browser` or `src/common` has been modified, please consider interoperability with the Web IDE. See [Running the Extension in WebIDE.](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/blob/main/CONTRIBUTING.md?ref_type=heads#step---5--running-the-extension-in-webide)\n- [ ] Consider an [end-to-end test](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/blob/main/test/e2e/README.md) for significant new features that aren't covered by integration tests.\n\nTwo open issues are concerning for this MR: **gitlab#590869 and gitlab#591119**. They can hide API-created line comments on the web Changes tab. Drafts here use the same positions as today's line comments. For me this has little impact and so I would like to move forward with the merge but if you would prefer differently then let me know :slight_smile: \n\nThis has an overlapping feature with !3511 so we should decide on the implementation we want to use going forward.\n\n## Screenshots (if appropriate)\n\nDark Mode:\n\n![image](/uploads/39dbbbb0c44ebbbf31b61e1f5b6247fe/image.png){width=900 height=161}\n\n![image](/uploads/55987bad86606e3216b283ba88d6ec58/image.png){width=900 height=108}\n\nLight Mode:\n\n![image](/uploads/27e385c3b5cdbbed534c6443539409eb/image.png){width=900 height=152}\n\n![Screenshot_From_2026-11-17_03-10-37](/uploads/fb0e3e14696f5ead3e4c07256d5a4f50/Screenshot_From_2026-11-17_03-10-37.png){width=900 height=104}\n\n### What CHANGELOG entry will this MR create?\n\n<!--- What types of changes does your code introduce? Put an `x` in all the boxes that apply: -->\n\n- [ ] `fix: ` Bug fix fixes - a user-facing issue in production - included in changelog\n- [x] `feat: ` New feature - a user-facing change which adds functionality - included in changelog\n- [ ] `BREAKING CHANGE:` (fix or feature that would cause existing functionality to change) - should bump major version, mentioned in the changelog\n- [ ] None - other non-user-facing changes",
+ "createdAt": "2026-11-20T02:35:53Z",
+ "mergedAt": "2026-11-25T21:35:31Z",
+ "webUrl": "https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_requests/3547",
+ "author": {
+  "username": "hreysenbach"
+ },
+ "diffRefs": {
+  "baseSha": "ce68f4ccb15a793ec033b5bd5021c9e8ee59ab1c",
+  "headSha": "618b67d1412076d26497f5237be2124ab430c8b0",
+  "startSha": "ce68f4ccb15a793ec033b5bd5021c9e8ee59ab1c"
+ },
+ "diffStatsSummary": {
+  "additions": 1854,
+  "deletions": 84,
+  "fileCount": 34
+ },
+ "approvedBy": {
+  "nodes": [
+   {
+    "username": "mosumah"
+   },
+   {
+    "username": "kjamoralin"
+   },
+   {
+    "username": "GitLabDuo"
+   }
+  ]
+ },
+ "commits": {
+  "nodes": [
+   {
+    "sha": "618b67d1412076d26497f5237be2124ab430c8b0",
+    "committedDate": "2026-11-24T03:09:12+01:00",
+    "authoredDate": "2026-11-20T03:25:37+01:00"
+   },
+   {
+    "sha": "a6e0597a9072f0966b24b7b1d19fd2da1aa31a69",
+    "committedDate": "2026-11-24T03:09:12+01:00",
+    "authoredDate": "2026-10-31T10:15:50+01:00"
+   },
+   {
+    "sha": "8e7c513dbd93a47804b000bf131d82c970108d7d",
+    "committedDate": "2026-11-24T03:09:12+01:00",
+    "authoredDate": "2026-10-31T10:06:31+01:00"
+   },
+   {
+    "sha": "718abaaaf01c95811f8c1f446a3761c644252a92",
+    "committedDate": "2026-11-24T03:09:12+01:00",
+    "authoredDate": "2026-10-31T09:49:35+01:00"
+   },
+   {
+    "sha": "1dd7599325796feefd7325b1c5d2ab9ed71b11bd",
+    "committedDate": "2026-11-24T03:09:12+01:00",
+    "authoredDate": "2026-10-31T03:43:59+01:00"
+   },
+   {
+    "sha": "f165dbc6bf271cf0a5097e8a4c28e038b9da76fc",
+    "committedDate": "2026-11-24T03:09:12+01:00",
+    "authoredDate": "2026-10-31T03:41:27+01:00"
+   },
+   {
+    "sha": "2b9403d44e878099c58612e3896f0c7251c6d3d6",
+    "committedDate": "2026-11-24T03:09:12+01:00",
+    "authoredDate": "2026-10-31T11:11:03+01:00"
+   },
+   {
+    "sha": "6edc4f1909cfa208b3198e25d8807ed9c5d1dc48",
+    "committedDate": "2026-11-24T03:09:12+01:00",
+    "authoredDate": "2026-10-31T03:36:43+01:00"
+   }
+  ]
+ },
+ "discussions": [
+  {
+   "id": "gid://gitlab/Discussion/f1358526692c30665f902369e8d272ee1431af65",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4281451759",
+      "body": "assigned to @hreysenbach",
+      "createdAt": "2026-11-20T02:36:01Z",
+      "system": true,
+      "author": {
+       "username": "gitlab-bot",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/48cdc83425e5ad64b0a83203f679d622b0bfe445",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4281451803",
+      "body": "<!-- triage-serverless ThankContribution -->\nThanks for your contribution to GitLab @hreysenbach! :tada:\n\nIf this merge request relates to an issue, please assign yourself to it first so nobody else picks it up.\nMerge requests for issues assigned to someone else may be closed, and during a hackathon can get you disqualified.\n\n* Request a review, help or apply labels by [clicking here](https://contributors.gitlab.com/manage-merge-request?projectId=5261717&mergeRequestIid=3547) or come say hi on [Discord](https://discord.gg/gitlab).\n* We welcome AI-generated contributions and offer [complimentary access to GitLab Duo](https://gitlab.com/gitlab-community/meta#gitlab-duo)!\n\n*This message was [generated automatically](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations).\n[Improve it](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/triage/processor/community/thank_contribution.rb)\nor [delete it](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations/#reactive-delete_bot_comment-command).*",
+      "createdAt": "2026-11-20T02:36:02Z",
+      "system": false,
+      "author": {
+       "username": "gitlab-bot",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/7364caf542ccb58b788168e16ad871d69e7644e4",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4281452211",
+      "body": "mentioned in merge request !3548",
+      "createdAt": "2026-11-20T02:36:08Z",
+      "system": true,
+      "author": {
+       "username": "hreysenbach",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b4a0fa3ee885bbbef151b8cee4d2a29d24fe5f0f",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4281452667",
+      "body": "mentioned in merge request !3532",
+      "createdAt": "2026-11-20T02:36:17Z",
+      "system": true,
+      "author": {
+       "username": "hreysenbach",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/538d6c4de1e0f60ddb3548a43717daca687bb81e",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4281454871",
+      "body": "\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-vscode-extension)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nin the area of the merge request.\n\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@kjamoralin` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/kjamoralin) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/kjamoralin.png){width=12} (UTC-7) | `@viktomas` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/viktomas) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/viktomas.png){width=12} (UTC+1) |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n**If needed, you can retry the [🔁 `danger-review` job](https://gitlab.com/gitlab-community/gitlab-org/gitlab-vscode-extension/-/jobs/18261682198) that generated this comment.**\n\n<p align=\"right\" data-meta=\"generated_by_0b557c\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+      "createdAt": "2026-11-20T02:36:53Z",
+      "system": false,
+      "author": {
+       "username": "service_account_group_60717473_b38ef9f68484407c811eba4a5088bc85",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/0c1426a069e6b002f278441d4f5998f842f5ee54",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-11-25T20:45:11Z",
+   "resolvedBy": {
+    "username": "mosumah"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiscussionNote/4281638160",
+      "body": "Hey @hreysenbach, thanks for requesting a review!\n\nPlease review all feedback from `@GitLabDuo`: apply the suggestions you're confident about, and leave a note on any you are unsure or disagree with. Then, come back to the merge request management page to request a human review.\n\n\n<!--\n@gitlab-bot ready @GitLabDuo\n-->\n\n\n\n_Posted via [contributors.gitlab.com](https://contributors.gitlab.com)._",
+      "createdAt": "2026-11-20T03:25:10Z",
+      "system": false,
+      "author": {
+       "username": "contributors.gitlab.com",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/70254894faca5d682c6c7a580ae809721c246afa",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4281638530",
+      "body": "requested review from @GitLabDuo",
+      "createdAt": "2026-11-20T03:25:16Z",
+      "system": true,
+      "author": {
+       "username": "gitlab-bot",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b3dc921b9dac70e52212b01bd76bf5d6f69de6b1",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4281643557",
+      "body": "added 9 commits\n\n<ul><li>a87c97683d7938bc78dfec4edc7a79e2df7c96d8 - fix: keep the shown drafts when refreshing after a comment fails</li><li>213546587d7dca9e97bc46e903ce9a9d7944419a - feat: show pending draft notes in the MR diff view</li><li>5223f3279a9c2ad4757b2b52007b7c6fd33aa809 - feat: show pending comments in the diff view with an amber badge</li><li>e5772656afa1152acb218558e78f74ae0700c85f - feat: create pending draft notes from the MR diff view</li><li>a879766aa794e56ab7016c54e8d1f21f168f7514 - feat: edit and delete pending draft notes in the MR diff view</li><li>7f7112677d5efb80c9b3142cc6be68071a23c70c - feat: sync pending draft notes between the MR overview and diff view</li><li>9a5ea2e933ea179d2a9cf3eb4d3e151ca3384c10 - feat: show multi-line pending draft notes over their whole range</li><li>3fa510d0226a981d5c2a62bbf016e0fa665f4856 - feat: create multi-line pending draft notes in the MR diff view</li><li>d88601b593cd8073e8b609fd4306c1721b5644b4 - fix: handle a failed refetch after editing or deleting in the diff view</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3547/diffs?diff_id=2226993823&start_sha=97a195f509b54e8cb002f5e7bf1cfb272cadda5a)",
+      "createdAt": "2026-11-20T03:26:44Z",
+      "system": true,
+      "author": {
+       "username": "hreysenbach",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/d69e16b0e81e49ea5b97e9755892420c3b0376d3",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4281716846",
+      "body": "My comments are about the keyboard shortcut handling in the comment form, in `CommentForm.vue`.",
+      "createdAt": "2026-11-20T03:48:38Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/07104e85394618b9a0e827e47f3b64d4ad6deeb2",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-11-22T19:53:25Z",
+   "resolvedBy": {
+    "username": "hreysenbach"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4281716778",
+      "body": "Ctrl/Cmd+Shift+Enter now publishes a comment in every case. Before this MR the handler required `!shiftKey`, so the chord did nothing. That includes setups with draft notes off or with no review started. The new tests only cover Shift+Ctrl+Enter during a review. Was this meant to apply outside a review, or should it stay a no-op there?\n```suggestion:-0+5\n      if (key !== 'Enter' || !(ctrlKey || metaKey) || altKey) return;\n      const isReviewing = this.draftNotesEnabled && this.hasDrafts;\n      if (isReviewing && !shiftKey) {\n        if (this.canAddToReview) this.addToReview();\n        return;\n      }\n      // Shift+Enter only publishes during a review, as before it did nothing otherwise\n      if (shiftKey && !isReviewing) return;\n      this.addComment();\n```",
+      "createdAt": "2026-11-20T03:48:38Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 70,
+       "oldLine": null,
+       "newPath": "webviews/vue3/issuable/src/components/CommentForm.vue",
+       "oldPath": "webviews/vue3/issuable/src/components/CommentForm.vue",
+       "diffRefs": {
+        "baseSha": "cdab1ad75220838eb239c50000ba112fc5e9bef1",
+        "headSha": "87ad2c57158084a0e68174dc89e1055e0ebb5794",
+        "startSha": "5a6e5d2e0665519b1d352ab15ec284e8c96592a5"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4296221711",
+      "body": "@GitLabDuo Yes, it's meant to apply outside a review too, including when draft notes are off. Shift+Ctrl/Cmd+Enter now always means \"publish now\", which is what the GitLab web UI does. I've added a test to cover this case now",
+      "createdAt": "2026-11-22T19:53:21Z",
+      "system": false,
+      "author": {
+       "username": "hreysenbach",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 70,
+       "oldLine": null,
+       "newPath": "webviews/vue3/issuable/src/components/CommentForm.vue",
+       "oldPath": "webviews/vue3/issuable/src/components/CommentForm.vue",
+       "diffRefs": {
+        "baseSha": "cdab1ad75220838eb239c50000ba112fc5e9bef1",
+        "headSha": "87ad2c57158084a0e68174dc89e1055e0ebb5794",
+        "startSha": "5a6e5d2e0665519b1d352ab15ec284e8c96592a5"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4296221795",
+      "body": "Failed to start the Duo workflow. Please try again.",
+      "createdAt": "2026-11-22T19:53:24Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 70,
+       "oldLine": null,
+       "newPath": "webviews/vue3/issuable/src/components/CommentForm.vue",
+       "oldPath": "webviews/vue3/issuable/src/components/CommentForm.vue",
+       "diffRefs": {
+        "baseSha": "cdab1ad75220838eb239c50000ba112fc5e9bef1",
+        "headSha": "87ad2c57158084a0e68174dc89e1055e0ebb5794",
+        "startSha": "5a6e5d2e0665519b1d352ab15ec284e8c96592a5"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4307411121",
+      "body": "changed this line in version 4 of the diff",
+      "createdAt": "2026-11-24T02:14:16Z",
+      "system": true,
+      "author": {
+       "username": "hreysenbach",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 70,
+       "oldLine": null,
+       "newPath": "webviews/vue3/issuable/src/components/CommentForm.vue",
+       "oldPath": "webviews/vue3/issuable/src/components/CommentForm.vue",
+       "diffRefs": {
+        "baseSha": "cdab1ad75220838eb239c50000ba112fc5e9bef1",
+        "headSha": "87ad2c57158084a0e68174dc89e1055e0ebb5794",
+        "startSha": "5a6e5d2e0665519b1d352ab15ec284e8c96592a5"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/372637e2c3307b6de317ef100e241336bd7ff33f",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4281716875",
+      "body": "requested changes",
+      "createdAt": "2026-11-20T03:48:39Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3bc30d384de77ea3142008dc9a3c5ee48a7079c1",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4296219659",
+      "body": "added 9 commits\n\n<ul><li>ba5fd1380d0c91d58d3c4408160e21aca96a0f6e - test: cover Shift+Ctrl+Enter outside a review</li><li>8e98bde42d6421fba501600b4ae84528c6329aea - feat: show pending draft notes in the MR diff view</li><li>0e42bd8f5a9ed70183b371eaed75c398bba0102c - feat: show pending comments in the diff view with an amber badge</li><li>c434ce0e7185dbe94c37c2a22675803ea907cdff - feat: create pending draft notes from the MR diff view</li><li>5f2d1d2929ef1fdc61b43e5ca9eefbf8cbe66fbd - feat: edit and delete pending draft notes in the MR diff view</li><li>fcbb452824d5dfa0d5245bd25a68d167857a3e83 - feat: sync pending draft notes between the MR overview and diff view</li><li>cd999add21bd75f09574736341d29d72c249a0cd - feat: show multi-line pending draft notes over their whole range</li><li>18521b8a88393eaf68b6b61356587198880b968b - feat: create multi-line pending draft notes in the MR diff view</li><li>87ad2c57158084a0e68174dc89e1055e0ebb5794 - fix: handle a failed refetch after editing or deleting in the diff view</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3547/diffs?diff_id=2230354290&start_sha=d88601b593cd8073e8b609fd4306c1721b5644b4)",
+      "createdAt": "2026-11-22T19:52:22Z",
+      "system": true,
+      "author": {
+       "username": "hreysenbach",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/830a3a4f3e72e90fd0611346a90393af3fc93c1a",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-11-25T20:45:13Z",
+   "resolvedBy": {
+    "username": "mosumah"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiscussionNote/4296223029",
+      "body": "Hey @hreysenbach, thanks for requesting a review!\n\nPlease review all feedback from `@GitLabDuo`: apply the suggestions you're confident about, and leave a note on any you are unsure or disagree with. Then, come back to the merge request management page to request a human review.\n\n\n<!--\n@gitlab-bot ready @GitLabDuo\n-->\n\n\n\n_Posted via [contributors.gitlab.com](https://contributors.gitlab.com)._",
+      "createdAt": "2026-11-22T19:54:04Z",
+      "system": false,
+      "author": {
+       "username": "contributors.gitlab.com",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/dcc322f21c163d842b331b4ae398c9960874783e",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4296223381",
+      "body": "requested review from @GitLabDuo",
+      "createdAt": "2026-11-22T19:54:11Z",
+      "system": true,
+      "author": {
+       "username": "gitlab-bot",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/fd73fc43301e717790f58787f370b2a46bfeec8e",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4296230693",
+      "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- I traced Shift+Ctrl+Enter with no review through `handleKeydown`. It reaches `addComment` and sends `saveNote`.\n- With draft notes disabled, the draft branch is skipped and `saveNote` is sent, matching the new test.\n- The new tests reset `window.vsCodeApi` in `beforeEach`, so reading `calls[0]` is reliable.",
+      "createdAt": "2026-11-22T19:57:39Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/09838d8e89d64d77773e43af82b2f7b569246464",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4296230703",
+      "body": "approved this merge request",
+      "createdAt": "2026-11-22T19:57:39Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/bf38f8428e4c8f099550cada3901234bdfe8c930",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4307375188",
+      "body": "mentioned in issue #526",
+      "createdAt": "2026-11-24T02:06:39Z",
+      "system": true,
+      "author": {
+       "username": "hreysenbach",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/53d62c1854afc10fd19562ba532ea386fd2d725c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4307399568",
+      "body": "changed the description",
+      "createdAt": "2026-11-24T02:11:52Z",
+      "system": true,
+      "author": {
+       "username": "hreysenbach",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f4623a401be40cbe0c857ff2f7d8deeabe872de1",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4307411177",
+      "body": "added 58 commits\n\n<ul><li>87ad2c57158084a0e68174dc89e1055e0ebb5794...ce68f4ccb15a793ec033b5bd5021c9e8ee59ab1c - 50 commits from branch <code>gitlab-org:main</code></li><li>6edc4f1909cfa208b3198e25d8807ed9c5d1dc48 - feat: show pending draft notes in the MR diff view</li><li>2b9403d44e878099c58612e3896f0c7251c6d3d6 - feat: show pending comments in the diff view with an amber badge</li><li>f165dbc6bf271cf0a5097e8a4c28e038b9da76fc - feat: create pending draft notes from the MR diff view</li><li>1dd7599325796feefd7325b1c5d2ab9ed71b11bd - feat: edit and delete pending draft notes in the MR diff view</li><li>718abaaaf01c95811f8c1f446a3761c644252a92 - feat: sync pending draft notes between the MR overview and diff view</li><li>8e7c513dbd93a47804b000bf131d82c970108d7d - feat: show multi-line pending draft notes over their whole range</li><li>a6e0597a9072f0966b24b7b1d19fd2da1aa31a69 - feat: create multi-line pending draft notes in the MR diff view</li><li>618b67d1412076d26497f5237be2124ab430c8b0 - fix: handle a failed refetch after editing or deleting in the diff view</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3547/diffs?diff_id=2233137355&start_sha=87ad2c57158084a0e68174dc89e1055e0ebb5794)",
+      "createdAt": "2026-11-24T02:14:17Z",
+      "system": true,
+      "author": {
+       "username": "hreysenbach",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/12d7335a3be9e058cfb1d7f7b549a180e1a2702e",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4307416997",
+      "body": "\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-vscode-extension)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nin the area of the merge request.\n\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@kjamoralin` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/kjamoralin) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/kjamoralin.png){width=12} (UTC-7) | `@viktomas` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/viktomas) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/viktomas.png){width=12} (UTC+1) |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n**If needed, you can retry the [🔁 `danger-review` job](https://gitlab.com/gitlab-community/gitlab-org/gitlab-vscode-extension/-/jobs/18305088757) that generated this comment.**\n\n<p align=\"right\" data-meta=\"generated_by_e3ac38\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+      "createdAt": "2026-11-24T02:15:16Z",
+      "system": false,
+      "author": {
+       "username": "service_account_group_60717473_b38ef9f68484407c811eba4a5088bc85",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/22597fcf46328ad85ddd1af0167bb790b925e94d",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-11-25T20:45:21Z",
+   "resolvedBy": {
+    "username": "mosumah"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiscussionNote/4307419144",
+      "body": "Hey @hreysenbach, thanks for requesting a review!\n\nHey @kjamoralin :wave:\n\n- Do you have capacity and domain expertise to review this? If not, find one or more [reviewers](https://gitlab-org.gitlab.io/gitlab-roulette/) and assign to them.\n- If you've reviewed it, add the ~\"workflow::in dev\" label if these changes need more work before the next review.\n- Please ensure the group's Product Manager has validated the linked issue.\n\n\n\n_Posted via [contributors.gitlab.com](https://contributors.gitlab.com)._",
+      "createdAt": "2026-11-24T02:15:35Z",
+      "system": false,
+      "author": {
+       "username": "contributors.gitlab.com",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f2cb960ea79adceca37468bef6625f398f62b3a8",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4307419156",
+      "body": "requested review from @kjamoralin",
+      "createdAt": "2026-11-24T02:15:35Z",
+      "system": true,
+      "author": {
+       "username": "contributors.gitlab.com",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/518c5482777cbc13bf90566a4d829fc5981ea104",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4317311404",
+      "body": "<!-- triage-ops plan-mr-review-nudge-kjamoralin -->\n⏳ @kjamoralin: this merge request was assigned to you for review more than 1 business day ago. Please prioritize it or unassign yourself if you're not the right reviewer.\n\n---\n_[Improve this message](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/lib/mr_reviewer_response_helper.rb)_",
+      "createdAt": "2026-11-25T02:32:09Z",
+      "system": false,
+      "author": {
+       "username": "gitlab-bot",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c28c1214408e99a20342e2263ce102983a9ba3a2",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4326019131",
+      "body": "approved this merge request",
+      "createdAt": "2026-11-25T20:36:27Z",
+      "system": true,
+      "author": {
+       "username": "kjamoralin",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/991d7ccc6d367cc18969b87699b980c1ea66802e",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-11-26T00:38:29Z",
+   "resolvedBy": {
+    "username": "mosumah"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4326019185",
+      "body": "**suggestion (non-blocking):** could we make \"Add to Review\" the default action while a review is pending?\n\n<details><summary>🤖 Generated: why and a possible fix</summary>\n\n- Ctrl/Cmd+Enter and the primary button run the first action in the menu. `gl.createComment` has no order (so 0) and `gl.addToReview` is `inline@2`, so \"Add Comment Now\" always wins, even during a review.\n- In the overview, Ctrl+Enter adds to the review once drafts exist (`CommentForm.vue`), so the same keystroke posts a notifying comment here and a draft there.\n- VS Code sorts by the number after `@` and takes negative values, so `inline@-1` on `gl.addToReview` should put it first (its `when` already limits it to a pending review). This is from the VS Code 1.106.0 source (`menuService`, `commentFormActions`); untested in a running instance.\n\n</details>",
+      "createdAt": "2026-11-25T20:36:28Z",
+      "system": false,
+      "author": {
+       "username": "kjamoralin",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 921,
+       "oldLine": null,
+       "newPath": "desktop.package.json",
+       "oldPath": "desktop.package.json",
+       "diffRefs": {
+        "baseSha": "ce68f4ccb15a793ec033b5bd5021c9e8ee59ab1c",
+        "headSha": "618b67d1412076d26497f5237be2124ab430c8b0",
+        "startSha": "ce68f4ccb15a793ec033b5bd5021c9e8ee59ab1c"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4327398058",
+      "body": "For this I wanted to mirror the Gitlab Web UI, so I think Ctrl/Cmd+Enter should always add to review or start a review. I'm not sure what's the best way to add this? I guess another MR or can I add it to the final MR in this set?",
+      "createdAt": "2026-11-26T00:38:29Z",
+      "system": false,
+      "author": {
+       "username": "hreysenbach",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 921,
+       "oldLine": null,
+       "newPath": "desktop.package.json",
+       "oldPath": "desktop.package.json",
+       "diffRefs": {
+        "baseSha": "ce68f4ccb15a793ec033b5bd5021c9e8ee59ab1c",
+        "headSha": "618b67d1412076d26497f5237be2124ab430c8b0",
+        "startSha": "ce68f4ccb15a793ec033b5bd5021c9e8ee59ab1c"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/8d365fd541cc0ba9462217e4a09dc958151ae61f",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-11-26T00:38:29Z",
+   "resolvedBy": {
+    "username": "mosumah"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4326019207",
+      "body": "**suggestion (non-blocking):** should the last line be `end.line` when the selection ends at column 0 of the next line?\n\n<details><summary>🤖 Generated: mechanism and gap in tests</summary>\n\n- VS Code hands the raw selection to the thread, so selecting whole lines with Shift+Down ends at column 0 of the line below. `range.end.line + 1` then makes the draft one line too long.\n- On the old side this always applies (the whole file is commentable); on the new side it applies when the next line is also an added line.\n- The tests all use ranges that end at column 0 of the intended line, so this case isn't covered.\n- This is from the VS Code 1.106.0 source (`commentsController`); untested in a running instance.\n\n</details>",
+      "createdAt": "2026-11-25T20:36:28Z",
+      "system": false,
+      "author": {
+       "username": "kjamoralin",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 28,
+       "oldLine": null,
+       "newPath": "src/desktop/commands/mr_discussion_commands.ts",
+       "oldPath": "src/desktop/commands/mr_discussion_commands.ts",
+       "diffRefs": {
+        "baseSha": "ce68f4ccb15a793ec033b5bd5021c9e8ee59ab1c",
+        "headSha": "618b67d1412076d26497f5237be2124ab430c8b0",
+        "startSha": "ce68f4ccb15a793ec033b5bd5021c9e8ee59ab1c"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4327398094",
+      "body": "Ah good catch! Indeed this is unintended behaviour. Similar to the other comment, could you let me know what's the best way to add this?",
+      "createdAt": "2026-11-26T00:38:29Z",
+      "system": false,
+      "author": {
+       "username": "hreysenbach",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 28,
+       "oldLine": null,
+       "newPath": "src/desktop/commands/mr_discussion_commands.ts",
+       "oldPath": "src/desktop/commands/mr_discussion_commands.ts",
+       "diffRefs": {
+        "baseSha": "ce68f4ccb15a793ec033b5bd5021c9e8ee59ab1c",
+        "headSha": "618b67d1412076d26497f5237be2124ab430c8b0",
+        "startSha": "ce68f4ccb15a793ec033b5bd5021c9e8ee59ab1c"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2d9d4ab4f2c9a635cb3ff94f4cfdb0af77a2a9d0",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-11-25T20:45:35Z",
+   "resolvedBy": {
+    "username": "mosumah"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4326019224",
+      "body": "**suggestion (non-blocking):** could we drop the result of a reload when a newer one has started?\n\n<details><summary>🤖 Generated: the race and a possible fix</summary>\n\n- Each overview change fires a reload, and two close together (save, then delete) run side by side with nothing ordering them. Whichever gets past `canUserCommentOnMr` last replaces the threads, even if its fetch started first.\n- The older one can then show the previous draft set and leave `setHasPendingReview` wrong until the next change.\n- A counter that a reload checks again just before it replaces the threads would do. Probably rare since delete asks for confirmation first, so fine to leave if you'd rather.\n\n</details>",
+      "createdAt": "2026-11-25T20:36:28Z",
+      "system": false,
+      "author": {
+       "username": "kjamoralin",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 233,
+       "oldLine": null,
+       "newPath": "src/desktop/tree_view/items/mr_item_model.ts",
+       "oldPath": "src/desktop/tree_view/items/mr_item_model.ts",
+       "diffRefs": {
+        "baseSha": "ce68f4ccb15a793ec033b5bd5021c9e8ee59ab1c",
+        "headSha": "618b67d1412076d26497f5237be2124ab430c8b0",
+        "startSha": "ce68f4ccb15a793ec033b5bd5021c9e8ee59ab1c"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/46950511811c44a72ef47db9ca836c8baf3db5d4",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4326019306",
+      "body": "@hreysenbach LGTM! Left a few non-blocking suggestions to consider 🚀",
+      "createdAt": "2026-11-25T20:36:29Z",
+      "system": false,
+      "author": {
+       "username": "kjamoralin",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/100641058c5527b3d6a005623758932b2780f8a8",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4326053410",
+      "body": "Hi @mosumah - could you please do a maintainer review? You merged part 1 of this stack (https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_requests/3530), and I've approved this one. Thanks! :pray:",
+      "createdAt": "2026-11-25T20:40:37Z",
+      "system": false,
+      "author": {
+       "username": "kjamoralin",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/edd2e3fa6a9a6013d713c109a0e600c18abba9c9",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4326053466",
+      "body": "requested review from @mosumah",
+      "createdAt": "2026-11-25T20:40:37Z",
+      "system": true,
+      "author": {
+       "username": "kjamoralin",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/22479a661642b934e2b4b34661b5b1e911d3e4de",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4326076433",
+      "body": "mentioned in merge request !3511",
+      "createdAt": "2026-11-25T20:44:57Z",
+      "system": true,
+      "author": {
+       "username": "kjamoralin",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/39fbef030cd48ced8733a506fff6b1bc9e0e8372",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4326076651",
+      "body": "Thanks @hreysenbach @kjamoralin change looks good to me :white_check_mark:",
+      "createdAt": "2026-11-25T20:45:00Z",
+      "system": false,
+      "author": {
+       "username": "mosumah",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/38b6883414d0ba36317474782c55ca9e098b7f7d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4326076693",
+      "body": "approved this merge request",
+      "createdAt": "2026-11-25T20:45:01Z",
+      "system": true,
+      "author": {
+       "username": "mosumah",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a81b81befdfc2bc25cd82b947f54199a99c09583",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4326082750",
+      "body": "resolved all threads",
+      "createdAt": "2026-11-25T20:45:42Z",
+      "system": true,
+      "author": {
+       "username": "mosumah",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/8fd6975e801e3770cdc3866f3f32dbc2bd13d3d8",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4326085578",
+      "body": "started a [merge train](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_trains)",
+      "createdAt": "2026-11-25T20:45:57Z",
+      "system": true,
+      "author": {
+       "username": "mosumah",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3035a358a7b6ab9ebf1734a1443f04f4db9ca28a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4326093609",
+      "body": "\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-vscode-extension)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nin the area of the merge request.\n\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@kjamoralin` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/kjamoralin) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/kjamoralin.png){width=12} (UTC-7) | `@erran` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/erran) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/erran.png){width=12} (UTC+0) |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n**If needed, you can retry the [🔁 `danger-review` job](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/jobs/18376723385) that generated this comment.**\n\n<p align=\"right\" data-meta=\"generated_by_2103af\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+      "createdAt": "2026-11-25T20:47:03Z",
+      "system": false,
+      "author": {
+       "username": "project_5261717_bot_59560e41cd0a4ba97938776cdeb1c38a",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/76e654f2b02bedf62833d9baab51de8d1c29ff8d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4326457398",
+      "body": "mentioned in commit f98af24fa1418fdcd601ce76f7a14b3a6564678f",
+      "createdAt": "2026-11-25T21:35:31Z",
+      "system": true,
+      "author": {
+       "username": "mosumah",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9148ae9a8ff30fda6751ff73cdfef5af145c2b97",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4326457661",
+      "body": "<!-- triage-serverless CodeReviewExperienceFeedback -->\nHi @hreysenbach :wave:\n\n🎉 See where you rank! Check your spot on the [contributor leaderboard](https://contributors.gitlab.com/leaderboard/hreysenbach) and unlock rewards.\n\n---\n\nHow was your experience with this merge request? Please tell us how we can continue to [iterate](https://handbook.gitlab.com/handbook/values/#iteration) and improve:\n\n1. React with a :thumbsup: or a :thumbsdown: on this comment to describe your experience.\n1. Create a new comment starting with `@gitlab-bot feedback` below, and leave any additional feedback you have for us in the comment.\n\nAs a community contributor, you have complimentary access to [GitLab Duo Agent Platform](https://docs.gitlab.com/user/duo_agent_platform/): an AI teammate for understanding unfamiliar code, investigating a failed pipeline, and preparing a merge request for review.\n\nThanks for your help! :heart:\n\n*This message was [generated automatically](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations).\n[Improve it](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/triage/processor/community/code_review_experience_feedback.rb)\nor [delete it](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations/#reactive-delete_bot_comment-command).*",
+      "createdAt": "2026-11-25T21:35:35Z",
+      "system": false,
+      "author": {
+       "username": "gitlab-bot",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/d48389ef5ffa30548d3067bf9f1aab92a3c0e613",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4327398111",
+      "body": "resolved all threads",
+      "createdAt": "2026-11-26T00:38:30Z",
+      "system": true,
+      "author": {
+       "username": "hreysenbach",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/118fc4e6d69635eb70bcdcba5fe7b4a9a61783c8",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4330859454",
+      "body": ":tada: This MR is included in version 7.10.0 :tada:\n\nThe release is available on [GitLab release](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/releases/v7.10.0).\n\nYour **[semantic-release](https://github.com/semantic-release/semantic-release)** bot :package: :rocket:",
+      "createdAt": "2026-11-26T11:11:49Z",
+      "system": false,
+      "author": {
+       "username": "project_5261717_bot_f2d536c610247c20bf43799289fac78a",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  }
+ ]
+}

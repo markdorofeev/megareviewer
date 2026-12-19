@@ -1,0 +1,3599 @@
+{
+ "project": "gitlab-org/cli",
+ "iid": "4581",
+ "title": "feat(artifact-registry): cache the token minted by login --docker in a job (part 7/8)",
+ "description": "## Description\n\n`login --docker` now saves the token it mints in the cache from the previous MR, keyed by registry and `CI_JOB_ID`. The credential helper doesn't read it yet.\n\n- `--docker` goes through `artifactregistry.Obtain` here, so a job with an ID token presents it at login. This is the first part where the token it mints is used. `--docker` still rejects `--require-build-attribution`, because the helper doesn't read the cache until part 8, which lifts the rejection.\n- Until part 8 lands, the helper still exchanges the stored token, so the cached token is not used yet.\n\n- With an ID token, the cache holds the token for the lifetime that `--duration` sets, which defaults to the job's timeout.\n- `login --docker --duration` is range-checked when the job has an ID token, because the value now reaches the exchange. It must also be longer than one minute, the cache's reuse margin, or the cache would refuse the token.\n- When login fails, it caches nothing and installs no helper.\n- `login_idtoken_test.go` moves to the shared `token_exchange` test server.\n- The `--docker` run path and its cache helpers live in `docker.go`, with their tests in `docker_test.go`.\n- `docs/source/artifact-registry/login.md` is regenerated.\n\n## Related Issues\n\nRelated to https://gitlab.com/gitlab-org/cli/-/work_items/8803\n\n## How has this been tested?\n\nCommand tests cover the cache write, the `--duration` check with and without an ID token, and a failed login. `go test ./internal/commands/artifactregistry/...` and `golangci-lint` pass. `make gen-docs` leaves no diff.\n\n## Stack\n\nThis MR is part 7 of 8. Parts 1 to 6 are merged. Merge the rest in order:\n\n1. https://gitlab.com/gitlab-org/cli/-/merge_requests/4559+s (merged)\n2. https://gitlab.com/gitlab-org/cli/-/merge_requests/4578+s (merged)\n3. https://gitlab.com/gitlab-org/cli/-/merge_requests/4579+s (merged)\n4. https://gitlab.com/gitlab-org/cli/-/merge_requests/4560+s (merged)\n5. https://gitlab.com/gitlab-org/cli/-/merge_requests/4561+s (merged)\n6. https://gitlab.com/gitlab-org/cli/-/merge_requests/4580+s (merged)\n7. https://gitlab.com/gitlab-org/cli/-/merge_requests/4581+s 👈\n8. https://gitlab.com/gitlab-org/cli/-/merge_requests/4562+s\n\nPart 8 is still a draft with `[ci skip]` in the title and targets this MR's branch. Remove both, and retarget it to `main`, before merging.",
+ "createdAt": "2026-11-26T08:59:41Z",
+ "mergedAt": "2026-12-10T15:46:03Z",
+ "webUrl": "https://gitlab.com/gitlab-org/cli/-/merge_requests/4581",
+ "author": {
+  "username": "10io"
+ },
+ "diffRefs": {
+  "baseSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+  "headSha": "d8419f5e34bc0e4ae85853dd36c59aeef14eb522",
+  "startSha": "a1bce42b2b9db76e862d6180b37da69d992e8479"
+ },
+ "diffStatsSummary": {
+  "additions": 684,
+  "deletions": 321,
+  "fileCount": 9
+ },
+ "approvedBy": {
+  "nodes": [
+   {
+    "username": "mkhalifa3"
+   },
+   {
+    "username": "timofurrer"
+   }
+  ]
+ },
+ "commits": {
+  "nodes": [
+   {
+    "sha": "d8419f5e34bc0e4ae85853dd36c59aeef14eb522",
+    "committedDate": "2026-12-09T17:58:01+01:00",
+    "authoredDate": "2026-12-04T12:07:01+01:00"
+   }
+  ]
+ },
+ "discussions": [
+  {
+   "id": "gid://gitlab/Discussion/2fb0dce14d08f40d87021b91d1b6f2cad7cd2776",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4329683427",
+      "body": "assigned to @10io",
+      "createdAt": "2026-11-26T08:59:41Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/8cf81d57c156b7ff1d445a3fa6ccbb11e9f2b4bc",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4329683589",
+      "body": "started session [12149079](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12149079) triggered by @10io",
+      "createdAt": "2026-11-26T08:59:43Z",
+      "system": true,
+      "author": {
+       "username": "duo-recommend-reviewers-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b1820cc2b458cddef8332af414770d5ace6f9db1",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4329684035",
+      "body": "completed session [12149079](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12149079)",
+      "createdAt": "2026-11-26T08:59:47Z",
+      "system": true,
+      "author": {
+       "username": "duo-recommend-reviewers-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/7ba380fb68ae50d529375c9cd5ff9db7acdea9e5",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4329684782",
+      "body": "mentioned in merge request !4559",
+      "createdAt": "2026-11-26T08:59:52Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/eff7f7fb9ba489129c1398b320fd15e82588c090",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4329686660",
+      "body": "mentioned in merge request !4578",
+      "createdAt": "2026-11-26T09:00:08Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/39a6512be85df266ca8fbadea4c41ceac2ac0645",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4329686963",
+      "body": "mentioned in merge request !4579",
+      "createdAt": "2026-11-26T09:00:10Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/52a854524d9b509e25b40ffb8bd575ec33a04a87",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4329687567",
+      "body": "mentioned in merge request !4561",
+      "createdAt": "2026-11-26T09:00:15Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/30533d60c5a51ae7935b358502cb771c146d7dca",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4329687950",
+      "body": "mentioned in merge request !4580",
+      "createdAt": "2026-11-26T09:00:18Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a765008961ea8fcc8917e22124cbb903729b6d77",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4329688179",
+      "body": "changed the description",
+      "createdAt": "2026-11-26T09:00:20Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/792aed13bcc46470a20570d6a28b908e65755dfa",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4330255575",
+      "body": "added 7 commits\n\n<ul><li>163b46bc7b7c1d7121201ed0d8cf7c98bb1848eb...e08d5fe7164d8e7e6f206bf9fe24eb8dc6e967a8 - 6 commits from branch <code>8803-build-attribution-token-cache</code></li><li>bddc83db89533e2360925c6a21bcf6a9fe9caf81 - feat(artifact-registry): cache the token minted by login --docker in a job</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4581/diffs?diff_id=2238959038&start_sha=163b46bc7b7c1d7121201ed0d8cf7c98bb1848eb)",
+      "createdAt": "2026-11-26T10:05:51Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ca22f916a1aa3c4891179730b2908f7f8835d938",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4330976284",
+      "body": "mentioned in merge request !4583",
+      "createdAt": "2026-11-26T11:24:48Z",
+      "system": true,
+      "author": {
+       "username": "dmeshcharakou",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/42710b31afe50a93ef3314d3c0d447d4a52863e2",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4331396446",
+      "body": "added 7 commits\n\n<ul><li>bddc83db89533e2360925c6a21bcf6a9fe9caf81...bedfe2b70226c403f033d4509c8138bfdf62406c - 6 commits from branch <code>8803-build-attribution-token-cache</code></li><li>d0584f35ddfae4f09740bf77c5dc6f38294d5412 - feat(artifact-registry): cache the token minted by login --docker in a job</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4581/diffs?diff_id=2239270175&start_sha=bddc83db89533e2360925c6a21bcf6a9fe9caf81)",
+      "createdAt": "2026-11-26T12:13:19Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2f1431cd1650e6a67af061fcad2ca5ed9e838594",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4353137282",
+      "body": "added 74 commits\n\n<ul><li>d0584f35ddfae4f09740bf77c5dc6f38294d5412...f8f47b4470a7d180d82f9ba3666e83d68f3cc138 - 73 commits from branch <code>8803-build-attribution-token-cache</code></li><li>e78ac335af4527f1aa3d0ecaba41464b8766f8df - feat(artifact-registry): cache the token minted by login --docker in a job</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4581/diffs?diff_id=2244692954&start_sha=d0584f35ddfae4f09740bf77c5dc6f38294d5412)",
+      "createdAt": "2026-11-30T08:29:20Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/8dac157a94a223872c57355fede8c6e71945aada",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4353264838",
+      "body": "added 6 commits\n\n<ul><li>e78ac335af4527f1aa3d0ecaba41464b8766f8df...45ef901e66dfbc7d75345cb6c5cb7bbb38ec9ade - 5 commits from branch <code>8803-build-attribution-token-cache</code></li><li>23140930843da75e9f66fb87362ddf1f05e19d4d - feat(artifact-registry): cache the token minted by login --docker in a job</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4581/diffs?diff_id=2244727006&start_sha=e78ac335af4527f1aa3d0ecaba41464b8766f8df)",
+      "createdAt": "2026-11-30T08:46:45Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/0f808390403bc2ca808148c781e0503b167c43dc",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4356127017",
+      "body": "added 6 commits\n\n<ul><li>23140930843da75e9f66fb87362ddf1f05e19d4d...0d2a1a4bbde49983af54d625df74cf8d0aadce1c - 5 commits from branch <code>8803-build-attribution-token-cache</code></li><li>e62466feb14add651f3fd77cc699442fe990d6dc - feat(artifact-registry): cache the token minted by login --docker in a job</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4581/diffs?diff_id=2245527172&start_sha=23140930843da75e9f66fb87362ddf1f05e19d4d)",
+      "createdAt": "2026-11-30T14:23:00Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3392b02aa1141c9a09f540a4006dddfda48af90f",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4356348234",
+      "body": "added 6 commits\n\n<ul><li>e62466feb14add651f3fd77cc699442fe990d6dc...aac5bcc7e8923c6de1a0825ca38b0aefdd02e422 - 5 commits from branch <code>8803-build-attribution-token-cache</code></li><li>39ca324feeb672b9ee0c03e679c958365f44690f - feat(artifact-registry): cache the token minted by login --docker in a job</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4581/diffs?diff_id=2245580596&start_sha=e62466feb14add651f3fd77cc699442fe990d6dc)",
+      "createdAt": "2026-11-30T14:42:53Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f21dc2ad0efe3d0b28c428e2fb09d573cee8e230",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4363350328",
+      "body": "added 25 commits\n\n<ul><li>39ca324feeb672b9ee0c03e679c958365f44690f...9fc47b0c30a27f40b937d72ed4680a349efc81bf - 24 commits from branch <code>8803-build-attribution-token-cache</code></li><li>93fdd588db4b94ba7146c3c8a8bcba2e8484f947 - feat(artifact-registry): cache the token minted by login --docker in a job</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4581/diffs?diff_id=2247467427&start_sha=39ca324feeb672b9ee0c03e679c958365f44690f)",
+      "createdAt": "2026-12-01T09:09:51Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f5215e0a13b35fb844f6402710a72f1374e1478a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4363360545",
+      "body": "mentioned in merge request !4560",
+      "createdAt": "2026-12-01T09:11:11Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/43d4129b215f0f30747c484f91bba29bf59bab89",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4363361770",
+      "body": "changed the description",
+      "createdAt": "2026-12-01T09:11:20Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/51007ac1fccbb714e73742d3e1c27f64ba37fdd5",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4363362078",
+      "body": "mentioned in merge request !4562",
+      "createdAt": "2026-12-01T09:11:23Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/0d10eb13721698b13962c7e5e013dfd0037a4c50",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4363686915",
+      "body": "added 5 commits\n\n<ul><li>93fdd588db4b94ba7146c3c8a8bcba2e8484f947...0dc9d78bbc4fde118d984001fbcb09bd8d587929 - 4 commits from branch <code>8803-build-attribution-token-cache</code></li><li>296b190f9ce6562742201a5a8b20ed52dabd7205 - feat(artifact-registry): cache the token minted by login --docker in a job</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4581/diffs?diff_id=2247562205&start_sha=93fdd588db4b94ba7146c3c8a8bcba2e8484f947)",
+      "createdAt": "2026-12-01T09:48:37Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/604bf0533b615357ea18e79027a402ae7d6a93e5",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4365158173",
+      "body": "added 5 commits\n\n<ul><li>fb512df0f97055e75ceedc2e0b7acdd2f1992c15 - feat(artifact-registry): use the token the CI/CD template exports</li><li>ea2318bd04165d263973c1a1ff895863075820ad - feat(artifact-registry): present the CI/CD ID token in get-token</li><li>e1b2151003be11193dbc6682cccf8d5b8151756f - feat(artifact-registry): present the CI/CD ID token in login</li><li>694642051958d69e7bc3d62521a83778b2b3672b - feat(artifact-registry): add a per-job token cache</li><li>096f4dafee6049df65aa541f92e39af3ec3a9457 - feat(artifact-registry): cache the token minted by login --docker in a job</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4581/diffs?diff_id=2247951167&start_sha=296b190f9ce6562742201a5a8b20ed52dabd7205)",
+      "createdAt": "2026-12-01T12:17:30Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c4e0d746260f45bfe667a739d9a2a7aff8a08de7",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4374859749",
+      "body": "added 5 commits\n\n<ul><li>05e8b4c23fbaf3da47179438c535fdf59ef41c8a - feat(artifact-registry): use the token the CI/CD template exports</li><li>8546c7d34f7fb2ea597edb60f267259aa3bd8c56 - feat(artifact-registry): present the CI/CD ID token in get-token</li><li>acbcd4977ad1ba6a34b7f3be9059bb587c8ef1d5 - feat(artifact-registry): present the CI/CD ID token in login</li><li>ccb7d7418b355a8373b266ebb39105b6a57d7113 - feat(artifact-registry): add a per-job token cache</li><li>8b694a1406d4403acdd1379402955ab6ff0ac2c3 - feat(artifact-registry): cache the token minted by login --docker in a job</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4581/diffs?diff_id=2250602631&start_sha=096f4dafee6049df65aa541f92e39af3ec3a9457)",
+      "createdAt": "2026-12-02T10:58:43Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f4da6f51256532b81a9a423f19c69db47893cba2",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4376216254",
+      "body": "added 20 commits\n\n<ul><li>8b694a1406d4403acdd1379402955ab6ff0ac2c3...649adbc862e569001f7830c7bab4ff5130562b7b - 10 earlier commits</li><li>9eb2af896474b39bd76b76d88005a63a929bc2eb - feat(artifact-registry): refresh the dnf token on a systemd timer (part 3/3)</li><li>394cc812e2562a5b9eac33cbf47bbff07f3b41fc - Merge branch &#39;8721-dnf-3-refresh&#39; into &#39;main&#39;</li><li>ffb8fbda0b57eea57514a1119a4bf87a2f34b6fd - feat(artifact-registry): install checked apt keys in login --apt</li><li>cf78a563a5550cf6607f2d5ec07c31486ebe2104 - Merge branch &#39;feat/ar-login-apt-keyring&#39; into &#39;main&#39;</li><li>58227f82ede5bbcb7f61405429c62c81146c64e8 - feat(artifact-registry): use the token the CI/CD template exports (part 3/8)</li><li>093f91d6a7632c6e88617e7f0b206b90524bfa14 - Merge branch &#39;8803-build-attribution-template-token&#39; into &#39;main&#39;</li><li>a4f2eba57964ed013348c35048e965809818e8af - feat(artifact-registry): present the CI/CD ID token in get-token</li><li>0c6c624459ac6cf125b536adb02e10e77a10b593 - feat(artifact-registry): present the CI/CD ID token in login</li><li>8a8d8c5246c5e6323bb68ca24e5bb3b54eedc245 - feat(artifact-registry): add a per-job token cache</li><li>378747fd0f0d9bd45910ba0de0f7ddc9a5cc1fe6 - feat(artifact-registry): cache the token minted by login --docker in a job</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4581/diffs?diff_id=2250982445&start_sha=8b694a1406d4403acdd1379402955ab6ff0ac2c3)",
+      "createdAt": "2026-12-02T13:28:32Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/36fb68f64a69390e8b0b0a04df987d4eaaab585e",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4376220419",
+      "body": "changed the description",
+      "createdAt": "2026-12-02T13:28:49Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/34157e66b220ce5b97c5f8951e4579d9836a722d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4376603436",
+      "body": "added 4 commits\n\n<ul><li>ace410cec7292dcc572ce60588ed969c582503a7 - feat(artifact-registry): present the CI/CD ID token in get-token</li><li>821b033503338b97618936b30f39bcbc035e5559 - feat(artifact-registry): present the CI/CD ID token in login</li><li>2d07cb232ed3e3a509b6ef69018ccb8977aabe89 - feat(artifact-registry): add a per-job token cache</li><li>b4d8e3f4cc220a8d291a998642bdbfb1fa9f6b1a - feat(artifact-registry): cache the token minted by login --docker in a job</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4581/diffs?diff_id=2251074149&start_sha=378747fd0f0d9bd45910ba0de0f7ddc9a5cc1fe6)",
+      "createdAt": "2026-12-02T13:59:30Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/18054a33b7e271a9f6ba9ed32b84c6d5b56b67bc",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4378804061",
+      "body": "added 4 commits\n\n<ul><li>f44ae20c266aa458009c0c6be1692f582cecefcd - feat(artifact-registry): present the CI/CD ID token in get-token</li><li>d2f12923ecae191a895160ea01c105ebb2ccdb9f - feat(artifact-registry): present the CI/CD ID token in login</li><li>a6a35d31dad5dcb64123e4a281d525edcda9a943 - feat(artifact-registry): add a per-job token cache</li><li>737349c621de4190319cbdd8f9212efaf4bf97af - feat(artifact-registry): cache the token minted by login --docker in a job</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4581/diffs?diff_id=2251653798&start_sha=b4d8e3f4cc220a8d291a998642bdbfb1fa9f6b1a)",
+      "createdAt": "2026-12-02T17:15:58Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2c555ee827ca5b3a5f451739ee61402363dafb5d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4379089060",
+      "body": "added 4 commits\n\n<ul><li>72af57be83de3c611314379bfdd63ac98b804819 - feat(artifact-registry): present the CI/CD ID token in get-token</li><li>c25fed77889f4d0924957d0a98b6072f5c90894d - feat(artifact-registry): present the CI/CD ID token in login</li><li>6360e20b3afa2a28432baee92b9c59e7b17ee0d6 - feat(artifact-registry): add a per-job token cache</li><li>9f31e8d54ac7b3634c039f563947cc6c1b3ec3b1 - feat(artifact-registry): cache the token minted by login --docker in a job</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4581/diffs?diff_id=2251731674&start_sha=737349c621de4190319cbdd8f9212efaf4bf97af)",
+      "createdAt": "2026-12-02T17:49:05Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/430303533aaadd546b61cc8fa6314b8007ef33b9",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4386810117",
+      "body": "added 4 commits\n\n<ul><li>f0d0c7d549ed39344a5325f48dd1817b69aafcdf - feat(artifact-registry): present the CI/CD ID token in get-token</li><li>4e3b7f155ae665313b0df00ba6f52cbdf73d1a74 - feat(artifact-registry): present the CI/CD ID token in login</li><li>ca7f94c7fbe076842b03e6aab90bfa172d190405 - feat(artifact-registry): add a per-job token cache</li><li>50336d116451e8c17d9337d8168018f332362579 - feat(artifact-registry): cache the token minted by login --docker in a job</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4581/diffs?diff_id=2253887634&start_sha=9f31e8d54ac7b3634c039f563947cc6c1b3ec3b1)",
+      "createdAt": "2026-12-03T13:16:57Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ab577e3135ebb18c8ef398729e11e367a65da4c8",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4387354985",
+      "body": "added 4 commits\n\n<ul><li>cba8587074aebf1f49c9d45a3898b3c2df2969ce - feat(artifact-registry): present the CI/CD ID token in get-token</li><li>3d63d4b3f4f7801e5b23c19c9ef7b12f294af37c - feat(artifact-registry): present the CI/CD ID token in login</li><li>d9d6717b59dad5fc7d69aa3f652a682665062af1 - feat(artifact-registry): add a per-job token cache</li><li>4371a530af1c45efb3113b0bd47efcd738744ba1 - feat(artifact-registry): cache the token minted by login --docker in a job</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4581/diffs?diff_id=2254032347&start_sha=50336d116451e8c17d9337d8168018f332362579)",
+      "createdAt": "2026-12-03T14:09:13Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/bd195b9f1f7a01e2bf32c20c6fb55092b11b0176",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4388981125",
+      "body": "added 45 commits\n\n<ul><li>4371a530af1c45efb3113b0bd47efcd738744ba1...c44061b3492052466262b8020d0c465ec714e3f6 - 35 earlier commits</li><li>44c3894f441eedfc3d537aca211d5e9da7541ae9 - Merge branch &#39;renovate/gitlab.com-gitlab-org-api-client-go-v3-3.x&#39; into &#39;main&#39;</li><li>19669933013509304fdf8a475e468a2782bbda10 - feat(auth): use the built-in OAuth client ID on self-managed and Dedicated</li><li>b7309f82cef60225b68b3e84644cc0ec5b9f3ec8 - Merge branch &#39;jmc-8700-default-client-id-self-managed&#39; into &#39;main&#39;</li><li>1a41cda8252219d76d0f7cce13838e77a81383bd - feat(artifact-registry): add a GOAUTH helper for Go</li><li>9777658216691afdf5c29495ebe3284352a436f2 - Merge branch &#39;daniel-prause/artifact-registry-go-goauth&#39; into &#39;main&#39;</li><li>be2b634d1c1a9d2e4c72cfcd436d3a462a7b500c - feat(artifact-registry): present the CI/CD ID token in get-token (part 4/8)</li><li>898c0ca0dfb61e84020fd072c83e8f5399306b7b - Merge branch &#39;8803-build-attribution-2-get-token&#39; into &#39;main&#39;</li><li>d7784a7b07a3e74d5fd4c5a903cfa3e765d5a54a - feat(artifact-registry): present the CI/CD ID token in login</li><li>17a14fc60dd9626794299723e3c210e81c2ce99a - feat(artifact-registry): add a per-job token cache</li><li>c18f8520f2616c36e73aefcde8ed2ceb0905d86b - feat(artifact-registry): cache the token minted by login --docker in a job</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4581/diffs?diff_id=2254491449&start_sha=4371a530af1c45efb3113b0bd47efcd738744ba1)",
+      "createdAt": "2026-12-03T16:46:20Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/933b3717cacdff14e1359ea5462d6dd2a2afe87e",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4388988723",
+      "body": "changed the description",
+      "createdAt": "2026-12-03T16:47:03Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/07d428724449122ec11320f24b71387bc496afc0",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4389679183",
+      "body": "added 3 commits\n\n<ul><li>1e14225ba3eb08084053ee8805721f9d6f247722 - feat(artifact-registry): present the CI/CD ID token in login</li><li>368cfe93560d045a435d6a03f5f5815c15394703 - feat(artifact-registry): add a per-job token cache</li><li>339166e3c1c8243d9e9b5438db5171573103e5d7 - feat(artifact-registry): cache the token minted by login --docker in a job</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4581/diffs?diff_id=2254692061&start_sha=c18f8520f2616c36e73aefcde8ed2ceb0905d86b)",
+      "createdAt": "2026-12-03T18:09:17Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/1b286bc8036cab10d2d76db31fae33e4c8ad2498",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4395548217",
+      "body": "added 3 commits\n\n<ul><li>c066e461ce844557d00329821c47d183bba168ba - feat(artifact-registry): present the CI/CD ID token in login</li><li>a4b02f176c99654c9a8d3bed15088539ff548978 - feat(artifact-registry): add a per-job token cache</li><li>a65289548046ba741f0127940c469c39ce670b28 - feat(artifact-registry): cache the token minted by login --docker in a job</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4581/diffs?diff_id=2256397709&start_sha=339166e3c1c8243d9e9b5438db5171573103e5d7)",
+      "createdAt": "2026-12-04T11:12:40Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/1f4b7cbcdb6e7ec3355ee8a145fa6c18a1c9f3d4",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4395554388",
+      "body": "changed the description",
+      "createdAt": "2026-12-04T11:13:22Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4b8ad6eee67032469a5ba08ae5316a3fb594978d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4395843999",
+      "body": "added 3 commits\n\n<ul><li>a6961f94850cfe5925de64360fcf53d43dd0a8d9 - feat(artifact-registry): present the CI/CD ID token in login</li><li>5a589b6ed66800da8ea6197364a7689b30a6410f - feat(artifact-registry): add a per-job token cache</li><li>233c3f9b838620d65bd4ea97a923b67f89e15354 - feat(artifact-registry): cache the token minted by login --docker in a job</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4581/diffs?diff_id=2256475310&start_sha=a65289548046ba741f0127940c469c39ce670b28)",
+      "createdAt": "2026-12-04T11:48:04Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/09364ff3e8684709534627b21e684f61c251e480",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4395965508",
+      "body": "added 3 commits\n\n<ul><li>4ba35f709bccfaa3142649391abd5e53094984cd - feat(artifact-registry): present the CI/CD ID token in login</li><li>13450ccdd3a6f8e757d2764870277c28a722e9e2 - feat(artifact-registry): add a per-job token cache</li><li>bc1373c9c906cb0a5ca600e5ccab0c099209f55f - feat(artifact-registry): cache the token minted by login --docker in a job</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4581/diffs?diff_id=2256510235&start_sha=233c3f9b838620d65bd4ea97a923b67f89e15354)",
+      "createdAt": "2026-12-04T12:03:00Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/10fd5b002977dc17199651945f797a1d96e365f0",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4413742209",
+      "body": "added 48 commits\n\n<ul><li>bc1373c9c906cb0a5ca600e5ccab0c099209f55f...0ee34b990059468b4127b1b42e0b30feec3fa043 - 38 earlier commits</li><li>87ee032067ceac99d89f6bfd9ca3759bea1ea677 - chore(deps): update dependency @commitlint/config-conventional to ^21.3.0</li><li>43b6399a817c7f885de25106f9a9717c9ecf5dcb - feat(minder): match normalised forms of file paths</li><li>f721af53797b8d1918c8b4eb70c5776f37b8c947 - Merge branch &#39;634679-file-path-forms&#39; into &#39;main&#39;</li><li>871809a95b693e55be93afa417d4fa7344eceec5 - Merge branch &#39;renovate/commitlint-config-conventional-21.x&#39; into &#39;main&#39;</li><li>2f8a1fc20ab84c4f40df4f9af55ee4c55fe71844 - feat(df): support the Maven Wrapper</li><li>acdff440ed68b0a42577a1eb869a646a902a8cb6 - Merge branch &#39;duo/feature/8734-df-maven-gradle-wrappers&#39; into &#39;main&#39;</li><li>dc7b092a8fae3911e7ddbc627754bfa419b5aef1 - feat(artifact-registry): present the CI/CD ID token in login (part 5/8)</li><li>27b57e1ae519637c39de3b703b76d2d84a91ed40 - Merge branch &#39;8803-build-attribution-3-login&#39; into &#39;main&#39;</li><li>da489b7b6b7d0616b9d445324e7455064980a43c - feat(artifact-registry): add a per-job token cache</li><li>1c141e789d2d6b536c89cbca8b5b3492c842f11e - feat(artifact-registry): cache the token minted by login --docker in a job</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4581/diffs?diff_id=2260874972&start_sha=bc1373c9c906cb0a5ca600e5ccab0c099209f55f)",
+      "createdAt": "2026-12-07T10:19:44Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/137dfce6742cc48df9a184b7fa88fd164b2dbd7c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4413746441",
+      "body": "changed the description",
+      "createdAt": "2026-12-07T10:20:06Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/6efeac15f47fb9fd87b5b5c105e886a0bbe0ef1a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4415083608",
+      "body": "added 2 commits\n\n<ul><li>983aa81bc6d563f02a9b1a2c1a8dde6e657d3d21 - feat(artifact-registry): add a per-job token cache</li><li>188044afd595b25e5d404c2053a0edb75237dc82 - feat(artifact-registry): cache the token minted by login --docker in a job</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4581/diffs?diff_id=2261184800&start_sha=1c141e789d2d6b536c89cbca8b5b3492c842f11e)",
+      "createdAt": "2026-12-07T12:23:39Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/008ef605b565e32f18f840b6aef6d80384b3d027",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4415168109",
+      "body": "added 2 commits\n\n<ul><li>c1ede043b7c5ce8946056f28792b1a1846cc588e - feat(artifact-registry): add a per-job token cache</li><li>34c5ee2a8b609adc35cb9a425b9d72399bec3e87 - feat(artifact-registry): cache the token minted by login --docker in a job</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4581/diffs?diff_id=2261208625&start_sha=188044afd595b25e5d404c2053a0edb75237dc82)",
+      "createdAt": "2026-12-07T12:33:14Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/413d1e57f1bdbe981d94b86e99ee0630c432da20",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4416117607",
+      "body": "added 2 commits\n\n<ul><li>a09436688e6a337ee194b22bde47077e7e1c3def - feat(artifact-registry): add a per-job token cache</li><li>8c3cf507e309222fc39b4925e15446066e48dab6 - feat(artifact-registry): cache the token minted by login --docker in a job</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4581/diffs?diff_id=2261465270&start_sha=34c5ee2a8b609adc35cb9a425b9d72399bec3e87)",
+      "createdAt": "2026-12-07T14:11:46Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2897a3db3400f3ef822a9b0b19a6d2eaa1b9119d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4416897844",
+      "body": "added 2 commits\n\n<ul><li>42a3997fc595bacb9aaca801a0747a7e5b36209a - feat(artifact-registry): add a per-job token cache</li><li>fb9c236290af7202dd84c4e4535c868c67561c9c - feat(artifact-registry): cache the token minted by login --docker in a job</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4581/diffs?diff_id=2261675450&start_sha=8c3cf507e309222fc39b4925e15446066e48dab6)",
+      "createdAt": "2026-12-07T15:23:53Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/06ff308d4461cc6d285a9ffd98c707f936e32956",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4417023467",
+      "body": "added 2 commits\n\n<ul><li>c13770376a9c04b78fbae92d8a2f9150e2148187 - feat(artifact-registry): add a per-job token cache</li><li>bc1b268a1d71f20ef7931d6d8c5b7a4e67121ca6 - feat(artifact-registry): cache the token minted by login --docker in a job</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4581/diffs?diff_id=2261707365&start_sha=fb9c236290af7202dd84c4e4535c868c67561c9c)",
+      "createdAt": "2026-12-07T15:34:18Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/dac02ef73efd6c3479b338c50a88a27c702e8a73",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4417910172",
+      "body": "added 2 commits\n\n<ul><li>22c3fb1b5fabb2839686e6ef8e1c1642cec31860 - feat(artifact-registry): add a per-job token cache</li><li>74e59dc445a508badbd3ecb4bbef0adcf6c8b12d - feat(artifact-registry): cache the token minted by login --docker in a job</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4581/diffs?diff_id=2261940985&start_sha=bc1b268a1d71f20ef7931d6d8c5b7a4e67121ca6)",
+      "createdAt": "2026-12-07T16:57:30Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/56beb67690c8bd382a4ba6376b47320745b7f4b8",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4418029252",
+      "body": "added 2 commits\n\n<ul><li>35036801a09bdd5297efd131e1c65261a5426eff - feat(artifact-registry): add a per-job token cache</li><li>d9f40653771d18951d5791e5b5f49116a71aba56 - feat(artifact-registry): cache the token minted by login --docker in a job</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4581/diffs?diff_id=2261977514&start_sha=74e59dc445a508badbd3ecb4bbef0adcf6c8b12d)",
+      "createdAt": "2026-12-07T17:12:01Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/16c3c59515f5bbee2f726e52ba43cfb5679a1df2",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4428449907",
+      "body": "added 27 commits\n\n<ul><li>d9f40653771d18951d5791e5b5f49116a71aba56...1768c7771bd05ff06cc7381855d33f7ed2eba541 - 17 earlier commits</li><li>279b9d5f06cd9d37d7669b569c32405386d09ccf - fix(ci): display pipeline stages in configured order</li><li>585c3531151dff5b4e5aeb49ce5676601002c30d - Merge branch &#39;fix-8771-ci-view-stage-order&#39; into &#39;main&#39;</li><li>858fc1e17506e0b3e1a8800085ff6f0ce670b4fe - feat(artifact-registry): add a per-job token cache (part 6/8)</li><li>3de34c692d3e6d79b7e1530f2bf07fd9ed4c1784 - Merge branch &#39;8803-build-attribution-token-cache&#39; into &#39;main&#39;</li><li>03ed774d5c51fadbb4d928f5a2f6311ae5ea5cd4 - chore(deps): update charm.land/fang/v2 to v2.1.0</li><li>38d2117ed8a28c11efbb4caf589a270b56227f63 - Merge branch &#39;jmc-fang-v2.1.0&#39; into &#39;main&#39;</li><li>2bd3dbf01894935c8ab0e5af9efa2e8b7791f738 - feat(issue): add note update subcommand</li><li>bf1be9739f45835bad0e65799f879eb4bdb41625 - Merge branch &#39;feat/1083-issue-note-update&#39; into &#39;main&#39;</li><li>ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74 - Merge branch &#39;duo/refactor/8805-fold-runsprogram-into-globalonly&#39; into &#39;main&#39;</li><li>3d9a6eb3307324c570d795d9e5f14b67402c063c - feat(artifact-registry): cache the token minted by login --docker in a job</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4581/diffs?diff_id=2264765207&start_sha=d9f40653771d18951d5791e5b5f49116a71aba56)",
+      "createdAt": "2026-12-08T16:53:20Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9f420ecad1e093228618c340f2e8310e0446058b",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4428453018",
+      "body": "marked this merge request as **ready**",
+      "createdAt": "2026-12-08T16:53:37Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/cbac642e7c609d16ad1558ac5c7beec92fe2fe97",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4428453024",
+      "body": "<p>changed title from <code class=\"idiff\"><span class=\"idiff left deletion\">Draft: </span>feat(artifact-registry): cache the token minted by login --docker in a job (part 7/8)<span class=\"idiff right deletion\"> [ci skip]</span></code> to <code class=\"idiff\">feat(artifact-registry): cache the token minted by login --docker in a job (part 7/8)</code></p>",
+      "createdAt": "2026-12-08T16:53:37Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/0a64d5760820985e71133fb9524d8d0706d08ed0",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4428453029",
+      "body": "changed the description",
+      "createdAt": "2026-12-08T16:53:37Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/50c154074ff811ca531247b2f155602c143afcaf",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4428453039",
+      "body": "changed target branch from `8803-build-attribution-token-cache` to `main`",
+      "createdAt": "2026-12-08T16:53:37Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ecd79bda480656b8686412f1bc05dc790f181d34",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4428453109",
+      "body": "requested review from @GitLabDuo",
+      "createdAt": "2026-12-08T16:53:37Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/72ed588d79f60ed7163abad5c1c581d1dad9e1e1",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4428454113",
+      "body": "started session [12944289](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12944289) triggered by @gitlab-bot",
+      "createdAt": "2026-12-08T16:53:41Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4729c026a3a4f6fe71cab7cc55de9b89732fa32c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4428470822",
+      "body": "completed session [12944289](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12944289)",
+      "createdAt": "2026-12-08T16:54:58Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/13c81fc19d2af00764b3eb140ab39f31afb2bb16",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4428623665",
+      "body": "My comments cover three things in `login.go`: how `--docker` now handles strict mode and credential checks, how `--duration` is validated on the ID token path, and some leftover environment setup in `login_idtoken_test.go`.",
+      "createdAt": "2026-12-08T17:08:14Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/604a59f9b5dc15dc4dfea50471ba3f11bcec81b7",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-09T14:37:27Z",
+   "resolvedBy": {
+    "username": "mkhalifa3"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4428623453",
+      "body": "`login --docker --require-build-attribution` now succeeds, but in this MR's state every `docker pull` still uses an unattributed token. That is a silent strict-mode bypass. This MR drops `rejectRequiredAttribution(\"docker\", ...)` from `validate`, and the help text and `login.md` now say the helper reuses the cached token \"so every pull and push in the job carries the attribution\". But `Helper.getArtifactRegistryToken` in this checkout still calls `ExchangeToken` with the stored credential and never reads the cache. That only changes in !4562, which is a draft. If a release is cut between the two MRs, a user who asked for strict mode gets a success message, and nothing enforces attribution on their pulls. Could `--docker` keep rejecting strict mode until part 8? Or could parts 7 and 8 merge together?",
+      "createdAt": "2026-12-08T17:08:14Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 763,
+       "oldLine": 754,
+       "newPath": "internal/commands/artifactregistry/login/login.go",
+       "oldPath": "internal/commands/artifactregistry/login/login.go",
+       "diffRefs": {
+        "baseSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+        "headSha": "d8419f5e34bc0e4ae85853dd36c59aeef14eb522",
+        "startSha": "a1bce42b2b9db76e862d6180b37da69d992e8479"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4428975360",
+      "body": "note: Fixed in 2c6c3af29: `login --docker` rejects `--require-build-attribution` again, and the help text and `login.md` no longer claim attribution for pulls and pushes. Strict mode stays fail-closed until the helper reads the cache. The rejection is lifted in https://gitlab.com/gitlab-org/cli/-/merge_requests/4562 (part 8), together with its tests and the docs wording; that is a widening of part 8 beyond the helper package, and its description now says so. Merging the two together was not chosen, because releases are frequent.\n\n_🤖 AI-generated comment, verified by the operator._",
+      "createdAt": "2026-12-08T17:39:24Z",
+      "system": false,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 763,
+       "oldLine": 754,
+       "newPath": "internal/commands/artifactregistry/login/login.go",
+       "oldPath": "internal/commands/artifactregistry/login/login.go",
+       "diffRefs": {
+        "baseSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+        "headSha": "d8419f5e34bc0e4ae85853dd36c59aeef14eb522",
+        "startSha": "a1bce42b2b9db76e862d6180b37da69d992e8479"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/1eb1f7745b5f59ab4a5efdc8be05922496bb5b2d",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-09T14:37:29Z",
+   "resolvedBy": {
+    "username": "mkhalifa3"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4428623488",
+      "body": "When the job has an ID token or `ARTIFACT_CENTRAL_TOKEN`, login no longer checks that the helper's own credential works. It reports success even though `docker pull` may fail. The comment just above says that check exists so a login with no working credential does not install the shim. Now `Obtain` never calls `credHelperApiClient` on those paths. The helper still exchanges its own credential in several cases: always, in this MR's state; after a cache-write failure that only warns (\"It will exchange its own token\"); and once a short `--duration` expires. In a job with no stored token, each of these ends in a 401 at pull time instead of the login hint. The deleted `TestLogin_Docker_InAJobWithoutAStoredTokenFailsWithTheLoginHint` covered exactly this case. Should the non-strict path still check the legacy credential when the token is not cached?",
+      "createdAt": "2026-12-08T17:08:14Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 907,
+       "oldLine": null,
+       "newPath": "internal/commands/artifactregistry/login/login.go",
+       "oldPath": "internal/commands/artifactregistry/login/login.go",
+       "diffRefs": {
+        "baseSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+        "headSha": "9f42292dee230a33c8d7d5c8bd232fd7177a289f",
+        "startSha": "05615c389a471bd1eb3ca6693e6ca2cfc741fdd0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4428976032",
+      "body": "note: Not changing this. In the final stack the helper takes `ARTIFACT_CENTRAL_TOKEN` from the environment itself and otherwise reads the token login cached (https://gitlab.com/gitlab-org/cli/-/merge_requests/4562), so login has no helper credential left to verify on those paths. Two cases remain. A cache-write failure, which login already warns about (\"It will exchange its own token\"). And a short `--duration` that has expired, which is a token expiry like any other, not a login-time failure. In this MR alone the helper still exchanges its own credential, so a non-strict login can succeed in a job with no stored credential until part 8 merges; that window is accepted.\n\n_🤖 AI-generated comment, verified by the operator._",
+      "createdAt": "2026-12-08T17:39:27Z",
+      "system": false,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 907,
+       "oldLine": null,
+       "newPath": "internal/commands/artifactregistry/login/login.go",
+       "oldPath": "internal/commands/artifactregistry/login/login.go",
+       "diffRefs": {
+        "baseSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+        "headSha": "9f42292dee230a33c8d7d5c8bd232fd7177a289f",
+        "startSha": "05615c389a471bd1eb3ca6693e6ca2cfc741fdd0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4439252089",
+      "body": "changed this line in [version 65 of the diff](/gitlab-org/cli/-/merge_requests/4581/diffs?diff_id=2267587298&start_sha=9f42292dee230a33c8d7d5c8bd232fd7177a289f#fddd58eb8b0934b533c08ff5af5d09bd3c6108e4_907_881)",
+      "createdAt": "2026-12-09T16:14:22Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 907,
+       "oldLine": null,
+       "newPath": "internal/commands/artifactregistry/login/login.go",
+       "oldPath": "internal/commands/artifactregistry/login/login.go",
+       "diffRefs": {
+        "baseSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+        "headSha": "9f42292dee230a33c8d7d5c8bd232fd7177a289f",
+        "startSha": "05615c389a471bd1eb3ca6693e6ca2cfc741fdd0"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e53ccc87d1a03d513f75402c259e820cc9233427",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-09T14:37:31Z",
+   "resolvedBy": {
+    "username": "mkhalifa3"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4428623521",
+      "body": "`validate` rejects an out-of-range `--duration` whenever the ID token variable is set, even on runs where the ID token path never runs. Two cases: `ARTIFACT_CENTRAL_TOKEN` is usable, or `CI_SERVER_URL` doesn't match `--hostname`. In both, `Obtain` returns `IDTokenPresented == false` and `run` would warn that `--duration` is ignored. Instead, `--duration 13h` fails with a FlagError. The comment above says rejecting the value \"would contradict the warning\", and this check does exactly that in those cases. `HasIDToken()` is only a rough signal for whether the duration reaches the exchange.",
+      "createdAt": "2026-12-08T17:08:15Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 793,
+       "oldLine": null,
+       "newPath": "internal/commands/artifactregistry/login/login.go",
+       "oldPath": "internal/commands/artifactregistry/login/login.go",
+       "diffRefs": {
+        "baseSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+        "headSha": "9f42292dee230a33c8d7d5c8bd232fd7177a289f",
+        "startSha": "05615c389a471bd1eb3ca6693e6ca2cfc741fdd0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4428976308",
+      "body": "note: Fixed in 2c6c3af29, comment only: the check stays. `HasIDToken()` is a conservative signal that the ID token path runs, and a value outside the range is rejected where `Obtain` then skips the path, rather than ignored. `Obtain` validates the duration before any exchange, so nothing is minted either way. The comment above the check now says so.\n\n_🤖 AI-generated comment, verified by the operator._",
+      "createdAt": "2026-12-08T17:39:29Z",
+      "system": false,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 793,
+       "oldLine": null,
+       "newPath": "internal/commands/artifactregistry/login/login.go",
+       "oldPath": "internal/commands/artifactregistry/login/login.go",
+       "diffRefs": {
+        "baseSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+        "headSha": "9f42292dee230a33c8d7d5c8bd232fd7177a289f",
+        "startSha": "05615c389a471bd1eb3ca6693e6ca2cfc741fdd0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4439252134",
+      "body": "changed this line in [version 65 of the diff](/gitlab-org/cli/-/merge_requests/4581/diffs?diff_id=2267587298&start_sha=9f42292dee230a33c8d7d5c8bd232fd7177a289f#fddd58eb8b0934b533c08ff5af5d09bd3c6108e4_793_786)",
+      "createdAt": "2026-12-09T16:14:22Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 793,
+       "oldLine": null,
+       "newPath": "internal/commands/artifactregistry/login/login.go",
+       "oldPath": "internal/commands/artifactregistry/login/login.go",
+       "diffRefs": {
+        "baseSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+        "headSha": "9f42292dee230a33c8d7d5c8bd232fd7177a289f",
+        "startSha": "05615c389a471bd1eb3ca6693e6ca2cfc741fdd0"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2cf86df93480c91ccb9d24cb31f83005c89d36ab",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-09T14:37:33Z",
+   "resolvedBy": {
+    "username": "mkhalifa3"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4428623557",
+      "body": "`--duration 1m` or shorter passes this check, but `TokenCache.Put` then refuses the token because it \"expires within 1m0s, too soon to reuse\". With `--require-build-attribution`, login mints a live token and then fails. Without it, the user only gets the cache-failure warning. The `--docker` checks in `validate` exist so that a login that can never work doesn't mint a credential first. Should the ID token path reject a duration at or below the cache's one-minute margin here?",
+      "createdAt": "2026-12-08T17:08:15Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 794,
+       "oldLine": null,
+       "newPath": "internal/commands/artifactregistry/login/login.go",
+       "oldPath": "internal/commands/artifactregistry/login/login.go",
+       "diffRefs": {
+        "baseSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+        "headSha": "9f42292dee230a33c8d7d5c8bd232fd7177a289f",
+        "startSha": "05615c389a471bd1eb3ca6693e6ca2cfc741fdd0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4428976816",
+      "body": "note: Fixed in 2c6c3af29: `validate` now rejects a `--docker` duration at or below the cache's one-minute margin when the job has an ID token, before any exchange (new `artifactregistry.ValidateCacheableDuration`, with tests). It covers `--duration` only: a `CI_JOB_TIMEOUT` of 60 seconds or less would still reach `Put`.\n\n_🤖 AI-generated comment, verified by the operator._",
+      "createdAt": "2026-12-08T17:39:32Z",
+      "system": false,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 794,
+       "oldLine": null,
+       "newPath": "internal/commands/artifactregistry/login/login.go",
+       "oldPath": "internal/commands/artifactregistry/login/login.go",
+       "diffRefs": {
+        "baseSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+        "headSha": "9f42292dee230a33c8d7d5c8bd232fd7177a289f",
+        "startSha": "05615c389a471bd1eb3ca6693e6ca2cfc741fdd0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4439252192",
+      "body": "changed this line in [version 65 of the diff](/gitlab-org/cli/-/merge_requests/4581/diffs?diff_id=2267587298&start_sha=9f42292dee230a33c8d7d5c8bd232fd7177a289f#fddd58eb8b0934b533c08ff5af5d09bd3c6108e4_794_786)",
+      "createdAt": "2026-12-09T16:14:22Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 794,
+       "oldLine": null,
+       "newPath": "internal/commands/artifactregistry/login/login.go",
+       "oldPath": "internal/commands/artifactregistry/login/login.go",
+       "diffRefs": {
+        "baseSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+        "headSha": "9f42292dee230a33c8d7d5c8bd232fd7177a289f",
+        "startSha": "05615c389a471bd1eb3ca6693e6ca2cfc741fdd0"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f2fd071b2ca3113cc153a7dcf1cea1eb1210a089",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-09T14:37:35Z",
+   "resolvedBy": {
+    "username": "mkhalifa3"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4428623590",
+      "body": "This `LocalAppData` setup has no effect on the cache. `DefaultTokenCacheDir` builds its path from `os.UserHomeDir`, not `os.UserCacheDir`, so `setHome` already sandboxes it. The same applies to line 112. On Windows, where env var names are case-insensitive, it also undoes the `LOCALAPPDATA` blanking in `setHome`. That changes where `--sbt` writes in `TestLogin_Writers_PresentIDToken`. It looks left over from an earlier cache location. Can both lines go?",
+      "createdAt": "2026-12-08T17:08:15Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 74,
+       "oldLine": null,
+       "newPath": "internal/commands/artifactregistry/login/login_idtoken_test.go",
+       "oldPath": "internal/commands/artifactregistry/login/login_idtoken_test.go",
+       "diffRefs": {
+        "baseSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+        "headSha": "3d9a6eb3307324c570d795d9e5f14b67402c063c",
+        "startSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4428963637",
+      "body": "changed this line in [version 62 of the diff](/gitlab-org/cli/-/merge_requests/4581/diffs?diff_id=2264884995&start_sha=3d9a6eb3307324c570d795d9e5f14b67402c063c#d320948ac8ed8a49a8ac9d0f83a2e3c8a0a986c0_74_75)",
+      "createdAt": "2026-12-08T17:38:23Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 74,
+       "oldLine": null,
+       "newPath": "internal/commands/artifactregistry/login/login_idtoken_test.go",
+       "oldPath": "internal/commands/artifactregistry/login/login_idtoken_test.go",
+       "diffRefs": {
+        "baseSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+        "headSha": "3d9a6eb3307324c570d795d9e5f14b67402c063c",
+        "startSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4428977177",
+      "body": "note: Fixed in 2c6c3af29: both `LocalAppData` lines are gone. `setHome` blanks `LOCALAPPDATA`, `DefaultTokenCacheDir` ignores it, and no other test here relies on it.\n\n_🤖 AI-generated comment, verified by the operator._",
+      "createdAt": "2026-12-08T17:39:34Z",
+      "system": false,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 74,
+       "oldLine": null,
+       "newPath": "internal/commands/artifactregistry/login/login_idtoken_test.go",
+       "oldPath": "internal/commands/artifactregistry/login/login_idtoken_test.go",
+       "diffRefs": {
+        "baseSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+        "headSha": "3d9a6eb3307324c570d795d9e5f14b67402c063c",
+        "startSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/02851f131c07ca05b0992e17999d8b04b7bac0a3",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4428623696",
+      "body": "requested changes",
+      "createdAt": "2026-12-08T17:08:16Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/649482cfa590d2faf3213147ffcd6abe4dc4f254",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4428963806",
+      "body": "added 1 commit\n\n<ul><li>2c6c3af298f616ac07fc59fba310811759209716 - feat(artifact-registry): cache the token minted by login --docker in a job</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4581/diffs?diff_id=2264884995&start_sha=3d9a6eb3307324c570d795d9e5f14b67402c063c)",
+      "createdAt": "2026-12-08T17:38:23Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/61f997c0aebf921e11fca433c7334328835a1a89",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4428964420",
+      "body": "started session [12948112](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12948112) triggered by @gitlab-bot",
+      "createdAt": "2026-12-08T17:38:26Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/966c188c1e587b2dd4eeb0f5ba4d636427d7319c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4428970192",
+      "body": "changed the description",
+      "createdAt": "2026-12-08T17:39:00Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/00646772eef1a823f06b38ddb53f1ab8b5e5d5d2",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4428977665",
+      "body": "requested review from @GitLabDuo",
+      "createdAt": "2026-12-08T17:39:38Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f8b089bf0de70d27eee74b9434b40ccf1a83a5ef",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4428978400",
+      "body": "completed session [12948112](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12948112)",
+      "createdAt": "2026-12-08T17:39:42Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b5bf9de2afa0d415c3bf600c04a1a602497b7c41",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4429020892",
+      "body": "My comments cover the `--docker` help text and docs in `login.go`, and the new duration check against the token cache margin in `artifactregistry.go`.\n\nSince my last review, the `--docker` command rejects strict mode again, the attribution claim is gone, and the `LocalAppData` test setup has been removed. The help text still says the credential helper reuses the cached token, which won't be true until part 8. You chose to keep two earlier points as they are: the window until part 8, and `HasIDToken()` as a cautious signal.\n\n**Previous findings**\n- **Fixed:** `internal/commands/artifactregistry/login/login_idtoken_test.go`: The `LocalAppData` setup is gone from `dockerEnv` and from `TestLogin_Writers_PresentIDToken`.\n- **Partially fixed:** `internal/commands/artifactregistry/login/login.go`: `--docker` rejects strict mode again and the attribution claim is gone, but the help text still says the helper reuses the cached token, which only happens after part 8.",
+      "createdAt": "2026-12-08T17:44:21Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/313730ddf0db1d69861e12a25be7daf78918af31",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-09T14:37:39Z",
+   "resolvedBy": {
+    "username": "mkhalifa3"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4429020441",
+      "body": "The new check rejects `1m` and below, but a duration just above the margin still passes and is then always refused by the cache. `tokenexchange.Exchange` rounds the lifetime to whole seconds, so `--duration 1m0.4s` goes out as 60s. `TokenCache.Put` then needs `ExpiresAt` after now+1m, and a 60s token can never meet that. The test at line 153 asserts this case is valid (`tokenExpiryMargin + time.Nanosecond`). Even `61s` usually fails: `exp` is whole seconds, and the exchange takes some time before `Put` runs. Comparing the rounded value fixes the rounding gap, and line 153 would need to change too. Should the check also leave a few seconds of headroom for latency?\n```suggestion:-0+0\n\tif d.Round(time.Second) <= tokenExpiryMargin {\n```",
+      "createdAt": "2026-12-08T17:44:21Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 104,
+       "oldLine": null,
+       "newPath": "internal/api/artifactregistry/artifactregistry.go",
+       "oldPath": "internal/api/artifactregistry/artifactregistry.go",
+       "diffRefs": {
+        "baseSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+        "headSha": "2c6c3af298f616ac07fc59fba310811759209716",
+        "startSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4429112133",
+      "body": "changed this line in [version 63 of the diff](/gitlab-org/cli/-/merge_requests/4581/diffs?diff_id=2264925868&start_sha=2c6c3af298f616ac07fc59fba310811759209716#75477df8f118f52688945e1a471c8b480bb3ee21_104_105)",
+      "createdAt": "2026-12-08T17:54:36Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 104,
+       "oldLine": null,
+       "newPath": "internal/api/artifactregistry/artifactregistry.go",
+       "oldPath": "internal/api/artifactregistry/artifactregistry.go",
+       "diffRefs": {
+        "baseSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+        "headSha": "2c6c3af298f616ac07fc59fba310811759209716",
+        "startSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4429115841",
+      "body": "note: Fixed in 365a6b900: `ValidateCacheableDuration` now compares the duration as the exchange sends it, rounded to whole seconds, so `1m0.4s` is rejected. The test that called the margin plus one nanosecond valid now covers the margin plus 400ms (rejected) and plus 600ms (accepted). No latency headroom was added: a 61s token can still miss the margin, and the cost of that is the cache-failure warning, or a strict-mode error after the mint.\n\n_🤖 AI-generated comment, verified by the operator._",
+      "createdAt": "2026-12-08T17:54:58Z",
+      "system": false,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 104,
+       "oldLine": null,
+       "newPath": "internal/api/artifactregistry/artifactregistry.go",
+       "oldPath": "internal/api/artifactregistry/artifactregistry.go",
+       "diffRefs": {
+        "baseSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+        "headSha": "2c6c3af298f616ac07fc59fba310811759209716",
+        "startSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ac5c5ca95f82da221b52d06f3c716df9a1271d99",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-09T14:37:42Z",
+   "resolvedBy": {
+    "username": "mkhalifa3"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4429020511",
+      "body": "Thanks for restoring the strict-mode rejection and dropping the attribution claim. One part of that thread still stands. This line says \"the credential helper reuses it until it expires\", but in this MR `Helper.getArtifactRegistryToken` still calls `ExchangeToken` with the stored credential and never reads the cache. That only changes in part 8. A release cut between the two MRs would document behavior that doesn't exist. The same sentence is in `docs/source/artifact-registry/login.md` line 160, and lines 466-469 make a similar claim (\"exchanges one token for the whole job\"). Separately, \"your user cache directory\" suggests `os.UserCacheDir` (`~/Library/Caches` on macOS, `%LocalAppData%` on Windows). The cache is actually always `~/.cache/glab-cli/artifact-registry-tokens`, as the `CI_JOB_ID` entry says. Could the reuse wording move to part 8 along with the other helper changes?\n```suggestion:-0+0\n\t\t\t2. A token exchanged for the job's CI/CD ID token in %[1]sARTIFACT_CENTRAL_ID_TOKEN%[1]s. The token is recorded as built by the job (build attribution). The ID token is a credential: treat it like %[1]sCI_JOB_TOKEN%[1]s and never print or log it. It is presented only to the instance in %[1]sCI_SERVER_URL%[1]s, which is also the default host. The exchange refuses an ID token older than 15 minutes, so run the command early in the job. With %[1]s--docker%[1]s, the command caches this token under %[1]sCI_JOB_ID%[1]s in %[1]s~/.cache/glab-cli/artifact-registry-tokens%[1]s.\n```",
+      "createdAt": "2026-12-08T17:44:22Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 494,
+       "oldLine": null,
+       "newPath": "internal/commands/artifactregistry/login/login.go",
+       "oldPath": "internal/commands/artifactregistry/login/login.go",
+       "diffRefs": {
+        "baseSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+        "headSha": "2c6c3af298f616ac07fc59fba310811759209716",
+        "startSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4429112161",
+      "body": "changed this line in [version 63 of the diff](/gitlab-org/cli/-/merge_requests/4581/diffs?diff_id=2264925868&start_sha=2c6c3af298f616ac07fc59fba310811759209716#fddd58eb8b0934b533c08ff5af5d09bd3c6108e4_494_494)",
+      "createdAt": "2026-12-08T17:54:36Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 494,
+       "oldLine": null,
+       "newPath": "internal/commands/artifactregistry/login/login.go",
+       "oldPath": "internal/commands/artifactregistry/login/login.go",
+       "diffRefs": {
+        "baseSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+        "headSha": "2c6c3af298f616ac07fc59fba310811759209716",
+        "startSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4429116241",
+      "body": "note: Fixed in 365a6b900: the item 2 text now says only that the command caches the token under `CI_JOB_ID` in `~/.cache/glab-cli/artifact-registry-tokens`, the `--docker` lifetime bullet says the command \"also caches one token for the job\", and `login.md` is regenerated. The reuse and attribution wording moves to https://gitlab.com/gitlab-org/cli/-/merge_requests/4562 (part 8), with the same corrected path, so part 8 now edits `login.go` and `login.md` as well.\n\n_🤖 AI-generated comment, verified by the operator._",
+      "createdAt": "2026-12-08T17:55:00Z",
+      "system": false,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 494,
+       "oldLine": null,
+       "newPath": "internal/commands/artifactregistry/login/login.go",
+       "oldPath": "internal/commands/artifactregistry/login/login.go",
+       "diffRefs": {
+        "baseSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+        "headSha": "2c6c3af298f616ac07fc59fba310811759209716",
+        "startSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/550651ce9d0f90c6bb3353fe476bc550facd1e99",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4429020928",
+      "body": "requested changes",
+      "createdAt": "2026-12-08T17:44:22Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/4143b0baf36a341d87d467f46eea305d73a13382",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4429112250",
+      "body": "added 1 commit\n\n<ul><li>365a6b90026cff3485192b299c1ac642d2afb83a - feat(artifact-registry): cache the token minted by login --docker in a job</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4581/diffs?diff_id=2264925868&start_sha=2c6c3af298f616ac07fc59fba310811759209716)",
+      "createdAt": "2026-12-08T17:54:36Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/1a42625b0f3acbd25d2880689aea7489407735c5",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4429112640",
+      "body": "started session [12949466](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12949466) triggered by @gitlab-bot",
+      "createdAt": "2026-12-08T17:54:39Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/77b4fadea078255f95be2d7408fda24bd926f669",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4429127941",
+      "body": "completed session [12949466](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12949466)",
+      "createdAt": "2026-12-08T17:56:06Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9c1136b2a97dbb763ff694c77795d772437f161a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4429164888",
+      "body": "My comment this round is about the table-driven cases in `login_idtoken_test.go` for the missing `CI_JOB_ID` warning.\n\nSince my last review you fixed five threads: strict-mode attribution for pulls, the cacheable duration check, the `LocalAppData` overrides, rounding in the duration check, and the docs on the token cache path. Two threads are still open as disputed. You chose to let a non-strict login succeed without a stored credential until part 8 lands, and you kept the `HasIDToken()` gate on purpose.",
+      "createdAt": "2026-12-08T17:59:41Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ee33a3ac784a3b628f54aacbd7a195e041831b83",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-09T14:37:44Z",
+   "resolvedBy": {
+    "username": "mkhalifa3"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4429164802",
+      "body": "The test never reads `tc.wantErr`, so `CI_JOB_ID is not set` is never checked. The body only asserts the generic \"Not caching the token\" warning. That warning would also pass if the cache failed for some other reason, such as a bad cache directory, so this case does not show that a missing `CI_JOB_ID` causes the warning. The second case leaves the field empty, so it is unused there too. Should the body assert `out.ErrBuf` contains `tc.wantErr` when it is set? Otherwise the field can go.",
+      "createdAt": "2026-12-08T17:59:42Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 516,
+       "oldLine": null,
+       "newPath": "internal/commands/artifactregistry/login/login_idtoken_test.go",
+       "oldPath": "internal/commands/artifactregistry/login/login_idtoken_test.go",
+       "diffRefs": {
+        "baseSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+        "headSha": "9f42292dee230a33c8d7d5c8bd232fd7177a289f",
+        "startSha": "05615c389a471bd1eb3ca6693e6ca2cfc741fdd0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4433951180",
+      "body": "note: Fixed in 9f42292de: the test now asserts that the warning contains `tc.wantErr` when it is set, so the \"no CI_JOB_ID\" case proves its cause (`CI_JOB_ID is not set`) and not just that some cache failure warned. The unwritable-directory case keeps an empty `wantErr` on purpose: the OS error text differs by platform, so the generic warning is all it asserts.\n\n_🤖 AI-generated comment, verified by the operator._",
+      "createdAt": "2026-12-09T07:22:17Z",
+      "system": false,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 516,
+       "oldLine": null,
+       "newPath": "internal/commands/artifactregistry/login/login_idtoken_test.go",
+       "oldPath": "internal/commands/artifactregistry/login/login_idtoken_test.go",
+       "diffRefs": {
+        "baseSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+        "headSha": "9f42292dee230a33c8d7d5c8bd232fd7177a289f",
+        "startSha": "05615c389a471bd1eb3ca6693e6ca2cfc741fdd0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4439252260",
+      "body": "changed this line in [version 65 of the diff](/gitlab-org/cli/-/merge_requests/4581/diffs?diff_id=2267587298&start_sha=9f42292dee230a33c8d7d5c8bd232fd7177a289f#d320948ac8ed8a49a8ac9d0f83a2e3c8a0a986c0_516_310)",
+      "createdAt": "2026-12-09T16:14:23Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 516,
+       "oldLine": null,
+       "newPath": "internal/commands/artifactregistry/login/login_idtoken_test.go",
+       "oldPath": "internal/commands/artifactregistry/login/login_idtoken_test.go",
+       "diffRefs": {
+        "baseSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+        "headSha": "9f42292dee230a33c8d7d5c8bd232fd7177a289f",
+        "startSha": "05615c389a471bd1eb3ca6693e6ca2cfc741fdd0"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/20cfa1d41c01810e5773ebe367f92ecf602b7da8",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4429164969",
+      "body": "requested changes",
+      "createdAt": "2026-12-08T17:59:42Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/276084e0e3d8ecab76f1a8bc335cf6320810e42e",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4433950498",
+      "body": "added 1 commit\n\n<ul><li>9f42292dee230a33c8d7d5c8bd232fd7177a289f - feat(artifact-registry): cache the token minted by login --docker in a job</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4581/diffs?diff_id=2266187571&start_sha=365a6b90026cff3485192b299c1ac642d2afb83a)",
+      "createdAt": "2026-12-09T07:22:09Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/03e8ba6001078e23f6b178c334994dca79ac8962",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4433950716",
+      "body": "started session [12987601](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12987601) triggered by @gitlab-bot",
+      "createdAt": "2026-12-09T07:22:12Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/afd99e2c6e5a2e990a0df326eec818ba7a37fa09",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4433958504",
+      "body": "completed session [12987601](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12987601)",
+      "createdAt": "2026-12-09T07:23:28Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/153f2408aea40d1646b9a76da9f025ce610ff43c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4433971784",
+      "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nSince my last review, you fixed the strict-mode rejection, the duration check and rounding, the help text, and the test cleanup. Two threads are still open: the helper credential check that waits for part 8, and the `HasIDToken()` gate you chose to keep.\n\n- The no-`CI_JOB_ID` test now shows its cause: the warning wraps the \"CI_JOB_ID is not set\" error.\n- `ValidateCacheableDuration` rounds to whole seconds like the exchange, so values near one minute fail early.\n- `--docker` still rejects strict mode, and `login.md` matches the regenerated help text.",
+      "createdAt": "2026-12-09T07:25:47Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/8926ac1c14a0a37646a998dac4f015b3ac992c05",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4433971830",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-09T07:25:48Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3f49a42cbd1617fab564b1f941e02c9253848327",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4434114104",
+      "body": "Hello @sylviashen !\n\nHere is part 7 of supporting CI ID tokens: when using login with `--docker` it will also cache the temporary token in the cache (part 6).\n\nNote that this is only the write part. Reading the cache from the credential helper is part 8, so no functional changes for the credential helper.\n\nDo you have review capacity for this?\n\nMany thanks! :bow:",
+      "createdAt": "2026-12-09T07:48:10Z",
+      "system": false,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/22af8abfc3f50fb88c5e605f39123c6699461007",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4434114125",
+      "body": "requested review from @sylviashen",
+      "createdAt": "2026-12-09T07:48:11Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/8402c11d25a24092210a27bbf5d947efe5876d0c",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-10T07:19:55Z",
+   "resolvedBy": {
+    "username": "10io"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiscussionNote/4437357148",
+      "body": "@sylviashen is starting a :palm_tree: period. Switching reviewers here.\n\n---\n\n@mkhalifa3 Do you have review capacity for this MR? Let me know if that's not the case.\n\nThanks! :bow:",
+      "createdAt": "2026-12-09T13:37:39Z",
+      "system": false,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4439807398",
+      "body": "Thanks @10io! I approved it, but it still needs approval from a code owner. I'm not sure if we need a CLI code owner or an AR.",
+      "createdAt": "2026-12-09T17:06:51Z",
+      "system": false,
+      "author": {
+       "username": "mkhalifa3",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3248b5c3b5d819d9f4826d06327ea5117742a4d2",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4437357212",
+      "body": "requested review from @mkhalifa3 and removed review request for @sylviashen",
+      "createdAt": "2026-12-09T13:37:39Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/3bc49e22cab439f8614558d02636c092b8be1d57",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-09T16:27:53Z",
+   "resolvedBy": {
+    "username": "10io"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4438057222",
+      "body": "issue (non-blocking): the `--dnf` exclusion was dropped from the CI order sentence\n\nThe old text said \"every login except `--docker` and `--dnf` picks the first of these that applies\". This change removes both, but only `--docker` now follows the order. `runDNF` (`dnf.go:232`) still calls `credHelperApiClient` and never calls `artifactregistry.Obtain`, so `--dnf` ignores `ARTIFACT_CENTRAL_TOKEN` and `ARTIFACT_CENTRAL_ID_TOKEN`. The `help:environment` lines in this same file (`login.go:583`, `584`, `588`) still say \"every login except `--dnf`\", so the help now contradicts itself.\n\nFix: restore \"every login except `--dnf`\" here, then run `make gen-docs` to regenerate `docs/source/artifact-registry/login.md` (line 157).",
+      "createdAt": "2026-12-09T14:37:19Z",
+      "system": false,
+      "author": {
+       "username": "mkhalifa3",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 491,
+       "oldLine": null,
+       "newPath": "internal/commands/artifactregistry/login/login.go",
+       "oldPath": "internal/commands/artifactregistry/login/login.go",
+       "diffRefs": {
+        "baseSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+        "headSha": "9f42292dee230a33c8d7d5c8bd232fd7177a289f",
+        "startSha": "05615c389a471bd1eb3ca6693e6ca2cfc741fdd0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4439252297",
+      "body": "changed this line in [version 65 of the diff](/gitlab-org/cli/-/merge_requests/4581/diffs?diff_id=2267587298&start_sha=9f42292dee230a33c8d7d5c8bd232fd7177a289f#fddd58eb8b0934b533c08ff5af5d09bd3c6108e4_491_487)",
+      "createdAt": "2026-12-09T16:14:23Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 491,
+       "oldLine": null,
+       "newPath": "internal/commands/artifactregistry/login/login.go",
+       "oldPath": "internal/commands/artifactregistry/login/login.go",
+       "diffRefs": {
+        "baseSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+        "headSha": "9f42292dee230a33c8d7d5c8bd232fd7177a289f",
+        "startSha": "05615c389a471bd1eb3ca6693e6ca2cfc741fdd0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4439253088",
+      "body": "note: Fixed in 08545c661: the sentence now reads \"In a CI/CD job, every login except `--dnf` picks the first of these that applies\", which matches the `help:environment` lines, and `login.md` is regenerated. Part 8 carries the same sentence.\n\n_🤖 AI-generated comment, verified by the operator._",
+      "createdAt": "2026-12-09T16:14:28Z",
+      "system": false,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 491,
+       "oldLine": null,
+       "newPath": "internal/commands/artifactregistry/login/login.go",
+       "oldPath": "internal/commands/artifactregistry/login/login.go",
+       "diffRefs": {
+        "baseSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+        "headSha": "9f42292dee230a33c8d7d5c8bd232fd7177a289f",
+        "startSha": "05615c389a471bd1eb3ca6693e6ca2cfc741fdd0"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/cb7dc0018532a0cec52440e8fc8253083469113c",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-09T16:27:49Z",
+   "resolvedBy": {
+    "username": "10io"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4438057255",
+      "body": "suggestion: let `Obtain` report which path failed instead of rebuilding that from a closure and four error checks\n\n`clientErr` is a side channel, and `login.go:923` then guesses whether `err` came from the legacy exchange with `out.IDTokenPresented || errors.Is(...) || errors.Is(...) || errors.Is(...)`. `ErrMultipleOrganizations` only happens after the ID token was presented, so that check is already redundant with the first one. Anything not on the list is assumed to be a legacy exchange failure.\n\nThat guess only holds because `validate()` (`login.go:793-800`) rejects a bad `--duration` first. Without it, `Obtain`'s own `ValidateDuration` error comes back with `IDTokenPresented == false` and gets the \"docker pull would hit the same failure ... No token is stored\" hint, which is false. So the duration rule lives in `validate()`, in `run()`, and in `Obtain`, and correctness depends on them agreeing.\n\nFix: have `obtainLegacy` (`internal/api/artifactregistry/idtoken.go`) wrap its own exchange failure in a typed error (or set `Outcome.UsedLegacy`). The `--docker` branch becomes one `errors.As` choosing `o.exchangeError`, else `failed to get artifact registry token: %w`. That deletes `clientErr`, the closure and the four-way check, and `validate()` goes back to being pure UX.",
+      "createdAt": "2026-12-09T14:37:20Z",
+      "system": false,
+      "author": {
+       "username": "mkhalifa3",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 906,
+       "oldLine": null,
+       "newPath": "internal/commands/artifactregistry/login/login.go",
+       "oldPath": "internal/commands/artifactregistry/login/login.go",
+       "diffRefs": {
+        "baseSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+        "headSha": "9f42292dee230a33c8d7d5c8bd232fd7177a289f",
+        "startSha": "05615c389a471bd1eb3ca6693e6ca2cfc741fdd0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4439252336",
+      "body": "changed this line in [version 65 of the diff](/gitlab-org/cli/-/merge_requests/4581/diffs?diff_id=2267587298&start_sha=9f42292dee230a33c8d7d5c8bd232fd7177a289f#fddd58eb8b0934b533c08ff5af5d09bd3c6108e4_906_881)",
+      "createdAt": "2026-12-09T16:14:23Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 906,
+       "oldLine": null,
+       "newPath": "internal/commands/artifactregistry/login/login.go",
+       "oldPath": "internal/commands/artifactregistry/login/login.go",
+       "diffRefs": {
+        "baseSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+        "headSha": "9f42292dee230a33c8d7d5c8bd232fd7177a289f",
+        "startSha": "05615c389a471bd1eb3ca6693e6ca2cfc741fdd0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4439253579",
+      "body": "note: Fixed in 08545c661: `obtainLegacy` wraps its exchange failure in a new `artifactregistry.LegacyExchangeError`, and the `--docker` branch now picks `exchangeError` with one `errors.As`, else `failed to get artifact registry token: %w`. That deletes `clientErr`, the closure and the four-way check, and `validate()` no longer decides which hint is true.\n\nTwo behaviours change, both toward the other logins: a failure to build the legacy client under `--docker` now carries the `failed to get artifact registry token:` prefix, and an error from `Obtain` that is not a failed legacy exchange, such as its own duration check, no longer gets the \"docker pull would hit the same failure\" hint. Tests assert that a failed legacy exchange is marked and that a 409 on the ID token path is not.\n\n_🤖 AI-generated comment, verified by the operator._",
+      "createdAt": "2026-12-09T16:14:31Z",
+      "system": false,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 906,
+       "oldLine": null,
+       "newPath": "internal/commands/artifactregistry/login/login.go",
+       "oldPath": "internal/commands/artifactregistry/login/login.go",
+       "diffRefs": {
+        "baseSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+        "headSha": "9f42292dee230a33c8d7d5c8bd232fd7177a289f",
+        "startSha": "05615c389a471bd1eb3ca6693e6ca2cfc741fdd0"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/5ca9a1de4dc1067739948e9fbdabf7b9724e1469",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-09T16:27:47Z",
+   "resolvedBy": {
+    "username": "10io"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4438057286",
+      "body": "suggestion: move the `--docker` run path out of `run()` into `docker.go`\n\n`login.go` was already over 1k lines at the base (1043) and this MR takes it to 1127. About 120 of the new lines are `--docker` only: this branch, `cacheJobToken`, `putJobToken` and `deleteJobToken` (`login.go:969-1013`), and the duration check in `validate()`. `--dnf` already delegates with `o.runDNF(ctx, hostname)` in `dnf.go`, and `docker.go` (170 lines) already owns `loginDocker`.\n\nFix: add `o.runDocker(ctx, hostname)` and the cache helpers to `docker.go`, so `run()` has one symmetric branch per tool and `login.go` drops back to about 1010 lines. The new docker tests in `login_idtoken_test.go` can move to `docker_test.go` at the same time.",
+      "createdAt": "2026-12-09T14:37:20Z",
+      "system": false,
+      "author": {
+       "username": "mkhalifa3",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 896,
+       "oldLine": null,
+       "newPath": "internal/commands/artifactregistry/login/login.go",
+       "oldPath": "internal/commands/artifactregistry/login/login.go",
+       "diffRefs": {
+        "baseSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+        "headSha": "9f42292dee230a33c8d7d5c8bd232fd7177a289f",
+        "startSha": "05615c389a471bd1eb3ca6693e6ca2cfc741fdd0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4439252374",
+      "body": "changed this line in [version 65 of the diff](/gitlab-org/cli/-/merge_requests/4581/diffs?diff_id=2267587298&start_sha=9f42292dee230a33c8d7d5c8bd232fd7177a289f#fddd58eb8b0934b533c08ff5af5d09bd3c6108e4_896_881)",
+      "createdAt": "2026-12-09T16:14:24Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 896,
+       "oldLine": null,
+       "newPath": "internal/commands/artifactregistry/login/login.go",
+       "oldPath": "internal/commands/artifactregistry/login/login.go",
+       "diffRefs": {
+        "baseSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+        "headSha": "9f42292dee230a33c8d7d5c8bd232fd7177a289f",
+        "startSha": "05615c389a471bd1eb3ca6693e6ca2cfc741fdd0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4439254015",
+      "body": "note: Fixed in 08545c661: `runDocker`, `cacheJobToken`, `putJobToken`, `deleteJobToken` and the `--docker` duration check (`validateDockerDuration`) moved to `docker.go`, so `run()` has one branch per tool. The `--docker` tests and their helpers moved to `docker_test.go`. `login.go` is 1023 lines, against 1043 at the base. Part 8 was replayed onto the new layout.\n\n_🤖 AI-generated comment, verified by the operator._",
+      "createdAt": "2026-12-09T16:14:33Z",
+      "system": false,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 896,
+       "oldLine": null,
+       "newPath": "internal/commands/artifactregistry/login/login.go",
+       "oldPath": "internal/commands/artifactregistry/login/login.go",
+       "diffRefs": {
+        "baseSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+        "headSha": "9f42292dee230a33c8d7d5c8bd232fd7177a289f",
+        "startSha": "05615c389a471bd1eb3ca6693e6ca2cfc741fdd0"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/57aabd73bf30e9bb124cae10dd4b9ea2c5aba6c7",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-09T16:27:45Z",
+   "resolvedBy": {
+    "username": "10io"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4438057308",
+      "body": "suggestion: drop `options.cacheDir`, nothing overrides it\n\nNo test sets it (they use `HOME` and `DefaultTokenCacheDir`), and this MR is the only place it is read. `putJobToken` and `deleteJobToken` (`login.go:995-1013`) each call it again, and `deleteJobToken` also re-reads `JobID()`. A hand-built `&options{}` with `CI_JOB_ID` set would hit a nil func.\n\nFix: call `artifactregistry.DefaultTokenCacheDir()` directly and resolve `(cache, jobID)` once in the docker path, returning a cleanup func from `cacheJobToken` instead of a bool plus `deleteJobToken`.",
+      "createdAt": "2026-12-09T14:37:20Z",
+      "system": false,
+      "author": {
+       "username": "mkhalifa3",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 221,
+       "oldLine": null,
+       "newPath": "internal/commands/artifactregistry/login/login.go",
+       "oldPath": "internal/commands/artifactregistry/login/login.go",
+       "diffRefs": {
+        "baseSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+        "headSha": "9f42292dee230a33c8d7d5c8bd232fd7177a289f",
+        "startSha": "05615c389a471bd1eb3ca6693e6ca2cfc741fdd0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4439252423",
+      "body": "changed this line in [version 65 of the diff](/gitlab-org/cli/-/merge_requests/4581/diffs?diff_id=2267587298&start_sha=9f42292dee230a33c8d7d5c8bd232fd7177a289f#fddd58eb8b0934b533c08ff5af5d09bd3c6108e4_221_218)",
+      "createdAt": "2026-12-09T16:14:24Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 221,
+       "oldLine": null,
+       "newPath": "internal/commands/artifactregistry/login/login.go",
+       "oldPath": "internal/commands/artifactregistry/login/login.go",
+       "diffRefs": {
+        "baseSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+        "headSha": "9f42292dee230a33c8d7d5c8bd232fd7177a289f",
+        "startSha": "05615c389a471bd1eb3ca6693e6ca2cfc741fdd0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4439254377",
+      "body": "note: Fixed in 08545c661, in part: `options.cacheDir` is gone, and `putJobToken` and `deleteJobToken` call `artifactregistry.DefaultTokenCacheDir()` directly. The second half of the proposal is not applied: `cacheJobToken` still returns the bool that `deleteJobToken` follows up on, rather than a cleanup func, so part 8, which calls both, does not change shape.\n\n_🤖 AI-generated comment, verified by the operator._",
+      "createdAt": "2026-12-09T16:14:35Z",
+      "system": false,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 221,
+       "oldLine": null,
+       "newPath": "internal/commands/artifactregistry/login/login.go",
+       "oldPath": "internal/commands/artifactregistry/login/login.go",
+       "diffRefs": {
+        "baseSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+        "headSha": "9f42292dee230a33c8d7d5c8bd232fd7177a289f",
+        "startSha": "05615c389a471bd1eb3ca6693e6ca2cfc741fdd0"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/0686d66641f020708357f2b6cea0abf37497ac65",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-09T16:27:43Z",
+   "resolvedBy": {
+    "username": "10io"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4438057335",
+      "body": "suggestion: the strict branches here can't run until part 8, and they re-parse the env var\n\n`validate()` still rejects `--require-build-attribution` and an invalid `ARTIFACT_CENTRAL_REQUIRE_BUILD_ATTRIBUTION` for `--docker`, so `strictErr != nil` and `strict` below cannot be reached through the command. `TestCacheJobToken_InvalidRequireBuildAttributionIsAnError` only reaches the first by building `&options{}` by hand, which tests internals rather than anything a user can do. The same applies to the `ErrBuildAttributionRequired` and `ErrInvalidRequireBuildAttribution` arms of the check at `login.go:923`.\n\n`RequireAttribution` was also already parsed by `Obtain` a moment earlier.\n\nFix: either add these branches (and that test) in part 8, or keep them and carry the resolved `strict` bool in `Outcome` instead of re-parsing.",
+      "createdAt": "2026-12-09T14:37:20Z",
+      "system": false,
+      "author": {
+       "username": "mkhalifa3",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 983,
+       "oldLine": null,
+       "newPath": "internal/commands/artifactregistry/login/login.go",
+       "oldPath": "internal/commands/artifactregistry/login/login.go",
+       "diffRefs": {
+        "baseSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+        "headSha": "9f42292dee230a33c8d7d5c8bd232fd7177a289f",
+        "startSha": "05615c389a471bd1eb3ca6693e6ca2cfc741fdd0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4439252475",
+      "body": "changed this line in [version 65 of the diff](/gitlab-org/cli/-/merge_requests/4581/diffs?diff_id=2267587298&start_sha=9f42292dee230a33c8d7d5c8bd232fd7177a289f#fddd58eb8b0934b533c08ff5af5d09bd3c6108e4_983_911)",
+      "createdAt": "2026-12-09T16:14:24Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 983,
+       "oldLine": null,
+       "newPath": "internal/commands/artifactregistry/login/login.go",
+       "oldPath": "internal/commands/artifactregistry/login/login.go",
+       "diffRefs": {
+        "baseSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+        "headSha": "9f42292dee230a33c8d7d5c8bd232fd7177a289f",
+        "startSha": "05615c389a471bd1eb3ca6693e6ca2cfc741fdd0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4439254832",
+      "body": "note: Fixed in 08545c661: the strict arms of `cacheJobToken` and `TestCacheJobToken_InvalidRequireBuildAttributionIsAnError` are out of this MR, so `cacheJobToken` only caches or warns. https://gitlab.com/gitlab-org/cli/-/merge_requests/4562 (part 8) restores them together with the lift of the `--require-build-attribution` rejection.\n\n_🤖 AI-generated comment, verified by the operator._",
+      "createdAt": "2026-12-09T16:14:38Z",
+      "system": false,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 983,
+       "oldLine": null,
+       "newPath": "internal/commands/artifactregistry/login/login.go",
+       "oldPath": "internal/commands/artifactregistry/login/login.go",
+       "diffRefs": {
+        "baseSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+        "headSha": "9f42292dee230a33c8d7d5c8bd232fd7177a289f",
+        "startSha": "05615c389a471bd1eb3ca6693e6ca2cfc741fdd0"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/485c0e8de6cb09194980d9aa98fb5259d3b22fe0",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-09T16:27:41Z",
+   "resolvedBy": {
+    "username": "10io"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4438057365",
+      "body": "suggestion: keep the cache-margin rule next to `TokenCache`, without the Docker wording\n\n`ValidateCacheableDuration` is exported for one caller, repeats the margin rule from `TokenCache.Put`, and puts command wording (\"for the Docker credential helper\") into `internal/api`. It also doesn't match `Put`, which checks the server JWT's `ExpiresAt` after network latency. That mismatch is the same gap as the thread on this line about durations just above the margin.\n\nFix: export the margin from `tokencache.go` (for example `CacheReuseMargin`) and have `login` build its own message from it, or drop the pre-check and treat `Put`'s refusal as the single source of truth.",
+      "createdAt": "2026-12-09T14:37:20Z",
+      "system": false,
+      "author": {
+       "username": "mkhalifa3",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 104,
+       "oldLine": null,
+       "newPath": "internal/api/artifactregistry/artifactregistry.go",
+       "oldPath": "internal/api/artifactregistry/artifactregistry.go",
+       "diffRefs": {
+        "baseSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+        "headSha": "9f42292dee230a33c8d7d5c8bd232fd7177a289f",
+        "startSha": "05615c389a471bd1eb3ca6693e6ca2cfc741fdd0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4439252518",
+      "body": "changed this line in [version 65 of the diff](/gitlab-org/cli/-/merge_requests/4581/diffs?diff_id=2267587298&start_sha=9f42292dee230a33c8d7d5c8bd232fd7177a289f#75477df8f118f52688945e1a471c8b480bb3ee21_104_100)",
+      "createdAt": "2026-12-09T16:14:24Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 104,
+       "oldLine": null,
+       "newPath": "internal/api/artifactregistry/artifactregistry.go",
+       "oldPath": "internal/api/artifactregistry/artifactregistry.go",
+       "diffRefs": {
+        "baseSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+        "headSha": "9f42292dee230a33c8d7d5c8bd232fd7177a289f",
+        "startSha": "05615c389a471bd1eb3ca6693e6ca2cfc741fdd0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4439255336",
+      "body": "note: Fixed in 08545c661: `CacheReuseMargin` is exported from `tokencache.go`, `ValidateCacheableDuration` is removed from `internal/api`, and `login` builds its own message from the margin (`validateDockerDuration` in `docker.go`). The pre-check is kept, still comparing the duration rounded to whole seconds, so it stays a lower bound: `Put` still decides on the server token's own expiry. The rounding cases moved to a `login` test.\n\n_🤖 AI-generated comment, verified by the operator._",
+      "createdAt": "2026-12-09T16:14:41Z",
+      "system": false,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 104,
+       "oldLine": null,
+       "newPath": "internal/api/artifactregistry/artifactregistry.go",
+       "oldPath": "internal/api/artifactregistry/artifactregistry.go",
+       "diffRefs": {
+        "baseSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+        "headSha": "9f42292dee230a33c8d7d5c8bd232fd7177a289f",
+        "startSha": "05615c389a471bd1eb3ca6693e6ca2cfc741fdd0"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2633174171e064d36e817d97b925ea6ad081b8bc",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-09T16:27:37Z",
+   "resolvedBy": {
+    "username": "10io"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4438057399",
+      "body": "nitpick: this flag rule runs after the platform and `PATH` checks\n\nThe comment at `login.go:763` says the platform and `PATH` checks run last so a bad flag is reported first. This new `--duration` check sits below `o.supportedOS()` and `dockercredhelper.Locate()`, so on an unsupported platform or with `glab` off `PATH`, a bad `--duration` shows the platform error instead of the `FlagError`.\n\nFix: move `login.go:787-800` above `o.supportedOS()`.",
+      "createdAt": "2026-12-09T14:37:21Z",
+      "system": false,
+      "author": {
+       "username": "mkhalifa3",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 793,
+       "oldLine": null,
+       "newPath": "internal/commands/artifactregistry/login/login.go",
+       "oldPath": "internal/commands/artifactregistry/login/login.go",
+       "diffRefs": {
+        "baseSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+        "headSha": "9f42292dee230a33c8d7d5c8bd232fd7177a289f",
+        "startSha": "05615c389a471bd1eb3ca6693e6ca2cfc741fdd0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4439252558",
+      "body": "changed this line in [version 65 of the diff](/gitlab-org/cli/-/merge_requests/4581/diffs?diff_id=2267587298&start_sha=9f42292dee230a33c8d7d5c8bd232fd7177a289f#fddd58eb8b0934b533c08ff5af5d09bd3c6108e4_793_786)",
+      "createdAt": "2026-12-09T16:14:25Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 793,
+       "oldLine": null,
+       "newPath": "internal/commands/artifactregistry/login/login.go",
+       "oldPath": "internal/commands/artifactregistry/login/login.go",
+       "diffRefs": {
+        "baseSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+        "headSha": "9f42292dee230a33c8d7d5c8bd232fd7177a289f",
+        "startSha": "05615c389a471bd1eb3ca6693e6ca2cfc741fdd0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4439255853",
+      "body": "note: Fixed in 08545c661: the `--duration` check now runs right after the attribution rejection and before `o.supportedOS()` and the `PATH` lookup, so a bad flag shows the `FlagError` first. A new test builds an `options` whose platform check fails and asserts the duration error wins.\n\n_🤖 AI-generated comment, verified by the operator._",
+      "createdAt": "2026-12-09T16:14:43Z",
+      "system": false,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 793,
+       "oldLine": null,
+       "newPath": "internal/commands/artifactregistry/login/login.go",
+       "oldPath": "internal/commands/artifactregistry/login/login.go",
+       "diffRefs": {
+        "baseSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+        "headSha": "9f42292dee230a33c8d7d5c8bd232fd7177a289f",
+        "startSha": "05615c389a471bd1eb3ca6693e6ca2cfc741fdd0"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/091fe2313d81d632b0e100d2356dd7d065091313",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4438058083",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-09T14:37:24Z",
+      "system": true,
+      "author": {
+       "username": "mkhalifa3",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/def7f43bf3bc46bcd0391a773feae10ee068eef8",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4439252678",
+      "body": "added 1 commit\n\n<ul><li>08545c661739195a38046e82c476ca8688dc7154 - feat(artifact-registry): cache the token minted by login --docker in a job</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4581/diffs?diff_id=2267587298&start_sha=9f42292dee230a33c8d7d5c8bd232fd7177a289f)",
+      "createdAt": "2026-12-09T16:14:25Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/d1d8b6c1ba70db990b6b6814563fbc79c6c6c7b1",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4439253143",
+      "body": "started session [13030893](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13030893) triggered by @gitlab-bot",
+      "createdAt": "2026-12-09T16:14:28Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/e75919001fdb8a7425a59ce4bcc23251596b605d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4439257082",
+      "body": "changed the description",
+      "createdAt": "2026-12-09T16:14:50Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/eeff37f5c5c74352a4f4218d19432a6ba99388cd",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4439271366",
+      "body": "completed session [13030893](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13030893)",
+      "createdAt": "2026-12-09T16:16:03Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/83cbbeb37d9cad28a18d7574803c2b59da4a0d79",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4439370015",
+      "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nSince my last review, six threads are fixed. Two still stand where you chose to keep the current approach: the token window until part 8, and `HasIDToken()` as the signal.\n\n- `LegacyExchangeError` wraps only the legacy `ExchangeToken` failure, so the docker pull hint stays scoped.\n- `Obtain` returns a non-nil `Outcome` on every path, so `runDocker` can read `IDTokenPresented` before checking errors.\n- `deleteJobToken` runs only after a successful cache write and uses the same registry and `CI_JOB_ID` key.",
+      "createdAt": "2026-12-09T16:25:42Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c8b85d17ef6e70b6f5a3d55811611ea5974053dd",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4439370789",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-09T16:25:46Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/044fdf2249bcd201a24798225fb5447b2f954369",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4439396640",
+      "body": "resolved all threads",
+      "createdAt": "2026-12-09T16:27:53Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c5fa12c052ee06041d7de5479ce88a8aaf0e51ad",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4439402976",
+      "body": "requested review from @mkhalifa3 and removed approval",
+      "createdAt": "2026-12-09T16:28:24Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ae575499c1077d25fceb8d87192e6beb9d28f183",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4439428174",
+      "body": "requested review from @mkhalifa3",
+      "createdAt": "2026-12-09T16:30:31Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9917e4c61916388e464fb06ae81d9c61f81aed6f",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-09T17:03:25Z",
+   "resolvedBy": {
+    "username": "mkhalifa3"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4439651863",
+      "body": "nitpick: `CacheReuseMargin` is now also the expiry margin for `ARTIFACT_CENTRAL_TOKEN`\n\n`idtoken.go:233` (`envToken`) uses this constant to decide that the environment token is \"expired or about to expire\". That token is never cached, so a reader of `envToken` sees a cache constant used for something that isn't caching. The doc comment is accurate, so this is only about the name.\n\nFix: keep `tokenExpiryMargin` for the environment token and add `CacheReuseMargin = tokenExpiryMargin` for `login`, or leave it as is. The author decides.",
+      "createdAt": "2026-12-09T16:51:52Z",
+      "system": false,
+      "author": {
+       "username": "mkhalifa3",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 27,
+       "oldLine": null,
+       "newPath": "internal/api/artifactregistry/tokencache.go",
+       "oldPath": "internal/api/artifactregistry/tokencache.go",
+       "diffRefs": {
+        "baseSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+        "headSha": "08545c661739195a38046e82c476ca8688dc7154",
+        "startSha": "a1bce42b2b9db76e862d6180b37da69d992e8479"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4439737593",
+      "body": "changed this line in [version 66 of the diff](/gitlab-org/cli/-/merge_requests/4581/diffs?diff_id=2267716032&start_sha=08545c661739195a38046e82c476ca8688dc7154#706c6fb0a0c2d2ea5ffe6f0b4ada6ef9d2a8bb8c_27_24)",
+      "createdAt": "2026-12-09T16:59:42Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 27,
+       "oldLine": null,
+       "newPath": "internal/api/artifactregistry/tokencache.go",
+       "oldPath": "internal/api/artifactregistry/tokencache.go",
+       "diffRefs": {
+        "baseSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+        "headSha": "08545c661739195a38046e82c476ca8688dc7154",
+        "startSha": "a1bce42b2b9db76e862d6180b37da69d992e8479"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4439738435",
+      "body": "note: Fixed in d8419f5e3: `tokenExpiryMargin` is back in `idtoken.go` for the environment token, and `tokencache.go` exports `CacheReuseMargin = tokenExpiryMargin` for the cache and for `login`. The value is the same.\n\n_🤖 AI-generated comment, verified by the operator._",
+      "createdAt": "2026-12-09T16:59:47Z",
+      "system": false,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 27,
+       "oldLine": null,
+       "newPath": "internal/api/artifactregistry/tokencache.go",
+       "oldPath": "internal/api/artifactregistry/tokencache.go",
+       "diffRefs": {
+        "baseSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+        "headSha": "08545c661739195a38046e82c476ca8688dc7154",
+        "startSha": "a1bce42b2b9db76e862d6180b37da69d992e8479"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/fe513ea16b05f8c9e8569309d1f66536e942d007",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-09T17:03:31Z",
+   "resolvedBy": {
+    "username": "mkhalifa3"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4439651919",
+      "body": "question: should a `--docker` login without the ID token path clear an earlier cache entry for the same registry and job?\n\n`cacheJobToken` returns `false` here without touching the cache, and `TokenCache` keys entries by `(registry, CI_JOB_ID)` only (`tokencache.go`). Suppose a job runs `login --docker` with `ARTIFACT_CENTRAL_ID_TOKEN` set, which caches a token, and then runs it again without that variable, or with a `--hostname` other than `CI_SERVER_URL`'s. The second run presents no ID token and leaves the first entry in place. It is harmless in this MR because the helper doesn't read the cache yet. Once part 8 reads it, the helper reuses the earlier token, which came from the other host or the other credential.\n\nIf this is meant to be out of scope, no change is needed here. If not, `cacheJobToken` could call `deleteJobToken` when `CI_JOB_ID` is set and the ID token wasn't presented. Either way, part 8 is the place to settle it.",
+      "createdAt": "2026-12-09T16:51:52Z",
+      "system": false,
+      "author": {
+       "username": "mkhalifa3",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 88,
+       "oldLine": null,
+       "newPath": "internal/commands/artifactregistry/login/docker.go",
+       "oldPath": "internal/commands/artifactregistry/login/docker.go",
+       "diffRefs": {
+        "baseSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+        "headSha": "d8419f5e34bc0e4ae85853dd36c59aeef14eb522",
+        "startSha": "a1bce42b2b9db76e862d6180b37da69d992e8479"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4439738779",
+      "body": "note: Yes, and it is fixed in d8419f5e3. A `--docker` login that presents no ID token now removes the entry an earlier login cached for the same registry and job, when `CI_JOB_ID` is set (`dropEarlierJobToken`, called from `cacheJobToken`). A removal failure prints a warning that the helper may reuse the token. A different `--hostname` also skips the ID token path, so it covers both of your cases. Two tests: the earlier entry is gone after a login without the variable, and another job's entry stays.\n\nThe cache entry still doesn't record the host, and the helper in https://gitlab.com/gitlab-org/cli/-/merge_requests/4562 (part 8) still reads it by registry and job alone. That is not changed here. Part 8 carries the same delete.\n\n_🤖 AI-generated comment, verified by the operator._",
+      "createdAt": "2026-12-09T16:59:49Z",
+      "system": false,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 88,
+       "oldLine": null,
+       "newPath": "internal/commands/artifactregistry/login/docker.go",
+       "oldPath": "internal/commands/artifactregistry/login/docker.go",
+       "diffRefs": {
+        "baseSha": "ec1ca25a519739a5e5c95d9d0da966e3fdd5ce74",
+        "headSha": "d8419f5e34bc0e4ae85853dd36c59aeef14eb522",
+        "startSha": "a1bce42b2b9db76e862d6180b37da69d992e8479"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/1d821d43fa78b1dd4746ee3f6b34fb64167253b8",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4439651991",
+      "body": "left review comments",
+      "createdAt": "2026-12-09T16:51:53Z",
+      "system": true,
+      "author": {
+       "username": "mkhalifa3",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/d452e00007f5293477ba157ae52e09c3f085b717",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4439737679",
+      "body": "added 1 commit\n\n<ul><li>d8419f5e34bc0e4ae85853dd36c59aeef14eb522 - feat(artifact-registry): cache the token minted by login --docker in a job</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4581/diffs?diff_id=2267716032&start_sha=08545c661739195a38046e82c476ca8688dc7154)",
+      "createdAt": "2026-12-09T16:59:42Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/82150d5787fd8843b4d9de6340aeeda40df0af80",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4439738193",
+      "body": "started session [13035459](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13035459) triggered by @gitlab-bot",
+      "createdAt": "2026-12-09T16:59:45Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/68265b08d3730c17b635be0ce84c3ac6aa185026",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4439738559",
+      "body": "started [review session 13035461](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13035461) and will let you know when it&#39;s finished",
+      "createdAt": "2026-12-09T16:59:48Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/bea49c8918899672fc59beaf56641b8fb3332c4f",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4439761044",
+      "body": "completed session [13035459](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13035459)",
+      "createdAt": "2026-12-09T17:02:06Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/6ea4ab72bc991bf7d356ad65ba40df996993d61c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4439775649",
+      "body": "resolved all threads",
+      "createdAt": "2026-12-09T17:03:31Z",
+      "system": true,
+      "author": {
+       "username": "mkhalifa3",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/27717c35385289435ba8afd2d6214362b394ed37",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4439776924",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-09T17:03:40Z",
+      "system": true,
+      "author": {
+       "username": "mkhalifa3",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2b4c2a4fd9d48eb037a99e8a2e0306306cd19576",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4440348725",
+      "body": ":warning: Something went wrong and the review request was stopped. Please request a new review.",
+      "createdAt": "2026-12-09T17:59:51Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/812e41384d2ecd2e14115fef8afd8193726dfa41",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4445169912",
+      "body": "resolved all threads",
+      "createdAt": "2026-12-10T07:19:55Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/8136bd09c7bac248d417dc8ab9dfbef4b7145d66",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4445215092",
+      "body": "Hello @timofurrer !\n\nThis one is ready to :rocket: and can be mwps.\n\nBe aware of https://gitlab.com/gitlab-org/cli/-/merge_requests/4491 that renames the artifact registry subcommands.\n\nLet me know how you want to proceed. I can lend a hand with Dima on the rename MR.",
+      "createdAt": "2026-12-10T07:26:27Z",
+      "system": false,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/dd6012a301f31dfbc288923feb7b232e5ee5bdd0",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4445215136",
+      "body": "requested review from @timofurrer",
+      "createdAt": "2026-12-10T07:26:28Z",
+      "system": true,
+      "author": {
+       "username": "10io",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/39151c9115b44d95d81f9ab7a586f7a9e8df22a7",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4449959904",
+      "body": "enabled automatic add to merge train when checks pass",
+      "createdAt": "2026-12-10T15:30:05Z",
+      "system": true,
+      "author": {
+       "username": "timofurrer",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/0d2a888602870884018ca41a955837b4ae737f03",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4449968688",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-10T15:31:06Z",
+      "system": true,
+      "author": {
+       "username": "timofurrer",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/c02ce5c3754e9f5447da4318de740ce9ec6a9aea",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4449976221",
+      "body": "started a [merge train](https://gitlab.com/gitlab-org/cli/-/merge_trains)",
+      "createdAt": "2026-12-10T15:31:46Z",
+      "system": true,
+      "author": {
+       "username": "timofurrer",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/33389abb60e908277b28d7aec50bb0cbfda63d42",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4450135072",
+      "body": "mentioned in commit 131266c0b3c7ed2a1d78da0461be8cc76169a895",
+      "createdAt": "2026-12-10T15:46:01Z",
+      "system": true,
+      "author": {
+       "username": "timofurrer",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  }
+ ]
+}

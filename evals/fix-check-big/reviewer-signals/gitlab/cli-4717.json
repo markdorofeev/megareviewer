@@ -1,0 +1,1522 @@
+{
+ "project": "gitlab-org/cli",
+ "iid": "4717",
+ "title": "feat: accept note URLs in issue and mr note update and delete",
+ "description": "## Description\n\nThis MR lets `glab issue note update`, `glab mr note update` and `glab mr note delete` take a comment URL, such as `https://gitlab.com/group/project/-/work_items/1#note_12345` as their only argument. The project, host and issue or merge request come from the URL path, and the note ID from the `#note_<id>` fragment.\n\n- `cmdutils.ParseNoteFromURL` reads the note ID from the fragment.\n- `glab issue note update` now accepts one or two arguments.\n- `glab mr note update` and `glab mr note delete` share a `noteFromArgs` helper. A numeric last argument works as before. A single argument that is not a number must be a merge request URL with a `#note_<id>` fragment.\n- A URL without a `#note_<id>` fragment, or a URL for the wrong resource type, fails before any API call.\n- `mrutils.resolveMRTarget` now reads a merge request URL before it looks up the base repository, so `glab mr` commands given a URL also work outside a Git checkout.\n- The new `mrutils.ClientForRepo` returns the client for the URL's host. `glab mr note update` and `glab mr note delete` use it, so a note URL on another host no longer sends requests to the base repository's host.\n\n## Related Issues\n\nCloses #8845\n\n## How has this been tested?\n\nNew unit tests cover the parser, the URL form of each command, a URL on another host, a merge request URL outside a Git checkout, and the error cases. They fail on `main` and pass on this branch.\n\nOn this branch, against a test issue, run outside a Git checkout:\n\n```plaintext\n$ glab issue note -R gkepas/issue-repro 2 -m \"Original comment\"\nhttps://gitlab.com/gkepas/issue-repro/-/work_items/2#note_4448496450\n\n$ glab issue note update https://gitlab.com/gkepas/issue-repro/-/work_items/2#note_4448496450 -m \"Updated by note URL\"\nhttps://gitlab.com/gkepas/issue-repro/-/work_items/2#note_4448496450\n\n$ glab issue note update 2 4448496450 -m \"Updated by issue and note ID\" -R gkepas/issue-repro\nhttps://gitlab.com/gkepas/issue-repro/-/work_items/2#note_4448496450\n\n$ glab issue note update 2 -m x\nmissing note ID: pass <issue-id> <note-id>, or the comment's URL.\n\n$ glab issue note update https://gitlab.com/gkepas/issue-repro/-/work_items/2 -m x\n\"https://gitlab.com/gkepas/issue-repro/-/work_items/2\" is not a note URL: it has no #note_<id> fragment.\n\n$ glab issue note update https://gitlab.com/gkepas/issue-repro/-/merge_requests/2#note_4448496450 -m x\ninvalid issue format: \"https://gitlab.com/gkepas/issue-repro/-/merge_requests/2#note_4448496450\".\n```\n\nMerge request URLs outside a Git checkout, which failed with `not a git repository` on `main`:\n\n```plaintext\n$ glab mr view https://gitlab.com/gitlab-org/cli/-/merge_requests/4717\ntitle:  feat: accept note URLs in issue and mr note update and delete\nstate:  open\n...\n```\n\nMerge request commands, error cases:\n\n```plaintext\n$ glab mr note delete https://gitlab.com/gkepas/issue-repro/-/merge_requests/1 --yes\n\"https://gitlab.com/gkepas/issue-repro/-/merge_requests/1\" is not a note URL: it has no #note_<id> fragment.\n$ glab mr note delete https://gitlab.com/gkepas/issue-repro/-/work_items/2#note_1 --yes\n\"https://gitlab.com/gkepas/issue-repro/-/work_items/2#note_1\" is not a merge request note URL.\n$ glab mr note delete 1 https://gitlab.com/gkepas/issue-repro/-/merge_requests/1#note_5 --yes\ninvalid note ID \"https://gitlab.com/gkepas/issue-repro/-/merge_requests/1#note_5\": must be a numeric note ID, not a discussion ID prefix.\n```\n\n## Checklist\n\n- [x] This merge request meets the [merge request expectations](https://gitlab.com/gitlab-org/cli/-/blob/main/CONTRIBUTING.md#merge-request-expectations): I am the author, it links an agreed issue I am assigned to (unless it is a trivial fix), it is small and focused, it adds tests for new behavior, it shows that it works, I ran `make check`, and I disclosed any AI-generated content.",
+ "createdAt": "2026-12-10T13:19:35Z",
+ "mergedAt": "2026-12-14T11:29:47Z",
+ "webUrl": "https://gitlab.com/gitlab-org/cli/-/merge_requests/4717",
+ "author": {
+  "username": "gkepas"
+ },
+ "diffRefs": {
+  "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+  "headSha": "c8e5821a4014a5ca464bd766140838505ee6c8ab",
+  "startSha": "1f2de4fd59dc08e61bb48eaa606c871384b97787"
+ },
+ "diffStatsSummary": {
+  "additions": 434,
+  "deletions": 72,
+  "fileCount": 16
+ },
+ "approvedBy": {
+  "nodes": [
+   {
+    "username": "GitLabDuo"
+   },
+   {
+    "username": "ck3g"
+   },
+   {
+    "username": "viktomas"
+   }
+  ]
+ },
+ "commits": {
+  "nodes": [
+   {
+    "sha": "c8e5821a4014a5ca464bd766140838505ee6c8ab",
+    "committedDate": "2026-12-14T12:10:32+02:00",
+    "authoredDate": "2026-12-14T12:10:32+02:00"
+   },
+   {
+    "sha": "757c6538e32cb96ef130b4442e86c52ea9269d42",
+    "committedDate": "2026-12-11T18:42:56+02:00",
+    "authoredDate": "2026-12-11T18:42:56+02:00"
+   },
+   {
+    "sha": "6d3fb76d1ef484ce8b2693c35659aaf58594747c",
+    "committedDate": "2026-12-10T16:47:16+02:00",
+    "authoredDate": "2026-12-10T16:47:16+02:00"
+   },
+   {
+    "sha": "a7d55244e8546e45fac2f363821a676eb475b33e",
+    "committedDate": "2026-12-10T15:48:18+02:00",
+    "authoredDate": "2026-12-10T15:48:18+02:00"
+   },
+   {
+    "sha": "cb6ac6ca225de9d79b5f0f2f824a6116d9e20ed4",
+    "committedDate": "2026-12-10T15:13:12+02:00",
+    "authoredDate": "2026-12-10T15:13:12+02:00"
+   }
+  ]
+ },
+ "discussions": [
+  {
+   "id": "gid://gitlab/Discussion/e202cd36fa48087c82c83864a04746a93cdf2365",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4448535820",
+      "body": "assigned to @gkepas",
+      "createdAt": "2026-12-10T13:19:42Z",
+      "system": true,
+      "author": {
+       "username": "gitlab-bot",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a23dc391a8bb264321e14d96bf2c8145ea668322",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4448535953",
+      "body": "<!-- triage-serverless ThankContribution -->\nThanks for your contribution to GitLab @gkepas! :tada:\n\n* Request a review, help or apply labels by [clicking here](https://contributors.gitlab.com/manage-merge-request?projectId=34675721&mergeRequestIid=4717) or come say hi on [Discord](https://discord.gg/gitlab).\n* We welcome AI-generated contributions and offer [complimentary access to GitLab Duo](https://gitlab.com/gitlab-community/meta#gitlab-duo)!\n\n*This message was [generated automatically](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations).\n[Improve it](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/triage/processor/community/thank_contribution.rb)\nor [delete it](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations/#reactive-delete_bot_comment-command).*\n\n<!-- triage-serverless ContributionImpact -->\n<details>\n<summary markdown=\"span\">Contribution impact: Low</summary>\n\n| Issue | Issue impact | Delivered |\n| --- | --- | --- |\n| https://gitlab.com/gitlab-org/cli/-/work_items/8845+ | Low | Full |\n</details>",
+      "createdAt": "2026-12-10T13:19:43Z",
+      "system": false,
+      "author": {
+       "username": "gitlab-bot",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/ba0bc1eaba5ee02b55436ad854cbe2c1b36f265b",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4448536038",
+      "body": "started session [13109612](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13109612) triggered by @gitlab-bot",
+      "createdAt": "2026-12-10T13:19:44Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/bb41c4c89121b7aca6e84d506370c346fba94547",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4448548519",
+      "body": "completed session [13109612](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13109612)",
+      "createdAt": "2026-12-10T13:20:53Z",
+      "system": true,
+      "author": {
+       "username": "ai-mr-risk-labeler-gitlab-org",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/1185d346108c0b833abd3733c051e1968c1924c4",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-10T15:11:46Z",
+   "resolvedBy": {
+    "username": "gkepas"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiscussionNote/4448552664",
+      "body": "Hey @gkepas, thanks for requesting a review!\n\nPlease review all feedback from `@GitLabDuo`: apply the suggestions you're confident about, and leave a note on any you are unsure or disagree with. Then, come back to the [merge request management page](https://contributors.gitlab.com/manage-merge-request?projectId=34675721&mergeRequestIid=4717) to request a human review.\n\n\n<!--\n@gitlab-bot ready @GitLabDuo\n-->\n\n\n\n_Posted via [contributors.gitlab.com](https://contributors.gitlab.com)._",
+      "createdAt": "2026-12-10T13:21:15Z",
+      "system": false,
+      "author": {
+       "username": "contributors.gitlab.com",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/936eb5c1e8bddf7d0a05fe353a826383093d7e0c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4448553559",
+      "body": "requested review from @GitLabDuo",
+      "createdAt": "2026-12-10T13:21:20Z",
+      "system": true,
+      "author": {
+       "username": "gitlab-bot",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/5b2435b6a4a5f1b032ef4364aef93c08e68d5a3c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4448722445",
+      "body": "My comments cover how the MR note commands pick the host and the project when you pass a note URL. They also cover the `noteFromArgs` helper and its error message, the issue note update help text, and the URL tests for `mr note update`.",
+      "createdAt": "2026-12-10T13:38:09Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/299972f5e1d530762147202d432ed8d37385d62e",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-10T14:12:39Z",
+   "resolvedBy": {
+    "username": "gkepas"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4448722032",
+      "body": "According to custom instructions in 'Command documentation': The new sentence sits on its own source line in the same paragraph as line 55. Cobra prints `Long` as written, so the terminal shows a hard break in the middle of the paragraph. The project rule says each `Long` paragraph is one source line. Join the two lines, or add a blank line so the sentence becomes its own paragraph. Then regenerate `docs/source/issue/note/update.md`.\n```suggestion:-0+1\n\t\t\t%[1]s<note-id>%[1]s is the numeric ID at the end of the comment's URL, such as %[1]s12345%[1]s in %[1]s.../-/work_items/1#note_12345%[1]s. You can also pass the comment's URL in place of both arguments.\n```",
+      "createdAt": "2026-12-10T13:38:09Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 55,
+       "oldLine": 55,
+       "newPath": "internal/commands/issue/note/update/update.go",
+       "oldPath": "internal/commands/issue/note/update/update.go",
+       "diffRefs": {
+        "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+        "headSha": "cb6ac6ca225de9d79b5f0f2f824a6116d9e20ed4",
+        "startSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4448856382",
+      "body": "changed this line in [version 2 of the diff](/gitlab-org/cli/-/merge_requests/4717/diffs?diff_id=2270113562&start_sha=cb6ac6ca225de9d79b5f0f2f824a6116d9e20ed4#d57d620c9b15711a8b596de05685d2cacb1d7079_55_55)",
+      "createdAt": "2026-12-10T13:49:57Z",
+      "system": true,
+      "author": {
+       "username": "gkepas",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 55,
+       "oldLine": 55,
+       "newPath": "internal/commands/issue/note/update/update.go",
+       "oldPath": "internal/commands/issue/note/update/update.go",
+       "diffRefs": {
+        "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+        "headSha": "cb6ac6ca225de9d79b5f0f2f824a6116d9e20ed4",
+        "startSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/8536c3dd18087649f2ba1dd0149720f50b1123d5",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-10T15:11:41Z",
+   "resolvedBy": {
+    "username": "gkepas"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4448722087",
+      "body": "Outside a Git checkout without `-R`, `glab mr note update <note-url>` and `glab mr note delete <note-url>` probably still fail, even though the URL names the project. The URL goes from here to `mrutils.MRFromArgs`. There, `resolveMRTarget` calls `f.BaseRepo()` and returns its error before it parses the URL. The MR description shows the issue command working outside a checkout, but it only shows MR error cases, and those fail earlier in `noteFromArgs`. Did you run a successful MR note URL call outside a repository?",
+      "createdAt": "2026-12-10T13:38:09Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 27,
+       "oldLine": null,
+       "newPath": "internal/commands/mr/note/helpers.go",
+       "oldPath": "internal/commands/mr/note/helpers.go",
+       "diffRefs": {
+        "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+        "headSha": "c8e5821a4014a5ca464bd766140838505ee6c8ab",
+        "startSha": "1f2de4fd59dc08e61bb48eaa606c871384b97787"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4449256634",
+      "body": "**question:** I think this is still open. [`resolveMRTarget`](https://gitlab.com/gitlab-org/cli/-/blob/a7d55244e8546e45fac2f363821a676eb475b33e/internal/commands/mr/mrutils/mrutils.go#L175) calls `f.BaseRepo()` before it reads the URL, so `glab mr note delete <note-url>` should fail outside a Git checkout without `-R`. The MR description shows this working only for the issue command. Could you check it? If the fix in `mrutils` is too big for this MR, a follow-up issue and one line in the description are fine with me.",
+      "createdAt": "2026-12-10T14:26:36Z",
+      "system": false,
+      "author": {
+       "username": "ck3g",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 27,
+       "oldLine": null,
+       "newPath": "internal/commands/mr/note/helpers.go",
+       "oldPath": "internal/commands/mr/note/helpers.go",
+       "diffRefs": {
+        "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+        "headSha": "c8e5821a4014a5ca464bd766140838505ee6c8ab",
+        "startSha": "1f2de4fd59dc08e61bb48eaa606c871384b97787"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4449469403",
+      "body": "Fixed. `resolveMRTarget` now reads an MR URL before it looks up the base repo, so the note commands, and `glab mr view <url>`, work outside a checkout. Added a test for it in mrutils.",
+      "createdAt": "2026-12-10T14:45:17Z",
+      "system": false,
+      "author": {
+       "username": "gkepas",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 27,
+       "oldLine": null,
+       "newPath": "internal/commands/mr/note/helpers.go",
+       "oldPath": "internal/commands/mr/note/helpers.go",
+       "diffRefs": {
+        "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+        "headSha": "c8e5821a4014a5ca464bd766140838505ee6c8ab",
+        "startSha": "1f2de4fd59dc08e61bb48eaa606c871384b97787"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/a5baae65c1c5fc874dc6290b28a6a440d65d5a44",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-10T14:12:35Z",
+   "resolvedBy": {
+    "username": "gkepas"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4448722133",
+      "body": "According to custom instructions in 'Code reuse and dead code': `noteFromArgs` takes the whole `cmdutils.Factory` but uses only `f.DefaultHostname()` and `f.Config()`. The project's code-reuse rule says not to pass the Factory into helpers, and to pass the resolved values instead. Accepting `defaultHostname string, cfg config.Config` also makes the helper easy to unit test without a factory.",
+      "createdAt": "2026-12-10T13:38:10Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 17,
+       "oldLine": null,
+       "newPath": "internal/commands/mr/note/helpers.go",
+       "oldPath": "internal/commands/mr/note/helpers.go",
+       "diffRefs": {
+        "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+        "headSha": "cb6ac6ca225de9d79b5f0f2f824a6116d9e20ed4",
+        "startSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4448856431",
+      "body": "changed this line in [version 2 of the diff](/gitlab-org/cli/-/merge_requests/4717/diffs?diff_id=2270113562&start_sha=cb6ac6ca225de9d79b5f0f2f824a6116d9e20ed4#985a4fc966a212cdad32231a0c8fce3cae4b9025_17_18)",
+      "createdAt": "2026-12-10T13:49:57Z",
+      "system": true,
+      "author": {
+       "username": "gkepas",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 17,
+       "oldLine": null,
+       "newPath": "internal/commands/mr/note/helpers.go",
+       "oldPath": "internal/commands/mr/note/helpers.go",
+       "diffRefs": {
+        "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+        "headSha": "cb6ac6ca225de9d79b5f0f2f824a6116d9e20ed4",
+        "startSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/735f33e14d84f77abe0e82c432e4e9e2fd76b413",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-10T14:12:33Z",
+   "resolvedBy": {
+    "username": "gkepas"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4448722165",
+      "body": "This error misleads users in two cases. With two arguments, such as `glab mr note update 1 https://.../merge_requests/1#note_5`, it says a merge request note URL is accepted, but the URL is only accepted as the only argument. With a single issue or work item URL, the \"not a discussion ID prefix\" tail does not fit the input. Can the message depend on `len(args)`, and drop the discussion hint when the argument looks like a URL?",
+      "createdAt": "2026-12-10T13:38:10Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 30,
+       "oldLine": null,
+       "newPath": "internal/commands/mr/note/helpers.go",
+       "oldPath": "internal/commands/mr/note/helpers.go",
+       "diffRefs": {
+        "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+        "headSha": "cb6ac6ca225de9d79b5f0f2f824a6116d9e20ed4",
+        "startSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4448856468",
+      "body": "changed this line in [version 2 of the diff](/gitlab-org/cli/-/merge_requests/4717/diffs?diff_id=2270113562&start_sha=cb6ac6ca225de9d79b5f0f2f824a6116d9e20ed4#985a4fc966a212cdad32231a0c8fce3cae4b9025_30_35)",
+      "createdAt": "2026-12-10T13:49:57Z",
+      "system": true,
+      "author": {
+       "username": "gkepas",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 30,
+       "oldLine": null,
+       "newPath": "internal/commands/mr/note/helpers.go",
+       "oldPath": "internal/commands/mr/note/helpers.go",
+       "diffRefs": {
+        "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+        "headSha": "cb6ac6ca225de9d79b5f0f2f824a6116d9e20ed4",
+        "startSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/5b3999967168487f93ab71742d5c355a59787060",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-10T15:11:37Z",
+   "resolvedBy": {
+    "username": "gkepas"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4448722195",
+      "body": "A note URL on a host other than the base repository's sends the note lookup and the delete to the wrong host. `o.gitlabClient()` is `f.GitLabClient`, which picks the host from `BaseRepo()`. `mrutils.MRFromArgs` switches to the URL's host only inside its own call and does not return that client. So `FindNoteInDiscussionPaginated` and `DeleteMergeRequestDiscussionNote` then query the URL's project path on the base host, which gives a 404 or the wrong project. `mr_note_update.go` (line 111) has the same problem, and `AppendAttachments` also uploads to the wrong host there. The two-argument `<mr-url> <note-id>` form already had this bug, but this MR makes the URL the main way to call the command, and the MR description says the host comes from the URL. The issue command handles this with `o.apiClient(o.repo.RepoHost())` after resolving the repository. Can these commands build their client from `repo.RepoHost()` after `MRFromArgs`, and add a cross-host test like `TestUpdate_IssueURLOnAnotherHost`?",
+      "createdAt": "2026-12-10T13:38:10Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 101,
+       "oldLine": 102,
+       "newPath": "internal/commands/mr/note/mr_note_delete.go",
+       "oldPath": "internal/commands/mr/note/mr_note_delete.go",
+       "diffRefs": {
+        "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+        "headSha": "a7d55244e8546e45fac2f363821a676eb475b33e",
+        "startSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4449256582",
+      "body": "**question:** I don't see a change for this at the current head. [`mr_note_delete.go`](https://gitlab.com/gitlab-org/cli/-/blob/a7d55244e8546e45fac2f363821a676eb475b33e/internal/commands/mr/note/mr_note_delete.go#L101) still creates the client before `MRFromArgs`, so the note lookup and the delete go to the base repository's host. [`mr_note_update.go`](https://gitlab.com/gitlab-org/cli/-/blob/a7d55244e8546e45fac2f363821a676eb475b33e/internal/commands/mr/note/mr_note_update.go#L111) works the same way. Was this thread resolved on purpose? If not, can we build the client from `repo.RepoHost()` after `MRFromArgs`, like [the issue command does](https://gitlab.com/gitlab-org/cli/-/blob/a7d55244e8546e45fac2f363821a676eb475b33e/internal/commands/issue/note/update/update.go#L115)?",
+      "createdAt": "2026-12-10T14:26:36Z",
+      "system": false,
+      "author": {
+       "username": "ck3g",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 101,
+       "oldLine": 102,
+       "newPath": "internal/commands/mr/note/mr_note_delete.go",
+       "oldPath": "internal/commands/mr/note/mr_note_delete.go",
+       "diffRefs": {
+        "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+        "headSha": "a7d55244e8546e45fac2f363821a676eb475b33e",
+        "startSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4449477007",
+      "body": "Sorry that was an oversight, I fixed it now: there's a new `mrutils.ClientForRepo` that returns the client for the repo's host, used by `resolveMRTarget` and by both commands after `MRFromArgs`. Added cross-host tests for update and delete.",
+      "createdAt": "2026-12-10T14:45:59Z",
+      "system": false,
+      "author": {
+       "username": "gkepas",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 101,
+       "oldLine": 102,
+       "newPath": "internal/commands/mr/note/mr_note_delete.go",
+       "oldPath": "internal/commands/mr/note/mr_note_delete.go",
+       "diffRefs": {
+        "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+        "headSha": "a7d55244e8546e45fac2f363821a676eb475b33e",
+        "startSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4449502318",
+      "body": "changed this line in [version 3 of the diff](/gitlab-org/cli/-/merge_requests/4717/diffs?diff_id=2270294986&start_sha=a7d55244e8546e45fac2f363821a676eb475b33e#d7a694a532db956dcd404a40dd82aafd8453b6cd_101_99)",
+      "createdAt": "2026-12-10T14:48:11Z",
+      "system": true,
+      "author": {
+       "username": "gkepas",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 101,
+       "oldLine": 102,
+       "newPath": "internal/commands/mr/note/mr_note_delete.go",
+       "oldPath": "internal/commands/mr/note/mr_note_delete.go",
+       "diffRefs": {
+        "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+        "headSha": "a7d55244e8546e45fac2f363821a676eb475b33e",
+        "startSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/309a6c1629cf327fbb1df30ae37fe30c23df2798",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-10T14:12:29Z",
+   "resolvedBy": {
+    "username": "gkepas"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4448722238",
+      "body": "According to custom instructions in 'Test discipline': `glab mr note update` gains the URL form, but only the success path is tested. Its sibling `mr note delete` also tests the rejected work item URL and the merge request URL with no `#note_` fragment. The project's test rules ask for an invalid-input test for each new argument shape, and the same tests in sibling commands. Add the two rejection cases here too.",
+      "createdAt": "2026-12-10T13:38:10Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 56,
+       "oldLine": null,
+       "newPath": "internal/commands/mr/note/mr_note_update_test.go",
+       "oldPath": "internal/commands/mr/note/mr_note_update_test.go",
+       "diffRefs": {
+        "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+        "headSha": "c8e5821a4014a5ca464bd766140838505ee6c8ab",
+        "startSha": "1f2de4fd59dc08e61bb48eaa606c871384b97787"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/d5bca04b77741e7507695ba29830c2a6bb6e1064",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4448722526",
+      "body": "requested changes",
+      "createdAt": "2026-12-10T13:38:11Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/40f4d15ff23a2ff15842e3699bd28aea1ff9afcb",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4448856555",
+      "body": "added 1 commit\n\n<ul><li>a7d55244e8546e45fac2f363821a676eb475b33e - fix: tighten note URL argument errors and help text</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4717/diffs?diff_id=2270113562&start_sha=cb6ac6ca225de9d79b5f0f2f824a6116d9e20ed4)",
+      "createdAt": "2026-12-10T13:49:58Z",
+      "system": true,
+      "author": {
+       "username": "gkepas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/59634b9b386a64cb82a6560c80c0b24937022d69",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-14T11:05:30Z",
+   "resolvedBy": {
+    "username": "viktomas"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiscussionNote/4449109970",
+      "body": "Hey @gkepas, thanks for requesting a review!\n\nPlease review all feedback from `@GitLabDuo`: apply the suggestions you're confident about, and leave a note on any you are unsure or disagree with.\n\nHey @ck3g :wave:\n\n- Do you have capacity and domain expertise to review this? If not, find one or more [reviewers](https://gitlab-org.gitlab.io/gitlab-roulette/) and assign to them.\n- If you've reviewed it, add the ~\"workflow::in dev\" label if these changes need more work before the next review.\n- Please ensure the group's Product Manager has validated the linked issue.\n\n<!--\n@gitlab-bot ready @GitLabDuo\n-->\n\n\n\n_Posted via [contributors.gitlab.com](https://contributors.gitlab.com)._",
+      "createdAt": "2026-12-10T14:12:56Z",
+      "system": false,
+      "author": {
+       "username": "contributors.gitlab.com",
+       "bot": true
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4455821152",
+      "body": "LGTM :thumbsup: \n\n@viktomas could you please take over the review? Thanks",
+      "createdAt": "2026-12-11T06:29:49Z",
+      "system": false,
+      "author": {
+       "username": "ck3g",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4457031759",
+      "body": "Thank you @gkepas :bow: one comment regarding a change that would affect the whole `glab mr`, otherwise this looks good :bow:",
+      "createdAt": "2026-12-11T09:37:52Z",
+      "system": false,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4460989222",
+      "body": "Thanks for the review @viktomas I have pushed a commit to address the issue :thumbsup:",
+      "createdAt": "2026-12-11T16:47:58Z",
+      "system": false,
+      "author": {
+       "username": "gkepas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/bcf07c1eb6a5d390d35983958796210d244c3e85",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4449110051",
+      "body": "requested review from @ck3g",
+      "createdAt": "2026-12-10T14:12:56Z",
+      "system": true,
+      "author": {
+       "username": "contributors.gitlab.com",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/47e453ed83198d20ba4baf6c5fade03424da9742",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4449111583",
+      "body": "requested review from @GitLabDuo",
+      "createdAt": "2026-12-10T14:13:06Z",
+      "system": true,
+      "author": {
+       "username": "gitlab-bot",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/db81c2cddb1bdd37a57775914d716d7d385e4860",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4449176576",
+      "body": "I reviewed the changes since my last review and found no new issues. Previous findings:\n\n- **Still outstanding:** `internal/commands/mr/note/helpers.go`: Still applies: `resolveMRTarget` in `mrutils.go` calls `f.BaseRepo()` before parsing the URL, so MR note URL commands still fail outside a checkout without `-R`. Please reply on the thread if this is intended.\n- **Still outstanding:** `internal/commands/mr/note/mr_note_delete.go`: Still applies: both commands build the client with `o.gitlabClient()` from the base repo's host, so a note URL on another host still sends the lookup, update or delete to the wrong host. Please reply on the thread if this is intended.\n\n4 resolved threads are not listed.",
+      "createdAt": "2026-12-10T14:19:33Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9e4b1715ebe8c2da46c3d31ca8f5c5807af29d25",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-11T16:28:16Z",
+   "resolvedBy": {
+    "username": "gkepas"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4449256694",
+      "body": "**suggestion (non-blocking):** If someone forgets the note ID, for example `glab issue note update 123 -m x`, they now see `\"123\" is not a note URL: it has no #note_<id> fragment`. Before this change, Cobra told them the command needs two arguments. Can we say that the note ID is missing when the single argument is not a URL?",
+      "createdAt": "2026-12-10T14:26:36Z",
+      "system": false,
+      "author": {
+       "username": "ck3g",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 72,
+       "oldLine": null,
+       "newPath": "internal/commands/issue/note/update/update.go",
+       "oldPath": "internal/commands/issue/note/update/update.go",
+       "diffRefs": {
+        "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+        "headSha": "c8e5821a4014a5ca464bd766140838505ee6c8ab",
+        "startSha": "1f2de4fd59dc08e61bb48eaa606c871384b97787"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/1b4dc269ffb4c522ae03687cafe153de4c566187",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4449256752",
+      "body": "left review comments",
+      "createdAt": "2026-12-10T14:26:37Z",
+      "system": true,
+      "author": {
+       "username": "ck3g",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/51f2eebf63d1ec53563ee7e79f636baaf6ce1986",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4449485561",
+      "body": "changed the description",
+      "createdAt": "2026-12-10T14:46:48Z",
+      "system": true,
+      "author": {
+       "username": "gkepas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/45b0d941907abd0a61f2b47ad8fb903f22447b63",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4449502428",
+      "body": "added 1 commit\n\n<ul><li>6d3fb76d1ef484ce8b2693c35659aaf58594747c - fix: resolve MR URLs without a checkout and on their own host</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4717/diffs?diff_id=2270294986&start_sha=a7d55244e8546e45fac2f363821a676eb475b33e)",
+      "createdAt": "2026-12-10T14:48:12Z",
+      "system": true,
+      "author": {
+       "username": "gkepas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/1ab7534ed874c9dd22a769f4ec8e86fd047ae8e1",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4449526111",
+      "body": "requested review from @ck3g",
+      "createdAt": "2026-12-10T14:50:01Z",
+      "system": true,
+      "author": {
+       "username": "contributors.gitlab.com",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/966e99c18e99bd13b47a7fa88cbc0aaae028f5a5",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-14T11:06:12Z",
+   "resolvedBy": {
+    "username": "viktomas"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiscussionNote/4449526187",
+      "body": "Hey @gkepas, thanks for requesting a review!\n\nPlease review all feedback from `@GitLabDuo`: apply the suggestions you're confident about, and leave a note on any you are unsure or disagree with.\n\nHey @ck3g :wave:\n\n- Do you have capacity and domain expertise to review this? If not, find one or more [reviewers](https://gitlab-org.gitlab.io/gitlab-roulette/) and assign to them.\n- If you've reviewed it, add the ~\"workflow::in dev\" label if these changes need more work before the next review.\n- Please ensure the group's Product Manager has validated the linked issue.\n\n<!--\n@gitlab-bot ready @GitLabDuo\n-->\n\n\n\n_Posted via [contributors.gitlab.com](https://contributors.gitlab.com)._",
+      "createdAt": "2026-12-10T14:50:01Z",
+      "system": false,
+      "author": {
+       "username": "contributors.gitlab.com",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/74a8848797862ec9ade6fbea17350e14c846c273",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4449528109",
+      "body": "requested review from @GitLabDuo",
+      "createdAt": "2026-12-10T14:50:10Z",
+      "system": true,
+      "author": {
+       "username": "gitlab-bot",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b1b81d3f5d5361312c7a7cb7c9ef694c95252812",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4449711222",
+      "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nSince my last review, MR note URLs now work outside a Git checkout, and update and delete now use the right host's client for note URLs. Nothing from that review still stands.\n\n- `noteFromArgs` sends numeric IDs, MR note URLs, other URLs and bare strings to the right result or error.\n- `resolveMRTarget` handles MR URLs before calling `f.BaseRepo`, so these commands work outside a Git checkout.\n- Note update and delete use the repository's host client for lookup, delete, update and attachments.",
+      "createdAt": "2026-12-10T15:06:42Z",
+      "system": false,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2b6635a4353f3d99e6e99f220c93668ab072fb72",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4449711835",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-10T15:06:45Z",
+      "system": true,
+      "author": {
+       "username": "GitLabDuo",
+       "bot": true
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f7a760cced582c15914980a7a2adb10ba3d61cef",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4454255883",
+      "body": "We've attempted to automatically add labels to this merge request.\nFurther tweak labels using our [community merge request management UI](https://contributors.gitlab.com/manage-merge-request?action=label&projectId=34675721&mergeRequestIid=4717).\n\nTeam members, please indicate any mistakes by adding the `automation:ml wrong` label.\n\n<details><summary>View AI response JSON</summary>\n\n```json\n{\n  \"group\": {\n    \"existing\": null,\n    \"deduced\": null,\n    \"confidence\": 30\n  },\n  \"category\": {\n    \"existing\": null,\n    \"deduced\": null,\n    \"confidence\": 50\n  },\n  \"type\": {\n    \"existing\": \"type::feature\",\n    \"deduced\": \"type::feature\",\n    \"confidence\": 90\n  },\n  \"subtype\": {\n    \"existing\": null,\n    \"deduced\": \"feature::enhancement\",\n    \"confidence\": 80\n  },\n  \"areas\": {\n    \"existing\": [\n      \"documentation\"\n    ],\n    \"deduced\": [\n      \"backend\",\n      \"documentation\"\n    ],\n    \"confidence\": 85\n  }\n}\n```\n</details>\n\n---\n\n[This message was generated automatically using AI](https://gitlab.com/gitlab-community/gitlab-org/quality/triage-ops/-/blob/master/policies/stages/report/community-contribution-report.yml).",
+      "createdAt": "2026-12-11T00:15:52Z",
+      "system": false,
+      "author": {
+       "username": "gitlab-bot",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/656a3cd53a7dd3dd0bcbbeb440715e59eca3724a",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4454272858",
+      "body": "mentioned in issue gitlab-org/quality/triage-reports#34289",
+      "createdAt": "2026-12-11T00:18:33Z",
+      "system": true,
+      "author": {
+       "username": "gitlab-bot",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/d6e5ca7ab8daec31498def70683dfc5ae5bbdc5d",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4455821137",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-11T06:29:49Z",
+      "system": true,
+      "author": {
+       "username": "ck3g",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/2595ce94828edd67eb2585fa25fdb2c87ded9cfa",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4455821161",
+      "body": "requested review from @viktomas",
+      "createdAt": "2026-12-11T06:29:50Z",
+      "system": true,
+      "author": {
+       "username": "ck3g",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/feb43e51f9a96cdb23b7520c6f17136d3ab1e494",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4456997401",
+      "body": "requested changes",
+      "createdAt": "2026-12-11T09:33:47Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/19d1eeb3920e51abf67fc1b58ade329f16b464e7",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-14T11:06:10Z",
+   "resolvedBy": {
+    "username": "viktomas"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4456997482",
+      "body": ":robot: AI-generated\n\n**Outside a Git checkout, other `mr` commands now mix the URL's host with the default host**\n\nThis early return applies to every `glab mr` command, not just the note commands. Most of them (`mr view`, `mr merge`, `mr approve`, `mr note create`, `mr update`, …) still build their client with `f.GitLabClient()`. Outside a checkout that client falls back to the default host. For a URL on another host, these commands now fetch the MR from the URL's host and send the follow-up calls to the default host, using the URL's project path. On `main` they failed with `not a git repository`. For example, outside a repository, `glab mr view https://salsa.debian.org/debian/devscripts/-/merge_requests/100 --comments` gets the MR from `salsa.debian.org`, then requests the discussions from `gitlab.com` and fails with `404 Not Found`. If the default host has a project at the same path, such as a mirror, write commands like `mr note create` or `mr merge` act on that project instead. Could you take the early return only when the URL's host is `f.DefaultHostname()`, so the fallback client matches, and fall through to `f.BaseRepo()` otherwise? Alternatively, keep the reorder out of this MR and open a follow-up issue, as ck3g offered.",
+      "createdAt": "2026-12-11T09:33:48Z",
+      "system": false,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 181,
+       "oldLine": null,
+       "newPath": "internal/commands/mr/mrutils/mrutils.go",
+       "oldPath": "internal/commands/mr/mrutils/mrutils.go",
+       "diffRefs": {
+        "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+        "headSha": "757c6538e32cb96ef130b4442e86c52ea9269d42",
+        "startSha": "9985a640578e1486996a0fcfeddd7cdce2bf49c1"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4474154392",
+      "body": ":robot: AI-generated\n\nThanks, this fixes it. I repeated the earlier check outside a Git checkout. `glab mr view <salsa.debian.org MR URL> --comments` now stops with `not a git repository` before any API call. A `gitlab.com` MR URL still works.\n\nThe early return has one smaller side effect left. Outside a checkout, `glab mr checkout https://gitlab.com/gitlab-org/cli/-/merge_requests/4717` now gets past `MRFromArgs` and fetches the MR. It then fails on raw git errors: `fatal: not a git repository` twice, then `exit status 128`. On `main`, it stopped early with `not a git repository` and the hint on how to fix it. `mr checkout` needs a checkout anyway. Could its `complete()` call `o.factory.BaseRepo()` before `MRFromArgs`, to keep the old error?",
+      "createdAt": "2026-12-14T07:48:55Z",
+      "system": false,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 181,
+       "oldLine": null,
+       "newPath": "internal/commands/mr/mrutils/mrutils.go",
+       "oldPath": "internal/commands/mr/mrutils/mrutils.go",
+       "diffRefs": {
+        "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+        "headSha": "757c6538e32cb96ef130b4442e86c52ea9269d42",
+        "startSha": "9985a640578e1486996a0fcfeddd7cdce2bf49c1"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4475441808",
+      "body": "changed this line in [version 5 of the diff](/gitlab-org/cli/-/merge_requests/4717/diffs?diff_id=2276947197&start_sha=757c6538e32cb96ef130b4442e86c52ea9269d42#a76cc7e4dd9c69cbfea8ab188bbe08a24becac23_181_181)",
+      "createdAt": "2026-12-14T10:12:45Z",
+      "system": true,
+      "author": {
+       "username": "gkepas",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 181,
+       "oldLine": null,
+       "newPath": "internal/commands/mr/mrutils/mrutils.go",
+       "oldPath": "internal/commands/mr/mrutils/mrutils.go",
+       "diffRefs": {
+        "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+        "headSha": "757c6538e32cb96ef130b4442e86c52ea9269d42",
+        "startSha": "9985a640578e1486996a0fcfeddd7cdce2bf49c1"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/b8e363bc4314f788447a7dede26a83a4142fe5e7",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4460963974",
+      "body": "added 1 commit\n\n<ul><li>757c6538e32cb96ef130b4442e86c52ea9269d42 - fix: only skip the base repo for MR URLs on the default host</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4717/diffs?diff_id=2273480741&start_sha=6d3fb76d1ef484ce8b2693c35659aaf58594747c)",
+      "createdAt": "2026-12-11T16:45:09Z",
+      "system": true,
+      "author": {
+       "username": "gkepas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/5e37df671f12db76ab9e043b19ca12c9548c9d3e",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4460984343",
+      "body": "requested review from @viktomas",
+      "createdAt": "2026-12-11T16:47:25Z",
+      "system": true,
+      "author": {
+       "username": "gkepas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/90069ed73319716a0a8db1eaa0bb88aa20a7e303",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4472308920",
+      "body": "mentioned in issue gitlab-org/quality/triage-reports#34292",
+      "createdAt": "2026-12-14T00:17:45Z",
+      "system": true,
+      "author": {
+       "username": "gitlab-bot",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/6069ef378e9dde1ed514d3d005a3ae6ff4b6b2b9",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-14T11:06:06Z",
+   "resolvedBy": {
+    "username": "viktomas"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiscussionNote/4474154451",
+      "body": "Thanks @gkepas, the MR looks mostly good. There is a small edge case with the `glab mr checkout <gitlab.com MR URL>` but once we chack for base repo there, the MR is good to go :rocket:",
+      "createdAt": "2026-12-14T07:48:55Z",
+      "system": false,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4475443804",
+      "body": "Thanks again @viktomas I pushed one more commit to fix that edge case and the comment from the other thread. :thumbsup:",
+      "createdAt": "2026-12-14T10:13:00Z",
+      "system": false,
+      "author": {
+       "username": "gkepas",
+       "bot": false
+      },
+      "position": null
+     },
+     {
+      "id": "gid://gitlab/DiscussionNote/4476019200",
+      "body": "Thank you, LGTM :rocket:",
+      "createdAt": "2026-12-14T11:06:06Z",
+      "system": false,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/f3c99995489db94b202076605134799d5c0b1541",
+   "resolvable": true,
+   "resolved": true,
+   "resolvedAt": "2026-12-14T10:13:03Z",
+   "resolvedBy": {
+    "username": "gkepas"
+   },
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/DiffNote/4474154416",
+      "body": ":robot: AI-generated\n\n**This comment is no longer accurate after the last commit**\n\nA URL on another host now does need a checkout, or `-R`. The reason for the host check is on line 184. Could the two comments merge into one that says why only default-host URLs skip the base repository? The description's bullet \"so `glab mr` commands given a URL also work outside a Git checkout\" needs the same qualifier. The suggestion passes `scripts/comment-overlap`:\n\n```suggestion:-0+3\n\t// Without a checkout, callers' clients fall back to the default host, so only\n\t// its URLs can skip the base repository.\n\tif len(args) > 0 {\n\t\tif urlMRID, urlRepo := cmdutils.ParseMergeRequestFromURL(args[0], f.DefaultHostname(), f.Config()); urlMRID != 0 {\n```",
+      "createdAt": "2026-12-14T07:48:56Z",
+      "system": false,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 181,
+       "oldLine": null,
+       "newPath": "internal/commands/mr/mrutils/mrutils.go",
+       "oldPath": "internal/commands/mr/mrutils/mrutils.go",
+       "diffRefs": {
+        "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+        "headSha": "757c6538e32cb96ef130b4442e86c52ea9269d42",
+        "startSha": "9985a640578e1486996a0fcfeddd7cdce2bf49c1"
+       }
+      }
+     },
+     {
+      "id": "gid://gitlab/DiffNote/4475441827",
+      "body": "changed this line in [version 5 of the diff](/gitlab-org/cli/-/merge_requests/4717/diffs?diff_id=2276947197&start_sha=757c6538e32cb96ef130b4442e86c52ea9269d42#a76cc7e4dd9c69cbfea8ab188bbe08a24becac23_181_181)",
+      "createdAt": "2026-12-14T10:12:46Z",
+      "system": true,
+      "author": {
+       "username": "gkepas",
+       "bot": false
+      },
+      "position": {
+       "positionType": "text",
+       "newLine": 181,
+       "oldLine": null,
+       "newPath": "internal/commands/mr/mrutils/mrutils.go",
+       "oldPath": "internal/commands/mr/mrutils/mrutils.go",
+       "diffRefs": {
+        "baseSha": "c9ce3974ef8265b255edd764618aeed4a42a64f0",
+        "headSha": "757c6538e32cb96ef130b4442e86c52ea9269d42",
+        "startSha": "9985a640578e1486996a0fcfeddd7cdce2bf49c1"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/5c77feed07e1baa007e8976ec8f09b29d44c0426",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4474154471",
+      "body": "left review comments",
+      "createdAt": "2026-12-14T07:48:56Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/15e1892270a12f7a2d10555adc8d9b6f92583331",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4475441887",
+      "body": "added 1 commit\n\n<ul><li>c8e5821a4014a5ca464bd766140838505ee6c8ab - fix: require a Git checkout in mr checkout before resolving a URL</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4717/diffs?diff_id=2276947197&start_sha=757c6538e32cb96ef130b4442e86c52ea9269d42)",
+      "createdAt": "2026-12-14T10:12:46Z",
+      "system": true,
+      "author": {
+       "username": "gkepas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/09c6e61857740f7bee2f80e1c0947dc4d1682968",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4475445387",
+      "body": "requested review from @viktomas",
+      "createdAt": "2026-12-14T10:13:11Z",
+      "system": true,
+      "author": {
+       "username": "gkepas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/84f43cf861f9b81728649bca021343032905ce67",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4476020228",
+      "body": "resolved all threads",
+      "createdAt": "2026-12-14T11:06:12Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/200c8d5d83a26bf8953ce57bd5a56552ff01e6b3",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4476021430",
+      "body": "approved this merge request",
+      "createdAt": "2026-12-14T11:06:19Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/9c2291dd8799b7278c2747aef4f467c898f3ceef",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4476022029",
+      "body": "started a [merge train](https://gitlab.com/gitlab-org/cli/-/merge_trains)",
+      "createdAt": "2026-12-14T11:06:22Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/8e3644e0c737d31cca898db70286f8e0d74e2f04",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4476277825",
+      "body": "mentioned in commit 3c0f70bf3015cc642019b458a5086f1eb6227bd8",
+      "createdAt": "2026-12-14T11:29:48Z",
+      "system": true,
+      "author": {
+       "username": "viktomas",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "gid://gitlab/Discussion/01f240102d8b1dbc34b9c848579073611a81ab7c",
+   "resolvable": false,
+   "resolved": false,
+   "resolvedAt": null,
+   "resolvedBy": null,
+   "notes": {
+    "nodes": [
+     {
+      "id": "gid://gitlab/Note/4476278441",
+      "body": "<!-- triage-serverless CodeReviewExperienceFeedback -->\nHi @gkepas :wave:\n\n🎉 See where you rank! Check your spot on the [contributor leaderboard](https://contributors.gitlab.com/leaderboard/gkepas) and unlock rewards.\n\n---\n\nHow was your experience with this merge request? Please tell us how we can continue to [iterate](https://handbook.gitlab.com/handbook/values/#iteration) and improve:\n\n1. React with a :thumbsup: or a :thumbsdown: on this comment to describe your experience.\n1. Create a new comment starting with `@gitlab-bot feedback` below, and leave any additional feedback you have for us in the comment.\n\nAs a community contributor, you have complimentary access to [GitLab Duo Agent Platform](https://docs.gitlab.com/user/duo_agent_platform/): an AI teammate for understanding unfamiliar code, investigating a failed pipeline, and preparing a merge request for review.\n\nThanks for your help! :heart:\n\n*This message was [generated automatically](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations).\n[Improve it](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/triage/processor/community/code_review_experience_feedback.rb)\nor [delete it](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations/#reactive-delete_bot_comment-command).*",
+      "createdAt": "2026-12-14T11:29:52Z",
+      "system": false,
+      "author": {
+       "username": "gitlab-bot",
+       "bot": false
+      },
+      "position": null
+     }
+    ]
+   }
+  }
+ ]
+}
