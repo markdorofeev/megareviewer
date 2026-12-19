@@ -47,7 +47,7 @@ The product decisions are in [docs/design/re-review.md](../design/re-review.md).
 - **The switch is a second `Segmented` after the layouts',** All and Since your review with the count of changed and new hunks, in the Code layout only. It comes in with the motion tokens' base duration once the delta is read, and moves nothing else on the row: its place is kept from the first render when the analysis has another analysis of the PR or the PR has a publication, and given back when the delta answers none.
 - **The view is a filter of the hunks the page already has.** No request on switching. `?view=since` in the address, read and written as the layout's is.
 - **The place is kept** by the current hunk's ID; when the other view hasn't it, the nearest hunk after it in reading order that it has, else the nearest before.
-- **Your comments** is a list above the code: the threads whose first comment is the current user's and is older than the last review, unresolved first, each its first words, its replies' count and its state; stage 103's fix check goes in its rows. A row goes to the thread on its lines. A thread on a file the view doesn't show still goes: its seen hunk is shown, marked seen.
+- **Your comments** (taken out since, see Changes after the stage) is a list above the code: the threads whose first comment is the current user's and is older than the last review, unresolved first, each its first words, its replies' count and its state; stage 103's fix check goes in its rows. A row goes to the thread on its lines. A thread on a file the view doesn't show still goes: its seen hunk is shown, marked seen.
 - **A changed hunk** reads against the last review by default in this view, with a two-way control on the hunk's header for the base. The control is the diff view switch's look, `DiffViewSwitch`.
 - **Gone hunks** close the view, each its file and the lines the last review had, read-only.
 - **The tree, the pager and Next** walk the view's hunks only. The tree's counts are the view's.
@@ -69,7 +69,7 @@ One agent, one PR per step, each passing `pnpm check`:
 - [x] The last review is found on GitHub from a review submitted here and from one submitted on github.com, and on Bitbucket from an approval and from a comment alone; both by the contract suite, live where credentials allow. Bitbucket's activity is recorded from public PRs; GitHub's reviews are synthetic, and neither host was checked live on a scratch PR (see Open issues).
 - [x] A rebase that changed nothing of the PR shows no switch.
 - [x] Switching keeps the current hunk, or lands on the nearest one; reload and Back keep the view.
-- [x] Your comments, the changed hunk's two diffs and the gone hunks in light, dark and the color-blind palette, WCAG 2.2 AA: on the design-system page, by its accessibility checks in the four combinations.
+- [x] Your comments (taken out since), the changed hunk's two diffs and the gone hunks in light, dark and the color-blind palette, WCAG 2.2 AA: on the design-system page, by its accessibility checks in the four combinations.
 - [x] `docs/architecture/re-review.md` written, with the alternatives this doc names; `ui-review-page.md`, `git-hosts.md` and ARCHITECTURE.md's table point to it.
 - [x] `pnpm check` and `pnpm e2e` pass, but for two things of this container: `scripts/install.test.ts`'s unwritable prefix, which root can write, and the design-system focus walk in dark and cb-light, cut short when the suite runs in parallel here and passing on its own.
 
@@ -94,7 +94,7 @@ One agent, one PR per step, each passing `pnpm check`:
 - **`?view=since` is a fourth value of the layout's `view`,** meaning the Code layout in Since your review; All writes `view=code`.
 - **The view keeps the tree's path order,** and [re-review.md](../design/re-review.md) now says so: putting every changed hunk before every new one would make the tree and the cards disagree.
 - **The hunk's header is a row of its own.** File cards draw no `@@` header, so a hunk the view shows that the reviewer saw has a row over it in the hunk header's colors: Seen, or Changed with the two-way control. Read against the last review, a changed hunk is drawn once, on its first part, read-only: its lines aren't the PR's diff.
-- **A thread the diff no longer places keeps its file's first hunk in the view,** so its card shows it under Earlier comments, and Your comments can go to it.
+- **A thread the diff no longer places keeps its file's first hunk in the view,** so its card shows it under Earlier comments.
 - **The switch's kept place is `inert`** while the delta is read: the design-system page's focus walk found its buttons reachable inside `aria-hidden`.
 - **Locally, the e2e and design-system specs need the installed Chromium** (`launchOptions.executablePath: /opt/pw-browsers/chromium`) where the pinned Playwright's isn't there; the config wasn't changed.
 
@@ -103,3 +103,7 @@ One agent, one PR per step, each passing `pnpm check`:
 ## Open issues
 
 - **No live check on a scratch PR.** There were no GitHub or Bitbucket credentials: GitHub's reviews are synthetic (`pull-request-history.synthetic.ts`, with `record-pull-request-history.ts` left to record them), and a review submitted here then on github.com, push, and the delta read, is still to try. Bitbucket's activity, commit lookups and diff are recorded from public PRs anonymously; who the credentials belong to is synthetic.
+
+## Changes after the stage
+
+- **Your comments was taken out** on the user's decision, during stage 103 (on branch claude/stage-103-fix-check): the list above the code repeated the threads the view already shows on their lines. The reviewer's threads stay in the view as this stage keeps them, a seen hunk shown for one and a file's first hunk for one the diff no longer places, and each card carries its fix check. The Decisions, the order of work and the Definition of done above name the list as it was built; [re-review.md](../design/re-review.md) has the decision.

@@ -349,11 +349,3 @@ export const checkAnswer = (
   }
   return { verdict: answer.verdict, reason: answer.reason, lines: kept, problems };
 };
-
-/** The order Your comments lists its rows in: what needs the reviewer first, addressed last. */
-export const fixCheckRank = (check: Pick<FixCheck, "state" | "verdict"> | null): number => {
-  if (check === null || check.state !== "done" || check.verdict === null) return 0;
-  return (
-    ["not-addressed", "partly", "unclear", "explained", "addressed"].indexOf(check.verdict) + 1
-  );
-};

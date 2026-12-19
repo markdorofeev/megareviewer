@@ -4,7 +4,6 @@ import {
   checkAnswer,
   codeFacts,
   type FixAnswer,
-  fixCheckRank,
   type LastReview,
   linesThen,
   type ReviewThread,
@@ -391,23 +390,6 @@ describe("threadsToCheck", () => {
     });
     expect(threadsToCheck([mine, later, theirs], "u1", LAST_REVIEW.at)).toEqual([mine]);
     expect(threadsToCheck([mine], null, LAST_REVIEW.at)).toEqual([]);
-  });
-});
-
-describe("fixCheckRank", () => {
-  it("puts unchecked and failed first, then not addressed, and addressed last", () => {
-    const done = (verdict: "addressed" | "partly" | "not-addressed" | "explained" | "unclear") =>
-      fixCheckRank({ state: "done", verdict });
-    expect(fixCheckRank(null)).toBe(0);
-    expect(fixCheckRank({ state: "failed", verdict: null })).toBe(0);
-    expect(fixCheckRank({ state: "checking", verdict: null })).toBe(0);
-    expect([
-      done("not-addressed"),
-      done("partly"),
-      done("unclear"),
-      done("explained"),
-      done("addressed"),
-    ]).toEqual([1, 2, 3, 4, 5]);
   });
 });
 

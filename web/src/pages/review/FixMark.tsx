@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { ThreadFixCheck } from "../../../../contracts/index.ts";
-import type { FixCheck, FixVerdict } from "../../../../src/domain/review/index.ts";
+import type { CodeFacts, FixCheck, FixVerdict } from "../../../../src/domain/review/index.ts";
 import { cn } from "../../lib/utils.ts";
 import { Button } from "../../ui/button.tsx";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../../ui/tooltip.tsx";
@@ -112,3 +112,16 @@ export const FixMark = ({
   }
   return <VerdictPill verdict={check.verdict} landed={landed} />;
 };
+
+/** What the code shows about a thread since the last review, in small grey words after its mark. */
+export const Facts = ({ facts }: { readonly facts: CodeFacts }) =>
+  !facts.touched && facts.tested === null ? null : (
+    <span data-slot="fix-facts" className="flex shrink-0 gap-2 text-caption text-muted-foreground">
+      {facts.touched && <span>touched</span>}
+      {facts.tested !== null && (
+        <span>
+          tested in <code className="font-mono">{facts.tested.path.split("/").at(-1)}</code>
+        </span>
+      )}
+    </span>
+  );

@@ -81,7 +81,7 @@ import { DiffViewSwitch } from "./DiffViewSwitch.tsx";
 import { DisplacedDrafts } from "./DisplacedDrafts.tsx";
 import { dataFlowOf, noDataFlowOf, noDataFlowText } from "./data-flow.ts";
 import { unposted, useDrafts } from "./drafts.ts";
-import { FixMark } from "./FixMark.tsx";
+import { Facts, FixMark } from "./FixMark.tsx";
 import { FlowBowTie } from "./FlowBowTie.tsx";
 import { FlowLanes } from "./FlowLanes.tsx";
 import { FlowRows } from "./FlowRows.tsx";
@@ -164,7 +164,6 @@ import { usePoints } from "./usePoints.ts";
 import { usePullRequestStatus } from "./usePullRequestStatus.ts";
 import { partInView, useReviewView, useSinceLastReview } from "./useSinceLastReview.ts";
 import { useThreads } from "./useThreads.ts";
-import { Facts, YourComments } from "./YourComments.tsx";
 
 const NO_COMMENTS: readonly HunkComment[] = [];
 const NO_POINT_IDS: readonly PointId[] = [];
@@ -1704,14 +1703,6 @@ const Review = ({
   })();
   const before = (
     <>
-      {shown !== null && (
-        <YourComments
-          threads={yours}
-          fixes={fixChecks.byThread}
-          onRetry={fixChecks.recheck}
-          onOpen={(thread) => goToThread(thread.id)}
-        />
-      )}
       {places.unplaced.length > 0 && (
         <section aria-label="Points on no change shown here">
           {fold(

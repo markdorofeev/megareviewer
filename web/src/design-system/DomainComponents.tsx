@@ -236,7 +236,7 @@ export const DomainComponents = () => {
         <ReviewBarStates />
       </Group>
 
-      <Group title="Since your review: the switch, your comments, a seen, a changed and a gone hunk">
+      <Group title="Since your review: the switch, the threads' checks, a seen, a changed and a gone hunk">
         <SinceDemo />
       </Group>
 

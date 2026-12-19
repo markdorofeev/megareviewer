@@ -2,12 +2,12 @@
 
 **Status:** Done (branch claude/stage-103-fix-check, no PR: 013a785, 68e5a62, 46a61c3, 1baa510, 82b7e7b, 686598c and the one that sets this)
 **Depends on:** 87, 102
-**Owns:** the fix check in `src/domain/review/` and its term in ENGINEERING.md's language; the `FixChecker` port, the catalog's `fixChecker`, its fake and contract suite in `src/application/ports/` and `src/application/testing/`; `checkFixes` and its events in `src/application/use-cases/` and `src/application/events/`; the `fix_checks` table in `src/adapters/sqlite/`; the fix check's prompt, schema and each transport's call in `src/adapters/model/`; the routes in `src/adapters/http/` and `contracts/`; the marks in Your comments and on the threads, their tokens and animation in `web/`; the fix check's eval cases in `evals/`; this stage's text in `docs/design/re-review.md`, `docs/architecture/re-review.md`, `model-passes.md`, `storage.md`, `ui-threads.md` and `ui-design-system.md`
+**Owns:** the fix check in `src/domain/review/` and its term in ENGINEERING.md's language; the `FixChecker` port, the catalog's `fixChecker`, its fake and contract suite in `src/application/ports/` and `src/application/testing/`; `checkFixes` and its events in `src/application/use-cases/` and `src/application/events/`; the `fix_checks` table in `src/adapters/sqlite/`; the fix check's prompt, schema and each transport's call in `src/adapters/model/`; the routes in `src/adapters/http/` and `contracts/`; the marks on the threads, their tokens and animation in `web/`; the fix check's eval cases in `evals/`; this stage's text in `docs/design/re-review.md`, `docs/architecture/re-review.md`, `model-passes.md`, `storage.md`, `ui-threads.md` and `ui-design-system.md`
 
 ## Read first
 
 - [docs/design/re-review.md](../design/re-review.md): when the check starts, what it answers, and how its marks land.
-- Stage 102's doc and its notes: the delta, the last review, Your comments.
+- Stage 102's doc and its notes: the delta, the last review, the reviewer's threads in the view.
 - Stage 87's doc: a model call after the run on each transport, its events, its table, its lockdown. The fix check is built the same way.
 - [Model passes](../architecture/model-passes.md): the four transports, the lockdown, untrusted text in tags.
 - `src/domain/diff/call-graph.ts`: definition calls, for a test that calls the thread's definition.
@@ -39,11 +39,11 @@ The first time the reviewer opens Since your review on an analysis, each thread 
 
 ### The marks
 
-- **In Your comments' row and on the thread's card,** in the place stage 102 leaves for it. While checking, the place shimmers, the skeleton's shimmer, no word. A failed check is the neutral warning strip's look, small, "Couldn't check", with the reason on hover and Retry, which checks that thread alone.
+- **On the thread's card, first in its header.** (Your comments' row was a place for it too, until the list was taken out: see Notes.) While checking, the place shimmers, the skeleton's shimmer, no word. A failed check is the neutral warning strip's look, small, "Couldn't check", with the reason on hover and Retry, which checks that thread alone.
 - **A verdict lands with a scale from 96% and a fade,** `--duration-slow` and `--ease-standard`; the reduced-motion tokens make it instant. Each lands on its own.
-- **Addressed is a solid pill in inverted ink,** the foreground as its fill and the background as its text, ✓ and "Addressed": the strongest thing on the row with no hue of its own. The thread then folds to one line, its first words and the pill, with the folding's own duration; it opens on a click. The others are outlined pills in the foreground's ink with their glyph and word, ≈ Partly, ✕ Not addressed, ↩ Explained, ? Unclear, and their threads stay open. The reason is under the pill on an open thread, with links to the lines it cites.
+- **Addressed is a solid pill in inverted ink,** the foreground as its fill and the background as its text, ✓ and "Addressed": the strongest thing on the card with no hue of its own. The thread then folds to one line, its first words and the pill, with the folding's own duration; it opens on a click. The others are outlined pills in the foreground's ink with their glyph and word, ≈ Partly, ✕ Not addressed, ↩ Explained, ? Unclear, and their threads stay open. The reason is under the pill on an open thread, with links to the lines it cites.
 - **The facts are small grey words after the pill,** "touched", "tested in `charge.test.ts`", and alone when there's no verdict.
-- **Your comments orders its rows** not addressed, partly, unclear, explained, addressed, and failed or unchecked first of all; a row moves when its verdict lands, with the layout animation's base duration, so the reviewer's eye isn't pulled by every landing: rows move only while the list is out of view or the pointer isn't on it, otherwise when it leaves.
+- **No order by verdict.** Your comments ordered its rows not addressed first and addressed last; with the list gone, the threads are in the tree's order like everything else in the view.
 - **New tokens** for the pill only if the inverted pair isn't there: `pill-solid` and `pill-solid-foreground`, with their pairs in `pnpm check:contrast`. ✓ and ✕ are already the CI line's glyphs, as words beside them say which.
 
 ### Evals
@@ -55,10 +55,10 @@ The first time the reviewer opens Since your review on an analysis, each thread 
 One agent, one PR per step, each passing `pnpm check`:
 
 1. `codeFacts`, the verdict's types and the line check, with their tests; the port, the fake, the contract suite, the table. Stage 02's change log gets a line.
-2. `checkFixes` and the events on the fake checker; the routes; the facts in Your comments.
+2. `checkFixes` and the events on the fake checker; the routes; the facts on the threads (in Your comments, until it was taken out).
 3. Claude Code: the prompt, the schema, the call; the eval cases and their first run.
 4. The API, opencode and Codex. A live check on each where credentials allow (see the plan README).
-5. The marks, the animation and the ordering; the design-system page; an e2e spec against the fake server that opens Since your review, sees the shimmer, holds one answer while the others land, and sees an addressed thread fold.
+5. The marks, the animation and the ordering (the ordering since taken out with Your comments); the design-system page; an e2e spec against the fake server that opens Since your review, sees the shimmer, holds one answer while the others land, and sees an addressed thread fold.
 
 ## Definition of done
 
@@ -85,8 +85,7 @@ One agent, one PR per step, each passing `pnpm check`:
 - **A folded *addressed* thread opens with one click, keyboard included, and stays open.** On by default, a wrong *addressed* must be easy to overrule: Show is a button in the card's one line, and once the reviewer opens it the page keeps it open, across a landing, a re-render and switching views (`unfolded` in `ReviewPage`); Hide folds it again. The e2e spec holds it.
 - **Live check on Claude Code** (`node evals/fix-check-live-check.ts claude-code`, 2026-12-18, Claude Code 2.1.352, Sonnet 5.5): two threads of one round; the first wrote 2,681 tokens to the cache in 2.2 s, $0.013 at API prices; the second, started once the first was answering, read 2,528 of them and wrote 735, 1.8 s, $0.005.
 - **`onAnswering` per transport:** Claude Code's stream and the API's first stream event say when the answer begins; opencode can't tell, so the others wait for the first to end; Codex calls it at once, since a new thread reads nothing another wrote.
-- **The mark is at the end of a row of Your comments, outside its button,** since Retry is a button of its own and a button can't hold one. The row's words, file, replies and state are the button that goes to the thread, as stage 102 had them.
-- **A row moves when its verdict lands only while the list is out of view or the pointer isn't on it,** else once the pointer leaves; a thread the list gains or loses isn't a move. Measured in the browser on the design-system page: with the pointer on the list, a landing verdict left its row where it was until the pointer left.
+- **Your comments was taken out, on the user's decision, after the stage was done:** "we don't need this extra section 'Your comments' on top". The threads are already in the view on their lines, and the list repeated them. `YourComments`, its test, its rows, the ordering by verdict (`fixOrder`, and `fixCheckRank` in the domain) and its demo went with it, and the contrast pairs only it used. The reviewer's threads stay in the view on their lines, as stage 102 keeps them; the mark, the shimmer, the landing, the *addressed* fold, "Couldn't check" and Retry stay first in each thread card's header; the check still starts when Since your review is first opened. The e2e spec finds the marks on the cards.
 - **The landing's animation plays only for a check seen checking.** A verdict stored before the page came stands still, so a reload doesn't replay every landing.
 - **A part draws again when a check on one of its threads starts or lands:** the map's `Stable` signature has each thread's check, as it has each point's state.
 - **Run details lists the fix checks** after the questions, from the analysis view's `fixChecks` (every last review's) with the ones landed since over them. It's there only on an analysis a model ran on, as the questions are; a fix check on a PR with no run isn't listed anywhere but its thread.

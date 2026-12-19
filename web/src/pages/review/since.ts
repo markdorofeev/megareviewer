@@ -97,7 +97,7 @@ export const keepPlace = (
 
 /**
  * The threads the reviewer started before their last review, unresolved first, each group in the
- * order the page shows threads: what Your comments lists.
+ * order the page shows threads: the ones Since your review keeps on their lines, and checks.
  */
 export const yourThreads = (
   threads: readonly ReviewThread[],

@@ -3992,21 +3992,12 @@ describe("since your review", () => {
     expect(screen.queryByRole("button", { name: /Since your review/ })).toBeNull();
   });
 
-  it("lists the reviewer's threads from before the last review, unresolved first", async () => {
-    const user = userEvent.setup();
+  it("keeps the reviewer's threads from before the last review on their lines, with no list above", async () => {
     window.history.replaceState(null, "", "/?view=since");
     renderReview({ respond: withDelta(delta) });
     await loaded();
-    const list = await screen.findByRole("region", { name: "Your comments" });
-    const rows = within(list).getAllByRole("button");
-    expect(rows.map((row) => row.textContent)).toEqual([
-      expect.stringMatching(/^This retries with no backoff.*1 reply.*Unresolved$/),
-      expect.stringMatching(/^Name says what it counts.*Unresolved$/),
-      expect.stringMatching(/^Return a 404 here too.*Outdated.*Unresolved$/),
-      expect.stringMatching(/^Rounds half-cents up\?.*Resolved$/),
-    ]);
-    await user.click(rows[0] ?? list);
-    expect(document.getElementById("thread-PRRT_tax")).not.toBeNull();
+    await waitFor(() => expect(document.getElementById("thread-PRRT_tax")).not.toBeNull());
+    expect(screen.queryByRole("region", { name: "Your comments" })).toBeNull();
   });
 
   it("asks for the fix check once Since your review opens, and shows what the code shows", async () => {
@@ -4033,19 +4024,20 @@ describe("since your review", () => {
     await sinceButton();
     expect(asked()).toEqual([]);
     await user.click(await sinceButton());
-    const list = await screen.findByRole("region", { name: "Your comments" });
-    await waitFor(() => expect(within(list).getByText("touched")).toBeTruthy());
-    expect(within(list).getByText("retry.test.ts").closest("span")?.textContent).toBe(
+    await waitFor(() => expect(document.getElementById("thread-PRRT_tax")).not.toBeNull());
+    const card = document.getElementById("thread-PRRT_tax") ?? document.body;
+    await waitFor(() => expect(within(card).getByText("touched")).toBeTruthy());
+    expect(within(card).getByText("retry.test.ts").closest("span")?.textContent).toBe(
       "tested in retry.test.ts",
     );
-    expect(within(list).getAllByText("touched")).toHaveLength(1);
+    expect(screen.getAllByText("touched")).toHaveLength(1);
     const changesShown = screen.getByRole("group", { name: "Changes shown" });
     await user.click(within(changesShown).getByRole("button", { name: "All" }));
     await user.click(await sinceButton());
     expect(asked().map((request) => request.method)).toEqual(["POST"]);
   });
 
-  it("follows the checks as they land: a verdict in the row, an addressed thread folded", async () => {
+  it("follows the checks as they land on the thread's card, an addressed thread folded", async () => {
     window.history.replaceState(null, "", "/?view=since");
     const fixChecksPath = `/api/analyses/${id}/fix-checks`;
     const checking = {
@@ -4074,8 +4066,9 @@ describe("since your review", () => {
           : withDelta(delta)(request),
     });
     await loaded();
-    const list = await screen.findByRole("region", { name: "Your comments" });
-    await waitFor(() => expect(list.querySelector("[data-slot=fix-checking]")).not.toBeNull());
+    await waitFor(() =>
+      expect(document.querySelector("#thread-PRRT_tax [data-slot=fix-checking]")).not.toBeNull(),
+    );
     await waitFor(() => expect(fixCheckFollowers(id)).toBe(1));
     act(() =>
       emitFixCheck(id, {
@@ -4089,7 +4082,6 @@ describe("since your review", () => {
         },
       }),
     );
-    expect(within(list).getByText("Addressed")).toBeTruthy();
     const card = document.getElementById("thread-PRRT_tax");
     if (card === null) throw new Error("No thread card");
     await waitFor(() =>

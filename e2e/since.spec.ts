@@ -116,14 +116,14 @@ test.describe("the fix check", () => {
 
     await control("hold-checks");
     await bar.getByRole("button", { name: "Since your review, 1 change" }).click();
-    const yours = page.getByRole("region", { name: "Your comments" });
-    const row = (words: string) =>
-      yours.locator("li").filter({ has: page.getByRole("button", { name: new RegExp(words) }) });
-    const ttl = row("An hour is long");
-    const rate = row("600 a minute");
-    const charset = row("Say the charset");
-    // Each place shimmers while its thread is checked; the code's facts are there at once.
-    await expect(yours.locator("[data-slot=fix-checking]")).toHaveCount(3);
+    // The reviewer's threads stay on their lines, each with its check first in its header.
+    const checking = page.locator("[aria-label=Changes] [data-slot=fix-checking]");
+    const ttl = page.locator("#thread-PRRT_mine_ttl");
+    const rate = page.locator("#thread-PRRT_mine_rate");
+    const charset = page.locator("#thread-PRRT_mine_charset");
+    await expect(page.getByRole("region", { name: "Your comments" })).toHaveCount(0);
+    // Each mark shimmers while its thread is checked; the code's facts are there at once.
+    await expect(checking).toHaveCount(3);
     await expect(ttl.getByText("touched")).toBeVisible();
 
     // Two land while the third is held.
@@ -139,7 +139,7 @@ test.describe("the fix check", () => {
     await expect(ttl.locator("[data-verdict=addressed]")).toBeVisible();
 
     // The addressed thread folds to one line under its pill, and opens from the keyboard.
-    const card = page.locator("#thread-PRRT_mine_ttl");
+    const card = ttl;
     const reason = card.getByText("RECEIPT_TTL_MS is half an hour now.");
     await expect(card.locator("[data-verdict=addressed]")).toBeVisible();
     await expect(reason).toHaveCount(0);
@@ -152,14 +152,6 @@ test.describe("the fix check", () => {
     await control("release-checks");
     await expect(rate.locator("[data-verdict=not-addressed]")).toBeVisible();
     await expect(reason).toBeVisible();
-    // Not addressed first, addressed last.
-    await expect
-      .poll(() =>
-        yours
-          .locator("li [data-verdict]")
-          .evaluateAll((pills) => pills.map((pill) => pill.getAttribute("data-verdict"))),
-      )
-      .toEqual(["not-addressed", "partly", "addressed"]);
 
     // It stays open through All and back, which starts nothing.
     const changesShown = bar.getByRole("group", { name: "Changes shown" });
@@ -167,11 +159,11 @@ test.describe("the fix check", () => {
     await expect(page).toHaveURL(/\?view=code$/);
     await changesShown.getByRole("button", { name: /^Since your review/ }).click();
     await expect(reason).toBeVisible();
-    await expect(yours.locator("[data-slot=fix-checking]")).toHaveCount(0);
+    await expect(checking).toHaveCount(0);
 
     // Back and forth starts nothing, and a reload shows the verdicts as stored.
     await page.reload();
     await expect(rate.locator("[data-verdict=not-addressed]")).toBeVisible();
-    await expect(yours.locator("[data-slot=fix-checking]")).toHaveCount(0);
+    await expect(checking).toHaveCount(0);
   });
 });

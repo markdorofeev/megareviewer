@@ -426,7 +426,7 @@ When the last stage lands, on a PR with findings, a draft and a tour:
 
 ## Twenty-seventh slice: re-review since your last review
 
-A reviewer back after a push sees the whole PR again and looks for their own threads and the lines that moved by memory. This slice adds Since your review beside All: the reviewer's threads first, then only the code that changed since their last review, read against what they saw, then the new code; and a fix check on each of their threads, started when the view first opens, which lands on each one as Claude reads it. [docs/design/re-review.md](../design/re-review.md) has the decisions.
+A reviewer back after a push sees the whole PR again and looks for their own threads and the lines that moved by memory. This slice adds Since your review beside All: only the code that changed since their last review, read against what they saw, and the new code, with the reviewer's threads on their lines; and a fix check on each of their threads, started when the view first opens, which lands on each one as Claude reads it. [docs/design/re-review.md](../design/re-review.md) has the decisions.
 
 | # | Stage | Depends on | Owns |
 |---|---|---|---|

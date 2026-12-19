@@ -123,7 +123,6 @@ export {
   FixCheckState,
   FixLines,
   FixVerdict,
-  fixCheckRank,
   linesThen,
   threadsToCheck,
 } from "./fix-check.ts";

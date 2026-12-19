@@ -2,12 +2,11 @@ import { useState } from "react";
 import type { ThreadFixCheck } from "../../../contracts/index.ts";
 import { type Hunk, interdiff } from "../../../src/domain/diff/index.ts";
 import type { FixCheck } from "../../../src/domain/review/index.ts";
-import { FixMark } from "../pages/review/FixMark.tsx";
+import { Facts, FixMark } from "../pages/review/FixMark.tsx";
 import { GoneHunks } from "../pages/review/GoneHunks.tsx";
 import { type Against, SinceRow } from "../pages/review/HunkView.tsx";
 import { SinceSwitch } from "../pages/review/SinceSwitch.tsx";
 import type { ReviewView } from "../pages/review/since.ts";
-import { Facts, YourComments } from "../pages/review/YourComments.tsx";
 import { HunkCard, RefChip, ReviewThreadView } from "../review/index.ts";
 import { Button } from "../ui/button.tsx";
 import { RETRY_FILE, THREADS } from "./fixtures.ts";
@@ -79,8 +78,12 @@ const fixesOf = (landed: boolean): ReadonlyMap<string, ThreadFixCheck> =>
     ]),
   );
 
-/** Your comments with every mark, and the checks landing one by one when asked. */
-const YourCommentsDemo = () => {
+/**
+ * A thread's card in each state of its check: a shimmer while checking, a strip with Retry when it
+ * couldn't, each verdict; addressed folds to one line, the others stay open. The checks land again,
+ * one by one, when asked.
+ */
+const ThreadsWithChecks = () => {
   const [landed, setLanded] = useState(true);
   const [fixes, setFixes] = useState(() => fixesOf(true));
   const land = () => {
@@ -103,59 +106,41 @@ const YourCommentsDemo = () => {
   };
   return (
     <div className="flex flex-col gap-2">
-      <YourComments
-        threads={MINE.map(({ thread }) => thread)}
-        fixes={fixes}
-        onOpen={() => {}}
-        onRetry={() => {}}
-      />
+      {MINE.map(({ thread }) => {
+        const fix = fixes.get(thread.id);
+        if (fix === undefined) return null;
+        return (
+          <ReviewThreadView
+            key={thread.id}
+            thread={thread}
+            authorId="dana-kim"
+            now={Date.parse("2026-10-21T10:00:00Z")}
+            language="typescript"
+            covered={null}
+            fix={{
+              mark: (
+                <span className="inline-flex items-center gap-2">
+                  <FixMark fix={fix} onRetry={() => {}} />
+                  <Facts facts={fix.facts} />
+                </span>
+              ),
+              detail:
+                fix.check?.reason === null || fix.check?.reason === undefined ? null : (
+                  <p data-slot="fix-reason" className="pl-8.5 text-caption text-muted-foreground">
+                    {fix.check.reason}
+                    <span className="ml-1.5">
+                      <RefChip>{`${RETRY_FILE.path.split("/").at(-1)} R4–6`}</RefChip>
+                    </span>
+                  </p>
+                ),
+              folds: fix.check?.state === "done" && fix.check.verdict === "addressed",
+            }}
+          />
+        );
+      })}
       <Button variant="outline" size="sm" className="self-start" disabled={!landed} onClick={land}>
         Land the checks again
       </Button>
-    </div>
-  );
-};
-
-/** A thread's card with its check: addressed folds it to one line, the others stay open. */
-const ThreadsWithChecks = () => {
-  const addressed = MINE[6];
-  const partly = MINE[3];
-  if (addressed === undefined || partly === undefined) return null;
-  const fixes = fixesOf(true);
-  const card = (one: (typeof MINE)[number]) => {
-    const fix = fixes.get(one.thread.id);
-    if (fix === undefined) return null;
-    return (
-      <ReviewThreadView
-        thread={one.thread}
-        authorId="dana-kim"
-        now={Date.parse("2026-10-21T10:00:00Z")}
-        language="typescript"
-        covered={null}
-        fix={{
-          mark: (
-            <span className="inline-flex items-center gap-2">
-              <FixMark fix={fix} />
-              <Facts facts={fix.facts} />
-            </span>
-          ),
-          detail: (
-            <p data-slot="fix-reason" className="pl-8.5 text-caption text-muted-foreground">
-              {fix.check?.reason}
-              <span className="ml-1.5">
-                <RefChip>{`${RETRY_FILE.path.split("/").at(-1)} R4–6`}</RefChip>
-              </span>
-            </p>
-          ),
-          folds: fix.check?.verdict === "addressed",
-        }}
-      />
-    );
-  };
-  return (
-    <div className="flex flex-col gap-2">
-      {card(addressed)}
-      {card(partly)}
     </div>
   );
 };
@@ -195,16 +180,10 @@ const ChangedHunk = () => {
   );
 };
 
-/** Since your review's parts: the switch, Your comments, a seen and a changed hunk, a gone one. */
+/** Since your review's parts: the switch, the threads' checks, a seen and a changed hunk, a gone one. */
 export const SinceDemo = () => (
   <div className="flex flex-col gap-4">
     <Switches />
-    <YourComments
-      threads={[THREADS.open, THREADS.outdated, THREADS.resolved]}
-      fixes={new Map()}
-      onOpen={() => {}}
-    />
-    <YourCommentsDemo />
     <ThreadsWithChecks />
     <div className="overflow-hidden rounded-lg border bg-card">
       <SinceRow since={{ kind: "seen", first: true }} />
