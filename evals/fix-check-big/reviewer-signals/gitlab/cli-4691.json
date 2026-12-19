@@ -1,2100 +1,2100 @@
 {
- "project": "gitlab-org/cli",
- "iid": "4691",
- "title": "fix(df): trust npm and Yarn CA settings in the job-level proxy",
- "description": "## Description\n\nnpm and Yarn replace Node's roots with the CA file they are configured with. Under `glab dependency-firewall job-proxy start`, a `cafile` in `~/.npmrc`, or `httpsCaFilePath` or `caFilePath` in `~/.yarnrc.yml`, made them trust only the company CA. They rejected the proxy's certificate with `SELF_SIGNED_CERT_IN_CHAIN`. The daemon also ignored those files when it verified registries.\n\n### Before and after\n\nEach row is a job that runs `eval \"$(glab dependency-firewall job-proxy start)\"` and then installs a package. `/certs/corp.pem` stands for the company CA that signed the registry, and `<state>/ca-bundle.pem` for the job proxy's merged bundle: the system roots, the caller's CA files and the proxy CA. Every row was run in Docker and behaves the same in both scopes; see \"How has this been tested?\".\n\nnpm:\n\n| Setup (example) | Before (`main`) | After (this MR) |\n|---|---|---|\n| `cafile=/certs/corp.pem` in `~/.npmrc` | fails: npm trusts only `corp.pem` and rejects the proxy (`SELF_SIGNED_CERT_IN_CHAIN`) | the job gets `npm_config_cafile` and `NPM_CONFIG_CAFILE` set to `<state>/ca-bundle.pem`; installs through glab |\n| `npm_config_cafile=/certs/corp.pem` in the job's variables | fails the same way | the job's `npm_config_cafile` points at the bundle instead; installs through glab |\n| `cafile=/certs/corp.pem` in the project `.npmrc`, registry in `NO_PROXY` | installs, reaching the registry directly | unchanged: the job sets no `npm_config_cafile`, so the project's cafile still applies |\n| `cafile=/certs/other.pem` in `~/.npmrc` and `cafile=/certs/corp.pem` in the project `.npmrc`, registry in `NO_PROXY` | installs: npm reads the project's cafile | unchanged: npm reads the project's cafile, so the job sets no `npm_config_cafile` |\n| `cafile=/certs/other.pem` in `~/.npmrc` and `cafile=/certs/corp.pem` in `frontend/.npmrc` of a monorepo, npm run in `frontend/`, registry in `NO_PROXY` | installs: npm reads `frontend/.npmrc` | unchanged: glab finds the cafile in `frontend/.npmrc`, so the job sets no `npm_config_cafile` |\n| `job-proxy start` run in a symlink to the repository, `cafile=/certs/other.pem` in `~/.npmrc` and `cafile=/certs/corp.pem` in the project `.npmrc`, registry in `NO_PROXY` | installs: npm reads the project's cafile | unchanged: glab resolves the symlink and finds the project's cafile, so the job sets no `npm_config_cafile` |\n| `cafile=/certs/corp.pem` in `~/.npmrc`, and a directory in the repository that the job's user can't read, such as a service's `0700` data directory | fails: `SELF_SIGNED_CERT_IN_CHAIN` | glab skips the directory, which npm can't read either; installs through glab as in the first row |\n| `cafile=/certs/corp.pem` in the project `.npmrc`, registry reached through glab | fails: `SELF_SIGNED_CERT_IN_CHAIN` | unchanged: glab doesn't read the project `.npmrc`. Moving the cafile to `~/.npmrc` or `npm_config_cafile` makes it the first or second row |\n\nYarn:\n\n| Setup (example) | Before (`main`) | After (this MR) |\n|---|---|---|\n| `\"packageManager\": \"yarn@1.22.22\"`, `cafile \"/certs/corp.pem\"` in `~/.yarnrc` | fails: `self-signed certificate in certificate chain` | the job gets `YARN_CAFILE=<state>/ca-bundle.pem`; installs through glab |\n| no `packageManager` pin, `cafile \"/certs/corp.pem\"` in `~/.yarnrc`, Yarn Classic runs | fails the same way | still fails, because glab can't tell that Yarn Classic runs; `job-proxy start` warns: `/root/.yarnrc (cafile): glab can't tell whether the job runs Yarn Classic, which reads this cafile, so YARN_CAFILE isn't pointed at the job's CA bundle; pin yarn@1 in the packageManager field of package.json, or set YARN_CAFILE` |\n| `\"packageManager\": \"yarn@4.9.2\"`, `httpsCaFilePath: /certs/corp.pem` in `~/.yarnrc.yml` | fails: `self-signed certificate in certificate chain` | the job gets `YARN_HTTPS_CA_FILE_PATH=<state>/ca-bundle.pem`; installs through glab |\n| `\"packageManager\": \"yarn@3.8.7\"`, `caFilePath: /certs/corp.pem` in `~/.yarnrc.yml` | fails: `socket hang up`, because glab can't verify the registry | the job gets `YARN_CA_FILE_PATH=<state>/ca-bundle.pem`; installs through glab |\n| Yarn 4.9.2 activated through Corepack with no pin, `YARN_HTTPS_CA_FILE_PATH=/certs/corp.pem` in the job's variables, an old `caFilePath` in `~/.yarnrc.yml` | fails: `self-signed certificate in certificate chain` | the job's `YARN_HTTPS_CA_FILE_PATH` points at the bundle, and `caFilePath` is left alone; installs through glab |\n| Yarn version unknown where `job-proxy start` runs, and the registry's CA in `NODE_EXTRA_CA_CERTS`. For example: no pin at the root and `app/package.json` pins `yarn@4.9.2`, with a `cafile` in `~/.yarnrc`; or Yarn 4.9.2 activated through Corepack with only `caFilePath` in `~/.yarnrc.yml` | installs through glab | unchanged: no Yarn CA variable is set, and `job-proxy start` warns how to pin the version or which variable to set |\n\nThe job now points `npm_config_cafile` and `NPM_CONFIG_CAFILE` at the merged bundle when npm reads the cafile glab merged: one from the environment, or from the user or global npmrc when no project `.npmrc` sets one. npm reads the `.npmrc` of the project it runs in, which in a monorepo can be a package directory such as `frontend/`, so glab looks at every `.npmrc` in the project directory and below, skipping `node_modules`, hidden directories and anything glab isn't permitted to read, since npm runs as the same user. A project directory reached through a symlink is resolved first. The variables outrank a project `.npmrc`, so setting them otherwise would stop a cafile there from applying to hosts npm reaches directly, such as a registry in `NO_PROXY`. With no cafile of its own, npm keeps Node's built-in roots and trusts the proxy through `NODE_EXTRA_CA_CERTS`.\n\nThe merged bundle folds in the CA files named by npm's config (environment, user and global npmrc), Yarn Classic's `cafile`, and Yarn Berry's CA path from the environment or `~/.yarnrc.yml`. The Yarn CA variable the caller's Yarn reads is pointed at the merged bundle too. Berry 2 and 3 read `caFilePath`, Berry 4 reads `httpsCaFilePath`, and each Yarn refuses to run with another version's CA variable, Classic's `YARN_CAFILE` included. So a Yarn variable is set only when the project directory pins the Yarn that reads it, through `packageManager` or a `yarnPath` release named after its version, or when the caller's own variable says which Yarn runs. The daemon trusts the same CA files on registry connections.\n\nThese CA variables are trust settings only. The proxy-group listeners for each manager's own outbound proxy still decide where the routing variables point, and `job-proxy start` passes the CA variables through `routingEnv` to `session.BuildJobEnv` alongside the group listeners. In `package-managers` scope they stay in the job, as npm's proxy variables do: npm and Yarn have no wrapper, and only `HTTP(S)_PROXY`, `SSL_CERT_FILE`, `CURL_CA_BUNDLE` and `REQUESTS_CA_BUNDLE` move into the wrappers.\n\nA caller's `YARN_HTTPS_CA_FILE_PATH` or `YARN_CA_FILE_PATH` tells which Yarn runs, because each version rejects the other's variable, so only the matching key in `~/.yarnrc.yml` is repointed. With the version unknown and no caller variable, neither a `cafile` in `~/.yarnrc` nor a CA key in `~/.yarnrc.yml` is repointed, and `job-proxy start` warns how to pin the version or which variable to set. A monorepo can pin Yarn 2 or later in a subdirectory, or a job can activate Yarn 4 through Corepack without a pin, and Yarn would refuse to run with a guessed variable. An unpinned Yarn Classic project with its CA only in `~/.yarnrc` therefore still fails as it does on `main`, with that warning.\n\n:robot: Written with an AI coding agent (Claude).\n\n## Related Issues\n\nRelated to gitlab-org/gitlab#608590<br>\nRelated to gitlab-org&24327\n\n## How has this been tested?\n\n<details><summary>Real npm and Yarn in Docker</summary>\n\n`node:22` with npm 10.9.9, Yarn Classic 1.22.22, and Yarn 4.9.2 and 3.8.7 through Corepack. An HTTPS npm registry for `npm.internal` runs in the container, signed by a test CA that only the tool's own CA setting names:\n\n- npm: `cafile` in `~/.npmrc`\n- Yarn Classic: `cafile` in `~/.yarnrc`\n- Yarn 4: `httpsCaFilePath` in `~/.yarnrc.yml`\n- Yarn 3: `caFilePath` in `~/.yarnrc.yml`\n\nglab was built for linux/arm64 from `main` at `dc55a47bd` and from this MR at `4079a8449`, and runs with `GLAB_DF_FAKE_DEFAULT=allow`. Each cell installs one package without glab, which works in every cell, and then again after `eval \"$(glab dependency-firewall job-proxy start --scope <scope>)\"`. The registry logs whether each tarball request came through glab.\n\n| Tool | Scope | `main` | `4079a8449` |\n|---|---|---|---|\n| npm | `package-managers` | fails: `SELF_SIGNED_CERT_IN_CHAIN` | installed through glab |\n| npm | `job` | fails: `SELF_SIGNED_CERT_IN_CHAIN` | installed through glab |\n| Yarn Classic | `package-managers` | fails: `self-signed certificate in certificate chain` | installed through glab |\n| Yarn Classic | `job` | fails: `self-signed certificate in certificate chain` | installed through glab |\n| Yarn 4 | `package-managers` | fails: `self-signed certificate in certificate chain` | installed through glab |\n| Yarn 4 | `job` | fails: `self-signed certificate in certificate chain` | installed through glab |\n| Yarn 3 | `package-managers` | fails: `socket hang up` | installed through glab |\n| Yarn 3 | `job` | fails: `socket hang up` | installed through glab |\n\nOn `main`, Yarn 3 reaches the proxy, but glab's own connection to the registry fails: the daemon log has `x509: certificate signed by unknown authority`. On this MR the job gets `npm_config_cafile` in every cell, plus `YARN_CAFILE` for Yarn Classic, `YARN_HTTPS_CA_FILE_PATH` for Yarn 4 and `YARN_CA_FILE_PATH` for Yarn 3, each pointing at the merged bundle.\n\nYarn 4 with no pinned version: Yarn 4.9.2 is activated globally through Corepack, the caller sets `YARN_HTTPS_CA_FILE_PATH` to the test CA, and `~/.yarnrc.yml` keeps an old `caFilePath`, which Yarn 4 ignores in the file.\n\n| Scope | `4079a8449` | `81877ad99` |\n|---|---|---|\n| `package-managers` | fails: the job also gets `YARN_CA_FILE_PATH`, and Yarn 4 stops with `Unrecognized or legacy configuration settings found: caFilePath` | installed through glab |\n| `job` | fails the same way | installed through glab |\n\nThe Yarn 4 cell with a pinned version still installs through glab on `81877ad99`.\n\nThe same cells on `cd95fea08`: npm, Yarn 4, Yarn 3 and the unpinned Yarn 4 with `YARN_HTTPS_CA_FILE_PATH` install through glab in both scopes. The Yarn Classic cell has no pin, so it now fails as on `main`, and `job-proxy start` warns: `/root/.yarnrc (cafile): glab can't tell whether the job runs Yarn Classic, which reads this cafile, so YARN_CAFILE isn't pointed at the job's CA bundle; pin yarn@1 in the packageManager field of package.json, or set YARN_CAFILE`. With `\"packageManager\": \"yarn@1.22.22\"` in `package.json` it installs through glab in both scopes, where `main` at `99aabd207` fails with `self-signed certificate in certificate chain`.\n\nSetups that install under the job-level proxy on `main` and stopped on `81877ad99`, with `main` built at `99aabd207`. `job-proxy start` runs in the repository root. The npm cells reach the registry directly, because it's in `NO_PROXY`. The Yarn cells give the registry's CA only in `NODE_EXTRA_CA_CERTS`, so Yarn needs no CA setting of its own, and reach it through glab. Results are the same in both scopes.\n\n| Setup | `main` | `81877ad99` | `cd95fea08` |\n|---|---|---|---|\n| npm, `cafile` in the project `.npmrc` | installed | `UNABLE_TO_VERIFY_LEAF_SIGNATURE` | installed |\n| npm, the same plus a `cafile` in `~/.npmrc` that lacks the registry's CA | installed | `UNABLE_TO_VERIFY_LEAF_SIGNATURE` | installed |\n| `cafile` in `~/.yarnrc`, `app/package.json` pins `yarn@4.9.2` | installed | `Unrecognized or legacy configuration settings found: cafile` | installed, `job-proxy start` warns |\n| only `caFilePath` in `~/.yarnrc.yml`, Yarn 4.9.2 active through Corepack, no pin | installed | `Unrecognized or legacy configuration settings found: caFilePath` | installed, `job-proxy start` warns |\n| only `httpsCaFilePath` in `~/.yarnrc.yml`, `app/package.json` pins `yarn@3.8.7` | installed | `Unrecognized or legacy configuration settings found: httpsCaFilePath` | installed, `job-proxy start` warns |\n\nThree more cells back rows of the before-and-after tables, with `main` at `99aabd207`, in both scopes:\n\n- npm with the test CA only in `npm_config_cafile`, set before `job-proxy start`: `main` fails with `SELF_SIGNED_CERT_IN_CHAIN`, and `cd95fea08` installs through glab.\n- npm with the test CA only in the project `.npmrc`, and the registry reached through glab: `main` and `cd95fea08` both fail with `SELF_SIGNED_CERT_IN_CHAIN`.\n- The unpinned Yarn 4 cell with `YARN_HTTPS_CA_FILE_PATH` on `main`: fails with `self-signed certificate in certificate chain`.\n\nA monorepo with a `cafile` in `~/.npmrc` that lacks the test CA, and the test CA in `frontend/.npmrc`, with npm run in `frontend/` and the registry in `NO_PROXY`, in both scopes: `main` at `99aabd207` installs, `cd95fea08` fails with `UNABLE_TO_VERIFY_LEAF_SIGNATURE`, and `1a1f9c262` installs. On `1a1f9c262` the npm cells above still give the same results: `cafile` in `~/.npmrc` and in `npm_config_cafile` install through glab, and the two project `.npmrc` cells with the registry in `NO_PROXY` install.\n\nTwo more npm 10.9.9 cells, in both scopes:\n\n- `job-proxy start` run in a symlink to the repository, a `cafile` in `~/.npmrc` that lacks the test CA, the test CA in the project `.npmrc`, and the registry in `NO_PROXY`: `main` installs, `1a1f9c262` fails with `UNABLE_TO_VERIFY_LEAF_SIGNATURE` because the job gets `npm_config_cafile`, and `cb1c0a7d0` installs.\n- Run as the non-root `node` user, the test CA and the registry in `~/.npmrc`, the registry reached through glab, and a `pgdata/` directory with mode `000` in the repository: `main` and `1a1f9c262` fail with `SELF_SIGNED_CERT_IN_CHAIN`, and `cb1c0a7d0` installs through glab.\n\nAfter the rebase onto `main` at `770a65a60`, every npm and Yarn cell above was rerun in both scopes on a build of the rebased branch, whose code is the same as `723522962`'s (only a test differs). Each gave the same result as on `cb1c0a7d0`: 28 cells install, and the unpinned Yarn Classic cell and the project `.npmrc` cell with the registry reached through glab fail as on `main`.\n\n</details>\n\n<details><summary>Unit tests and checks</summary>\n\nRebased onto `main` at `770a65a60`. The commits are unchanged apart from context next to `main`'s `TWINE_CERT` change, and `TestServeTrustsTheCAFilesNpmAndYarnAreConfiguredWith` now expects the 502 that `main`'s tunnel returns for a registry it can't verify, as its sibling tests do since !4692. On commit `723522962`:\n\n- `go build ./...` and `go vet` on `./internal/dependencyfirewall/...` and `./internal/commands/df/...` pass.\n- `go test ./internal/dependencyfirewall/... ./internal/commands/df/...` passes, and so does `go test -race` on `./internal/dependencyfirewall/session/` and `./internal/commands/df/jobproxy/...`. The tests added for this change:\n  - `TestReadNodeCATrust` reads the CA files and Yarn variables from npm and Yarn config.\n  - `TestReadCallerTrustFoldsNpmAndYarnCAsIntoTheJobBundle` and `TestBuildJobEnvRepointsTheCallersYarnCAVariables` check the merged bundle and the variables the job gets.\n  - `TestServeTrustsTheCAFilesNpmAndYarnAreConfiguredWith` starts the daemon against a TLS registry signed by a private CA named in `~/.npmrc`, `~/.yarnrc.yml` or `~/.yarnrc`.\n  - `TestReadNodeCATrust` covers a caller's Yarn CA variable deciding which `~/.yarnrc.yml` key is repointed, and an unreadable `~/.npmrc` keeping `npm_config_cafile`. `TestReadCallerTrustFoldsNpmAndYarnCAsIntoTheJobBundle` checks that an `npm_config_cafile` under `~/` gets into the merged bundle without a warning.\n  - `TestReadNodeCATrust` also covers a cafile in the project `.npmrc`, alone, ahead of one in `~/.npmrc`, and behind `npm_config_cafile`, a cafile in a monorepo package's `.npmrc`, an `.npmrc` under `node_modules` that doesn't count, and Yarn settings with a pinned Yarn 1 and with the version unknown.\n  - `TestReadNodeCATrustProjectNpmrcThroughASymlinkedDir` finds a project `.npmrc` cafile when the project directory is a symlink. `TestReadNodeCATrustSkipsWhatNpmCantReadInTheProject` covers an unreadable directory, one beside a package whose `.npmrc` sets a cafile, and an unreadable `.npmrc`.\n- `go test -race` on `./internal/dependencyfirewall/pm/` passes too.\n- `golangci-lint run` on `./internal/dependencyfirewall/...` and `./internal/commands/df/...` reports 0 issues, and so does a `GOOS=windows` run on `./internal/dependencyfirewall/session/`, `./internal/dependencyfirewall/pm/` and `./internal/commands/df/...`. This ran with golangci-lint 2.15.0, because 2.16.0 from `.tool-versions` couldn't be installed locally.\n- `make gen-docs` leaves no changes.\n- `go vet` and the `pm` and `session` tests pass on each of the five commits.\n- `gofmt -l` and `go run ./scripts/comment-overlap -threshold 1.0 -max-findings 0` on the changed files report nothing.\n- The lefthook `pre-push` hook passed on `723522962`, including 1,523 tests.\n\n</details>\n\n## Checklist\n\n- [ ] This merge request meets the [merge request expectations](https://gitlab.com/gitlab-org/cli/-/blob/main/CONTRIBUTING.md#merge-request-expectations): I am the author, it links an agreed issue I am assigned to (unless it is a trivial fix), it is small and focused, it adds tests for new behavior, it shows that it works, I ran `make check`, and I disclosed any AI-generated content.",
- "createdAt": "2026-12-09T07:27:56Z",
- "mergedAt": "2026-12-16T13:59:57Z",
- "webUrl": "https://gitlab.com/gitlab-org/cli/-/merge_requests/4691",
- "author": {
-  "username": "arpitgogia"
- },
- "diffRefs": {
-  "baseSha": "770a65a60b1900e4d1352270b04168f3cb98816f",
-  "headSha": "723522962d885974bd30a9bd2c4bb584ed624f34",
-  "startSha": "278d9fe39509b6dd3a2b1f7f387e3dcafe68ee4b"
- },
- "diffStatsSummary": {
-  "additions": 855,
-  "deletions": 91,
-  "fileCount": 9
- },
- "approvedBy": {
-  "nodes": [
-   {
-    "username": "hbakergitlab"
-   }
+  "project": "gitlab-org/cli",
+  "iid": "4691",
+  "title": "fix(df): trust npm and Yarn CA settings in the job-level proxy",
+  "description": "## Description\n\nnpm and Yarn replace Node's roots with the CA file they are configured with. Under `glab dependency-firewall job-proxy start`, a `cafile` in `~/.npmrc`, or `httpsCaFilePath` or `caFilePath` in `~/.yarnrc.yml`, made them trust only the company CA. They rejected the proxy's certificate with `SELF_SIGNED_CERT_IN_CHAIN`. The daemon also ignored those files when it verified registries.\n\n### Before and after\n\nEach row is a job that runs `eval \"$(glab dependency-firewall job-proxy start)\"` and then installs a package. `/certs/corp.pem` stands for the company CA that signed the registry, and `<state>/ca-bundle.pem` for the job proxy's merged bundle: the system roots, the caller's CA files and the proxy CA. Every row was run in Docker and behaves the same in both scopes; see \"How has this been tested?\".\n\nnpm:\n\n| Setup (example) | Before (`main`) | After (this MR) |\n|---|---|---|\n| `cafile=/certs/corp.pem` in `~/.npmrc` | fails: npm trusts only `corp.pem` and rejects the proxy (`SELF_SIGNED_CERT_IN_CHAIN`) | the job gets `npm_config_cafile` and `NPM_CONFIG_CAFILE` set to `<state>/ca-bundle.pem`; installs through glab |\n| `npm_config_cafile=/certs/corp.pem` in the job's variables | fails the same way | the job's `npm_config_cafile` points at the bundle instead; installs through glab |\n| `cafile=/certs/corp.pem` in the project `.npmrc`, registry in `NO_PROXY` | installs, reaching the registry directly | unchanged: the job sets no `npm_config_cafile`, so the project's cafile still applies |\n| `cafile=/certs/other.pem` in `~/.npmrc` and `cafile=/certs/corp.pem` in the project `.npmrc`, registry in `NO_PROXY` | installs: npm reads the project's cafile | unchanged: npm reads the project's cafile, so the job sets no `npm_config_cafile` |\n| `cafile=/certs/other.pem` in `~/.npmrc` and `cafile=/certs/corp.pem` in `frontend/.npmrc` of a monorepo, npm run in `frontend/`, registry in `NO_PROXY` | installs: npm reads `frontend/.npmrc` | unchanged: glab finds the cafile in `frontend/.npmrc`, so the job sets no `npm_config_cafile` |\n| `job-proxy start` run in a symlink to the repository, `cafile=/certs/other.pem` in `~/.npmrc` and `cafile=/certs/corp.pem` in the project `.npmrc`, registry in `NO_PROXY` | installs: npm reads the project's cafile | unchanged: glab resolves the symlink and finds the project's cafile, so the job sets no `npm_config_cafile` |\n| `cafile=/certs/corp.pem` in `~/.npmrc`, and a directory in the repository that the job's user can't read, such as a service's `0700` data directory | fails: `SELF_SIGNED_CERT_IN_CHAIN` | glab skips the directory, which npm can't read either; installs through glab as in the first row |\n| `cafile=/certs/corp.pem` in the project `.npmrc`, registry reached through glab | fails: `SELF_SIGNED_CERT_IN_CHAIN` | unchanged: glab doesn't read the project `.npmrc`. Moving the cafile to `~/.npmrc` or `npm_config_cafile` makes it the first or second row |\n\nYarn:\n\n| Setup (example) | Before (`main`) | After (this MR) |\n|---|---|---|\n| `\"packageManager\": \"yarn@1.22.22\"`, `cafile \"/certs/corp.pem\"` in `~/.yarnrc` | fails: `self-signed certificate in certificate chain` | the job gets `YARN_CAFILE=<state>/ca-bundle.pem`; installs through glab |\n| no `packageManager` pin, `cafile \"/certs/corp.pem\"` in `~/.yarnrc`, Yarn Classic runs | fails the same way | still fails, because glab can't tell that Yarn Classic runs; `job-proxy start` warns: `/root/.yarnrc (cafile): glab can't tell whether the job runs Yarn Classic, which reads this cafile, so YARN_CAFILE isn't pointed at the job's CA bundle; pin yarn@1 in the packageManager field of package.json, or set YARN_CAFILE` |\n| `\"packageManager\": \"yarn@4.9.2\"`, `httpsCaFilePath: /certs/corp.pem` in `~/.yarnrc.yml` | fails: `self-signed certificate in certificate chain` | the job gets `YARN_HTTPS_CA_FILE_PATH=<state>/ca-bundle.pem`; installs through glab |\n| `\"packageManager\": \"yarn@3.8.7\"`, `caFilePath: /certs/corp.pem` in `~/.yarnrc.yml` | fails: `socket hang up`, because glab can't verify the registry | the job gets `YARN_CA_FILE_PATH=<state>/ca-bundle.pem`; installs through glab |\n| Yarn 4.9.2 activated through Corepack with no pin, `YARN_HTTPS_CA_FILE_PATH=/certs/corp.pem` in the job's variables, an old `caFilePath` in `~/.yarnrc.yml` | fails: `self-signed certificate in certificate chain` | the job's `YARN_HTTPS_CA_FILE_PATH` points at the bundle, and `caFilePath` is left alone; installs through glab |\n| Yarn version unknown where `job-proxy start` runs, and the registry's CA in `NODE_EXTRA_CA_CERTS`. For example: no pin at the root and `app/package.json` pins `yarn@4.9.2`, with a `cafile` in `~/.yarnrc`; or Yarn 4.9.2 activated through Corepack with only `caFilePath` in `~/.yarnrc.yml` | installs through glab | unchanged: no Yarn CA variable is set, and `job-proxy start` warns how to pin the version or which variable to set |\n\nThe job now points `npm_config_cafile` and `NPM_CONFIG_CAFILE` at the merged bundle when npm reads the cafile glab merged: one from the environment, or from the user or global npmrc when no project `.npmrc` sets one. npm reads the `.npmrc` of the project it runs in, which in a monorepo can be a package directory such as `frontend/`, so glab looks at every `.npmrc` in the project directory and below, skipping `node_modules`, hidden directories and anything glab isn't permitted to read, since npm runs as the same user. A project directory reached through a symlink is resolved first. The variables outrank a project `.npmrc`, so setting them otherwise would stop a cafile there from applying to hosts npm reaches directly, such as a registry in `NO_PROXY`. With no cafile of its own, npm keeps Node's built-in roots and trusts the proxy through `NODE_EXTRA_CA_CERTS`.\n\nThe merged bundle folds in the CA files named by npm's config (environment, user and global npmrc), Yarn Classic's `cafile`, and Yarn Berry's CA path from the environment or `~/.yarnrc.yml`. The Yarn CA variable the caller's Yarn reads is pointed at the merged bundle too. Berry 2 and 3 read `caFilePath`, Berry 4 reads `httpsCaFilePath`, and each Yarn refuses to run with another version's CA variable, Classic's `YARN_CAFILE` included. So a Yarn variable is set only when the project directory pins the Yarn that reads it, through `packageManager` or a `yarnPath` release named after its version, or when the caller's own variable says which Yarn runs. The daemon trusts the same CA files on registry connections.\n\nThese CA variables are trust settings only. The proxy-group listeners for each manager's own outbound proxy still decide where the routing variables point, and `job-proxy start` passes the CA variables through `routingEnv` to `session.BuildJobEnv` alongside the group listeners. In `package-managers` scope they stay in the job, as npm's proxy variables do: npm and Yarn have no wrapper, and only `HTTP(S)_PROXY`, `SSL_CERT_FILE`, `CURL_CA_BUNDLE` and `REQUESTS_CA_BUNDLE` move into the wrappers.\n\nA caller's `YARN_HTTPS_CA_FILE_PATH` or `YARN_CA_FILE_PATH` tells which Yarn runs, because each version rejects the other's variable, so only the matching key in `~/.yarnrc.yml` is repointed. With the version unknown and no caller variable, neither a `cafile` in `~/.yarnrc` nor a CA key in `~/.yarnrc.yml` is repointed, and `job-proxy start` warns how to pin the version or which variable to set. A monorepo can pin Yarn 2 or later in a subdirectory, or a job can activate Yarn 4 through Corepack without a pin, and Yarn would refuse to run with a guessed variable. An unpinned Yarn Classic project with its CA only in `~/.yarnrc` therefore still fails as it does on `main`, with that warning.\n\n:robot: Written with an AI coding agent (Claude).\n\n## Related Issues\n\nRelated to gitlab-org/gitlab#608590<br>\nRelated to gitlab-org&24327\n\n## How has this been tested?\n\n<details><summary>Real npm and Yarn in Docker</summary>\n\n`node:22` with npm 10.9.9, Yarn Classic 1.22.22, and Yarn 4.9.2 and 3.8.7 through Corepack. An HTTPS npm registry for `npm.internal` runs in the container, signed by a test CA that only the tool's own CA setting names:\n\n- npm: `cafile` in `~/.npmrc`\n- Yarn Classic: `cafile` in `~/.yarnrc`\n- Yarn 4: `httpsCaFilePath` in `~/.yarnrc.yml`\n- Yarn 3: `caFilePath` in `~/.yarnrc.yml`\n\nglab was built for linux/arm64 from `main` at `dc55a47bd` and from this MR at `4079a8449`, and runs with `GLAB_DF_FAKE_DEFAULT=allow`. Each cell installs one package without glab, which works in every cell, and then again after `eval \"$(glab dependency-firewall job-proxy start --scope <scope>)\"`. The registry logs whether each tarball request came through glab.\n\n| Tool | Scope | `main` | `4079a8449` |\n|---|---|---|---|\n| npm | `package-managers` | fails: `SELF_SIGNED_CERT_IN_CHAIN` | installed through glab |\n| npm | `job` | fails: `SELF_SIGNED_CERT_IN_CHAIN` | installed through glab |\n| Yarn Classic | `package-managers` | fails: `self-signed certificate in certificate chain` | installed through glab |\n| Yarn Classic | `job` | fails: `self-signed certificate in certificate chain` | installed through glab |\n| Yarn 4 | `package-managers` | fails: `self-signed certificate in certificate chain` | installed through glab |\n| Yarn 4 | `job` | fails: `self-signed certificate in certificate chain` | installed through glab |\n| Yarn 3 | `package-managers` | fails: `socket hang up` | installed through glab |\n| Yarn 3 | `job` | fails: `socket hang up` | installed through glab |\n\nOn `main`, Yarn 3 reaches the proxy, but glab's own connection to the registry fails: the daemon log has `x509: certificate signed by unknown authority`. On this MR the job gets `npm_config_cafile` in every cell, plus `YARN_CAFILE` for Yarn Classic, `YARN_HTTPS_CA_FILE_PATH` for Yarn 4 and `YARN_CA_FILE_PATH` for Yarn 3, each pointing at the merged bundle.\n\nYarn 4 with no pinned version: Yarn 4.9.2 is activated globally through Corepack, the caller sets `YARN_HTTPS_CA_FILE_PATH` to the test CA, and `~/.yarnrc.yml` keeps an old `caFilePath`, which Yarn 4 ignores in the file.\n\n| Scope | `4079a8449` | `81877ad99` |\n|---|---|---|\n| `package-managers` | fails: the job also gets `YARN_CA_FILE_PATH`, and Yarn 4 stops with `Unrecognized or legacy configuration settings found: caFilePath` | installed through glab |\n| `job` | fails the same way | installed through glab |\n\nThe Yarn 4 cell with a pinned version still installs through glab on `81877ad99`.\n\nThe same cells on `cd95fea08`: npm, Yarn 4, Yarn 3 and the unpinned Yarn 4 with `YARN_HTTPS_CA_FILE_PATH` install through glab in both scopes. The Yarn Classic cell has no pin, so it now fails as on `main`, and `job-proxy start` warns: `/root/.yarnrc (cafile): glab can't tell whether the job runs Yarn Classic, which reads this cafile, so YARN_CAFILE isn't pointed at the job's CA bundle; pin yarn@1 in the packageManager field of package.json, or set YARN_CAFILE`. With `\"packageManager\": \"yarn@1.22.22\"` in `package.json` it installs through glab in both scopes, where `main` at `99aabd207` fails with `self-signed certificate in certificate chain`.\n\nSetups that install under the job-level proxy on `main` and stopped on `81877ad99`, with `main` built at `99aabd207`. `job-proxy start` runs in the repository root. The npm cells reach the registry directly, because it's in `NO_PROXY`. The Yarn cells give the registry's CA only in `NODE_EXTRA_CA_CERTS`, so Yarn needs no CA setting of its own, and reach it through glab. Results are the same in both scopes.\n\n| Setup | `main` | `81877ad99` | `cd95fea08` |\n|---|---|---|---|\n| npm, `cafile` in the project `.npmrc` | installed | `UNABLE_TO_VERIFY_LEAF_SIGNATURE` | installed |\n| npm, the same plus a `cafile` in `~/.npmrc` that lacks the registry's CA | installed | `UNABLE_TO_VERIFY_LEAF_SIGNATURE` | installed |\n| `cafile` in `~/.yarnrc`, `app/package.json` pins `yarn@4.9.2` | installed | `Unrecognized or legacy configuration settings found: cafile` | installed, `job-proxy start` warns |\n| only `caFilePath` in `~/.yarnrc.yml`, Yarn 4.9.2 active through Corepack, no pin | installed | `Unrecognized or legacy configuration settings found: caFilePath` | installed, `job-proxy start` warns |\n| only `httpsCaFilePath` in `~/.yarnrc.yml`, `app/package.json` pins `yarn@3.8.7` | installed | `Unrecognized or legacy configuration settings found: httpsCaFilePath` | installed, `job-proxy start` warns |\n\nThree more cells back rows of the before-and-after tables, with `main` at `99aabd207`, in both scopes:\n\n- npm with the test CA only in `npm_config_cafile`, set before `job-proxy start`: `main` fails with `SELF_SIGNED_CERT_IN_CHAIN`, and `cd95fea08` installs through glab.\n- npm with the test CA only in the project `.npmrc`, and the registry reached through glab: `main` and `cd95fea08` both fail with `SELF_SIGNED_CERT_IN_CHAIN`.\n- The unpinned Yarn 4 cell with `YARN_HTTPS_CA_FILE_PATH` on `main`: fails with `self-signed certificate in certificate chain`.\n\nA monorepo with a `cafile` in `~/.npmrc` that lacks the test CA, and the test CA in `frontend/.npmrc`, with npm run in `frontend/` and the registry in `NO_PROXY`, in both scopes: `main` at `99aabd207` installs, `cd95fea08` fails with `UNABLE_TO_VERIFY_LEAF_SIGNATURE`, and `1a1f9c262` installs. On `1a1f9c262` the npm cells above still give the same results: `cafile` in `~/.npmrc` and in `npm_config_cafile` install through glab, and the two project `.npmrc` cells with the registry in `NO_PROXY` install.\n\nTwo more npm 10.9.9 cells, in both scopes:\n\n- `job-proxy start` run in a symlink to the repository, a `cafile` in `~/.npmrc` that lacks the test CA, the test CA in the project `.npmrc`, and the registry in `NO_PROXY`: `main` installs, `1a1f9c262` fails with `UNABLE_TO_VERIFY_LEAF_SIGNATURE` because the job gets `npm_config_cafile`, and `cb1c0a7d0` installs.\n- Run as the non-root `node` user, the test CA and the registry in `~/.npmrc`, the registry reached through glab, and a `pgdata/` directory with mode `000` in the repository: `main` and `1a1f9c262` fail with `SELF_SIGNED_CERT_IN_CHAIN`, and `cb1c0a7d0` installs through glab.\n\nAfter the rebase onto `main` at `770a65a60`, every npm and Yarn cell above was rerun in both scopes on a build of the rebased branch, whose code is the same as `723522962`'s (only a test differs). Each gave the same result as on `cb1c0a7d0`: 28 cells install, and the unpinned Yarn Classic cell and the project `.npmrc` cell with the registry reached through glab fail as on `main`.\n\n</details>\n\n<details><summary>Unit tests and checks</summary>\n\nRebased onto `main` at `770a65a60`. The commits are unchanged apart from context next to `main`'s `TWINE_CERT` change, and `TestServeTrustsTheCAFilesNpmAndYarnAreConfiguredWith` now expects the 502 that `main`'s tunnel returns for a registry it can't verify, as its sibling tests do since !4692. On commit `723522962`:\n\n- `go build ./...` and `go vet` on `./internal/dependencyfirewall/...` and `./internal/commands/df/...` pass.\n- `go test ./internal/dependencyfirewall/... ./internal/commands/df/...` passes, and so does `go test -race` on `./internal/dependencyfirewall/session/` and `./internal/commands/df/jobproxy/...`. The tests added for this change:\n  - `TestReadNodeCATrust` reads the CA files and Yarn variables from npm and Yarn config.\n  - `TestReadCallerTrustFoldsNpmAndYarnCAsIntoTheJobBundle` and `TestBuildJobEnvRepointsTheCallersYarnCAVariables` check the merged bundle and the variables the job gets.\n  - `TestServeTrustsTheCAFilesNpmAndYarnAreConfiguredWith` starts the daemon against a TLS registry signed by a private CA named in `~/.npmrc`, `~/.yarnrc.yml` or `~/.yarnrc`.\n  - `TestReadNodeCATrust` covers a caller's Yarn CA variable deciding which `~/.yarnrc.yml` key is repointed, and an unreadable `~/.npmrc` keeping `npm_config_cafile`. `TestReadCallerTrustFoldsNpmAndYarnCAsIntoTheJobBundle` checks that an `npm_config_cafile` under `~/` gets into the merged bundle without a warning.\n  - `TestReadNodeCATrust` also covers a cafile in the project `.npmrc`, alone, ahead of one in `~/.npmrc`, and behind `npm_config_cafile`, a cafile in a monorepo package's `.npmrc`, an `.npmrc` under `node_modules` that doesn't count, and Yarn settings with a pinned Yarn 1 and with the version unknown.\n  - `TestReadNodeCATrustProjectNpmrcThroughASymlinkedDir` finds a project `.npmrc` cafile when the project directory is a symlink. `TestReadNodeCATrustSkipsWhatNpmCantReadInTheProject` covers an unreadable directory, one beside a package whose `.npmrc` sets a cafile, and an unreadable `.npmrc`.\n- `go test -race` on `./internal/dependencyfirewall/pm/` passes too.\n- `golangci-lint run` on `./internal/dependencyfirewall/...` and `./internal/commands/df/...` reports 0 issues, and so does a `GOOS=windows` run on `./internal/dependencyfirewall/session/`, `./internal/dependencyfirewall/pm/` and `./internal/commands/df/...`. This ran with golangci-lint 2.15.0, because 2.16.0 from `.tool-versions` couldn't be installed locally.\n- `make gen-docs` leaves no changes.\n- `go vet` and the `pm` and `session` tests pass on each of the five commits.\n- `gofmt -l` and `go run ./scripts/comment-overlap -threshold 1.0 -max-findings 0` on the changed files report nothing.\n- The lefthook `pre-push` hook passed on `723522962`, including 1,523 tests.\n\n</details>\n\n## Checklist\n\n- [ ] This merge request meets the [merge request expectations](https://gitlab.com/gitlab-org/cli/-/blob/main/CONTRIBUTING.md#merge-request-expectations): I am the author, it links an agreed issue I am assigned to (unless it is a trivial fix), it is small and focused, it adds tests for new behavior, it shows that it works, I ran `make check`, and I disclosed any AI-generated content.",
+  "createdAt": "2026-12-09T07:27:56Z",
+  "mergedAt": "2026-12-16T13:59:57Z",
+  "webUrl": "https://gitlab.com/gitlab-org/cli/-/merge_requests/4691",
+  "author": {
+    "username": "arpitgogia"
+  },
+  "diffRefs": {
+    "baseSha": "770a65a60b1900e4d1352270b04168f3cb98816f",
+    "headSha": "723522962d885974bd30a9bd2c4bb584ed624f34",
+    "startSha": "278d9fe39509b6dd3a2b1f7f387e3dcafe68ee4b"
+  },
+  "diffStatsSummary": {
+    "additions": 855,
+    "deletions": 91,
+    "fileCount": 9
+  },
+  "approvedBy": {
+    "nodes": [
+      {
+        "username": "hbakergitlab"
+      }
+    ]
+  },
+  "commits": {
+    "nodes": [
+      {
+        "sha": "723522962d885974bd30a9bd2c4bb584ed624f34",
+        "committedDate": "2026-12-16T18:50:30+05:30",
+        "authoredDate": "2026-12-16T13:50:10+05:30"
+      },
+      {
+        "sha": "d145c24474079012b3a3dcdcb93146070bf58433",
+        "committedDate": "2026-12-16T18:50:30+05:30",
+        "authoredDate": "2026-12-15T23:52:52+05:30"
+      },
+      {
+        "sha": "c354192686347a7076e15e23ec38a7023825091a",
+        "committedDate": "2026-12-16T18:50:30+05:30",
+        "authoredDate": "2026-12-15T23:18:28+05:30"
+      },
+      {
+        "sha": "7d7fc31936c2299b91bd4315a1c3d09478978a55",
+        "committedDate": "2026-12-16T18:50:29+05:30",
+        "authoredDate": "2026-12-15T14:17:10+05:30"
+      },
+      {
+        "sha": "1e6aa79cc91632eaec191713960255f35fd55ff4",
+        "committedDate": "2026-12-16T18:50:29+05:30",
+        "authoredDate": "2026-11-24T12:51:07+05:30"
+      }
+    ]
+  },
+  "discussions": [
+    {
+      "id": "gid://gitlab/Discussion/a5e5b49bb6cd3876ed72640708864a384c8a73fe",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4433984799",
+            "body": "assigned to @arpitgogia",
+            "createdAt": "2026-12-09T07:27:57Z",
+            "system": true,
+            "author": {
+              "username": "arpitgogia",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2a115ffedacd5d620a2daeba793f3c350d81f2b5",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4433984992",
+            "body": "started session [12987842](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12987842) triggered by @arpitgogia",
+            "createdAt": "2026-12-09T07:27:59Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/70cd30400ff72236636d0905ca1040f48d5c27d0",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4433985365",
+            "body": "completed session [12987842](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12987842)",
+            "createdAt": "2026-12-09T07:28:03Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/dbb202b2b495d389b3beab24f8349af7601f2732",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4450371998",
+            "body": "mentioned in merge request !4720",
+            "createdAt": "2026-12-10T16:07:34Z",
+            "system": true,
+            "author": {
+              "username": "arpitgogia",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a9f66bbdaeed6a74627ab368ffccbafda28a612b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4485749000",
+            "body": "deleted the `df-jp-daemon-ca-vars` branch. This merge request now targets the `main` branch",
+            "createdAt": "2026-12-15T06:01:24Z",
+            "system": true,
+            "author": {
+              "username": "arpitgogia",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/de71142a07ab0257657b4eba34e5161df5509b98",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4486444366",
+            "body": "added 97 commits\n\n<ul><li>c4b2c30b610b26f7f355700a9406b059a3454d6e...dc55a47bdfa3f33a09909cdc6575fab1511a68b6 - 96 commits from branch <code>main</code></li><li>4079a844932ab579eda2a44b8b44be9cb29162f6 - fix(df): trust npm and Yarn CA settings in the job-level proxy</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4691/diffs?diff_id=2279766617&start_sha=c4b2c30b610b26f7f355700a9406b059a3454d6e)",
+            "createdAt": "2026-12-15T08:05:21Z",
+            "system": true,
+            "author": {
+              "username": "arpitgogia",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0a7e64e8beef1905dc37b53083b776cb223e1394",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4486444900",
+            "body": "changed the description",
+            "createdAt": "2026-12-15T08:05:27Z",
+            "system": true,
+            "author": {
+              "username": "arpitgogia",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/419172b45ed01449900259dd8a84ed2f03a29370",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4486461539",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-12-15T08:08:18Z",
+            "system": true,
+            "author": {
+              "username": "arpitgogia",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f7e84af33020fc8835c75938680fd2be0126eb94",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4486686627",
+            "body": "My comments cover how `upstreamnpm.go` decides which Yarn CA key in `~/.yarnrc.yml` to read, and the npm CA variable names added in `session/env.go`.",
+            "createdAt": "2026-12-15T08:40:18Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c548f29616065e83ba6282f29f6013e588da4705",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-15T08:51:10Z",
+      "resolvedBy": {
+        "username": "arpitgogia"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4486686270",
+            "body": "A caller's Yarn CA variable isn't used when deciding which `~/.yarnrc.yml` key the job's Yarn reads. Example: `YARN_HTTPS_CA_FILE_PATH` is set, the file has only `caFilePath`, and nothing pins the version. The loop repoints the caller's variable, and because `major == 0` it also adds `YARN_CA_FILE_PATH`. The job then exports both, and Yarn 4 refuses `YARN_CA_FILE_PATH` as an environment setting, so every yarn command fails. The opposite setup breaks Yarn 3 the same way. When the file sets both keys, `ambiguous` also logs that neither variable was repointed, even though the caller's was. Yarn 3 refuses `YARN_HTTPS_CA_FILE_PATH`, so a caller who set it must be running Yarn 4, and the reverse holds too. The caller's variable should therefore decide which file key gets read.\n```suggestion:-0+11\n\t_, _, httpsEnv := firstSetEnv(environ, true, \"YARN_HTTPS_CA_FILE_PATH\")\n\t_, _, legacyEnv := firstSetEnv(environ, true, \"YARN_CA_FILE_PATH\")\n\tambiguous := major == 0 && !httpsEnv && !legacyEnv && rc.HTTPSCAFilePath != nil && rc.CAFilePath != nil\n\n\tvar paths, vars []string\n\tvar skipped bool\n\terrs := []error{rcErr, majorErr}\n\tfor _, s := range []struct {\n\t\tkey, env string\n\t\trc       *string\n\t\tread     bool\n\t}{\n\t\t{\"httpsCaFilePath\", \"YARN_HTTPS_CA_FILE_PATH\", rc.HTTPSCAFilePath, !legacyEnv && (major == 0 || major >= 4)},\n\t\t{\"caFilePath\", \"YARN_CA_FILE_PATH\", rc.CAFilePath, !httpsEnv && major < 4},\n\t} {\n```",
+            "createdAt": "2026-12-15T08:40:19Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 554,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
+              "oldPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
+              "diffRefs": {
+                "baseSha": "dc55a47bdfa3f33a09909cdc6575fab1511a68b6",
+                "headSha": "4079a844932ab579eda2a44b8b44be9cb29162f6",
+                "startSha": "dc55a47bdfa3f33a09909cdc6575fab1511a68b6"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4486762004",
+            "body": "changed this line in [version 5 of the diff](/gitlab-org/cli/-/merge_requests/4691/diffs?diff_id=2279864813&start_sha=4079a844932ab579eda2a44b8b44be9cb29162f6#55636e87e412c1834bb675ad2b51a350ef103248_554_559)",
+            "createdAt": "2026-12-15T08:50:23Z",
+            "system": true,
+            "author": {
+              "username": "arpitgogia",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 554,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
+              "oldPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
+              "diffRefs": {
+                "baseSha": "dc55a47bdfa3f33a09909cdc6575fab1511a68b6",
+                "headSha": "4079a844932ab579eda2a44b8b44be9cb29162f6",
+                "startSha": "dc55a47bdfa3f33a09909cdc6575fab1511a68b6"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4486762805",
+            "body": "> A caller's Yarn CA variable isn't used when deciding which `~/.yarnrc.yml` key the job's Yarn reads.\n\nFixed in 81877ad99 with your suggestion: a caller's `YARN_HTTPS_CA_FILE_PATH` or `YARN_CA_FILE_PATH` now decides which key is read, and a file that sets both keys is no longer reported as ambiguous then.\n\nI reproduced it with Yarn 4.9.2 activated through Corepack, no pinned version, `YARN_HTTPS_CA_FILE_PATH` set, and a `caFilePath` in `~/.yarnrc.yml`. Before, the job exported both variables and `yarn install` stopped with `Unrecognized or legacy configuration settings found: caFilePath`. Now it installs through glab in both scopes. Three new cases in `TestReadNodeCATrust` cover each single-key setup and the two-key one.",
+            "createdAt": "2026-12-15T08:50:29Z",
+            "system": false,
+            "author": {
+              "username": "arpitgogia",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 554,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
+              "oldPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
+              "diffRefs": {
+                "baseSha": "dc55a47bdfa3f33a09909cdc6575fab1511a68b6",
+                "headSha": "4079a844932ab579eda2a44b8b44be9cb29162f6",
+                "startSha": "dc55a47bdfa3f33a09909cdc6575fab1511a68b6"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2d7e1d074066c02fb1c1bba3a890ac631224686d",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-15T08:51:14Z",
+      "resolvedBy": {
+        "username": "arpitgogia"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4486686410",
+            "body": "Adding `npm_config_cafile` and `NPM_CONFIG_CAFILE` here means each value is read twice. `callerBundlePaths` passes it raw, and `ReadNodeCATrust` resolves it in any case through `npmPath`. Take a value npm expands, such as `npm_config_cafile=~/certs/corp.pem`. `WriteMergedBundle` fails to open the raw `~/certs/corp.pem` and logs \"could not read CA bundle ... so it is left out of the merged bundle\". The expanded file is in the bundle, so that message is false. The two names here only matter when `readNpmConfig` fails. Could they be dropped, or could the raw values skip paths `npmPath` would change?",
+            "createdAt": "2026-12-15T08:40:20Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 244,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/session/env.go",
+              "oldPath": "internal/dependencyfirewall/session/env.go",
+              "diffRefs": {
+                "baseSha": "dc55a47bdfa3f33a09909cdc6575fab1511a68b6",
+                "headSha": "4079a844932ab579eda2a44b8b44be9cb29162f6",
+                "startSha": "dc55a47bdfa3f33a09909cdc6575fab1511a68b6"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4486762027",
+            "body": "changed this line in [version 5 of the diff](/gitlab-org/cli/-/merge_requests/4691/diffs?diff_id=2279864813&start_sha=4079a844932ab579eda2a44b8b44be9cb29162f6#47d63c0f0db045cf1c9706649e7080174f20825c_244_244)",
+            "createdAt": "2026-12-15T08:50:23Z",
+            "system": true,
+            "author": {
+              "username": "arpitgogia",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 244,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/session/env.go",
+              "oldPath": "internal/dependencyfirewall/session/env.go",
+              "diffRefs": {
+                "baseSha": "dc55a47bdfa3f33a09909cdc6575fab1511a68b6",
+                "headSha": "4079a844932ab579eda2a44b8b44be9cb29162f6",
+                "startSha": "dc55a47bdfa3f33a09909cdc6575fab1511a68b6"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4486763628",
+            "body": "> Could they be dropped, or could the raw values skip paths `npmPath` would change?\n\nDropped in 81877ad99. The one case they covered, an npmrc that can't be read, is now handled in `ReadNodeCATrust`, which keeps the `npm_config_*` layer and still resolves the value through `npmPath`. `TestReadCallerTrustFoldsNpmAndYarnCAsIntoTheJobBundle` has a `~/` case that fails on the old \"could not read CA bundle\" message, and `TestReadNodeCATrust` has the unreadable-npmrc case.",
+            "createdAt": "2026-12-15T08:50:33Z",
+            "system": false,
+            "author": {
+              "username": "arpitgogia",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 244,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/session/env.go",
+              "oldPath": "internal/dependencyfirewall/session/env.go",
+              "diffRefs": {
+                "baseSha": "dc55a47bdfa3f33a09909cdc6575fab1511a68b6",
+                "headSha": "4079a844932ab579eda2a44b8b44be9cb29162f6",
+                "startSha": "dc55a47bdfa3f33a09909cdc6575fab1511a68b6"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0e522358a0f1507656899e0f6c6f8173db3d58c5",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4486686757",
+            "body": "requested changes",
+            "createdAt": "2026-12-15T08:40:23Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9c66ba8fc391f620035ec40edea124f38d6fea88",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4486762138",
+            "body": "added 1 commit\n\n<ul><li>81877ad99310d904595d0fac298c1b70b5e8256a - fix(df): let a caller&#39;s Yarn CA variable decide which key Yarn reads</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4691/diffs?diff_id=2279864813&start_sha=4079a844932ab579eda2a44b8b44be9cb29162f6)",
+            "createdAt": "2026-12-15T08:50:23Z",
+            "system": true,
+            "author": {
+              "username": "arpitgogia",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3f5988375e497dfcb98894ea8eb1b3f9b69ff7d3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4486764465",
+            "body": "changed the description",
+            "createdAt": "2026-12-15T08:50:39Z",
+            "system": true,
+            "author": {
+              "username": "arpitgogia",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e733bffec6f49e08af174ad7ae4404fa072fe2c4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4486768469",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-15T08:51:14Z",
+            "system": true,
+            "author": {
+              "username": "arpitgogia",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fc88cafc05fce9bb39153eb50a444fab55f289ff",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4486772610",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-12-15T08:51:51Z",
+            "system": true,
+            "author": {
+              "username": "arpitgogia",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2bf711faf5a6cf1152d774803fb4549ce22a3af2",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4486811645",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- `berryCAFiles` repoints only the caller's Yarn CA variable when set, so the job never exports both.\n- Each new `TestReadNodeCATrust` case expects the files and variables the `read` flags and `ambiguous` logic produce.\n- `callerBundleEnvVars` no longer lists npm's cafile names, so a `~/` path is read once, after expansion.",
+            "createdAt": "2026-12-15T08:57:07Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1e45cf3e86b51fcd119480575abc752eac023391",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4486811763",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-15T08:57:08Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d1019bb207f1830c416590fb3a9d30fe8b3c9fb4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4486982804",
+            "body": "marked this merge request as **ready**",
+            "createdAt": "2026-12-15T09:16:26Z",
+            "system": true,
+            "author": {
+              "username": "arpitgogia",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/54f4bc8003b9c0b6321ef71405e55b86f516e207",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4486983169",
+            "body": "started session [13399618](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13399618) triggered by @gitlab-bot",
+            "createdAt": "2026-12-15T09:16:28Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b2d73a0c7a206f991a93b057dbb9e8b7360bc390",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4486985891",
+            "body": "@hbakergitlab another one for your review :bow:",
+            "createdAt": "2026-12-15T09:16:46Z",
+            "system": false,
+            "author": {
+              "username": "arpitgogia",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ef0b6091614e7472d5c9fa2fef29abd693601540",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4486985935",
+            "body": "requested review from @hbakergitlab",
+            "createdAt": "2026-12-15T09:16:46Z",
+            "system": true,
+            "author": {
+              "username": "arpitgogia",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/294cbd755696631920d02ce60e5b7d47caf65be2",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4486993987",
+            "body": "completed session [13399618](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13399618)",
+            "createdAt": "2026-12-15T09:17:37Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f0def17db2d233e613a4b770b84ef48d81f54319",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-16T12:58:37Z",
+      "resolvedBy": {
+        "username": "hbakergitlab"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4489205616",
+            "body": "**question (blocking):** I tried a monorepo where `app/package.json` pins `yarn@4.9.2` and `~/.yarnrc` has a `cafile`. It installs through the job proxy on `main`, and on this branch Yarn 4 refuses to run, because the root looks like Yarn Classic and the job gets `YARN_CAFILE`. Could we only export a Yarn CA variable when a pin or the caller's own variable says which Yarn reads it, and warn otherwise like the two-key case does?\n\n```plaintext\nyarn install after `eval \"$(glab dependency-firewall job-proxy start)\"` in the repository root.\nThe registry's CA is in NODE_EXTRA_CA_CERTS in all three, so Yarn needed no CA setting of its own.\n\ncafile in ~/.yarnrc, app/package.json pins yarn@4.9.2\n  main         ➤ YN0000: · Done in 0s 191ms\n  this branch  Usage Error: Unrecognized or legacy configuration settings found: cafile\n\nonly caFilePath in ~/.yarnrc.yml, Yarn 4.9.2 active through Corepack, no pin\n  main         ➤ YN0000: · Done in 0s 163ms\n  this branch  Usage Error: Unrecognized or legacy configuration settings found: caFilePath\n\nonly httpsCaFilePath in ~/.yarnrc.yml, app/package.json pins yarn@3.8.7\n  main         ➤ YN0000: Done in 0s 278ms\n  this branch  Usage Error: Unrecognized or legacy configuration settings found: httpsCaFilePath\n```\n\n`resolveJobFallbackProxy` already allows for Yarn 2+ pinned in a subdirectory, which is why I tried it. Holding the variable back would leave an unpinned Yarn Classic project failing as it does on `main`, so I'm not sure which side we want. wdyt?",
+            "createdAt": "2026-12-15T13:14:30Z",
+            "system": false,
+            "author": {
+              "username": "hbakergitlab",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 524,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
+              "oldPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
+              "diffRefs": {
+                "baseSha": "dc55a47bdfa3f33a09909cdc6575fab1511a68b6",
+                "headSha": "81877ad99310d904595d0fac298c1b70b5e8256a",
+                "startSha": "22b1cae613770158069a0155eb6a245a08809250"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4492314802",
+            "body": "changed this line in [version 6 of the diff](/gitlab-org/cli/-/merge_requests/4691/diffs?diff_id=2281424108&start_sha=81877ad99310d904595d0fac298c1b70b5e8256a#55636e87e412c1834bb675ad2b51a350ef103248_524_525)",
+            "createdAt": "2026-12-15T17:58:12Z",
+            "system": true,
+            "author": {
+              "username": "arpitgogia",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 524,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
+              "oldPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
+              "diffRefs": {
+                "baseSha": "dc55a47bdfa3f33a09909cdc6575fab1511a68b6",
+                "headSha": "81877ad99310d904595d0fac298c1b70b5e8256a",
+                "startSha": "22b1cae613770158069a0155eb6a245a08809250"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4492316822",
+            "body": "> Could we only export a Yarn CA variable when a pin or the caller's own variable says which Yarn reads it, and warn otherwise like the two-key case does?\n\nYes, done in cd95fea08. A setup that works on `main` shouldn't stop, and the warning names the fix for the case we give up. A Yarn CA variable is now set only when the project directory pins the Yarn that reads it, through `packageManager` or a `yarnPath` release named after its version, or when the caller set the variable. Otherwise `job-proxy start` warns, for example:\n\n```plaintext\n/root/.yarnrc (cafile): glab can't tell whether the job runs Yarn Classic, which reads this cafile, so YARN_CAFILE isn't pointed at the job's CA bundle; pin yarn@1 in the packageManager field of package.json, or set YARN_CAFILE\n```\n\nYour three setups now install through glab in both scopes in Docker. Each gets a warning like that one; the two `~/.yarnrc.yml` setups get the version-neutral one that names both variables. The pinned Yarn 4 and Yarn 3 cells, and the unpinned Yarn 4 with a caller's `YARN_HTTPS_CA_FILE_PATH`, still install through glab. The unpinned Yarn Classic cell now fails as on `main`, with the warning. With `yarn@1.22.22` pinned it installs through glab. The tables are in the description.",
+            "createdAt": "2026-12-15T17:58:27Z",
+            "system": false,
+            "author": {
+              "username": "arpitgogia",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 524,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
+              "oldPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
+              "diffRefs": {
+                "baseSha": "dc55a47bdfa3f33a09909cdc6575fab1511a68b6",
+                "headSha": "81877ad99310d904595d0fac298c1b70b5e8256a",
+                "startSha": "22b1cae613770158069a0155eb6a245a08809250"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/876f95179977f8e2dcbe58760ff2a1a1b206be62",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-16T12:58:48Z",
+      "resolvedBy": {
+        "username": "hbakergitlab"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4489205680",
+            "body": "**question (blocking):** I put npm's `cafile` in the project `.npmrc`, with the registry on a host in `NO_PROXY`: `npm install` works under the job proxy on `main` and fails on this branch. The bundle holds the system roots, so the job gets `npm_config_cafile`, and that outranks the project file for a host npm reaches directly. Could we set it only when the caller gave npm a `cafile`, or is there a case that needs it without one?\n\n```plaintext\nnpm install with the registry on localhost, which the job's NO_PROXY always holds, like CI_SERVER_HOST\n\ncafile in the project .npmrc\n  main         added 1 package in 253ms\n  this branch  npm error code UNABLE_TO_VERIFY_LEAF_SIGNATURE\n               npm error request to https://localhost:18443/dfw-probe failed, reason: unable to verify the first certificate\n\ncafile in ~/.npmrc\n  main         added 1 package in 247ms\n  this branch  added 1 package in 559ms\n```\n\nAn inline `ca` in `~/.npmrc` fails the same way. A per-command run sends every npm request through the proxy, so this branch changes nothing there.",
+            "createdAt": "2026-12-15T13:14:31Z",
+            "system": false,
+            "author": {
+              "username": "hbakergitlab",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 281,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/session/env.go",
+              "oldPath": "internal/dependencyfirewall/session/env.go",
+              "diffRefs": {
+                "baseSha": "dc55a47bdfa3f33a09909cdc6575fab1511a68b6",
+                "headSha": "81877ad99310d904595d0fac298c1b70b5e8256a",
+                "startSha": "22b1cae613770158069a0155eb6a245a08809250"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4492314825",
+            "body": "changed this line in [version 6 of the diff](/gitlab-org/cli/-/merge_requests/4691/diffs?diff_id=2281424108&start_sha=81877ad99310d904595d0fac298c1b70b5e8256a#47d63c0f0db045cf1c9706649e7080174f20825c_281_281)",
+            "createdAt": "2026-12-15T17:58:12Z",
+            "system": true,
+            "author": {
+              "username": "arpitgogia",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 281,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/session/env.go",
+              "oldPath": "internal/dependencyfirewall/session/env.go",
+              "diffRefs": {
+                "baseSha": "dc55a47bdfa3f33a09909cdc6575fab1511a68b6",
+                "headSha": "81877ad99310d904595d0fac298c1b70b5e8256a",
+                "startSha": "22b1cae613770158069a0155eb6a245a08809250"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4492317403",
+            "body": "> Could we set it only when the caller gave npm a cafile, or is there a case that needs it without one?\n\nThe case was a cafile npm reads that glab doesn't, such as one in the project `.npmrc`, for a registry npm reaches through the proxy. npm then trusts only that file and rejects the proxy's certificate. The export only helped when glab also trusted that registry's CA from somewhere else, such as the system store. With the CA only in the project `.npmrc`, it fails on `main` with `SELF_SIGNED_CERT_IN_CHAIN` and on 81877ad99 with a socket hang-up, because glab can't verify the registry. Nothing that works today needs it, so the job now sets `npm_config_cafile` only when npm reads a cafile glab merged (cd95fea08).\n\nThat also covers a cafile in both `~/.npmrc` and the project `.npmrc`. npm reads the project's, but the job's variable would have outranked it, so the job doesn't set it then either. A caller's `npm_config_cafile` still gets it, because it outranks the project file on `main` too.\n\nRerun in Docker with npm 10.9.9, the registry in `NO_PROXY`, both scopes:\n\n| Setup | `main` | `81877ad99` | `cd95fea08` |\n|---|---|---|---|\n| `cafile` in the project `.npmrc` | installed | `UNABLE_TO_VERIFY_LEAF_SIGNATURE` | installed |\n| the same plus a `cafile` in `~/.npmrc` that lacks the registry's CA | installed | `UNABLE_TO_VERIFY_LEAF_SIGNATURE` | installed |\n\n`cafile` in `~/.npmrc` alone still installs through glab. With the registry reached through the proxy instead, a `cafile` only in the project `.npmrc` fails the same way on `main` and cd95fea08, with `SELF_SIGNED_CERT_IN_CHAIN`.",
+            "createdAt": "2026-12-15T17:58:31Z",
+            "system": false,
+            "author": {
+              "username": "arpitgogia",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 281,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/session/env.go",
+              "oldPath": "internal/dependencyfirewall/session/env.go",
+              "diffRefs": {
+                "baseSha": "dc55a47bdfa3f33a09909cdc6575fab1511a68b6",
+                "headSha": "81877ad99310d904595d0fac298c1b70b5e8256a",
+                "startSha": "22b1cae613770158069a0155eb6a245a08809250"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/09ea61f17c943ea3f44622a04ea23802b28c5854",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-16T12:58:40Z",
+      "resolvedBy": {
+        "username": "hbakergitlab"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4489205734",
+            "body": "Hi @arpitgogia :wave: Both tables reproduce for me on macOS, and the npm and Yarn 4 rows also hold on npm 12.2.3 and Yarn 4.19.0. I can't approve yet though: two setups that install under the job proxy on `main` stop on this branch, Yarn 2+ pinned in a subdirectory and npm with its `cafile` in the project `.npmrc`. Could we settle those two before we merge?",
+            "createdAt": "2026-12-15T13:14:31Z",
+            "system": false,
+            "author": {
+              "username": "hbakergitlab",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4492317932",
+            "body": "> Could we settle those two before we merge?\n\nBoth are in cd95fea08, with details on each thread. Yarn 2 or later pinned in a subdirectory, and npm with its `cafile` in the project `.npmrc`, install as they do on `main` again.",
+            "createdAt": "2026-12-15T17:58:34Z",
+            "system": false,
+            "author": {
+              "username": "arpitgogia",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a1d2741c8b5b88d205a57fd99dbe1ce37ca20eb8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4489205810",
+            "body": "left review comments",
+            "createdAt": "2026-12-15T13:14:31Z",
+            "system": true,
+            "author": {
+              "username": "hbakergitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6cb68acceb1e5eda3436bf814136a408de303f09",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4492314903",
+            "body": "added 1 commit\n\n<ul><li>cd95fea08529bdf6b75d2a365b1334f33721fc0f - fix(df): set npm and Yarn CA variables only where they apply</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4691/diffs?diff_id=2281424108&start_sha=81877ad99310d904595d0fac298c1b70b5e8256a)",
+            "createdAt": "2026-12-15T17:58:12Z",
+            "system": true,
+            "author": {
+              "username": "arpitgogia",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9121e150e498e2f3fc81d6c6b9946a46653e34c0",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4492315361",
+            "body": "started session [13449586](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13449586) triggered by @gitlab-bot",
+            "createdAt": "2026-12-15T17:58:16Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7f2ffbda42a87740c154781f94e8ef6601edb0ac",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4492316112",
+            "body": "changed the description",
+            "createdAt": "2026-12-15T17:58:22Z",
+            "system": true,
+            "author": {
+              "username": "arpitgogia",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4763d2a77cf6a3a5c892171f1f117465eac8c490",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4492327679",
+            "body": "completed session [13449586](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13449586)",
+            "createdAt": "2026-12-15T17:59:33Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7d428fbf835cfb1e0600ae03c82f276227f2d5ef",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4492358086",
+            "body": "requested review from @hbakergitlab",
+            "createdAt": "2026-12-15T18:03:04Z",
+            "system": true,
+            "author": {
+              "username": "arpitgogia",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8d7f628f9a23df2fee567451c0dd537f315e6975",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4492360820",
+            "body": "Thanks for the review @hbakergitlab, back to you :ping_pong:",
+            "createdAt": "2026-12-15T18:03:26Z",
+            "system": false,
+            "author": {
+              "username": "arpitgogia",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c17d45c64a5f5718e3778f43c3c3fc644be87308",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4492397299",
+            "body": "changed the description",
+            "createdAt": "2026-12-15T18:07:21Z",
+            "system": true,
+            "author": {
+              "username": "arpitgogia",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fc5624dbdad25f1d0db0b0906dd7203cf0a64222",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4492495470",
+            "body": "My comment is about how `npmProjectSetsCAFile` finds the project `.npmrc` in `internal/dependencyfirewall/pm/upstreamnpm.go`.\n\nSince my last review, both earlier threads are fixed. A caller's Yarn CA variable now picks which `~/.yarnrc.yml` key is repointed. The npm cafile names are gone from `callerBundleEnvVars`, so the false \"could not read CA bundle\" log no longer shows up. The new comment is on code this MR touches.",
+            "createdAt": "2026-12-15T18:18:15Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/af29280b9795db9661e5159e886077489cdff58e",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-15T18:27:49Z",
+      "resolvedBy": {
+        "username": "arpitgogia"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4492495433",
+            "body": "A `cafile` in a subdirectory project's `.npmrc` is missed, so glab still exports `npm_config_cafile`. `npmProjectSetsCAFile` reads only `dir/.npmrc`, and `dir` is `CI_PROJECT_DIR` or the directory where `job-proxy start` ran. npm reads the `.npmrc` at its own project root instead: the nearest directory with a `package.json` above where npm runs, such as `frontend/` in a monorepo. Take a `cafile` in `~/.npmrc` plus another in `frontend/.npmrc`. The job's `npm_config_cafile` outranks `frontend/.npmrc`, and the merged bundle never holds the project CA. So direct hosts in `NO_PROXY` that the project CA signs fail with `UNABLE_TO_VERIFY_LEAF_SIGNATURE`. That is the same regression this commit fixed at the root, one directory down. Is a root-only check the intended limit, and if so, should it be documented or warned about?",
+            "createdAt": "2026-12-15T18:18:15Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 544,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
+              "oldPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
+              "diffRefs": {
+                "baseSha": "dc55a47bdfa3f33a09909cdc6575fab1511a68b6",
+                "headSha": "cd95fea08529bdf6b75d2a365b1334f33721fc0f",
+                "startSha": "99aabd2074f19fb56faa451e33d891523cc8e21a"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4492581643",
+            "body": "changed this line in [version 7 of the diff](/gitlab-org/cli/-/merge_requests/4691/diffs?diff_id=2281497231&start_sha=cd95fea08529bdf6b75d2a365b1334f33721fc0f#55636e87e412c1834bb675ad2b51a350ef103248_544_550)",
+            "createdAt": "2026-12-15T18:27:25Z",
+            "system": true,
+            "author": {
+              "username": "arpitgogia",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 544,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
+              "oldPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
+              "diffRefs": {
+                "baseSha": "dc55a47bdfa3f33a09909cdc6575fab1511a68b6",
+                "headSha": "cd95fea08529bdf6b75d2a365b1334f33721fc0f",
+                "startSha": "99aabd2074f19fb56faa451e33d891523cc8e21a"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4492585177",
+            "body": "> Is a root-only check the intended limit, and if so, should it be documented or warned about?\n\nNo, it wasn't intended. Fixed in 1a1f9c262: glab now looks at every `.npmrc` in the project directory and below, skipping `node_modules` and hidden directories. When any of them sets a `cafile`, the job sets no `npm_config_cafile`, and npm keeps reading each project's own file as it does on `main`. A caller's `npm_config_cafile` still gets the bundle, because it outranks every `.npmrc` on `main` too.\n\nYour example in Docker, npm 10.9.9, both scopes: a `cafile` in `~/.npmrc` that lacks the registry's CA, the registry's CA in `frontend/.npmrc`, npm run in `frontend/`, and the registry in `NO_PROXY`.\n\n| `main` | `cd95fea08` | `1a1f9c262` |\n|---|---|---|\n| installed | `UNABLE_TO_VERIFY_LEAF_SIGNATURE` | installed |\n\n`TestReadNodeCATrust` covers a monorepo package's `.npmrc`, and an `.npmrc` under `node_modules` that doesn't count.",
+            "createdAt": "2026-12-15T18:27:43Z",
+            "system": false,
+            "author": {
+              "username": "arpitgogia",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 544,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
+              "oldPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
+              "diffRefs": {
+                "baseSha": "dc55a47bdfa3f33a09909cdc6575fab1511a68b6",
+                "headSha": "cd95fea08529bdf6b75d2a365b1334f33721fc0f",
+                "startSha": "99aabd2074f19fb56faa451e33d891523cc8e21a"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/71b7af95e8132259b59701466ddba448a8b6747b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4492495491",
+            "body": "requested changes",
+            "createdAt": "2026-12-15T18:18:16Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7ba49b7f2b7ba9bcfefd73b0a59f721981209dcd",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4492582738",
+            "body": "added 1 commit\n\n<ul><li>1a1f9c2624429f605dcb96c87633be58fa2a01a7 - fix(df): look for a cafile in every project .npmrc in the repository</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4691/diffs?diff_id=2281497231&start_sha=cd95fea08529bdf6b75d2a365b1334f33721fc0f)",
+            "createdAt": "2026-12-15T18:27:26Z",
+            "system": true,
+            "author": {
+              "username": "arpitgogia",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/602f54140b2ab67f47ebc35684cc6a9702ca70ec",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4492583052",
+            "body": "started session [13452072](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13452072) triggered by @gitlab-bot",
+            "createdAt": "2026-12-15T18:27:28Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/179455f918d100483604e5fe8781c973d25d03bd",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4492584516",
+            "body": "changed the description",
+            "createdAt": "2026-12-15T18:27:39Z",
+            "system": true,
+            "author": {
+              "username": "arpitgogia",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/465dc01d2841d66b82feb751d196a4bed7eb46f9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4492594908",
+            "body": "completed session [13452072](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13452072)",
+            "createdAt": "2026-12-15T18:28:50Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b15b5e5c2a61b0f3f7e700fee1a4cf720e99736a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4492667610",
+            "body": "My comments are about how the new `.npmrc` walk in `npmProjectSetsCAFile` handles a symlinked project directory and subdirectories it can't read.\n\nSince my last review, all three earlier threads are fixed: the Yarn CA file variables no longer cause a false ambiguity, `callerBundleEnvVars` no longer reads the npm cafile twice, and the walk now finds `.npmrc` files in monorepo packages. Nothing from those threads is still open.",
+            "createdAt": "2026-12-15T18:37:20Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/781ecdb083252c16d698a1accf97a78f33df5525",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-16T08:27:14Z",
+      "resolvedBy": {
+        "username": "arpitgogia"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4492667531",
+            "body": "The project `.npmrc` is missed when `dir` is itself a symlink to the project. `filepath.WalkDir` calls `Lstat` on the root, sees a symlink rather than a directory, and never descends. The walk then reports no cafile, so `NpmCAFile` becomes true. The job's `npm_config_cafile` then outranks the project's cafile, and hosts in `NO_PROXY` that the project CA signs fail with `UNABLE_TO_VERIFY_LEAF_SIGNATURE`. This can happen when `os.Getwd` returns a symlinked `$PWD`, for example after `cd ~/proj-link`. The previous root-only check used `readConfigFile(dir/.npmrc)`, which follows the link, so it handled this case. Resolving `dir` before the walk fixes it.\n```suggestion:-0+6\n\troot, err := filepath.EvalSymlinks(dir)\n\tif err != nil {\n\t\treturn false, err\n\t}\n\tfound := false\n\terr = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif d.IsDir() {\n\t\t\tif path != root && (d.Name() == \"node_modules\" || strings.HasPrefix(d.Name(), \".\")) {\n```",
+            "createdAt": "2026-12-15T18:37:20Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 559,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
+              "oldPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
+              "diffRefs": {
+                "baseSha": "770a65a60b1900e4d1352270b04168f3cb98816f",
+                "headSha": "723522962d885974bd30a9bd2c4bb584ed624f34",
+                "startSha": "278d9fe39509b6dd3a2b1f7f387e3dcafe68ee4b"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4497304559",
+            "body": "> The project `.npmrc` is missed when `dir` is itself a symlink to the project.\n\nFixed in cb1c0a7d0 with your suggestion: the directory is resolved before the walk.\n\nI reproduced it in Docker with npm 10.9.9, in both scopes. `job-proxy start` ran in `/tmp/repo`, a symlink to the repository, with a `cafile` in `~/.npmrc` that lacks the registry's CA, the registry's CA in the project `.npmrc`, and the registry in `NO_PROXY`:\n\n| `main` | `1a1f9c262` | `cb1c0a7d0` |\n|---|---|---|\n| installed | `UNABLE_TO_VERIFY_LEAF_SIGNATURE` | installed |\n\n`TestReadNodeCATrustProjectNpmrcThroughASymlinkedDir` covers it.",
+            "createdAt": "2026-12-16T08:27:09Z",
+            "system": false,
+            "author": {
+              "username": "arpitgogia",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 559,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
+              "oldPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
+              "diffRefs": {
+                "baseSha": "770a65a60b1900e4d1352270b04168f3cb98816f",
+                "headSha": "723522962d885974bd30a9bd2c4bb584ed624f34",
+                "startSha": "278d9fe39509b6dd3a2b1f7f387e3dcafe68ee4b"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/534466660705f2c0f04be940e9f0cfb271971392",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-16T08:27:20Z",
+      "resolvedBy": {
+        "username": "arpitgogia"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4492667566",
+            "body": "One unreadable subdirectory anywhere in the project stops the walk, and then `npm_config_cafile` is never set. `WalkDir` passes the `ReadDir` error to the callback, which returns it. `ReadNodeCATrust` then sets `NpmCAFile = !project && err == nil`, which is false. A common trigger is a `0700` data directory that a service container created under `CI_PROJECT_DIR`. In that case npm with a `~/.npmrc` cafile fails with `SELF_SIGNED_CERT_IN_CHAIN`, as it does on `main`. npm runs as the same user, so it can't read an `.npmrc` inside that directory either. Returning `filepath.SkipDir` for `fs.ErrPermission` below the root would keep the fix working. Is aborting on an unreadable subdirectory intended?",
+            "createdAt": "2026-12-15T18:37:21Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 561,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
+              "oldPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
+              "diffRefs": {
+                "baseSha": "770a65a60b1900e4d1352270b04168f3cb98816f",
+                "headSha": "723522962d885974bd30a9bd2c4bb584ed624f34",
+                "startSha": "278d9fe39509b6dd3a2b1f7f387e3dcafe68ee4b"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4497305266",
+            "body": "> Is aborting on an unreadable subdirectory intended?\n\nNo. Fixed in cb1c0a7d0: a directory below the project directory that glab isn't permitted to read is skipped with `filepath.SkipDir`. An unreadable `.npmrc` is skipped too, since npm can't read it either. An unreadable project directory itself still ends the search, and the job then sets no `npm_config_cafile`.\n\nI reproduced it in Docker with npm 10.9.9, in both scopes, run as the non-root `node` user: the registry's CA and the registry in `~/.npmrc`, the registry reached through glab, and a `pgdata/` directory with mode `000` in the repository.\n\n| `main` | `1a1f9c262` | `cb1c0a7d0` |\n|---|---|---|\n| `SELF_SIGNED_CERT_IN_CHAIN` | `SELF_SIGNED_CERT_IN_CHAIN` | installed through glab |\n\n`TestReadNodeCATrustSkipsWhatNpmCantReadInTheProject` covers an unreadable directory, one beside a package whose `.npmrc` sets a cafile, and an unreadable `.npmrc`.",
+            "createdAt": "2026-12-16T08:27:15Z",
+            "system": false,
+            "author": {
+              "username": "arpitgogia",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 561,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
+              "oldPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
+              "diffRefs": {
+                "baseSha": "770a65a60b1900e4d1352270b04168f3cb98816f",
+                "headSha": "723522962d885974bd30a9bd2c4bb584ed624f34",
+                "startSha": "278d9fe39509b6dd3a2b1f7f387e3dcafe68ee4b"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f460a31cc7ac347a6fb6e9336e1e4b7fd6a5eeaf",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4492667632",
+            "body": "requested changes",
+            "createdAt": "2026-12-15T18:37:21Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fafc410246d16aa3263312dfc89e142dc66cb900",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4493765704",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-15T20:49:22Z",
+            "system": true,
+            "author": {
+              "username": "hbakergitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b4b5d620953b078d253d658c14e560c17340b1da",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4497303317",
+            "body": "added 1 commit\n\n<ul><li>cb1c0a7d076547182e0469fe89f6f1d2aaae3c52 - fix(df): find a project cafile past symlinks and unreadable paths</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4691/diffs?diff_id=2282811527&start_sha=1a1f9c2624429f605dcb96c87633be58fa2a01a7)",
+            "createdAt": "2026-12-16T08:26:58Z",
+            "system": true,
+            "author": {
+              "username": "arpitgogia",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c13ad0ae6cb1ccead4c719d3df000eae43474686",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4497303647",
+            "body": "started session [13491689](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13491689) triggered by @gitlab-bot",
+            "createdAt": "2026-12-16T08:27:01Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8d1010ebbc5618e8c846afa6568b0e65323ca361",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4497304269",
+            "body": "changed the description",
+            "createdAt": "2026-12-16T08:27:07Z",
+            "system": true,
+            "author": {
+              "username": "arpitgogia",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/44de001786f50ca98f6b51f23c051f8eaa6a2d64",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4497304886",
+            "body": "reset approvals from @hbakergitlab by pushing to the branch",
+            "createdAt": "2026-12-16T08:27:12Z",
+            "system": true,
+            "author": {
+              "username": "arpitgogia",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d8f4f9359bc3acf3c45b3d3c79d2cb7751758f77",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4497311712",
+            "body": "completed session [13491689](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13491689)",
+            "createdAt": "2026-12-16T08:28:12Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3abe37c8db720c54643e2e329969023508d7a3a0",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4497366743",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nAll five threads from my last review are fixed, and none are still open.\n\n- I checked that unreadable subfolders and `.npmrc` files are skipped, while errors at the root still stop the search.\n- I checked that the symlinked folder test fails without `EvalSymlinks`, since `WalkDir` never enters a symlinked root.\n- I checked that the chmod restore runs before `t.TempDir` cleanup, so unreadable test files don't break it.",
+            "createdAt": "2026-12-16T08:35:43Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/79a9f995b2168a069707c7fcf6a349d8fa1bda5a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4497366878",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-16T08:35:44Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8e45196b5c31648b925db3a22d42ec64e30af48e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4497672022",
+            "body": "requested review from @hbakergitlab",
+            "createdAt": "2026-12-16T09:13:52Z",
+            "system": true,
+            "author": {
+              "username": "arpitgogia",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1251265932d83af53294ef793bb77086462f5e67",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4497675467",
+            "body": "@hbakergitlab Duo added some last minute feedback that I have now addressed, could you help review again?",
+            "createdAt": "2026-12-16T09:14:12Z",
+            "system": false,
+            "author": {
+              "username": "arpitgogia",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b5f40f4fd39088b8a434c2193971c26de693d9f1",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4499844441",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-16T12:54:43Z",
+            "system": true,
+            "author": {
+              "username": "hbakergitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/29e8468242839039f87fb38b350e99a36851d712",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4499879802",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-16T12:58:48Z",
+            "system": true,
+            "author": {
+              "username": "hbakergitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6ae034a9598ffbda26cccc3db3a6be363931033d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4499880310",
+            "body": "enabled automatic add to merge train when checks pass",
+            "createdAt": "2026-12-16T12:58:51Z",
+            "system": true,
+            "author": {
+              "username": "hbakergitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/271095019c8e3d5b6a13bde4655506875b43e317",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4499880396",
+            "body": "started a [merge train](https://gitlab.com/gitlab-org/cli/-/merge_trains)",
+            "createdAt": "2026-12-16T12:58:52Z",
+            "system": true,
+            "author": {
+              "username": "hbakergitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/02762858dd931fde067ec3d1e347f58af688d761",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4499880497",
+            "body": "removed this merge request from the merge train because the merge request is broken. [Learn more](https://gitlab.com/help/ci/pipelines/merge_trains.md#merge-request-dropped-from-the-merge-train).",
+            "createdAt": "2026-12-16T12:58:53Z",
+            "system": true,
+            "author": {
+              "username": "hbakergitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e8393f1b3289aa2d9c207db3f269b1b75cb56d02",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4500254013",
+            "body": "added 27 commits\n\n<ul><li>cb1c0a7d076547182e0469fe89f6f1d2aaae3c52...770a65a60b1900e4d1352270b04168f3cb98816f - 22 commits from branch <code>main</code></li><li>1e6aa79cc91632eaec191713960255f35fd55ff4 - fix(df): trust npm and Yarn CA settings in the job-level proxy</li><li>7d7fc31936c2299b91bd4315a1c3d09478978a55 - fix(df): let a caller&#39;s Yarn CA variable decide which key Yarn reads</li><li>c354192686347a7076e15e23ec38a7023825091a - fix(df): set npm and Yarn CA variables only where they apply</li><li>d145c24474079012b3a3dcdcb93146070bf58433 - fix(df): look for a cafile in every project .npmrc in the repository</li><li>723522962d885974bd30a9bd2c4bb584ed624f34 - fix(df): find a project cafile past symlinks and unreadable paths</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4691/diffs?diff_id=2283633158&start_sha=cb1c0a7d076547182e0469fe89f6f1d2aaae3c52)",
+            "createdAt": "2026-12-16T13:37:31Z",
+            "system": true,
+            "author": {
+              "username": "arpitgogia",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4d070672965f7c88a1fd0d0447e67ff4d33e021e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4500254435",
+            "body": "started session [13516735](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13516735) triggered by @gitlab-bot",
+            "createdAt": "2026-12-16T13:37:33Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/efca25258147a12f532b03800296f88d4e345be7",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4500254907",
+            "body": "changed the description",
+            "createdAt": "2026-12-16T13:37:37Z",
+            "system": true,
+            "author": {
+              "username": "arpitgogia",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/16001ed4bb39d6916a773be17d2e5f4f4395ce3e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4500255797",
+            "body": "reset approvals from @hbakergitlab by pushing to the branch",
+            "createdAt": "2026-12-16T13:37:43Z",
+            "system": true,
+            "author": {
+              "username": "arpitgogia",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/50714ce8afc3b3f8345e526c9af63060dfe30fb0",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4500269132",
+            "body": "completed session [13516735](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13516735)",
+            "createdAt": "2026-12-16T13:39:02Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fe3283d2560ae9b9ad6851919c012da46bc10ccc",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4500314396",
+            "body": ":rocket_intensifies:",
+            "createdAt": "2026-12-16T13:43:58Z",
+            "system": false,
+            "author": {
+              "username": "hbakergitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/cff9df3c81499008beed1e18f5b3f8db8f45a449",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4500314545",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-16T13:43:59Z",
+            "system": true,
+            "author": {
+              "username": "hbakergitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/66d136c7a949b6ae10e6851a55bb118520a97790",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4500315940",
+            "body": "enabled automatic add to merge train when checks pass",
+            "createdAt": "2026-12-16T13:44:06Z",
+            "system": true,
+            "author": {
+              "username": "hbakergitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/85fb498f42765946beb7adde3317f489e9154bb8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4500339190",
+            "body": "started a [merge train](https://gitlab.com/gitlab-org/cli/-/merge_trains)",
+            "createdAt": "2026-12-16T13:46:23Z",
+            "system": true,
+            "author": {
+              "username": "hbakergitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/946652f73ccb6cf1e261b53b212e4fee93f90217",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4500483577",
+            "body": "mentioned in commit 23abcea727e1b56ace3021412fe9411cc1c3da59",
+            "createdAt": "2026-12-16T13:59:57Z",
+            "system": true,
+            "author": {
+              "username": "hbakergitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/944ddfa7ccf2ba243c3158c941326247394c3040",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4500690592",
+            "body": "My comments cover how `upstreamnpm.go` detects the Yarn version, and the Yarn CA warnings it shows in projects that use other package managers.\n\nSince my last review, all five earlier threads are fixed. `berryCAFiles` no longer exports both Yarn CA variables. `callerBundleEnvVars` and `ReadNodeCATrust` handle npm cafile values correctly. And `npmProjectSetsCAFile` now searches every `.npmrc` in the project, follows symlinks, and skips folders it can't read.",
+            "createdAt": "2026-12-16T14:18:19Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/dc269fc1814e42fff3721f17c1986b0c8cc34d2b",
+      "resolvable": true,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4500690229",
+            "body": "A monorepo whose subdirectory pins a different Yarn major than the root breaks Yarn in that subdirectory. `yarnVersion(dir)` reads only the nearest pin from `dir` up, never pins below it. Take a root `package.json` pinning `yarn@1` and `app/package.json` pinning `yarn@4`, with a `cafile` in `~/.yarnrc`. The job gets `YARN_CAFILE`, and Yarn 4 in `app/` stops with `Unrecognized or legacy configuration settings found: cafile`. Your own `81877ad99` run showed that error. On `main` that subproject worked through `NODE_EXTRA_CA_CERTS` when its registry didn't need the CA. `berryCAFiles` (line 633) has the same gap: a root `yarn@4` with an `app/` on `yarn@3` gets `YARN_HTTPS_CA_FILE_PATH`, which Yarn 3 rejects. The npm side now walks every subdirectory for exactly this reason. Is the root-only Yarn pin the intended limit, or should a subdirectory pin with a different major also count as unknown?",
+            "createdAt": "2026-12-16T14:18:20Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 601,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
+              "oldPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
+              "diffRefs": {
+                "baseSha": "770a65a60b1900e4d1352270b04168f3cb98816f",
+                "headSha": "723522962d885974bd30a9bd2c4bb584ed624f34",
+                "startSha": "278d9fe39509b6dd3a2b1f7f387e3dcafe68ee4b"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/92bb0da2b6335c55e6999637bec9a74589edd361",
+      "resolvable": true,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4500690436",
+            "body": "An npm or pnpm project that pins its manager gets a Yarn warning with conflicting advice on every job. `yarnPackageManagerMajor` returns 0 for `\"packageManager\": \"pnpm@9.0.0\"`, so this case fires and tells the user to \"pin yarn@1 in the packageManager field\". That field already pins another manager, and under Corepack Yarn won't run in that project at all. The `berryCAFiles` warning at line 674 has the same trigger. CI images often set a `cafile` in both `~/.npmrc` and `~/.yarnrc`, so this would show up in every non-Yarn job on those images. Could a non-Yarn `packageManager` pin skip these warnings?",
+            "createdAt": "2026-12-16T14:18:21Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 607,
+              "oldLine": null,
+              "newPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
+              "oldPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
+              "diffRefs": {
+                "baseSha": "770a65a60b1900e4d1352270b04168f3cb98816f",
+                "headSha": "723522962d885974bd30a9bd2c4bb584ed624f34",
+                "startSha": "278d9fe39509b6dd3a2b1f7f387e3dcafe68ee4b"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d3f7d6350613269e452be53b2c212265ef1a6e09",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4500690651",
+            "body": "requested changes",
+            "createdAt": "2026-12-16T14:18:22Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a7d2a96999639e9bbbe76e543b5895a1ae118c78",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4502057839",
+            "body": "mentioned in merge request !4697",
+            "createdAt": "2026-12-16T16:14:08Z",
+            "system": true,
+            "author": {
+              "username": "arpitgogia",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    }
   ]
- },
- "commits": {
-  "nodes": [
-   {
-    "sha": "723522962d885974bd30a9bd2c4bb584ed624f34",
-    "committedDate": "2026-12-16T18:50:30+05:30",
-    "authoredDate": "2026-12-16T13:50:10+05:30"
-   },
-   {
-    "sha": "d145c24474079012b3a3dcdcb93146070bf58433",
-    "committedDate": "2026-12-16T18:50:30+05:30",
-    "authoredDate": "2026-12-15T23:52:52+05:30"
-   },
-   {
-    "sha": "c354192686347a7076e15e23ec38a7023825091a",
-    "committedDate": "2026-12-16T18:50:30+05:30",
-    "authoredDate": "2026-12-15T23:18:28+05:30"
-   },
-   {
-    "sha": "7d7fc31936c2299b91bd4315a1c3d09478978a55",
-    "committedDate": "2026-12-16T18:50:29+05:30",
-    "authoredDate": "2026-12-15T14:17:10+05:30"
-   },
-   {
-    "sha": "1e6aa79cc91632eaec191713960255f35fd55ff4",
-    "committedDate": "2026-12-16T18:50:29+05:30",
-    "authoredDate": "2026-11-24T12:51:07+05:30"
-   }
-  ]
- },
- "discussions": [
-  {
-   "id": "gid://gitlab/Discussion/a5e5b49bb6cd3876ed72640708864a384c8a73fe",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4433984799",
-      "body": "assigned to @arpitgogia",
-      "createdAt": "2026-12-09T07:27:57Z",
-      "system": true,
-      "author": {
-       "username": "arpitgogia",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/2a115ffedacd5d620a2daeba793f3c350d81f2b5",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4433984992",
-      "body": "started session [12987842](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12987842) triggered by @arpitgogia",
-      "createdAt": "2026-12-09T07:27:59Z",
-      "system": true,
-      "author": {
-       "username": "duo-recommend-reviewers-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/70cd30400ff72236636d0905ca1040f48d5c27d0",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4433985365",
-      "body": "completed session [12987842](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/12987842)",
-      "createdAt": "2026-12-09T07:28:03Z",
-      "system": true,
-      "author": {
-       "username": "duo-recommend-reviewers-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/dbb202b2b495d389b3beab24f8349af7601f2732",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4450371998",
-      "body": "mentioned in merge request !4720",
-      "createdAt": "2026-12-10T16:07:34Z",
-      "system": true,
-      "author": {
-       "username": "arpitgogia",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/a9f66bbdaeed6a74627ab368ffccbafda28a612b",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4485749000",
-      "body": "deleted the `df-jp-daemon-ca-vars` branch. This merge request now targets the `main` branch",
-      "createdAt": "2026-12-15T06:01:24Z",
-      "system": true,
-      "author": {
-       "username": "arpitgogia",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/de71142a07ab0257657b4eba34e5161df5509b98",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4486444366",
-      "body": "added 97 commits\n\n<ul><li>c4b2c30b610b26f7f355700a9406b059a3454d6e...dc55a47bdfa3f33a09909cdc6575fab1511a68b6 - 96 commits from branch <code>main</code></li><li>4079a844932ab579eda2a44b8b44be9cb29162f6 - fix(df): trust npm and Yarn CA settings in the job-level proxy</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4691/diffs?diff_id=2279766617&start_sha=c4b2c30b610b26f7f355700a9406b059a3454d6e)",
-      "createdAt": "2026-12-15T08:05:21Z",
-      "system": true,
-      "author": {
-       "username": "arpitgogia",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/0a7e64e8beef1905dc37b53083b776cb223e1394",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4486444900",
-      "body": "changed the description",
-      "createdAt": "2026-12-15T08:05:27Z",
-      "system": true,
-      "author": {
-       "username": "arpitgogia",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/419172b45ed01449900259dd8a84ed2f03a29370",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4486461539",
-      "body": "requested review from @GitLabDuo",
-      "createdAt": "2026-12-15T08:08:18Z",
-      "system": true,
-      "author": {
-       "username": "arpitgogia",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/f7e84af33020fc8835c75938680fd2be0126eb94",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4486686627",
-      "body": "My comments cover how `upstreamnpm.go` decides which Yarn CA key in `~/.yarnrc.yml` to read, and the npm CA variable names added in `session/env.go`.",
-      "createdAt": "2026-12-15T08:40:18Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/c548f29616065e83ba6282f29f6013e588da4705",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-12-15T08:51:10Z",
-   "resolvedBy": {
-    "username": "arpitgogia"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/4486686270",
-      "body": "A caller's Yarn CA variable isn't used when deciding which `~/.yarnrc.yml` key the job's Yarn reads. Example: `YARN_HTTPS_CA_FILE_PATH` is set, the file has only `caFilePath`, and nothing pins the version. The loop repoints the caller's variable, and because `major == 0` it also adds `YARN_CA_FILE_PATH`. The job then exports both, and Yarn 4 refuses `YARN_CA_FILE_PATH` as an environment setting, so every yarn command fails. The opposite setup breaks Yarn 3 the same way. When the file sets both keys, `ambiguous` also logs that neither variable was repointed, even though the caller's was. Yarn 3 refuses `YARN_HTTPS_CA_FILE_PATH`, so a caller who set it must be running Yarn 4, and the reverse holds too. The caller's variable should therefore decide which file key gets read.\n```suggestion:-0+11\n\t_, _, httpsEnv := firstSetEnv(environ, true, \"YARN_HTTPS_CA_FILE_PATH\")\n\t_, _, legacyEnv := firstSetEnv(environ, true, \"YARN_CA_FILE_PATH\")\n\tambiguous := major == 0 && !httpsEnv && !legacyEnv && rc.HTTPSCAFilePath != nil && rc.CAFilePath != nil\n\n\tvar paths, vars []string\n\tvar skipped bool\n\terrs := []error{rcErr, majorErr}\n\tfor _, s := range []struct {\n\t\tkey, env string\n\t\trc       *string\n\t\tread     bool\n\t}{\n\t\t{\"httpsCaFilePath\", \"YARN_HTTPS_CA_FILE_PATH\", rc.HTTPSCAFilePath, !legacyEnv && (major == 0 || major >= 4)},\n\t\t{\"caFilePath\", \"YARN_CA_FILE_PATH\", rc.CAFilePath, !httpsEnv && major < 4},\n\t} {\n```",
-      "createdAt": "2026-12-15T08:40:19Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 554,
-       "oldLine": null,
-       "newPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
-       "oldPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
-       "diffRefs": {
-        "baseSha": "dc55a47bdfa3f33a09909cdc6575fab1511a68b6",
-        "headSha": "4079a844932ab579eda2a44b8b44be9cb29162f6",
-        "startSha": "dc55a47bdfa3f33a09909cdc6575fab1511a68b6"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4486762004",
-      "body": "changed this line in [version 5 of the diff](/gitlab-org/cli/-/merge_requests/4691/diffs?diff_id=2279864813&start_sha=4079a844932ab579eda2a44b8b44be9cb29162f6#55636e87e412c1834bb675ad2b51a350ef103248_554_559)",
-      "createdAt": "2026-12-15T08:50:23Z",
-      "system": true,
-      "author": {
-       "username": "arpitgogia",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 554,
-       "oldLine": null,
-       "newPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
-       "oldPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
-       "diffRefs": {
-        "baseSha": "dc55a47bdfa3f33a09909cdc6575fab1511a68b6",
-        "headSha": "4079a844932ab579eda2a44b8b44be9cb29162f6",
-        "startSha": "dc55a47bdfa3f33a09909cdc6575fab1511a68b6"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4486762805",
-      "body": "> A caller's Yarn CA variable isn't used when deciding which `~/.yarnrc.yml` key the job's Yarn reads.\n\nFixed in 81877ad99 with your suggestion: a caller's `YARN_HTTPS_CA_FILE_PATH` or `YARN_CA_FILE_PATH` now decides which key is read, and a file that sets both keys is no longer reported as ambiguous then.\n\nI reproduced it with Yarn 4.9.2 activated through Corepack, no pinned version, `YARN_HTTPS_CA_FILE_PATH` set, and a `caFilePath` in `~/.yarnrc.yml`. Before, the job exported both variables and `yarn install` stopped with `Unrecognized or legacy configuration settings found: caFilePath`. Now it installs through glab in both scopes. Three new cases in `TestReadNodeCATrust` cover each single-key setup and the two-key one.",
-      "createdAt": "2026-12-15T08:50:29Z",
-      "system": false,
-      "author": {
-       "username": "arpitgogia",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 554,
-       "oldLine": null,
-       "newPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
-       "oldPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
-       "diffRefs": {
-        "baseSha": "dc55a47bdfa3f33a09909cdc6575fab1511a68b6",
-        "headSha": "4079a844932ab579eda2a44b8b44be9cb29162f6",
-        "startSha": "dc55a47bdfa3f33a09909cdc6575fab1511a68b6"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/2d7e1d074066c02fb1c1bba3a890ac631224686d",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-12-15T08:51:14Z",
-   "resolvedBy": {
-    "username": "arpitgogia"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/4486686410",
-      "body": "Adding `npm_config_cafile` and `NPM_CONFIG_CAFILE` here means each value is read twice. `callerBundlePaths` passes it raw, and `ReadNodeCATrust` resolves it in any case through `npmPath`. Take a value npm expands, such as `npm_config_cafile=~/certs/corp.pem`. `WriteMergedBundle` fails to open the raw `~/certs/corp.pem` and logs \"could not read CA bundle ... so it is left out of the merged bundle\". The expanded file is in the bundle, so that message is false. The two names here only matter when `readNpmConfig` fails. Could they be dropped, or could the raw values skip paths `npmPath` would change?",
-      "createdAt": "2026-12-15T08:40:20Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 244,
-       "oldLine": null,
-       "newPath": "internal/dependencyfirewall/session/env.go",
-       "oldPath": "internal/dependencyfirewall/session/env.go",
-       "diffRefs": {
-        "baseSha": "dc55a47bdfa3f33a09909cdc6575fab1511a68b6",
-        "headSha": "4079a844932ab579eda2a44b8b44be9cb29162f6",
-        "startSha": "dc55a47bdfa3f33a09909cdc6575fab1511a68b6"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4486762027",
-      "body": "changed this line in [version 5 of the diff](/gitlab-org/cli/-/merge_requests/4691/diffs?diff_id=2279864813&start_sha=4079a844932ab579eda2a44b8b44be9cb29162f6#47d63c0f0db045cf1c9706649e7080174f20825c_244_244)",
-      "createdAt": "2026-12-15T08:50:23Z",
-      "system": true,
-      "author": {
-       "username": "arpitgogia",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 244,
-       "oldLine": null,
-       "newPath": "internal/dependencyfirewall/session/env.go",
-       "oldPath": "internal/dependencyfirewall/session/env.go",
-       "diffRefs": {
-        "baseSha": "dc55a47bdfa3f33a09909cdc6575fab1511a68b6",
-        "headSha": "4079a844932ab579eda2a44b8b44be9cb29162f6",
-        "startSha": "dc55a47bdfa3f33a09909cdc6575fab1511a68b6"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4486763628",
-      "body": "> Could they be dropped, or could the raw values skip paths `npmPath` would change?\n\nDropped in 81877ad99. The one case they covered, an npmrc that can't be read, is now handled in `ReadNodeCATrust`, which keeps the `npm_config_*` layer and still resolves the value through `npmPath`. `TestReadCallerTrustFoldsNpmAndYarnCAsIntoTheJobBundle` has a `~/` case that fails on the old \"could not read CA bundle\" message, and `TestReadNodeCATrust` has the unreadable-npmrc case.",
-      "createdAt": "2026-12-15T08:50:33Z",
-      "system": false,
-      "author": {
-       "username": "arpitgogia",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 244,
-       "oldLine": null,
-       "newPath": "internal/dependencyfirewall/session/env.go",
-       "oldPath": "internal/dependencyfirewall/session/env.go",
-       "diffRefs": {
-        "baseSha": "dc55a47bdfa3f33a09909cdc6575fab1511a68b6",
-        "headSha": "4079a844932ab579eda2a44b8b44be9cb29162f6",
-        "startSha": "dc55a47bdfa3f33a09909cdc6575fab1511a68b6"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/0e522358a0f1507656899e0f6c6f8173db3d58c5",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4486686757",
-      "body": "requested changes",
-      "createdAt": "2026-12-15T08:40:23Z",
-      "system": true,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/9c66ba8fc391f620035ec40edea124f38d6fea88",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4486762138",
-      "body": "added 1 commit\n\n<ul><li>81877ad99310d904595d0fac298c1b70b5e8256a - fix(df): let a caller&#39;s Yarn CA variable decide which key Yarn reads</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4691/diffs?diff_id=2279864813&start_sha=4079a844932ab579eda2a44b8b44be9cb29162f6)",
-      "createdAt": "2026-12-15T08:50:23Z",
-      "system": true,
-      "author": {
-       "username": "arpitgogia",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/3f5988375e497dfcb98894ea8eb1b3f9b69ff7d3",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4486764465",
-      "body": "changed the description",
-      "createdAt": "2026-12-15T08:50:39Z",
-      "system": true,
-      "author": {
-       "username": "arpitgogia",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/e733bffec6f49e08af174ad7ae4404fa072fe2c4",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4486768469",
-      "body": "resolved all threads",
-      "createdAt": "2026-12-15T08:51:14Z",
-      "system": true,
-      "author": {
-       "username": "arpitgogia",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/fc88cafc05fce9bb39153eb50a444fab55f289ff",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4486772610",
-      "body": "requested review from @GitLabDuo",
-      "createdAt": "2026-12-15T08:51:51Z",
-      "system": true,
-      "author": {
-       "username": "arpitgogia",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/2bf711faf5a6cf1152d774803fb4549ce22a3af2",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4486811645",
-      "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- `berryCAFiles` repoints only the caller's Yarn CA variable when set, so the job never exports both.\n- Each new `TestReadNodeCATrust` case expects the files and variables the `read` flags and `ambiguous` logic produce.\n- `callerBundleEnvVars` no longer lists npm's cafile names, so a `~/` path is read once, after expansion.",
-      "createdAt": "2026-12-15T08:57:07Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/1e45cf3e86b51fcd119480575abc752eac023391",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4486811763",
-      "body": "approved this merge request",
-      "createdAt": "2026-12-15T08:57:08Z",
-      "system": true,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/d1019bb207f1830c416590fb3a9d30fe8b3c9fb4",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4486982804",
-      "body": "marked this merge request as **ready**",
-      "createdAt": "2026-12-15T09:16:26Z",
-      "system": true,
-      "author": {
-       "username": "arpitgogia",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/54f4bc8003b9c0b6321ef71405e55b86f516e207",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4486983169",
-      "body": "started session [13399618](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13399618) triggered by @gitlab-bot",
-      "createdAt": "2026-12-15T09:16:28Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/b2d73a0c7a206f991a93b057dbb9e8b7360bc390",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4486985891",
-      "body": "@hbakergitlab another one for your review :bow:",
-      "createdAt": "2026-12-15T09:16:46Z",
-      "system": false,
-      "author": {
-       "username": "arpitgogia",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/ef0b6091614e7472d5c9fa2fef29abd693601540",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4486985935",
-      "body": "requested review from @hbakergitlab",
-      "createdAt": "2026-12-15T09:16:46Z",
-      "system": true,
-      "author": {
-       "username": "arpitgogia",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/294cbd755696631920d02ce60e5b7d47caf65be2",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4486993987",
-      "body": "completed session [13399618](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13399618)",
-      "createdAt": "2026-12-15T09:17:37Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/f0def17db2d233e613a4b770b84ef48d81f54319",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-12-16T12:58:37Z",
-   "resolvedBy": {
-    "username": "hbakergitlab"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/4489205616",
-      "body": "**question (blocking):** I tried a monorepo where `app/package.json` pins `yarn@4.9.2` and `~/.yarnrc` has a `cafile`. It installs through the job proxy on `main`, and on this branch Yarn 4 refuses to run, because the root looks like Yarn Classic and the job gets `YARN_CAFILE`. Could we only export a Yarn CA variable when a pin or the caller's own variable says which Yarn reads it, and warn otherwise like the two-key case does?\n\n```plaintext\nyarn install after `eval \"$(glab dependency-firewall job-proxy start)\"` in the repository root.\nThe registry's CA is in NODE_EXTRA_CA_CERTS in all three, so Yarn needed no CA setting of its own.\n\ncafile in ~/.yarnrc, app/package.json pins yarn@4.9.2\n  main         ➤ YN0000: · Done in 0s 191ms\n  this branch  Usage Error: Unrecognized or legacy configuration settings found: cafile\n\nonly caFilePath in ~/.yarnrc.yml, Yarn 4.9.2 active through Corepack, no pin\n  main         ➤ YN0000: · Done in 0s 163ms\n  this branch  Usage Error: Unrecognized or legacy configuration settings found: caFilePath\n\nonly httpsCaFilePath in ~/.yarnrc.yml, app/package.json pins yarn@3.8.7\n  main         ➤ YN0000: Done in 0s 278ms\n  this branch  Usage Error: Unrecognized or legacy configuration settings found: httpsCaFilePath\n```\n\n`resolveJobFallbackProxy` already allows for Yarn 2+ pinned in a subdirectory, which is why I tried it. Holding the variable back would leave an unpinned Yarn Classic project failing as it does on `main`, so I'm not sure which side we want. wdyt?",
-      "createdAt": "2026-12-15T13:14:30Z",
-      "system": false,
-      "author": {
-       "username": "hbakergitlab",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 524,
-       "oldLine": null,
-       "newPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
-       "oldPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
-       "diffRefs": {
-        "baseSha": "dc55a47bdfa3f33a09909cdc6575fab1511a68b6",
-        "headSha": "81877ad99310d904595d0fac298c1b70b5e8256a",
-        "startSha": "22b1cae613770158069a0155eb6a245a08809250"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4492314802",
-      "body": "changed this line in [version 6 of the diff](/gitlab-org/cli/-/merge_requests/4691/diffs?diff_id=2281424108&start_sha=81877ad99310d904595d0fac298c1b70b5e8256a#55636e87e412c1834bb675ad2b51a350ef103248_524_525)",
-      "createdAt": "2026-12-15T17:58:12Z",
-      "system": true,
-      "author": {
-       "username": "arpitgogia",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 524,
-       "oldLine": null,
-       "newPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
-       "oldPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
-       "diffRefs": {
-        "baseSha": "dc55a47bdfa3f33a09909cdc6575fab1511a68b6",
-        "headSha": "81877ad99310d904595d0fac298c1b70b5e8256a",
-        "startSha": "22b1cae613770158069a0155eb6a245a08809250"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4492316822",
-      "body": "> Could we only export a Yarn CA variable when a pin or the caller's own variable says which Yarn reads it, and warn otherwise like the two-key case does?\n\nYes, done in cd95fea08. A setup that works on `main` shouldn't stop, and the warning names the fix for the case we give up. A Yarn CA variable is now set only when the project directory pins the Yarn that reads it, through `packageManager` or a `yarnPath` release named after its version, or when the caller set the variable. Otherwise `job-proxy start` warns, for example:\n\n```plaintext\n/root/.yarnrc (cafile): glab can't tell whether the job runs Yarn Classic, which reads this cafile, so YARN_CAFILE isn't pointed at the job's CA bundle; pin yarn@1 in the packageManager field of package.json, or set YARN_CAFILE\n```\n\nYour three setups now install through glab in both scopes in Docker. Each gets a warning like that one; the two `~/.yarnrc.yml` setups get the version-neutral one that names both variables. The pinned Yarn 4 and Yarn 3 cells, and the unpinned Yarn 4 with a caller's `YARN_HTTPS_CA_FILE_PATH`, still install through glab. The unpinned Yarn Classic cell now fails as on `main`, with the warning. With `yarn@1.22.22` pinned it installs through glab. The tables are in the description.",
-      "createdAt": "2026-12-15T17:58:27Z",
-      "system": false,
-      "author": {
-       "username": "arpitgogia",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 524,
-       "oldLine": null,
-       "newPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
-       "oldPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
-       "diffRefs": {
-        "baseSha": "dc55a47bdfa3f33a09909cdc6575fab1511a68b6",
-        "headSha": "81877ad99310d904595d0fac298c1b70b5e8256a",
-        "startSha": "22b1cae613770158069a0155eb6a245a08809250"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/876f95179977f8e2dcbe58760ff2a1a1b206be62",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-12-16T12:58:48Z",
-   "resolvedBy": {
-    "username": "hbakergitlab"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/4489205680",
-      "body": "**question (blocking):** I put npm's `cafile` in the project `.npmrc`, with the registry on a host in `NO_PROXY`: `npm install` works under the job proxy on `main` and fails on this branch. The bundle holds the system roots, so the job gets `npm_config_cafile`, and that outranks the project file for a host npm reaches directly. Could we set it only when the caller gave npm a `cafile`, or is there a case that needs it without one?\n\n```plaintext\nnpm install with the registry on localhost, which the job's NO_PROXY always holds, like CI_SERVER_HOST\n\ncafile in the project .npmrc\n  main         added 1 package in 253ms\n  this branch  npm error code UNABLE_TO_VERIFY_LEAF_SIGNATURE\n               npm error request to https://localhost:18443/dfw-probe failed, reason: unable to verify the first certificate\n\ncafile in ~/.npmrc\n  main         added 1 package in 247ms\n  this branch  added 1 package in 559ms\n```\n\nAn inline `ca` in `~/.npmrc` fails the same way. A per-command run sends every npm request through the proxy, so this branch changes nothing there.",
-      "createdAt": "2026-12-15T13:14:31Z",
-      "system": false,
-      "author": {
-       "username": "hbakergitlab",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 281,
-       "oldLine": null,
-       "newPath": "internal/dependencyfirewall/session/env.go",
-       "oldPath": "internal/dependencyfirewall/session/env.go",
-       "diffRefs": {
-        "baseSha": "dc55a47bdfa3f33a09909cdc6575fab1511a68b6",
-        "headSha": "81877ad99310d904595d0fac298c1b70b5e8256a",
-        "startSha": "22b1cae613770158069a0155eb6a245a08809250"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4492314825",
-      "body": "changed this line in [version 6 of the diff](/gitlab-org/cli/-/merge_requests/4691/diffs?diff_id=2281424108&start_sha=81877ad99310d904595d0fac298c1b70b5e8256a#47d63c0f0db045cf1c9706649e7080174f20825c_281_281)",
-      "createdAt": "2026-12-15T17:58:12Z",
-      "system": true,
-      "author": {
-       "username": "arpitgogia",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 281,
-       "oldLine": null,
-       "newPath": "internal/dependencyfirewall/session/env.go",
-       "oldPath": "internal/dependencyfirewall/session/env.go",
-       "diffRefs": {
-        "baseSha": "dc55a47bdfa3f33a09909cdc6575fab1511a68b6",
-        "headSha": "81877ad99310d904595d0fac298c1b70b5e8256a",
-        "startSha": "22b1cae613770158069a0155eb6a245a08809250"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4492317403",
-      "body": "> Could we set it only when the caller gave npm a cafile, or is there a case that needs it without one?\n\nThe case was a cafile npm reads that glab doesn't, such as one in the project `.npmrc`, for a registry npm reaches through the proxy. npm then trusts only that file and rejects the proxy's certificate. The export only helped when glab also trusted that registry's CA from somewhere else, such as the system store. With the CA only in the project `.npmrc`, it fails on `main` with `SELF_SIGNED_CERT_IN_CHAIN` and on 81877ad99 with a socket hang-up, because glab can't verify the registry. Nothing that works today needs it, so the job now sets `npm_config_cafile` only when npm reads a cafile glab merged (cd95fea08).\n\nThat also covers a cafile in both `~/.npmrc` and the project `.npmrc`. npm reads the project's, but the job's variable would have outranked it, so the job doesn't set it then either. A caller's `npm_config_cafile` still gets it, because it outranks the project file on `main` too.\n\nRerun in Docker with npm 10.9.9, the registry in `NO_PROXY`, both scopes:\n\n| Setup | `main` | `81877ad99` | `cd95fea08` |\n|---|---|---|---|\n| `cafile` in the project `.npmrc` | installed | `UNABLE_TO_VERIFY_LEAF_SIGNATURE` | installed |\n| the same plus a `cafile` in `~/.npmrc` that lacks the registry's CA | installed | `UNABLE_TO_VERIFY_LEAF_SIGNATURE` | installed |\n\n`cafile` in `~/.npmrc` alone still installs through glab. With the registry reached through the proxy instead, a `cafile` only in the project `.npmrc` fails the same way on `main` and cd95fea08, with `SELF_SIGNED_CERT_IN_CHAIN`.",
-      "createdAt": "2026-12-15T17:58:31Z",
-      "system": false,
-      "author": {
-       "username": "arpitgogia",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 281,
-       "oldLine": null,
-       "newPath": "internal/dependencyfirewall/session/env.go",
-       "oldPath": "internal/dependencyfirewall/session/env.go",
-       "diffRefs": {
-        "baseSha": "dc55a47bdfa3f33a09909cdc6575fab1511a68b6",
-        "headSha": "81877ad99310d904595d0fac298c1b70b5e8256a",
-        "startSha": "22b1cae613770158069a0155eb6a245a08809250"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/09ea61f17c943ea3f44622a04ea23802b28c5854",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-12-16T12:58:40Z",
-   "resolvedBy": {
-    "username": "hbakergitlab"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiscussionNote/4489205734",
-      "body": "Hi @arpitgogia :wave: Both tables reproduce for me on macOS, and the npm and Yarn 4 rows also hold on npm 12.2.3 and Yarn 4.19.0. I can't approve yet though: two setups that install under the job proxy on `main` stop on this branch, Yarn 2+ pinned in a subdirectory and npm with its `cafile` in the project `.npmrc`. Could we settle those two before we merge?",
-      "createdAt": "2026-12-15T13:14:31Z",
-      "system": false,
-      "author": {
-       "username": "hbakergitlab",
-       "bot": false
-      },
-      "position": null
-     },
-     {
-      "id": "gid://gitlab/DiscussionNote/4492317932",
-      "body": "> Could we settle those two before we merge?\n\nBoth are in cd95fea08, with details on each thread. Yarn 2 or later pinned in a subdirectory, and npm with its `cafile` in the project `.npmrc`, install as they do on `main` again.",
-      "createdAt": "2026-12-15T17:58:34Z",
-      "system": false,
-      "author": {
-       "username": "arpitgogia",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/a1d2741c8b5b88d205a57fd99dbe1ce37ca20eb8",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4489205810",
-      "body": "left review comments",
-      "createdAt": "2026-12-15T13:14:31Z",
-      "system": true,
-      "author": {
-       "username": "hbakergitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/6cb68acceb1e5eda3436bf814136a408de303f09",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4492314903",
-      "body": "added 1 commit\n\n<ul><li>cd95fea08529bdf6b75d2a365b1334f33721fc0f - fix(df): set npm and Yarn CA variables only where they apply</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4691/diffs?diff_id=2281424108&start_sha=81877ad99310d904595d0fac298c1b70b5e8256a)",
-      "createdAt": "2026-12-15T17:58:12Z",
-      "system": true,
-      "author": {
-       "username": "arpitgogia",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/9121e150e498e2f3fc81d6c6b9946a46653e34c0",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4492315361",
-      "body": "started session [13449586](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13449586) triggered by @gitlab-bot",
-      "createdAt": "2026-12-15T17:58:16Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/7f2ffbda42a87740c154781f94e8ef6601edb0ac",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4492316112",
-      "body": "changed the description",
-      "createdAt": "2026-12-15T17:58:22Z",
-      "system": true,
-      "author": {
-       "username": "arpitgogia",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/4763d2a77cf6a3a5c892171f1f117465eac8c490",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4492327679",
-      "body": "completed session [13449586](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13449586)",
-      "createdAt": "2026-12-15T17:59:33Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/7d428fbf835cfb1e0600ae03c82f276227f2d5ef",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4492358086",
-      "body": "requested review from @hbakergitlab",
-      "createdAt": "2026-12-15T18:03:04Z",
-      "system": true,
-      "author": {
-       "username": "arpitgogia",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/8d7f628f9a23df2fee567451c0dd537f315e6975",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4492360820",
-      "body": "Thanks for the review @hbakergitlab, back to you :ping_pong:",
-      "createdAt": "2026-12-15T18:03:26Z",
-      "system": false,
-      "author": {
-       "username": "arpitgogia",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/c17d45c64a5f5718e3778f43c3c3fc644be87308",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4492397299",
-      "body": "changed the description",
-      "createdAt": "2026-12-15T18:07:21Z",
-      "system": true,
-      "author": {
-       "username": "arpitgogia",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/fc5624dbdad25f1d0db0b0906dd7203cf0a64222",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4492495470",
-      "body": "My comment is about how `npmProjectSetsCAFile` finds the project `.npmrc` in `internal/dependencyfirewall/pm/upstreamnpm.go`.\n\nSince my last review, both earlier threads are fixed. A caller's Yarn CA variable now picks which `~/.yarnrc.yml` key is repointed. The npm cafile names are gone from `callerBundleEnvVars`, so the false \"could not read CA bundle\" log no longer shows up. The new comment is on code this MR touches.",
-      "createdAt": "2026-12-15T18:18:15Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/af29280b9795db9661e5159e886077489cdff58e",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-12-15T18:27:49Z",
-   "resolvedBy": {
-    "username": "arpitgogia"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/4492495433",
-      "body": "A `cafile` in a subdirectory project's `.npmrc` is missed, so glab still exports `npm_config_cafile`. `npmProjectSetsCAFile` reads only `dir/.npmrc`, and `dir` is `CI_PROJECT_DIR` or the directory where `job-proxy start` ran. npm reads the `.npmrc` at its own project root instead: the nearest directory with a `package.json` above where npm runs, such as `frontend/` in a monorepo. Take a `cafile` in `~/.npmrc` plus another in `frontend/.npmrc`. The job's `npm_config_cafile` outranks `frontend/.npmrc`, and the merged bundle never holds the project CA. So direct hosts in `NO_PROXY` that the project CA signs fail with `UNABLE_TO_VERIFY_LEAF_SIGNATURE`. That is the same regression this commit fixed at the root, one directory down. Is a root-only check the intended limit, and if so, should it be documented or warned about?",
-      "createdAt": "2026-12-15T18:18:15Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 544,
-       "oldLine": null,
-       "newPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
-       "oldPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
-       "diffRefs": {
-        "baseSha": "dc55a47bdfa3f33a09909cdc6575fab1511a68b6",
-        "headSha": "cd95fea08529bdf6b75d2a365b1334f33721fc0f",
-        "startSha": "99aabd2074f19fb56faa451e33d891523cc8e21a"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4492581643",
-      "body": "changed this line in [version 7 of the diff](/gitlab-org/cli/-/merge_requests/4691/diffs?diff_id=2281497231&start_sha=cd95fea08529bdf6b75d2a365b1334f33721fc0f#55636e87e412c1834bb675ad2b51a350ef103248_544_550)",
-      "createdAt": "2026-12-15T18:27:25Z",
-      "system": true,
-      "author": {
-       "username": "arpitgogia",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 544,
-       "oldLine": null,
-       "newPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
-       "oldPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
-       "diffRefs": {
-        "baseSha": "dc55a47bdfa3f33a09909cdc6575fab1511a68b6",
-        "headSha": "cd95fea08529bdf6b75d2a365b1334f33721fc0f",
-        "startSha": "99aabd2074f19fb56faa451e33d891523cc8e21a"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4492585177",
-      "body": "> Is a root-only check the intended limit, and if so, should it be documented or warned about?\n\nNo, it wasn't intended. Fixed in 1a1f9c262: glab now looks at every `.npmrc` in the project directory and below, skipping `node_modules` and hidden directories. When any of them sets a `cafile`, the job sets no `npm_config_cafile`, and npm keeps reading each project's own file as it does on `main`. A caller's `npm_config_cafile` still gets the bundle, because it outranks every `.npmrc` on `main` too.\n\nYour example in Docker, npm 10.9.9, both scopes: a `cafile` in `~/.npmrc` that lacks the registry's CA, the registry's CA in `frontend/.npmrc`, npm run in `frontend/`, and the registry in `NO_PROXY`.\n\n| `main` | `cd95fea08` | `1a1f9c262` |\n|---|---|---|\n| installed | `UNABLE_TO_VERIFY_LEAF_SIGNATURE` | installed |\n\n`TestReadNodeCATrust` covers a monorepo package's `.npmrc`, and an `.npmrc` under `node_modules` that doesn't count.",
-      "createdAt": "2026-12-15T18:27:43Z",
-      "system": false,
-      "author": {
-       "username": "arpitgogia",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 544,
-       "oldLine": null,
-       "newPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
-       "oldPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
-       "diffRefs": {
-        "baseSha": "dc55a47bdfa3f33a09909cdc6575fab1511a68b6",
-        "headSha": "cd95fea08529bdf6b75d2a365b1334f33721fc0f",
-        "startSha": "99aabd2074f19fb56faa451e33d891523cc8e21a"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/71b7af95e8132259b59701466ddba448a8b6747b",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4492495491",
-      "body": "requested changes",
-      "createdAt": "2026-12-15T18:18:16Z",
-      "system": true,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/7ba49b7f2b7ba9bcfefd73b0a59f721981209dcd",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4492582738",
-      "body": "added 1 commit\n\n<ul><li>1a1f9c2624429f605dcb96c87633be58fa2a01a7 - fix(df): look for a cafile in every project .npmrc in the repository</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4691/diffs?diff_id=2281497231&start_sha=cd95fea08529bdf6b75d2a365b1334f33721fc0f)",
-      "createdAt": "2026-12-15T18:27:26Z",
-      "system": true,
-      "author": {
-       "username": "arpitgogia",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/602f54140b2ab67f47ebc35684cc6a9702ca70ec",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4492583052",
-      "body": "started session [13452072](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13452072) triggered by @gitlab-bot",
-      "createdAt": "2026-12-15T18:27:28Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/179455f918d100483604e5fe8781c973d25d03bd",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4492584516",
-      "body": "changed the description",
-      "createdAt": "2026-12-15T18:27:39Z",
-      "system": true,
-      "author": {
-       "username": "arpitgogia",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/465dc01d2841d66b82feb751d196a4bed7eb46f9",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4492594908",
-      "body": "completed session [13452072](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13452072)",
-      "createdAt": "2026-12-15T18:28:50Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/b15b5e5c2a61b0f3f7e700fee1a4cf720e99736a",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4492667610",
-      "body": "My comments are about how the new `.npmrc` walk in `npmProjectSetsCAFile` handles a symlinked project directory and subdirectories it can't read.\n\nSince my last review, all three earlier threads are fixed: the Yarn CA file variables no longer cause a false ambiguity, `callerBundleEnvVars` no longer reads the npm cafile twice, and the walk now finds `.npmrc` files in monorepo packages. Nothing from those threads is still open.",
-      "createdAt": "2026-12-15T18:37:20Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/781ecdb083252c16d698a1accf97a78f33df5525",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-12-16T08:27:14Z",
-   "resolvedBy": {
-    "username": "arpitgogia"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/4492667531",
-      "body": "The project `.npmrc` is missed when `dir` is itself a symlink to the project. `filepath.WalkDir` calls `Lstat` on the root, sees a symlink rather than a directory, and never descends. The walk then reports no cafile, so `NpmCAFile` becomes true. The job's `npm_config_cafile` then outranks the project's cafile, and hosts in `NO_PROXY` that the project CA signs fail with `UNABLE_TO_VERIFY_LEAF_SIGNATURE`. This can happen when `os.Getwd` returns a symlinked `$PWD`, for example after `cd ~/proj-link`. The previous root-only check used `readConfigFile(dir/.npmrc)`, which follows the link, so it handled this case. Resolving `dir` before the walk fixes it.\n```suggestion:-0+6\n\troot, err := filepath.EvalSymlinks(dir)\n\tif err != nil {\n\t\treturn false, err\n\t}\n\tfound := false\n\terr = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif d.IsDir() {\n\t\t\tif path != root && (d.Name() == \"node_modules\" || strings.HasPrefix(d.Name(), \".\")) {\n```",
-      "createdAt": "2026-12-15T18:37:20Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 559,
-       "oldLine": null,
-       "newPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
-       "oldPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
-       "diffRefs": {
-        "baseSha": "770a65a60b1900e4d1352270b04168f3cb98816f",
-        "headSha": "723522962d885974bd30a9bd2c4bb584ed624f34",
-        "startSha": "278d9fe39509b6dd3a2b1f7f387e3dcafe68ee4b"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4497304559",
-      "body": "> The project `.npmrc` is missed when `dir` is itself a symlink to the project.\n\nFixed in cb1c0a7d0 with your suggestion: the directory is resolved before the walk.\n\nI reproduced it in Docker with npm 10.9.9, in both scopes. `job-proxy start` ran in `/tmp/repo`, a symlink to the repository, with a `cafile` in `~/.npmrc` that lacks the registry's CA, the registry's CA in the project `.npmrc`, and the registry in `NO_PROXY`:\n\n| `main` | `1a1f9c262` | `cb1c0a7d0` |\n|---|---|---|\n| installed | `UNABLE_TO_VERIFY_LEAF_SIGNATURE` | installed |\n\n`TestReadNodeCATrustProjectNpmrcThroughASymlinkedDir` covers it.",
-      "createdAt": "2026-12-16T08:27:09Z",
-      "system": false,
-      "author": {
-       "username": "arpitgogia",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 559,
-       "oldLine": null,
-       "newPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
-       "oldPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
-       "diffRefs": {
-        "baseSha": "770a65a60b1900e4d1352270b04168f3cb98816f",
-        "headSha": "723522962d885974bd30a9bd2c4bb584ed624f34",
-        "startSha": "278d9fe39509b6dd3a2b1f7f387e3dcafe68ee4b"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/534466660705f2c0f04be940e9f0cfb271971392",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-12-16T08:27:20Z",
-   "resolvedBy": {
-    "username": "arpitgogia"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/4492667566",
-      "body": "One unreadable subdirectory anywhere in the project stops the walk, and then `npm_config_cafile` is never set. `WalkDir` passes the `ReadDir` error to the callback, which returns it. `ReadNodeCATrust` then sets `NpmCAFile = !project && err == nil`, which is false. A common trigger is a `0700` data directory that a service container created under `CI_PROJECT_DIR`. In that case npm with a `~/.npmrc` cafile fails with `SELF_SIGNED_CERT_IN_CHAIN`, as it does on `main`. npm runs as the same user, so it can't read an `.npmrc` inside that directory either. Returning `filepath.SkipDir` for `fs.ErrPermission` below the root would keep the fix working. Is aborting on an unreadable subdirectory intended?",
-      "createdAt": "2026-12-15T18:37:21Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 561,
-       "oldLine": null,
-       "newPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
-       "oldPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
-       "diffRefs": {
-        "baseSha": "770a65a60b1900e4d1352270b04168f3cb98816f",
-        "headSha": "723522962d885974bd30a9bd2c4bb584ed624f34",
-        "startSha": "278d9fe39509b6dd3a2b1f7f387e3dcafe68ee4b"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4497305266",
-      "body": "> Is aborting on an unreadable subdirectory intended?\n\nNo. Fixed in cb1c0a7d0: a directory below the project directory that glab isn't permitted to read is skipped with `filepath.SkipDir`. An unreadable `.npmrc` is skipped too, since npm can't read it either. An unreadable project directory itself still ends the search, and the job then sets no `npm_config_cafile`.\n\nI reproduced it in Docker with npm 10.9.9, in both scopes, run as the non-root `node` user: the registry's CA and the registry in `~/.npmrc`, the registry reached through glab, and a `pgdata/` directory with mode `000` in the repository.\n\n| `main` | `1a1f9c262` | `cb1c0a7d0` |\n|---|---|---|\n| `SELF_SIGNED_CERT_IN_CHAIN` | `SELF_SIGNED_CERT_IN_CHAIN` | installed through glab |\n\n`TestReadNodeCATrustSkipsWhatNpmCantReadInTheProject` covers an unreadable directory, one beside a package whose `.npmrc` sets a cafile, and an unreadable `.npmrc`.",
-      "createdAt": "2026-12-16T08:27:15Z",
-      "system": false,
-      "author": {
-       "username": "arpitgogia",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 561,
-       "oldLine": null,
-       "newPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
-       "oldPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
-       "diffRefs": {
-        "baseSha": "770a65a60b1900e4d1352270b04168f3cb98816f",
-        "headSha": "723522962d885974bd30a9bd2c4bb584ed624f34",
-        "startSha": "278d9fe39509b6dd3a2b1f7f387e3dcafe68ee4b"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/f460a31cc7ac347a6fb6e9336e1e4b7fd6a5eeaf",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4492667632",
-      "body": "requested changes",
-      "createdAt": "2026-12-15T18:37:21Z",
-      "system": true,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/fafc410246d16aa3263312dfc89e142dc66cb900",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4493765704",
-      "body": "approved this merge request",
-      "createdAt": "2026-12-15T20:49:22Z",
-      "system": true,
-      "author": {
-       "username": "hbakergitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/b4b5d620953b078d253d658c14e560c17340b1da",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4497303317",
-      "body": "added 1 commit\n\n<ul><li>cb1c0a7d076547182e0469fe89f6f1d2aaae3c52 - fix(df): find a project cafile past symlinks and unreadable paths</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4691/diffs?diff_id=2282811527&start_sha=1a1f9c2624429f605dcb96c87633be58fa2a01a7)",
-      "createdAt": "2026-12-16T08:26:58Z",
-      "system": true,
-      "author": {
-       "username": "arpitgogia",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/c13ad0ae6cb1ccead4c719d3df000eae43474686",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4497303647",
-      "body": "started session [13491689](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13491689) triggered by @gitlab-bot",
-      "createdAt": "2026-12-16T08:27:01Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/8d1010ebbc5618e8c846afa6568b0e65323ca361",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4497304269",
-      "body": "changed the description",
-      "createdAt": "2026-12-16T08:27:07Z",
-      "system": true,
-      "author": {
-       "username": "arpitgogia",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/44de001786f50ca98f6b51f23c051f8eaa6a2d64",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4497304886",
-      "body": "reset approvals from @hbakergitlab by pushing to the branch",
-      "createdAt": "2026-12-16T08:27:12Z",
-      "system": true,
-      "author": {
-       "username": "arpitgogia",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/d8f4f9359bc3acf3c45b3d3c79d2cb7751758f77",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4497311712",
-      "body": "completed session [13491689](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13491689)",
-      "createdAt": "2026-12-16T08:28:12Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/3abe37c8db720c54643e2e329969023508d7a3a0",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4497366743",
-      "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nAll five threads from my last review are fixed, and none are still open.\n\n- I checked that unreadable subfolders and `.npmrc` files are skipped, while errors at the root still stop the search.\n- I checked that the symlinked folder test fails without `EvalSymlinks`, since `WalkDir` never enters a symlinked root.\n- I checked that the chmod restore runs before `t.TempDir` cleanup, so unreadable test files don't break it.",
-      "createdAt": "2026-12-16T08:35:43Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/79a9f995b2168a069707c7fcf6a349d8fa1bda5a",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4497366878",
-      "body": "approved this merge request",
-      "createdAt": "2026-12-16T08:35:44Z",
-      "system": true,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/8e45196b5c31648b925db3a22d42ec64e30af48e",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4497672022",
-      "body": "requested review from @hbakergitlab",
-      "createdAt": "2026-12-16T09:13:52Z",
-      "system": true,
-      "author": {
-       "username": "arpitgogia",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/1251265932d83af53294ef793bb77086462f5e67",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4497675467",
-      "body": "@hbakergitlab Duo added some last minute feedback that I have now addressed, could you help review again?",
-      "createdAt": "2026-12-16T09:14:12Z",
-      "system": false,
-      "author": {
-       "username": "arpitgogia",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/b5f40f4fd39088b8a434c2193971c26de693d9f1",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4499844441",
-      "body": "approved this merge request",
-      "createdAt": "2026-12-16T12:54:43Z",
-      "system": true,
-      "author": {
-       "username": "hbakergitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/29e8468242839039f87fb38b350e99a36851d712",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4499879802",
-      "body": "resolved all threads",
-      "createdAt": "2026-12-16T12:58:48Z",
-      "system": true,
-      "author": {
-       "username": "hbakergitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/6ae034a9598ffbda26cccc3db3a6be363931033d",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4499880310",
-      "body": "enabled automatic add to merge train when checks pass",
-      "createdAt": "2026-12-16T12:58:51Z",
-      "system": true,
-      "author": {
-       "username": "hbakergitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/271095019c8e3d5b6a13bde4655506875b43e317",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4499880396",
-      "body": "started a [merge train](https://gitlab.com/gitlab-org/cli/-/merge_trains)",
-      "createdAt": "2026-12-16T12:58:52Z",
-      "system": true,
-      "author": {
-       "username": "hbakergitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/02762858dd931fde067ec3d1e347f58af688d761",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4499880497",
-      "body": "removed this merge request from the merge train because the merge request is broken. [Learn more](https://gitlab.com/help/ci/pipelines/merge_trains.md#merge-request-dropped-from-the-merge-train).",
-      "createdAt": "2026-12-16T12:58:53Z",
-      "system": true,
-      "author": {
-       "username": "hbakergitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/e8393f1b3289aa2d9c207db3f269b1b75cb56d02",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4500254013",
-      "body": "added 27 commits\n\n<ul><li>cb1c0a7d076547182e0469fe89f6f1d2aaae3c52...770a65a60b1900e4d1352270b04168f3cb98816f - 22 commits from branch <code>main</code></li><li>1e6aa79cc91632eaec191713960255f35fd55ff4 - fix(df): trust npm and Yarn CA settings in the job-level proxy</li><li>7d7fc31936c2299b91bd4315a1c3d09478978a55 - fix(df): let a caller&#39;s Yarn CA variable decide which key Yarn reads</li><li>c354192686347a7076e15e23ec38a7023825091a - fix(df): set npm and Yarn CA variables only where they apply</li><li>d145c24474079012b3a3dcdcb93146070bf58433 - fix(df): look for a cafile in every project .npmrc in the repository</li><li>723522962d885974bd30a9bd2c4bb584ed624f34 - fix(df): find a project cafile past symlinks and unreadable paths</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4691/diffs?diff_id=2283633158&start_sha=cb1c0a7d076547182e0469fe89f6f1d2aaae3c52)",
-      "createdAt": "2026-12-16T13:37:31Z",
-      "system": true,
-      "author": {
-       "username": "arpitgogia",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/4d070672965f7c88a1fd0d0447e67ff4d33e021e",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4500254435",
-      "body": "started session [13516735](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13516735) triggered by @gitlab-bot",
-      "createdAt": "2026-12-16T13:37:33Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/efca25258147a12f532b03800296f88d4e345be7",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4500254907",
-      "body": "changed the description",
-      "createdAt": "2026-12-16T13:37:37Z",
-      "system": true,
-      "author": {
-       "username": "arpitgogia",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/16001ed4bb39d6916a773be17d2e5f4f4395ce3e",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4500255797",
-      "body": "reset approvals from @hbakergitlab by pushing to the branch",
-      "createdAt": "2026-12-16T13:37:43Z",
-      "system": true,
-      "author": {
-       "username": "arpitgogia",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/50714ce8afc3b3f8345e526c9af63060dfe30fb0",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4500269132",
-      "body": "completed session [13516735](https://gitlab.com/gitlab-org/cli/-/automate/agent-sessions/13516735)",
-      "createdAt": "2026-12-16T13:39:02Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/fe3283d2560ae9b9ad6851919c012da46bc10ccc",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4500314396",
-      "body": ":rocket_intensifies:",
-      "createdAt": "2026-12-16T13:43:58Z",
-      "system": false,
-      "author": {
-       "username": "hbakergitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/cff9df3c81499008beed1e18f5b3f8db8f45a449",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4500314545",
-      "body": "approved this merge request",
-      "createdAt": "2026-12-16T13:43:59Z",
-      "system": true,
-      "author": {
-       "username": "hbakergitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/66d136c7a949b6ae10e6851a55bb118520a97790",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4500315940",
-      "body": "enabled automatic add to merge train when checks pass",
-      "createdAt": "2026-12-16T13:44:06Z",
-      "system": true,
-      "author": {
-       "username": "hbakergitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/85fb498f42765946beb7adde3317f489e9154bb8",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4500339190",
-      "body": "started a [merge train](https://gitlab.com/gitlab-org/cli/-/merge_trains)",
-      "createdAt": "2026-12-16T13:46:23Z",
-      "system": true,
-      "author": {
-       "username": "hbakergitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/946652f73ccb6cf1e261b53b212e4fee93f90217",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4500483577",
-      "body": "mentioned in commit 23abcea727e1b56ace3021412fe9411cc1c3da59",
-      "createdAt": "2026-12-16T13:59:57Z",
-      "system": true,
-      "author": {
-       "username": "hbakergitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/944ddfa7ccf2ba243c3158c941326247394c3040",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4500690592",
-      "body": "My comments cover how `upstreamnpm.go` detects the Yarn version, and the Yarn CA warnings it shows in projects that use other package managers.\n\nSince my last review, all five earlier threads are fixed. `berryCAFiles` no longer exports both Yarn CA variables. `callerBundleEnvVars` and `ReadNodeCATrust` handle npm cafile values correctly. And `npmProjectSetsCAFile` now searches every `.npmrc` in the project, follows symlinks, and skips folders it can't read.",
-      "createdAt": "2026-12-16T14:18:19Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/dc269fc1814e42fff3721f17c1986b0c8cc34d2b",
-   "resolvable": true,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/4500690229",
-      "body": "A monorepo whose subdirectory pins a different Yarn major than the root breaks Yarn in that subdirectory. `yarnVersion(dir)` reads only the nearest pin from `dir` up, never pins below it. Take a root `package.json` pinning `yarn@1` and `app/package.json` pinning `yarn@4`, with a `cafile` in `~/.yarnrc`. The job gets `YARN_CAFILE`, and Yarn 4 in `app/` stops with `Unrecognized or legacy configuration settings found: cafile`. Your own `81877ad99` run showed that error. On `main` that subproject worked through `NODE_EXTRA_CA_CERTS` when its registry didn't need the CA. `berryCAFiles` (line 633) has the same gap: a root `yarn@4` with an `app/` on `yarn@3` gets `YARN_HTTPS_CA_FILE_PATH`, which Yarn 3 rejects. The npm side now walks every subdirectory for exactly this reason. Is the root-only Yarn pin the intended limit, or should a subdirectory pin with a different major also count as unknown?",
-      "createdAt": "2026-12-16T14:18:20Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 601,
-       "oldLine": null,
-       "newPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
-       "oldPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
-       "diffRefs": {
-        "baseSha": "770a65a60b1900e4d1352270b04168f3cb98816f",
-        "headSha": "723522962d885974bd30a9bd2c4bb584ed624f34",
-        "startSha": "278d9fe39509b6dd3a2b1f7f387e3dcafe68ee4b"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/92bb0da2b6335c55e6999637bec9a74589edd361",
-   "resolvable": true,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/4500690436",
-      "body": "An npm or pnpm project that pins its manager gets a Yarn warning with conflicting advice on every job. `yarnPackageManagerMajor` returns 0 for `\"packageManager\": \"pnpm@9.0.0\"`, so this case fires and tells the user to \"pin yarn@1 in the packageManager field\". That field already pins another manager, and under Corepack Yarn won't run in that project at all. The `berryCAFiles` warning at line 674 has the same trigger. CI images often set a `cafile` in both `~/.npmrc` and `~/.yarnrc`, so this would show up in every non-Yarn job on those images. Could a non-Yarn `packageManager` pin skip these warnings?",
-      "createdAt": "2026-12-16T14:18:21Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 607,
-       "oldLine": null,
-       "newPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
-       "oldPath": "internal/dependencyfirewall/pm/upstreamnpm.go",
-       "diffRefs": {
-        "baseSha": "770a65a60b1900e4d1352270b04168f3cb98816f",
-        "headSha": "723522962d885974bd30a9bd2c4bb584ed624f34",
-        "startSha": "278d9fe39509b6dd3a2b1f7f387e3dcafe68ee4b"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/d3f7d6350613269e452be53b2c212265ef1a6e09",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4500690651",
-      "body": "requested changes",
-      "createdAt": "2026-12-16T14:18:22Z",
-      "system": true,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/a7d2a96999639e9bbbe76e543b5895a1ae118c78",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4502057839",
-      "body": "mentioned in merge request !4697",
-      "createdAt": "2026-12-16T16:14:08Z",
-      "system": true,
-      "author": {
-       "username": "arpitgogia",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  }
- ]
 }

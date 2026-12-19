@@ -1,485 +1,485 @@
 {
- "project": "gitlab-org/gitlab-vscode-extension",
- "iid": "3341",
- "title": "chore(deps): update opentelemetry",
- "description": "This MR contains the following updates:\n\n| Package | Type | Update | Change |\n|---|---|---|---|\n| [@opentelemetry/core](https://github.com/open-telemetry/opentelemetry-js/tree/main/packages/opentelemetry-core) ([source](https://github.com/open-telemetry/opentelemetry-js)) | dependencies | minor | [`^2.10.0` -> `^2.11.0`](https://renovatebot.com/diffs/npm/@opentelemetry%2fcore/2.10.0/2.11.0) |\n| [@opentelemetry/exporter-metrics-otlp-http](https://github.com/open-telemetry/opentelemetry-js/tree/main/experimental/packages/opentelemetry-exporter-metrics-otlp-http) ([source](https://github.com/open-telemetry/opentelemetry-js)) | dependencies | minor | [`^0.221.0` -> `^0.222.0`](https://renovatebot.com/diffs/npm/@opentelemetry%2fexporter-metrics-otlp-http/0.221.0/0.222.0) |\n| [@opentelemetry/exporter-trace-otlp-http](https://github.com/open-telemetry/opentelemetry-js/tree/main/experimental/packages/exporter-trace-otlp-http) ([source](https://github.com/open-telemetry/opentelemetry-js)) | dependencies | minor | [`^0.221.0` -> `^0.222.0`](https://renovatebot.com/diffs/npm/@opentelemetry%2fexporter-trace-otlp-http/0.221.0/0.222.0) |\n| [@opentelemetry/resources](https://github.com/open-telemetry/opentelemetry-js/tree/main/packages/opentelemetry-resources) ([source](https://github.com/open-telemetry/opentelemetry-js)) | dependencies | minor | [`^2.10.0` -> `^2.11.0`](https://renovatebot.com/diffs/npm/@opentelemetry%2fresources/2.10.0/2.11.0) |\n| [@opentelemetry/sdk-metrics](https://github.com/open-telemetry/opentelemetry-js/tree/main/packages/sdk-metrics) ([source](https://github.com/open-telemetry/opentelemetry-js)) | dependencies | minor | [`^2.10.0` -> `^2.11.0`](https://renovatebot.com/diffs/npm/@opentelemetry%2fsdk-metrics/2.10.0/2.11.0) |\n| [@opentelemetry/sdk-node](https://github.com/open-telemetry/opentelemetry-js/tree/main/experimental/packages/opentelemetry-sdk-node) ([source](https://github.com/open-telemetry/opentelemetry-js)) | dependencies | minor | [`^0.221.0` -> `^0.222.0`](https://renovatebot.com/diffs/npm/@opentelemetry%2fsdk-node/0.221.0/0.222.0) |\n| [@opentelemetry/sdk-trace-base](https://github.com/open-telemetry/opentelemetry-js/tree/main/packages/opentelemetry-sdk-trace-base) ([source](https://github.com/open-telemetry/opentelemetry-js)) | dependencies | minor | [`^2.10.0` -> `^2.11.0`](https://renovatebot.com/diffs/npm/@opentelemetry%2fsdk-trace-base/2.10.0/2.11.0) |\n| [@opentelemetry/sdk-trace-node](https://github.com/open-telemetry/opentelemetry-js/tree/main/packages/opentelemetry-sdk-trace-node) ([source](https://github.com/open-telemetry/opentelemetry-js)) | dependencies | minor | [`^2.10.0` -> `^2.11.0`](https://renovatebot.com/diffs/npm/@opentelemetry%2fsdk-trace-node/2.10.0/2.11.0) |\n\nMR created with the help of [gitlab-org/frontend/renovate-gitlab-bot](https://gitlab.com/gitlab-org/frontend/renovate-gitlab-bot)\n\n---\n\n### Release Notes\n\n<details>\n<summary>open-telemetry/opentelemetry-js (@&#8203;opentelemetry/core)</summary>\n\n### [`v2.11.0`](https://github.com/open-telemetry/opentelemetry-js/blob/HEAD/CHANGELOG.md#2110)\n\n[Compare Source](https://github.com/open-telemetry/opentelemetry-js/compare/v2.10.0...v2.11.0)\n\n##### :rocket: Features\n\n-   feat(context-async-hooks): implement `attach()` on `AsyncLocalStorageContextManager` [#&#8203;6845](https://github.com/open-telemetry/opentelemetry-js/pull/6845) [@&#8203;pichlermarc](https://github.com/pichlermarc)\n    -   On Node.js 25.9+, delegates to `AsyncLocalStorage.withScope()` returning a native `RunScope`. On older Node.js, falls back to `enterWith()` with a manual disposable wrapper.\n-   feat(sdk-trace): allow configuring the force flush timeout per call [#&#8203;6929](https://github.com/open-telemetry/opentelemetry-js/issues/6929) [@&#8203;LarryHu0217](https://github.com/LarryHu0217)\n\n##### :bug: Bug Fixes\n\n-   fix(sdk-trace-base): avoid a Webpack self-reference error in CommonJS output [#&#8203;6981](https://github.com/open-telemetry/opentelemetry-js/issues/6981) [@&#8203;sansynx](https://github.com/sansynx)\n-   fix(sdk-metrics): ignore `Infinity` in exponential histograms [#&#8203;7015](https://github.com/open-telemetry/opentelemetry-js/pull/7015) [@&#8203;mwear](https://github.com/mwear)\n\n##### :house: Internal\n\n-   perf(sdk-metrics): reuse a single DataView for exponential histogram bit reads [#&#8203;6998](https://github.com/open-telemetry/opentelemetry-js/pull/6998) [@&#8203;mwear](https://github.com/mwear)\n-   chore(ci): run documentation tests on a weekly schedule [#&#8203;6920](https://github.com/open-telemetry/opentelemetry-js/pull/6920) [@&#8203;LarryHu0217](https://github.com/LarryHu0217)\n-   feat(ci): support pre-releases and major version bumps in the release workflow [#&#8203;6768](https://github.com/open-telemetry/opentelemetry-js/issues/6768) [@&#8203;pichlermarc](https://github.com/pichlermarc)\n-   chore(resources): Ensure that multiple uses of serviceInstanceIdDetector.detect() return the *same* value for `service.instance.id`\n\n</details>\n\n---\n\n### Configuration\n\n📅 **Schedule**: Branch creation - At any time (no schedule defined), Automerge - At any time (no schedule defined).\n\n🚦 **Automerge**: Disabled by config. Please merge this manually once you are satisfied.\n\n♻ **Rebasing**: Whenever MR becomes conflicted, or you tick the rebase/retry checkbox.\n\n👻 **Immortal**: This MR will be recreated if closed unmerged. Get [config help](https://github.com/renovatebot/renovate/discussions) if that's undesired.\n\n---\n\n - [ ] <!-- rebase-check -->If you want to rebase/retry this MR, check this box\n\n---\n\nThis MR has been generated by [Renovate Bot](https://github.com/renovatebot/renovate).\n<!--renovate-debug:eyJjcmVhdGVkSW5WZXIiOiI0MC4xMC4yLTEwLWc4ZTU5YTE2ZWMiLCJ1cGRhdGVkSW5WZXIiOiI0MC4xMC4yLTEwLWc4ZTU5YTE2ZWMiLCJ0YXJnZXRCcmFuY2giOiJtYWluIiwibGFiZWxzIjpbImF1dG9tYXRpb246Ym90LWF1dGhvcmVkIiwiZGV2b3BzOjpjcmVhdGUiLCJncm91cDo6ZWRpdG9yIGV4dGVuc2lvbnMiLCJtYWludGVuYW5jZTo6ZGVwZW5kZW5jeSIsInNlY3Rpb246OmRldiIsInR5cGU6Om1haW50ZW5hbmNlIl19-->",
- "createdAt": "2026-09-07T18:09:56Z",
- "mergedAt": "2026-09-09T06:43:44Z",
- "webUrl": "https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_requests/3341",
- "author": {
-  "username": "gitlab-dependency-update-bot"
- },
- "diffRefs": {
-  "baseSha": "17bfee29619eabb89e073ae2a0d686ef62bd6265",
-  "headSha": "d230357388f35fc98800882757fb79d489be048a",
-  "startSha": "17bfee29619eabb89e073ae2a0d686ef62bd6265"
- },
- "diffStatsSummary": {
-  "additions": 381,
-  "deletions": 379,
-  "fileCount": 3
- },
- "approvedBy": {
-  "nodes": [
-   {
-    "username": "juhee.lee"
-   }
+  "project": "gitlab-org/gitlab-vscode-extension",
+  "iid": "3341",
+  "title": "chore(deps): update opentelemetry",
+  "description": "This MR contains the following updates:\n\n| Package | Type | Update | Change |\n|---|---|---|---|\n| [@opentelemetry/core](https://github.com/open-telemetry/opentelemetry-js/tree/main/packages/opentelemetry-core) ([source](https://github.com/open-telemetry/opentelemetry-js)) | dependencies | minor | [`^2.10.0` -> `^2.11.0`](https://renovatebot.com/diffs/npm/@opentelemetry%2fcore/2.10.0/2.11.0) |\n| [@opentelemetry/exporter-metrics-otlp-http](https://github.com/open-telemetry/opentelemetry-js/tree/main/experimental/packages/opentelemetry-exporter-metrics-otlp-http) ([source](https://github.com/open-telemetry/opentelemetry-js)) | dependencies | minor | [`^0.221.0` -> `^0.222.0`](https://renovatebot.com/diffs/npm/@opentelemetry%2fexporter-metrics-otlp-http/0.221.0/0.222.0) |\n| [@opentelemetry/exporter-trace-otlp-http](https://github.com/open-telemetry/opentelemetry-js/tree/main/experimental/packages/exporter-trace-otlp-http) ([source](https://github.com/open-telemetry/opentelemetry-js)) | dependencies | minor | [`^0.221.0` -> `^0.222.0`](https://renovatebot.com/diffs/npm/@opentelemetry%2fexporter-trace-otlp-http/0.221.0/0.222.0) |\n| [@opentelemetry/resources](https://github.com/open-telemetry/opentelemetry-js/tree/main/packages/opentelemetry-resources) ([source](https://github.com/open-telemetry/opentelemetry-js)) | dependencies | minor | [`^2.10.0` -> `^2.11.0`](https://renovatebot.com/diffs/npm/@opentelemetry%2fresources/2.10.0/2.11.0) |\n| [@opentelemetry/sdk-metrics](https://github.com/open-telemetry/opentelemetry-js/tree/main/packages/sdk-metrics) ([source](https://github.com/open-telemetry/opentelemetry-js)) | dependencies | minor | [`^2.10.0` -> `^2.11.0`](https://renovatebot.com/diffs/npm/@opentelemetry%2fsdk-metrics/2.10.0/2.11.0) |\n| [@opentelemetry/sdk-node](https://github.com/open-telemetry/opentelemetry-js/tree/main/experimental/packages/opentelemetry-sdk-node) ([source](https://github.com/open-telemetry/opentelemetry-js)) | dependencies | minor | [`^0.221.0` -> `^0.222.0`](https://renovatebot.com/diffs/npm/@opentelemetry%2fsdk-node/0.221.0/0.222.0) |\n| [@opentelemetry/sdk-trace-base](https://github.com/open-telemetry/opentelemetry-js/tree/main/packages/opentelemetry-sdk-trace-base) ([source](https://github.com/open-telemetry/opentelemetry-js)) | dependencies | minor | [`^2.10.0` -> `^2.11.0`](https://renovatebot.com/diffs/npm/@opentelemetry%2fsdk-trace-base/2.10.0/2.11.0) |\n| [@opentelemetry/sdk-trace-node](https://github.com/open-telemetry/opentelemetry-js/tree/main/packages/opentelemetry-sdk-trace-node) ([source](https://github.com/open-telemetry/opentelemetry-js)) | dependencies | minor | [`^2.10.0` -> `^2.11.0`](https://renovatebot.com/diffs/npm/@opentelemetry%2fsdk-trace-node/2.10.0/2.11.0) |\n\nMR created with the help of [gitlab-org/frontend/renovate-gitlab-bot](https://gitlab.com/gitlab-org/frontend/renovate-gitlab-bot)\n\n---\n\n### Release Notes\n\n<details>\n<summary>open-telemetry/opentelemetry-js (@&#8203;opentelemetry/core)</summary>\n\n### [`v2.11.0`](https://github.com/open-telemetry/opentelemetry-js/blob/HEAD/CHANGELOG.md#2110)\n\n[Compare Source](https://github.com/open-telemetry/opentelemetry-js/compare/v2.10.0...v2.11.0)\n\n##### :rocket: Features\n\n-   feat(context-async-hooks): implement `attach()` on `AsyncLocalStorageContextManager` [#&#8203;6845](https://github.com/open-telemetry/opentelemetry-js/pull/6845) [@&#8203;pichlermarc](https://github.com/pichlermarc)\n    -   On Node.js 25.9+, delegates to `AsyncLocalStorage.withScope()` returning a native `RunScope`. On older Node.js, falls back to `enterWith()` with a manual disposable wrapper.\n-   feat(sdk-trace): allow configuring the force flush timeout per call [#&#8203;6929](https://github.com/open-telemetry/opentelemetry-js/issues/6929) [@&#8203;LarryHu0217](https://github.com/LarryHu0217)\n\n##### :bug: Bug Fixes\n\n-   fix(sdk-trace-base): avoid a Webpack self-reference error in CommonJS output [#&#8203;6981](https://github.com/open-telemetry/opentelemetry-js/issues/6981) [@&#8203;sansynx](https://github.com/sansynx)\n-   fix(sdk-metrics): ignore `Infinity` in exponential histograms [#&#8203;7015](https://github.com/open-telemetry/opentelemetry-js/pull/7015) [@&#8203;mwear](https://github.com/mwear)\n\n##### :house: Internal\n\n-   perf(sdk-metrics): reuse a single DataView for exponential histogram bit reads [#&#8203;6998](https://github.com/open-telemetry/opentelemetry-js/pull/6998) [@&#8203;mwear](https://github.com/mwear)\n-   chore(ci): run documentation tests on a weekly schedule [#&#8203;6920](https://github.com/open-telemetry/opentelemetry-js/pull/6920) [@&#8203;LarryHu0217](https://github.com/LarryHu0217)\n-   feat(ci): support pre-releases and major version bumps in the release workflow [#&#8203;6768](https://github.com/open-telemetry/opentelemetry-js/issues/6768) [@&#8203;pichlermarc](https://github.com/pichlermarc)\n-   chore(resources): Ensure that multiple uses of serviceInstanceIdDetector.detect() return the *same* value for `service.instance.id`\n\n</details>\n\n---\n\n### Configuration\n\n📅 **Schedule**: Branch creation - At any time (no schedule defined), Automerge - At any time (no schedule defined).\n\n🚦 **Automerge**: Disabled by config. Please merge this manually once you are satisfied.\n\n♻ **Rebasing**: Whenever MR becomes conflicted, or you tick the rebase/retry checkbox.\n\n👻 **Immortal**: This MR will be recreated if closed unmerged. Get [config help](https://github.com/renovatebot/renovate/discussions) if that's undesired.\n\n---\n\n - [ ] <!-- rebase-check -->If you want to rebase/retry this MR, check this box\n\n---\n\nThis MR has been generated by [Renovate Bot](https://github.com/renovatebot/renovate).\n<!--renovate-debug:eyJjcmVhdGVkSW5WZXIiOiI0MC4xMC4yLTEwLWc4ZTU5YTE2ZWMiLCJ1cGRhdGVkSW5WZXIiOiI0MC4xMC4yLTEwLWc4ZTU5YTE2ZWMiLCJ0YXJnZXRCcmFuY2giOiJtYWluIiwibGFiZWxzIjpbImF1dG9tYXRpb246Ym90LWF1dGhvcmVkIiwiZGV2b3BzOjpjcmVhdGUiLCJncm91cDo6ZWRpdG9yIGV4dGVuc2lvbnMiLCJtYWludGVuYW5jZTo6ZGVwZW5kZW5jeSIsInNlY3Rpb246OmRldiIsInR5cGU6Om1haW50ZW5hbmNlIl19-->",
+  "createdAt": "2026-09-07T18:09:56Z",
+  "mergedAt": "2026-09-09T06:43:44Z",
+  "webUrl": "https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_requests/3341",
+  "author": {
+    "username": "gitlab-dependency-update-bot"
+  },
+  "diffRefs": {
+    "baseSha": "17bfee29619eabb89e073ae2a0d686ef62bd6265",
+    "headSha": "d230357388f35fc98800882757fb79d489be048a",
+    "startSha": "17bfee29619eabb89e073ae2a0d686ef62bd6265"
+  },
+  "diffStatsSummary": {
+    "additions": 381,
+    "deletions": 379,
+    "fileCount": 3
+  },
+  "approvedBy": {
+    "nodes": [
+      {
+        "username": "juhee.lee"
+      }
+    ]
+  },
+  "commits": {
+    "nodes": [
+      {
+        "sha": "d230357388f35fc98800882757fb79d489be048a",
+        "committedDate": "2026-09-08T10:42:43+12:00",
+        "authoredDate": "2026-09-08T10:42:43+12:00"
+      },
+      {
+        "sha": "2a67b04bb64bc0cd5c209b030e35be6a61013154",
+        "committedDate": "2026-09-07T18:09:43+00:00",
+        "authoredDate": "2026-09-07T18:09:43+00:00"
+      }
+    ]
+  },
+  "discussions": [
+    {
+      "id": "gid://gitlab/Discussion/b8100d9a32fae2f8a789d7da1212ea24715fbf31",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3799020199",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-09-07T18:09:57Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-dependency-update-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/78c93afebfeba3280bda9b22972283b8c48afb42",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3799020303",
+            "body": "### Renovate Comment\n\n\n## What are the next steps?\n\nIf you have been assigned as a reviewer to this Merge Request,\nplease review this Merge Request with the same scrutiny as any community contribution:\n\n1.  Ensure that the dependencies updated meet our standards:\n    - _Security_: Dependencies do not contain malicious code\n    - _Performance_: Dependencies do not bloat the application code or prolong CI times unnecessarily\n    - _Stability_: Pipelines are passing\n\n2.  Review the changes introduced by the version upgrade. Consider using https://my.diffend.io to compare the two versions in case the updated dependency is either a Ruby Gem or a Node.js package, for example to [compare `pg_query` `2.1.0` and `2.1.4`](https://my.diffend.io/gems/pg_query/2.1.0/2.1.4).\n\n3.  Check if `bundle install` works locally, in the context of GDK.\n\n4.  If tests are passing and you've reviewed the updated dependencies, execute pipelines in the [context of the main project][main_context]\n\n    This MR is created from a fork, therefore not _all_ jobs (e.g. Danger) might have been executed.\n    Instead of hitting MWPS right away, you might want to wait until the pipeline you've just triggered finished.\n\n    _Note_: This might not be available in projects, in that case merging right away is an option\n\n5.  Assign the current milestone to the MR\n\n6.  Merge away!\n\n## Troubleshooting\n\nWe have assembled some [FAQs] to help reviewers of these kind of merge requests.\n\n<small>\n\n[Improve this message][message_source] – The JSON comment below is for [automation purposes][process].\n\n</small>\n\n[renovate-gitlab-bot]: https://gitlab.com/gitlab-org/frontend/renovate-gitlab-bot\n[main_context]: https://docs.gitlab.com/ee/ci/pipelines/merge_request_pipelines.html#run-pipelines-in-the-parent-project\n[message_source]: https://gitlab.com/gitlab-org/frontend/renovate-gitlab-bot/-/blob/main/renovate/comment_templates/default.md\n[process]: https://gitlab.com/gitlab-org/frontend/renovate-gitlab-bot/-/blob/main/docs/process.md\n[FAQs]: https://gitlab.com/gitlab-org/frontend/renovate-gitlab-bot/-/blob/main/docs/faq.md\n\n\n```json\n{\"labels\":[\"maintenance::dependency\",\"type::maintenance\",\"automation:bot-authored\",\"group::editor extensions\",\"devops::create\",\"section::dev\"],\"assignees\":[\"gitlab-dependency-update-bot\"],\"reviewers\":[\"andrei.zubov\",\"dbernardi\",\"elwyn-gitlab\",\"erran\"]}\n```",
+            "createdAt": "2026-09-07T18:10:00Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-dependency-update-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/dea4d817a1af582dc9ea023567acdcd276efd65e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3799020362",
+            "body": ":warning: @gitlab-dependency-update-bot, you don't have permission to create a pipeline for Code Review Flow in this project. Contact your administrator to update your permissions.\n\nError code: [DCR4003](https://gitlab.com/help/user/duo_agent_platform/flows/foundational_flows/code_review/troubleshooting.md#error-dcr4003)",
+            "createdAt": "2026-09-07T18:10:02Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b8b3a30226e264011bff236ef2030c76877b2654",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3799020389",
+            "body": "added 1 commit\n\n<ul><li>2a67b04b - chore(deps): update opentelemetry</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3341/diffs?diff_id=2009739931&start_sha=17bfee29619eabb89e073ae2a0d686ef62bd6265)",
+            "createdAt": "2026-09-07T18:10:02Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-dependency-update-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2ceaf13b6dcbecde5d94ad514b515c678bd3b4b4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3799021398",
+            "body": "mentioned in issue #593",
+            "createdAt": "2026-09-07T18:10:32Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-dependency-update-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a7ebe9854600eb2b549f02627d593936b06e1db1",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3799021522",
+            "body": "requested review from @elwyn-gitlab",
+            "createdAt": "2026-09-07T18:10:35Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b94a78e4b2718921af13883c747af03188cb5f54",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3799021524",
+            "body": "assigned to @gitlab-dependency-update-bot",
+            "createdAt": "2026-09-07T18:10:35Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9fc21ff06dacfc1246ba902440ed578e944bfb2a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3799740803",
+            "body": "added 1 commit\n\n<ul><li>d2303573 - chore(opentelemetry): replace deprecated `metricReader` with `metricReaders`</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3341/diffs?diff_id=2010012436&start_sha=2a67b04bb64bc0cd5c209b030e35be6a61013154)",
+            "createdAt": "2026-09-07T22:43:42Z",
+            "system": true,
+            "author": {
+              "username": "elwyn-gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a153f64a6d1c5419e67280837b28d4c00ec14a59",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3799742626",
+            "body": "**note**: pushed a fix to replace the deprecated `metricReader` with the new `metricReaders[]`.\n\nNo functional changes expected, just means we are already updated once the deprecated field is removed.",
+            "createdAt": "2026-09-07T22:44:15Z",
+            "system": false,
+            "author": {
+              "username": "elwyn-gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/de6f16b771e0d5160b30c058069a4b86a3e6c152",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3799743774",
+            "body": "\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-vscode-extension)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nin the area of the merge request.\n\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@viktomas` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/viktomas) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/viktomas.png){width=12} (UTC+2) | `@michaelangeloio` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/michaelangeloio) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/michaelangeloio.png){width=12} (UTC+0) |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n**If needed, you can retry the [🔁 `danger-review` job](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/jobs/16384286199) that generated this comment.**\n\n<p align=\"right\" data-meta=\"generated_by_b5b81a\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+            "createdAt": "2026-09-07T22:44:43Z",
+            "system": false,
+            "author": {
+              "username": "ghost1",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/74674ac8939aca7c30b46e7649e067ddb0c1de07",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3799786544",
+            "body": "Tested locally against a grafana/otel-lgtm collector (gitlab.telemetry.otlpEndpointUrl: http://localhost:4318), traces and metrics are both arriving with the updated packages and the above metricReaders change.\n\n<details>\n<summary>extension logs</summary>\n\n```\n2026-09-08T10:59:28:483 [debug]: [NodeObservabilityService] OpenTelemetry SDK initialized (base URL: http://localhost:4318)\n2026-09-08T10:59:29:717 [debug]: [LS startup] Language Server is running (spawn took 9.4ms, handshake took 1095.0ms, total 1104.4ms)\n```\n\n</details>\n\n<details>\n<summary>collector side (Tempo + Prometheus)</summary>\n\nTrace received:\n```\ntrace 1ae4aedea7d33186ac0393e2b5f7291c ls.startup 1105ms\n```\n\nHistogram received (1104 matches the total 1104.4ms log line above):\n```\nls_startup_duration_milliseconds_count{service_name=\"gitlab-vscode-extension\", status=\"success\"}  1\nls_startup_duration_milliseconds_sum{service_name=\"gitlab-vscode-extension\", status=\"success\"}    1104\n```\n\nCollector counters, nothing refused or failed:\n```\notelcol_receiver_accepted_spans_total{receiver=\"otlp\"}           1\notelcol_receiver_accepted_metric_points_total{receiver=\"otlp\"}   1\notelcol_exporter_send_failed_metric_points_total                 (no series)\n```\n</details>",
+            "createdAt": "2026-09-07T23:08:58Z",
+            "system": false,
+            "author": {
+              "username": "elwyn-gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/db3523ade54bb912bf55c3b30e42f70b5d3fcc94",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3799790754",
+            "body": "assigned to @elwyn-gitlab",
+            "createdAt": "2026-09-07T23:10:33Z",
+            "system": true,
+            "author": {
+              "username": "elwyn-gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/67294bb6d40190887fb7d44fd0d58f8de6fccd35",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3799790809",
+            "body": "@juhee.lee could I please ask you to review/merge this one?\n\nI have checked out the dependency update but pushed a small change to the branch",
+            "createdAt": "2026-09-07T23:10:35Z",
+            "system": false,
+            "author": {
+              "username": "elwyn-gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ad24f5c8c89ff2b5a4b8b3caca07b7e782fda218",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3799790816",
+            "body": "requested review from @juhee.lee",
+            "createdAt": "2026-09-07T23:10:35Z",
+            "system": true,
+            "author": {
+              "username": "elwyn-gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3d5ae27f3308e81e5be97e9a07bddf3bd2369549",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3799912042",
+            "body": "### Edited/Blocked Notification\n\nRenovate will not automatically rebase this MR, because it does not recognize the last commit author and assumes somebody else may have edited the MR.\n\nYou can manually request rebase by checking the rebase/retry box above.\n\n ⚠️ **Warning**: custom changes will be lost.",
+            "createdAt": "2026-09-08T00:10:32Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-dependency-update-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e6d0b1ff5cbdfe51bb40d8ecb6da6622bf19a190",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3806691954",
+            "body": "approved this merge request",
+            "createdAt": "2026-09-09T05:53:52Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c2703a4c3f0ed16d70cc14caab103c90b161cfe9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3806692071",
+            "body": "started a [merge train](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_trains)",
+            "createdAt": "2026-09-09T05:53:54Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/27fb867edfb169a6fb29fd4189f530a528640569",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3806732927",
+            "body": "Merge request already has \"MWPS\" set.\n\n\nAdding ~\"automation:bot-no-updates\" in order to prevent renovate from updating the MR.\n\nIf you want the MR to be updated again, please remove the label _and_ check the \"rebase checkbox\" in the description.\n\n\n<!-- STOP_RENOVATE_COMMENT -->",
+            "createdAt": "2026-09-09T06:08:39Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e5438110eab9acc0167baa3ff8779c4c87151232",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3806868537",
+            "body": "mentioned in commit ccac6c31e9a525a74a25572d7f66b0f65ffffc67",
+            "createdAt": "2026-09-09T06:43:45Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/faa1929a9a6d7f576048af5b76f2b81ad4faf79a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3808004564",
+            "body": ":tada: This MR is included in version 6.90.2 :tada:\n\nThe release is available on [GitLab release](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/releases/v6.90.2).\n\nYour **[semantic-release](https://github.com/semantic-release/semantic-release)** bot :package: :rocket:",
+            "createdAt": "2026-09-09T10:13:13Z",
+            "system": false,
+            "author": {
+              "username": "ghost1",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    }
   ]
- },
- "commits": {
-  "nodes": [
-   {
-    "sha": "d230357388f35fc98800882757fb79d489be048a",
-    "committedDate": "2026-09-08T10:42:43+12:00",
-    "authoredDate": "2026-09-08T10:42:43+12:00"
-   },
-   {
-    "sha": "2a67b04bb64bc0cd5c209b030e35be6a61013154",
-    "committedDate": "2026-09-07T18:09:43+00:00",
-    "authoredDate": "2026-09-07T18:09:43+00:00"
-   }
-  ]
- },
- "discussions": [
-  {
-   "id": "gid://gitlab/Discussion/b8100d9a32fae2f8a789d7da1212ea24715fbf31",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3799020199",
-      "body": "requested review from @GitLabDuo",
-      "createdAt": "2026-09-07T18:09:57Z",
-      "system": true,
-      "author": {
-       "username": "gitlab-dependency-update-bot",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/78c93afebfeba3280bda9b22972283b8c48afb42",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3799020303",
-      "body": "### Renovate Comment\n\n\n## What are the next steps?\n\nIf you have been assigned as a reviewer to this Merge Request,\nplease review this Merge Request with the same scrutiny as any community contribution:\n\n1.  Ensure that the dependencies updated meet our standards:\n    - _Security_: Dependencies do not contain malicious code\n    - _Performance_: Dependencies do not bloat the application code or prolong CI times unnecessarily\n    - _Stability_: Pipelines are passing\n\n2.  Review the changes introduced by the version upgrade. Consider using https://my.diffend.io to compare the two versions in case the updated dependency is either a Ruby Gem or a Node.js package, for example to [compare `pg_query` `2.1.0` and `2.1.4`](https://my.diffend.io/gems/pg_query/2.1.0/2.1.4).\n\n3.  Check if `bundle install` works locally, in the context of GDK.\n\n4.  If tests are passing and you've reviewed the updated dependencies, execute pipelines in the [context of the main project][main_context]\n\n    This MR is created from a fork, therefore not _all_ jobs (e.g. Danger) might have been executed.\n    Instead of hitting MWPS right away, you might want to wait until the pipeline you've just triggered finished.\n\n    _Note_: This might not be available in projects, in that case merging right away is an option\n\n5.  Assign the current milestone to the MR\n\n6.  Merge away!\n\n## Troubleshooting\n\nWe have assembled some [FAQs] to help reviewers of these kind of merge requests.\n\n<small>\n\n[Improve this message][message_source] – The JSON comment below is for [automation purposes][process].\n\n</small>\n\n[renovate-gitlab-bot]: https://gitlab.com/gitlab-org/frontend/renovate-gitlab-bot\n[main_context]: https://docs.gitlab.com/ee/ci/pipelines/merge_request_pipelines.html#run-pipelines-in-the-parent-project\n[message_source]: https://gitlab.com/gitlab-org/frontend/renovate-gitlab-bot/-/blob/main/renovate/comment_templates/default.md\n[process]: https://gitlab.com/gitlab-org/frontend/renovate-gitlab-bot/-/blob/main/docs/process.md\n[FAQs]: https://gitlab.com/gitlab-org/frontend/renovate-gitlab-bot/-/blob/main/docs/faq.md\n\n\n```json\n{\"labels\":[\"maintenance::dependency\",\"type::maintenance\",\"automation:bot-authored\",\"group::editor extensions\",\"devops::create\",\"section::dev\"],\"assignees\":[\"gitlab-dependency-update-bot\"],\"reviewers\":[\"andrei.zubov\",\"dbernardi\",\"elwyn-gitlab\",\"erran\"]}\n```",
-      "createdAt": "2026-09-07T18:10:00Z",
-      "system": false,
-      "author": {
-       "username": "gitlab-dependency-update-bot",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/dea4d817a1af582dc9ea023567acdcd276efd65e",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3799020362",
-      "body": ":warning: @gitlab-dependency-update-bot, you don't have permission to create a pipeline for Code Review Flow in this project. Contact your administrator to update your permissions.\n\nError code: [DCR4003](https://gitlab.com/help/user/duo_agent_platform/flows/foundational_flows/code_review/troubleshooting.md#error-dcr4003)",
-      "createdAt": "2026-09-07T18:10:02Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/b8b3a30226e264011bff236ef2030c76877b2654",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3799020389",
-      "body": "added 1 commit\n\n<ul><li>2a67b04b - chore(deps): update opentelemetry</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3341/diffs?diff_id=2009739931&start_sha=17bfee29619eabb89e073ae2a0d686ef62bd6265)",
-      "createdAt": "2026-09-07T18:10:02Z",
-      "system": true,
-      "author": {
-       "username": "gitlab-dependency-update-bot",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/2ceaf13b6dcbecde5d94ad514b515c678bd3b4b4",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3799021398",
-      "body": "mentioned in issue #593",
-      "createdAt": "2026-09-07T18:10:32Z",
-      "system": true,
-      "author": {
-       "username": "gitlab-dependency-update-bot",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/a7ebe9854600eb2b549f02627d593936b06e1db1",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3799021522",
-      "body": "requested review from @elwyn-gitlab",
-      "createdAt": "2026-09-07T18:10:35Z",
-      "system": true,
-      "author": {
-       "username": "gitlab-bot",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/b94a78e4b2718921af13883c747af03188cb5f54",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3799021524",
-      "body": "assigned to @gitlab-dependency-update-bot",
-      "createdAt": "2026-09-07T18:10:35Z",
-      "system": true,
-      "author": {
-       "username": "gitlab-bot",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/9fc21ff06dacfc1246ba902440ed578e944bfb2a",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3799740803",
-      "body": "added 1 commit\n\n<ul><li>d2303573 - chore(opentelemetry): replace deprecated `metricReader` with `metricReaders`</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3341/diffs?diff_id=2010012436&start_sha=2a67b04bb64bc0cd5c209b030e35be6a61013154)",
-      "createdAt": "2026-09-07T22:43:42Z",
-      "system": true,
-      "author": {
-       "username": "elwyn-gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/a153f64a6d1c5419e67280837b28d4c00ec14a59",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3799742626",
-      "body": "**note**: pushed a fix to replace the deprecated `metricReader` with the new `metricReaders[]`.\n\nNo functional changes expected, just means we are already updated once the deprecated field is removed.",
-      "createdAt": "2026-09-07T22:44:15Z",
-      "system": false,
-      "author": {
-       "username": "elwyn-gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/de6f16b771e0d5160b30c058069a4b86a3e6c152",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3799743774",
-      "body": "\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-vscode-extension)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nin the area of the merge request.\n\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@viktomas` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/viktomas) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/viktomas.png){width=12} (UTC+2) | `@michaelangeloio` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/michaelangeloio) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/michaelangeloio.png){width=12} (UTC+0) |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n**If needed, you can retry the [🔁 `danger-review` job](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/jobs/16384286199) that generated this comment.**\n\n<p align=\"right\" data-meta=\"generated_by_b5b81a\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
-      "createdAt": "2026-09-07T22:44:43Z",
-      "system": false,
-      "author": {
-       "username": "ghost1",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/74674ac8939aca7c30b46e7649e067ddb0c1de07",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3799786544",
-      "body": "Tested locally against a grafana/otel-lgtm collector (gitlab.telemetry.otlpEndpointUrl: http://localhost:4318), traces and metrics are both arriving with the updated packages and the above metricReaders change.\n\n<details>\n<summary>extension logs</summary>\n\n```\n2026-09-08T10:59:28:483 [debug]: [NodeObservabilityService] OpenTelemetry SDK initialized (base URL: http://localhost:4318)\n2026-09-08T10:59:29:717 [debug]: [LS startup] Language Server is running (spawn took 9.4ms, handshake took 1095.0ms, total 1104.4ms)\n```\n\n</details>\n\n<details>\n<summary>collector side (Tempo + Prometheus)</summary>\n\nTrace received:\n```\ntrace 1ae4aedea7d33186ac0393e2b5f7291c ls.startup 1105ms\n```\n\nHistogram received (1104 matches the total 1104.4ms log line above):\n```\nls_startup_duration_milliseconds_count{service_name=\"gitlab-vscode-extension\", status=\"success\"}  1\nls_startup_duration_milliseconds_sum{service_name=\"gitlab-vscode-extension\", status=\"success\"}    1104\n```\n\nCollector counters, nothing refused or failed:\n```\notelcol_receiver_accepted_spans_total{receiver=\"otlp\"}           1\notelcol_receiver_accepted_metric_points_total{receiver=\"otlp\"}   1\notelcol_exporter_send_failed_metric_points_total                 (no series)\n```\n</details>",
-      "createdAt": "2026-09-07T23:08:58Z",
-      "system": false,
-      "author": {
-       "username": "elwyn-gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/db3523ade54bb912bf55c3b30e42f70b5d3fcc94",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3799790754",
-      "body": "assigned to @elwyn-gitlab",
-      "createdAt": "2026-09-07T23:10:33Z",
-      "system": true,
-      "author": {
-       "username": "elwyn-gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/67294bb6d40190887fb7d44fd0d58f8de6fccd35",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3799790809",
-      "body": "@juhee.lee could I please ask you to review/merge this one?\n\nI have checked out the dependency update but pushed a small change to the branch",
-      "createdAt": "2026-09-07T23:10:35Z",
-      "system": false,
-      "author": {
-       "username": "elwyn-gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/ad24f5c8c89ff2b5a4b8b3caca07b7e782fda218",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3799790816",
-      "body": "requested review from @juhee.lee",
-      "createdAt": "2026-09-07T23:10:35Z",
-      "system": true,
-      "author": {
-       "username": "elwyn-gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/3d5ae27f3308e81e5be97e9a07bddf3bd2369549",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3799912042",
-      "body": "### Edited/Blocked Notification\n\nRenovate will not automatically rebase this MR, because it does not recognize the last commit author and assumes somebody else may have edited the MR.\n\nYou can manually request rebase by checking the rebase/retry box above.\n\n ⚠️ **Warning**: custom changes will be lost.",
-      "createdAt": "2026-09-08T00:10:32Z",
-      "system": false,
-      "author": {
-       "username": "gitlab-dependency-update-bot",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/e6d0b1ff5cbdfe51bb40d8ecb6da6622bf19a190",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3806691954",
-      "body": "approved this merge request",
-      "createdAt": "2026-09-09T05:53:52Z",
-      "system": true,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/c2703a4c3f0ed16d70cc14caab103c90b161cfe9",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3806692071",
-      "body": "started a [merge train](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_trains)",
-      "createdAt": "2026-09-09T05:53:54Z",
-      "system": true,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/27fb867edfb169a6fb29fd4189f530a528640569",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3806732927",
-      "body": "Merge request already has \"MWPS\" set.\n\n\nAdding ~\"automation:bot-no-updates\" in order to prevent renovate from updating the MR.\n\nIf you want the MR to be updated again, please remove the label _and_ check the \"rebase checkbox\" in the description.\n\n\n<!-- STOP_RENOVATE_COMMENT -->",
-      "createdAt": "2026-09-09T06:08:39Z",
-      "system": false,
-      "author": {
-       "username": "gitlab-bot",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/e5438110eab9acc0167baa3ff8779c4c87151232",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3806868537",
-      "body": "mentioned in commit ccac6c31e9a525a74a25572d7f66b0f65ffffc67",
-      "createdAt": "2026-09-09T06:43:45Z",
-      "system": true,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/faa1929a9a6d7f576048af5b76f2b81ad4faf79a",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3808004564",
-      "body": ":tada: This MR is included in version 6.90.2 :tada:\n\nThe release is available on [GitLab release](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/releases/v6.90.2).\n\nYour **[semantic-release](https://github.com/semantic-release/semantic-release)** bot :package: :rocket:",
-      "createdAt": "2026-09-09T10:13:13Z",
-      "system": false,
-      "author": {
-       "username": "ghost1",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  }
- ]
 }

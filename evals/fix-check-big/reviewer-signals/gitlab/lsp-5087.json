@@ -1,1539 +1,1539 @@
 {
- "project": "gitlab-org/editor-extensions/gitlab-lsp",
- "iid": "5087",
- "title": "feat(webview): add custom slash command notices",
- "description": "## Description\n\nThis MR adds two notices about custom slash commands to the Duo Agent Platform chat.\n\n1. A one-time tip tells people the feature exists.\n   * The tip shows when the user stops typing for a second, unless the prompt starts with `/` or `@`. It stays up while they keep typing, and hides while they can't send. It goes away for good once they dismiss it or send a message. People who already have a custom command never see it.\n2. A warning card explains why a command they wrote is greyed out in the slash menu.\n   * The commands are rescanned every time the empty state appears. A dismissed clash stays hidden for the rest of the session. A new clash brings the card back, listing only the new ones.\n\n| Custom Commands Tip | Warning Card |\n|---------------------|--------------|\n| ![tip.gif](/uploads/d598ad31dcd95996a990f9d8c260efd0/tip.gif){width=816 height=600} | ![image.png](/uploads/c646f815adb58c771e1e09e625a979cc/image.png){width=602 height=600} |\n\n**Known limits:**\n\n- When a request handler throws in the language server, the webview gets an empty answer instead of an error, because the socket.io transport drops the error. The onboarding store treats an empty answer as \"all done\".\n- The \"Learn how\" link goes to `https://docs.gitlab.com/user/gitlab_duo_chat/agentic_chat/#custom-slash-commands`, which isn't available yet. A separate docs change is in a draft (https://gitlab.com/gitlab-org/gitlab/-/merge_requests/282587)\n\n## Related Issues\n\nCloses https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/work_items/3732\n\n## How has this been tested?\n\n1. Start with no custom commands. If you've seen the tip before, remove the entry ending in `:hasSeenCustomCommandTip` from `~/.local/state/gitlab/storage.json` (`~/.gitlab/storage.json` on Windows), then restart the IDE.\n2. In the chat, type `Draft a merge request description for my current branch` and pause. The tip appears and stays while you type. Dismiss it and reload the window: it doesn't come back.\n3. Create a `/new` command and open a new chat:\n\n   ```shell\n   mkdir -p .agents/commands && echo \"Say hello\" > .agents/commands/new.md\n   ```\n\n   The empty state shows a card saying `/new` conflicts with the built-in `/new`.\n4. Dismiss the card, add a `/help` command and open a new chat:\n\n   ```shell\n   echo \"Say hello\" > .agents/commands/help.md\n   ```\n\n   The card comes back with only `/help`.\n5. Clear the tip's entry again as in step 1, keeping both command files. Type and pause: the tip doesn't appear.\n\n_:warning: Does this MR include a GitLab Duo UI update? If so, please smoke test **all** webviews in a downstream project to ensure there are no visual regressions_\n\n- One of:\n  - [x] GitLab for VS Code extension ([setup instructions](https://gitlab.com/gitlab-org/gitlab-vscode-extension/blob/main/docs/developer/language-server.md)).\n  - [ ] GitLab JetBrains Plugin ([setup instructions](https://gitlab.com/gitlab-org/editor-extensions/gitlab-jetbrains-plugin/-/blob/main/docs/dev/language_server.md)).\n\n### What CHANGELOG entry will this MR create?\n\n- [ ] `fix: `Bug fix fixes - a user-facing issue in production - included in changelog\n- [x] `feature: `New feature - a user-facing change which adds functionality - included in changelog\n- [ ] `BREAKING CHANGE:` (fix or feature that would cause existing functionality to change) - should bump major version, mentioned in the changelog\n- [ ] other non-user-facing changes",
- "createdAt": "2026-12-05T00:02:20Z",
- "mergedAt": "2026-12-17T20:13:49Z",
- "webUrl": "https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5087",
- "author": {
-  "username": "juhee.lee"
- },
- "diffRefs": {
-  "baseSha": "de968b327fa5a3e2b70ff7a038793b43162c916f",
-  "headSha": "bd1d178b4e9ee522488701d4e04380f337dab5d0",
-  "startSha": "8c047f72c9aa0b2c4c95b8800cd362c5d969c14a"
- },
- "diffStatsSummary": {
-  "additions": 1079,
-  "deletions": 297,
-  "fileCount": 28
- },
- "approvedBy": {
-  "nodes": [
-   {
-    "username": "ychen16"
-   },
-   {
-    "username": "GitLabDuo"
-   },
-   {
-    "username": "elwyn-gitlab"
-   }
-  ]
- },
- "commits": {
-  "nodes": [
-   {
-    "sha": "bd1d178b4e9ee522488701d4e04380f337dab5d0",
-    "committedDate": "2026-12-16T14:16:23-07:00",
-    "authoredDate": "2026-12-16T12:51:32-07:00"
-   },
-   {
-    "sha": "e56890f6ab511eb91a715662ac6cf7edee4f23f9",
-    "committedDate": "2026-12-16T14:16:23-07:00",
-    "authoredDate": "2026-12-15T15:23:29-07:00"
-   },
-   {
-    "sha": "d44804693432c1fcb9be3c5a2b350cb6831200d5",
-    "committedDate": "2026-12-16T14:16:22-07:00",
-    "authoredDate": "2026-12-15T15:23:19-07:00"
-   },
-   {
-    "sha": "a676c039db53673200966642f0eb44bc74d50b94",
-    "committedDate": "2026-12-16T12:51:55-07:00",
-    "authoredDate": "2026-12-04T16:58:12-07:00"
-   }
-  ]
- },
- "discussions": [
-  {
-   "id": "gid://gitlab/Discussion/3da4a7a699bf6de220827113eed755e4adfa1210",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4401149006",
-      "body": "assigned to @juhee.lee",
-      "createdAt": "2026-12-05T00:02:20Z",
-      "system": true,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/7bda7a2dc889d967a119379b47a2c491142cae2d",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4401149104",
-      "body": "started session [12761883](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12761883) triggered by @juhee.lee",
-      "createdAt": "2026-12-05T00:02:22Z",
-      "system": true,
-      "author": {
-       "username": "duo-recommend-reviewers-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/b809dcc053972d7d528f7d43875e4b8d7d727cd3",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4401149115",
-      "body": "✅ Duo CLI /whatsnew commit message has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12761884\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
-      "createdAt": "2026-12-05T00:02:22Z",
-      "system": false,
-      "author": {
-       "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/51f4393035aebb037d41c4aeb9d4b2ac9b62e5aa",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4401149128",
-      "body": "started session [12761884](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12761884) triggered by @juhee.lee",
-      "createdAt": "2026-12-05T00:02:23Z",
-      "system": true,
-      "author": {
-       "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/5d28d1fe1dbca374718eb76df5f091baf2c33dfa",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4401149401",
-      "body": "completed session [12761883](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12761883)",
-      "createdAt": "2026-12-05T00:02:27Z",
-      "system": true,
-      "author": {
-       "username": "duo-recommend-reviewers-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/de2a5bb1098a68ea2cb7aee0c55654e8337835bd",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4401149402",
-      "body": "mentioned in merge request !5085",
-      "createdAt": "2026-12-05T00:02:27Z",
-      "system": true,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/e8fec621d41b689814c7cf12d06bf73c36c9b9c2",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4401150574",
-      "body": "completed session [12761884](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12761884)",
-      "createdAt": "2026-12-05T00:02:47Z",
-      "system": true,
-      "author": {
-       "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/c5146fdd844eedf8e081875583e30d2b3227496e",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4401150982",
-      "body": "mentioned in merge request !5060",
-      "createdAt": "2026-12-05T00:02:54Z",
-      "system": true,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/9e831b2775ff987052a39216262640084f263c0c",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4401152731",
-      "body": "\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-lsp)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-lsp)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-lsp)\nin the area of the merge request.\n\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@mltheuser.gitlab` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/mltheuser.gitlab) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/mltheuser.gitlab.png){width=12} (UTC+1, 8 hours ahead of author) | `@ametke-jimenez` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/ametke-jimenez) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/ametke-jimenez.png){width=12} (UTC-5, 2 hours ahead of author) |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n<p align=\"right\" data-meta=\"generated_by_b66664\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
-      "createdAt": "2026-12-05T00:03:30Z",
-      "system": false,
-      "author": {
-       "username": "project_46519181_bot_404a72b192875f3e63523aba0a06f408",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/11055346c481bf9b0794f00929dac023d61c8517",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4421055475",
-      "body": "mentioned in merge request !5023",
-      "createdAt": "2026-12-07T23:56:58Z",
-      "system": true,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/d8fea1b2653c09452db53bc387be658094bb9373",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4485388853",
-      "body": "deleted the `jl/custom-slash-commands-menu` branch. This merge request now targets the `main` branch",
-      "createdAt": "2026-12-15T04:27:29Z",
-      "system": true,
-      "author": {
-       "username": "elwyn-gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/8d805656df6e3abd3da235f0066ecb327c85bc82",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4493306929",
-      "body": "mentioned in merge request !5086",
-      "createdAt": "2026-12-15T19:52:14Z",
-      "system": true,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/b509ee1cf25ccb2109e37d7f6822e3bdd2ac9f3a",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4494951723",
-      "body": "marked the checklist item **GitLab for VS Code extension \\(setup instructions\\)\\.** as completed",
-      "createdAt": "2026-12-15T23:59:26Z",
-      "system": true,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/29e5ef53634e9d29a170f84d61188cbbefe757fb",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4494953420",
-      "body": "added 226 commits\n\n<ul><li>a4393e7fb902b57ef6d71bedf67dda10ca5ebb85...a09bdc9c7762d3212040c1993790aa50a1688682 - 223 commits from branch <code>main</code></li><li>ce0dbbd13403830aba9b0577d3658720b4b8ad5f - feat(webview): add custom slash command notices</li><li>bab4bf5c5988b76876b7633c5c0bfbfc58c4b2da - fix(webview): keep slash commands when a new chat starts</li><li>36ca1b241b0c0ca8318060f73929c4ece518746f - refactor(webview): import the skills prompt from a constants entry</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5087/diffs?diff_id=2282163657&start_sha=a4393e7fb902b57ef6d71bedf67dda10ca5ebb85)",
-      "createdAt": "2026-12-15T23:59:43Z",
-      "system": true,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/82dea0c3b5dc6581487ceb2f6e2d100afd12815f",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4494955221",
-      "body": "marked this merge request as **ready**",
-      "createdAt": "2026-12-16T00:00:12Z",
-      "system": true,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/70d73ff61469fff8315c87e164c8f073e2cefc57",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4494955229",
-      "body": "changed the description",
-      "createdAt": "2026-12-16T00:00:12Z",
-      "system": true,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/1e9d796e1289ff6f17340e630d277c12c5d3dfc7",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4494955474",
-      "body": "✅ Architecture review flow has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13474901\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
-      "createdAt": "2026-12-16T00:00:13Z",
-      "system": false,
-      "author": {
-       "username": "ai-architecture-review-flow-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/fac351e63e887bb35e4e7fbf0d9d5167ff83989d",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4494955519",
-      "body": "started session [13474901](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13474901) triggered by @juhee.lee",
-      "createdAt": "2026-12-16T00:00:14Z",
-      "system": true,
-      "author": {
-       "username": "ai-architecture-review-flow-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/df79f4542732e8885f52e05352cc203b4c1c172a",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4494955656",
-      "body": "✅ Duo CLI /whatsnew commit message has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13474902\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
-      "createdAt": "2026-12-16T00:00:16Z",
-      "system": false,
-      "author": {
-       "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/cad43ec368adaf5aa3800d28864c2695a21165b1",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4494955689",
-      "body": "started session [13474902](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13474902) triggered by @juhee.lee",
-      "createdAt": "2026-12-16T00:00:16Z",
-      "system": true,
-      "author": {
-       "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/61a0c5c4b3fe7911a6b93e29eac6acf4c6168270",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4494955755",
-      "body": "requested review from @GitLabDuo",
-      "createdAt": "2026-12-16T00:00:16Z",
-      "system": true,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/71e89f2547919b89416986d9a8dfa38a4d5b9d76",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4494956635",
-      "body": "started session [13474912](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13474912) triggered by @gitlab-bot",
-      "createdAt": "2026-12-16T00:00:23Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/6707fe02252515960c59bbe4277f29280e3b6e10",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4494958538",
-      "body": "completed session [13474902](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13474902)",
-      "createdAt": "2026-12-16T00:00:43Z",
-      "system": true,
-      "author": {
-       "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/b43671ae85079adf55e92aad724e87c188a610f1",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4494962199",
-      "body": "changed the description",
-      "createdAt": "2026-12-16T00:01:35Z",
-      "system": true,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/231f6ec57d06b03bdd9dfced91434f2e1b76a795",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4494975299",
-      "body": "completed session [13474912](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13474912)",
-      "createdAt": "2026-12-16T00:04:27Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/30066090d1980b70c6600ba0af6fc272b9ac18f6",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4494975555",
-      "body": "## Architecture review - ✅ No findings\n\nChecked against: `packages/ARCHITECTURE.md`, `packages/core/ARCHITECTURE.md`, `packages/ls/ARCHITECTURE.md`, `packages/core/duo_slash_commands/ARCHITECTURE.md`\n\nReviewed: 36ca1b241\n\n<details><summary>Details</summary>\n\n- **`duo_slash_commands` (`./constants` entry, `package.json`, `tsdown.config.mts`, `ARCHITECTURE.md`)**: The MR adds a platform-neutral `./constants` entry and documents it in the package doc. The new paragraph says the chat webview takes types from the root and values from `./constants`.\n- **`.dependency-cruiser.mjs`**: The new `chat-webview-takes-only-constants-from-slash-commands` rule enforces that sentence. This matches the root doc: \"the ones a layer's own docs name, are enforced by `bun run lint:boundaries`\".\n- **Webview code**: `slashCommands.ts` uses `import type` from the package root and takes `SKILLS_INDEX_PROMPT` from `@gitlab-org/duo-slash-commands/constants`. `packages/ls/duo_agent_platform/src/webview/slash_commands.ts` imports types only. Both follow the documented rule.\n- **`persistent_storage`**: It adds a storage key and `getOrThrowWhenUnreadable`. No `ARCHITECTURE.md` covers this package, but the change adds no package or directory and no cross-package dependency. The code stays in its existing layer.\n- **`duo_agent_platform` service and contract**: `markOnboardingFlag` and `getOnboardingFlags` replace the two single-purpose messages. The flag type is defined once in `contract.ts`, and the webview imports it, which agrees with \"One definition per concept\". The flow stays in LS delivery code, and core imports nothing from `ls/`.\n- **Remaining webview components, stores and tests**: These are UI changes inside the existing LS webview and don't touch any rule in the loaded docs.\n\n</details>",
-      "createdAt": "2026-12-16T00:04:30Z",
-      "system": false,
-      "author": {
-       "username": "ai-architecture-review-flow-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/cabd62903df0d202aeab5eb5520f5d2f5e8df06d",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4494975819",
-      "body": "completed session [13474901](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13474901)",
-      "createdAt": "2026-12-16T00:04:34Z",
-      "system": true,
-      "author": {
-       "username": "ai-architecture-review-flow-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/2047ef6b8b5a53224f5a87b0cacd1f58c2d0ce65",
-   "resolvable": true,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiscussionNote/4494984250",
-      "body": "@ychen16 Can you please do a design review on this? :thank_you:",
-      "createdAt": "2026-12-16T00:06:30Z",
-      "system": false,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
-      },
-      "position": null
-     },
-     {
-      "id": "gid://gitlab/DiscussionNote/4502448975",
-      "body": "@juhee.lee Some ideas to tweak the timing and frequency of the notices:\n\n1. for the tip, I like the conditions you laid out in the description. I wonder if we can delay it so it shows up when the prompt is slightly longer (e.g. \\~30 characters typed). Mainly to make it relevant that a custom command can save them time on long prompts. If we don't have a way to know this number, what you have is good.\n2. the warning card\n   1. position - I'd stack it below the Developer Flow notice so we don't have all these cards scattered around.\n   2. frequency - I was going back and forth if it should be a one-time card because we already show those info in the `/` menu, but I think it's good for now to keep the behavior you have so no-warning-card means no clash unless user explicitly dismisses it. Let me know if you have other thoughts on this.",
-      "createdAt": "2026-12-16T16:49:35Z",
-      "system": false,
-      "author": {
-       "username": "ychen16",
-       "bot": false
-      },
-      "position": null
-     },
-     {
-      "id": "gid://gitlab/DiscussionNote/4504714133",
-      "body": "@ychen16 Thank you for the review! \n\nUpdated:\n\n1. Tip now shows when the prompt is longer (longer than 30 characters)\n2. Moved the warning card to below the Developer Flow notice\n3. Frequency: Yeah, I was wondering about this too. I think the menu is enough to show that there are collisions. One scenario where the warning card is still useful is giving users a heads-up in advance, since some people might type and send the slash command right away before noticing the greyed-out item. I often just type and send things without minding the menu popping up :sweat_smile:\n\n<details>\n<summary>\n\n**Updated Video**\n\n</summary>\n\n![Screen Recording 2026-12-16 at 1.26.03 PM.mov](/uploads/4f5213da470f40801e20ecbb4b812128/Screen_Recording_2026-12-16_at_1.26.03_PM.mov)\n\n</details>",
-      "createdAt": "2026-12-16T21:18:23Z",
-      "system": false,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
-      },
-      "position": null
-     },
-     {
-      "id": "gid://gitlab/DiscussionNote/4504738113",
-      "body": "@juhee.lee re: point 3 - That's a good point! We can keep this behavior and change if we hear feedback. The updates look good!",
-      "createdAt": "2026-12-16T21:21:39Z",
-      "system": false,
-      "author": {
-       "username": "ychen16",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/8f9cacd69d886b861d42bfc58c5ea58bf26da511",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4494984599",
-      "body": "requested review from @ychen16",
-      "createdAt": "2026-12-16T00:06:35Z",
-      "system": true,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/641e01b91cdeaf1b775d7dfa5583ecad3f839867",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4494992238",
-      "body": "changed the description",
-      "createdAt": "2026-12-16T00:08:10Z",
-      "system": true,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/92af3b5839459997f69640cd6bf8cd08a042c251",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4495128288",
-      "body": "My comment is about the doc comment on the onboarding flags request in the webview contract.",
-      "createdAt": "2026-12-16T00:38:00Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/7608eccb055f95d8048015b41e3e9f99d48637a2",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-12-16T21:38:57Z",
-   "resolvedBy": {
+  "project": "gitlab-org/editor-extensions/gitlab-lsp",
+  "iid": "5087",
+  "title": "feat(webview): add custom slash command notices",
+  "description": "## Description\n\nThis MR adds two notices about custom slash commands to the Duo Agent Platform chat.\n\n1. A one-time tip tells people the feature exists.\n   * The tip shows when the user stops typing for a second, unless the prompt starts with `/` or `@`. It stays up while they keep typing, and hides while they can't send. It goes away for good once they dismiss it or send a message. People who already have a custom command never see it.\n2. A warning card explains why a command they wrote is greyed out in the slash menu.\n   * The commands are rescanned every time the empty state appears. A dismissed clash stays hidden for the rest of the session. A new clash brings the card back, listing only the new ones.\n\n| Custom Commands Tip | Warning Card |\n|---------------------|--------------|\n| ![tip.gif](/uploads/d598ad31dcd95996a990f9d8c260efd0/tip.gif){width=816 height=600} | ![image.png](/uploads/c646f815adb58c771e1e09e625a979cc/image.png){width=602 height=600} |\n\n**Known limits:**\n\n- When a request handler throws in the language server, the webview gets an empty answer instead of an error, because the socket.io transport drops the error. The onboarding store treats an empty answer as \"all done\".\n- The \"Learn how\" link goes to `https://docs.gitlab.com/user/gitlab_duo_chat/agentic_chat/#custom-slash-commands`, which isn't available yet. A separate docs change is in a draft (https://gitlab.com/gitlab-org/gitlab/-/merge_requests/282587)\n\n## Related Issues\n\nCloses https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/work_items/3732\n\n## How has this been tested?\n\n1. Start with no custom commands. If you've seen the tip before, remove the entry ending in `:hasSeenCustomCommandTip` from `~/.local/state/gitlab/storage.json` (`~/.gitlab/storage.json` on Windows), then restart the IDE.\n2. In the chat, type `Draft a merge request description for my current branch` and pause. The tip appears and stays while you type. Dismiss it and reload the window: it doesn't come back.\n3. Create a `/new` command and open a new chat:\n\n   ```shell\n   mkdir -p .agents/commands && echo \"Say hello\" > .agents/commands/new.md\n   ```\n\n   The empty state shows a card saying `/new` conflicts with the built-in `/new`.\n4. Dismiss the card, add a `/help` command and open a new chat:\n\n   ```shell\n   echo \"Say hello\" > .agents/commands/help.md\n   ```\n\n   The card comes back with only `/help`.\n5. Clear the tip's entry again as in step 1, keeping both command files. Type and pause: the tip doesn't appear.\n\n_:warning: Does this MR include a GitLab Duo UI update? If so, please smoke test **all** webviews in a downstream project to ensure there are no visual regressions_\n\n- One of:\n  - [x] GitLab for VS Code extension ([setup instructions](https://gitlab.com/gitlab-org/gitlab-vscode-extension/blob/main/docs/developer/language-server.md)).\n  - [ ] GitLab JetBrains Plugin ([setup instructions](https://gitlab.com/gitlab-org/editor-extensions/gitlab-jetbrains-plugin/-/blob/main/docs/dev/language_server.md)).\n\n### What CHANGELOG entry will this MR create?\n\n- [ ] `fix: `Bug fix fixes - a user-facing issue in production - included in changelog\n- [x] `feature: `New feature - a user-facing change which adds functionality - included in changelog\n- [ ] `BREAKING CHANGE:` (fix or feature that would cause existing functionality to change) - should bump major version, mentioned in the changelog\n- [ ] other non-user-facing changes",
+  "createdAt": "2026-12-05T00:02:20Z",
+  "mergedAt": "2026-12-17T20:13:49Z",
+  "webUrl": "https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5087",
+  "author": {
     "username": "juhee.lee"
-   },
-   "notes": {
+  },
+  "diffRefs": {
+    "baseSha": "de968b327fa5a3e2b70ff7a038793b43162c916f",
+    "headSha": "bd1d178b4e9ee522488701d4e04380f337dab5d0",
+    "startSha": "8c047f72c9aa0b2c4c95b8800cd362c5d969c14a"
+  },
+  "diffStatsSummary": {
+    "additions": 1079,
+    "deletions": 297,
+    "fileCount": 28
+  },
+  "approvedBy": {
     "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/4495128262",
-      "body": "This comment says every flag reads true when storage can't be read. The language server never answers that: `#readOnboardingFlags` lets `getOrThrowWhenUnreadable` throw, so the request fails. The webview's `onboardingStore` is what turns a rejection or empty answer into \"all done\". Anyone reading only the contract would expect an all-true result from the handler. Describe what the handler does and leave the fallback to the caller.\n```suggestion:-0+0\n      /** A flag is false until marked. Rejects when storage can't be read; the caller picks the fallback. */\n```",
-      "createdAt": "2026-12-16T00:38:00Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
+      {
+        "username": "ychen16"
       },
-      "position": {
-       "positionType": "text",
-       "newLine": 327,
-       "oldLine": null,
-       "newPath": "packages/ls/duo_agent_platform/src/webview/contract.ts",
-       "oldPath": "packages/ls/duo_agent_platform/src/webview/contract.ts",
-       "diffRefs": {
-        "baseSha": "a09bdc9c7762d3212040c1993790aa50a1688682",
-        "headSha": "36ca1b241b0c0ca8318060f73929c4ece518746f",
-        "startSha": "6b3c81d32c6e455237167aa09570b06ec49171c9"
-       }
+      {
+        "username": "GitLabDuo"
+      },
+      {
+        "username": "elwyn-gitlab"
       }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4504714597",
-      "body": "changed this line in [version 10 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5087/diffs?diff_id=2284856170&start_sha=36ca1b241b0c0ca8318060f73929c4ece518746f#f2472d4bf8bb4ffb06d954c325c61a8333404fc6_327_327)",
-      "createdAt": "2026-12-16T21:18:27Z",
-      "system": true,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
+    ]
+  },
+  "commits": {
+    "nodes": [
+      {
+        "sha": "bd1d178b4e9ee522488701d4e04380f337dab5d0",
+        "committedDate": "2026-12-16T14:16:23-07:00",
+        "authoredDate": "2026-12-16T12:51:32-07:00"
       },
-      "position": {
-       "positionType": "text",
-       "newLine": 327,
-       "oldLine": null,
-       "newPath": "packages/ls/duo_agent_platform/src/webview/contract.ts",
-       "oldPath": "packages/ls/duo_agent_platform/src/webview/contract.ts",
-       "diffRefs": {
-        "baseSha": "a09bdc9c7762d3212040c1993790aa50a1688682",
-        "headSha": "36ca1b241b0c0ca8318060f73929c4ece518746f",
-        "startSha": "6b3c81d32c6e455237167aa09570b06ec49171c9"
-       }
+      {
+        "sha": "e56890f6ab511eb91a715662ac6cf7edee4f23f9",
+        "committedDate": "2026-12-16T14:16:23-07:00",
+        "authoredDate": "2026-12-15T15:23:29-07:00"
+      },
+      {
+        "sha": "d44804693432c1fcb9be3c5a2b350cb6831200d5",
+        "committedDate": "2026-12-16T14:16:22-07:00",
+        "authoredDate": "2026-12-15T15:23:19-07:00"
+      },
+      {
+        "sha": "a676c039db53673200966642f0eb44bc74d50b94",
+        "committedDate": "2026-12-16T12:51:55-07:00",
+        "authoredDate": "2026-12-04T16:58:12-07:00"
       }
-     }
     ]
-   }
   },
-  {
-   "id": "gid://gitlab/Discussion/84284247b978863ce20c84cddcc1e11966a4273b",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4495128303",
-      "body": "requested changes",
-      "createdAt": "2026-12-16T00:38:01Z",
-      "system": true,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/df4d2ef508aaba5f586fd38f8721d159af556358",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4502452039",
-      "body": "left review comments",
-      "createdAt": "2026-12-16T16:49:52Z",
-      "system": true,
-      "author": {
-       "username": "ychen16",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/785efc599defd15f03d1bc1244a0746b7663809b",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4504714664",
-      "body": "added 38 commits\n\n<ul><li>36ca1b241b0c0ca8318060f73929c4ece518746f...de968b327fa5a3e2b70ff7a038793b43162c916f - 34 commits from branch <code>main</code></li><li>a676c039db53673200966642f0eb44bc74d50b94 - feat(webview): add custom slash command notices</li><li>d44804693432c1fcb9be3c5a2b350cb6831200d5 - fix(webview): keep slash commands when a new chat starts</li><li>e56890f6ab511eb91a715662ac6cf7edee4f23f9 - refactor(ls): take slash command types from the webview entry</li><li>bd1d178b4e9ee522488701d4e04380f337dab5d0 - feat: show tip for longer prompt and update warning card location</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5087/diffs?diff_id=2284856170&start_sha=36ca1b241b0c0ca8318060f73929c4ece518746f)",
-      "createdAt": "2026-12-16T21:18:27Z",
-      "system": true,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/2682bdb4a34e214c09c26c346794b4cdedbdc5fa",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4504714957",
-      "body": "started session [13559529](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13559529) triggered by @gitlab-bot",
-      "createdAt": "2026-12-16T21:18:29Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/403f25b05a2e72d02b399beb73f3dba78eddb148",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4504738736",
-      "body": "approved this merge request",
-      "createdAt": "2026-12-16T21:21:45Z",
-      "system": true,
-      "author": {
-       "username": "ychen16",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/1021d5ebd07387dcd823a2cc6448804bfd30b96f",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4504751962",
-      "body": "completed session [13559529](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13559529)",
-      "createdAt": "2026-12-16T21:23:31Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/9f4ed94d250661e67de277650bf6d58b1c941c88",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4505035814",
-      "body": "My comment is about the minimum prompt length for the tip in `PromptInput.vue`, and how it lines up with the MR description and test plan.\n\nSince my last review, the `getOnboardingFlags` comment has been fixed. It now says the handler rejects when storage can't be read and the caller handles the fallback. Nothing from that review is still open.",
-      "createdAt": "2026-12-16T21:57:15Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/731e53fd75c10768800c95678635b77e534e2554",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-12-16T22:05:03Z",
-   "resolvedBy": {
-    "username": "juhee.lee"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/4505035751",
-      "body": "The tip only shows for prompts of 30 or more characters. That doesn't match the MR's own test plan. Step 2 says to type `Summarize this file` and pause, which is 19 characters, so the tip never appears. The description also says the tip shows after a one-second pause and never mentions a minimum length. The tests (`waits for a prompt of at least 30 characters`) confirm the threshold is intended in code. Should the description and test steps be updated, or should the threshold be lower?",
-      "createdAt": "2026-12-16T21:57:15Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 116,
-       "oldLine": null,
-       "newPath": "packages/ls/webview/app/src/features/duo-agent-platform/components/prompt_input/PromptInput.vue",
-       "oldPath": "packages/ls/webview/app/src/features/duo-agent-platform/components/prompt_input/PromptInput.vue",
-       "diffRefs": {
-        "baseSha": "de968b327fa5a3e2b70ff7a038793b43162c916f",
-        "headSha": "bd1d178b4e9ee522488701d4e04380f337dab5d0",
-        "startSha": "8c047f72c9aa0b2c4c95b8800cd362c5d969c14a"
-       }
+  "discussions": [
+    {
+      "id": "gid://gitlab/Discussion/3da4a7a699bf6de220827113eed755e4adfa1210",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4401149006",
+            "body": "assigned to @juhee.lee",
+            "createdAt": "2026-12-05T00:02:20Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
       }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4505092704",
-      "body": "Updated the MR description",
-      "createdAt": "2026-12-16T22:05:03Z",
-      "system": false,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 116,
-       "oldLine": null,
-       "newPath": "packages/ls/webview/app/src/features/duo-agent-platform/components/prompt_input/PromptInput.vue",
-       "oldPath": "packages/ls/webview/app/src/features/duo-agent-platform/components/prompt_input/PromptInput.vue",
-       "diffRefs": {
-        "baseSha": "de968b327fa5a3e2b70ff7a038793b43162c916f",
-        "headSha": "bd1d178b4e9ee522488701d4e04380f337dab5d0",
-        "startSha": "8c047f72c9aa0b2c4c95b8800cd362c5d969c14a"
-       }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7bda7a2dc889d967a119379b47a2c491142cae2d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4401149104",
+            "body": "started session [12761883](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12761883) triggered by @juhee.lee",
+            "createdAt": "2026-12-05T00:02:22Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
       }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/eaafaeaf38fddadfcecf1669a7cdf8483e1f25d6",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4505035827",
-      "body": "requested changes",
-      "createdAt": "2026-12-16T21:57:15Z",
-      "system": true,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/b1814b46a078d18197d6a6df9995b4a03daa8e58",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4505091123",
-      "body": "changed the description",
-      "createdAt": "2026-12-16T22:04:48Z",
-      "system": true,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/aecd945243d0cc0b8c28c654bceb04f8a9a17f83",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4505092936",
-      "body": "requested review from @GitLabDuo",
-      "createdAt": "2026-12-16T22:05:05Z",
-      "system": true,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/97eb508dbe1e30f694bf9c12c568632617277a89",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4505107476",
-      "body": "changed the description",
-      "createdAt": "2026-12-16T22:06:49Z",
-      "system": true,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/172241d7186de36a24ba4e1539521e1db35128ec",
-   "resolvable": true,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiscussionNote/4505109258",
-      "body": "@elwyn-gitlab Can you please review this one?",
-      "createdAt": "2026-12-16T22:07:08Z",
-      "system": false,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
-      },
-      "position": null
-     },
-     {
-      "id": "gid://gitlab/DiscussionNote/4505445461",
-      "body": "LGTM @juhee.lee! Please merge any time (I didn't click merge as I see the docs MR is not yet out, not sure if you prefer to wait for that?)",
-      "createdAt": "2026-12-16T22:59:39Z",
-      "system": false,
-      "author": {
-       "username": "elwyn-gitlab",
-       "bot": false
-      },
-      "position": null
-     },
-     {
-      "id": "gid://gitlab/DiscussionNote/4505704593",
-      "body": "@elwyn-gitlab Thank you for the review and confirming on the merge. I will wait for the initial review on the docs MR to clarify the support version in the docs :slight_smile:",
-      "createdAt": "2026-12-16T23:48:14Z",
-      "system": false,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/5c9e2716032692db5c9e2c9466233468892a565f",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4505109656",
-      "body": "requested review from @elwyn-gitlab",
-      "createdAt": "2026-12-16T22:07:11Z",
-      "system": true,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/f672ebb02c7b85aede5cd0e1996e5beb760c9b47",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4505153086",
-      "body": "mentioned in merge request gitlab-org/gitlab!282587",
-      "createdAt": "2026-12-16T22:13:57Z",
-      "system": true,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/540d8fc40d961c62da9111cec06535e8429d861d",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4505269833",
-      "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nSince my last review, the `getOnboardingFlags` comment has been fixed. The author kept the 30-character tip threshold and updated the description and test step 2 to match.\n\n- `onboardingStore.refresh` keeps flags marked mid-request through `markedThisSession`, so a late answer can't unmark them.\n- `markOnboardingFlag` rejects unknown flag names with `Object.hasOwn` before anything is written to storage.\n- The dependency-cruiser rule covers the lib webview folder, and `slash_commands.ts` imports from the `/webview` entry.",
-      "createdAt": "2026-12-16T22:31:34Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/d89b124f0bbf0a21a00e67df12319c6104e52be8",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4505269881",
-      "body": "approved this merge request",
-      "createdAt": "2026-12-16T22:31:34Z",
-      "system": true,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/2a4f89f1b8be318c7307dcc8803187405e534570",
-   "resolvable": true,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/4505445357",
-      "body": "**suggestion (non-blocking):** I wonder if we should log failures? So we don't silently fall back and hide issues",
-      "createdAt": "2026-12-16T22:59:39Z",
-      "system": false,
-      "author": {
-       "username": "elwyn-gitlab",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 1023,
-       "oldLine": null,
-       "newPath": "packages/ls/duo_agent_platform/src/duo_agent_platform_service.ts",
-       "oldPath": "packages/ls/duo_agent_platform/src/duo_agent_platform_service.ts",
-       "diffRefs": {
-        "baseSha": "de968b327fa5a3e2b70ff7a038793b43162c916f",
-        "headSha": "bd1d178b4e9ee522488701d4e04380f337dab5d0",
-        "startSha": "8c047f72c9aa0b2c4c95b8800cd362c5d969c14a"
-       }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b809dcc053972d7d528f7d43875e4b8d7d727cd3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4401149115",
+            "body": "✅ Duo CLI /whatsnew commit message has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12761884\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-05T00:02:22Z",
+            "system": false,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
       }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/629b7e01600e71c8cdb89a6d1aab8723ac915500",
-   "resolvable": true,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/4505445385",
-      "body": "**nitpick (non-blocking):** this has an `any` type lurking inside, we could tighten it up so the tuple-types are preserved\n\n<details>\n<summary>:robot: :speech_balloon: Extra details for agents</summary>\n\nThe mapped flag pairs are inferred as ordinary arrays rather than key-value tuples. That selects the `any`-returning `Object.fromEntries` overload, so the method's declared result type is not checking the keys or values produced here.\n\nMark each returned pair `as const`. The result then stays a boolean-valued map and the compiler can check this construction instead of silently accepting `any`.\n\nAt `duo_agent_platform_service.ts:1738-1744`, the async map callback returns `[flag, boolean]` without a tuple assertion. TypeScript's `lib.es2019.object.d.ts:32` uses `fromEntries(entries: Iterable<readonly any[]>): any` for that shape; the tuple overload is at `:26`. Change the callback body to `async (flag) => [flag, (await this.#storage.getOrThrowWhenUnreadable(ONBOARDING_FLAG_STORAGE_KEYS[flag])) ?? false] as const`. The existing `#readOnboardingFlags(): Promise<Record<OnboardingFlag, boolean>>` annotation currently masks the inferred `any`.\n</details>",
-      "createdAt": "2026-12-16T22:59:39Z",
-      "system": false,
-      "author": {
-       "username": "elwyn-gitlab",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 1739,
-       "oldLine": null,
-       "newPath": "packages/ls/duo_agent_platform/src/duo_agent_platform_service.ts",
-       "oldPath": "packages/ls/duo_agent_platform/src/duo_agent_platform_service.ts",
-       "diffRefs": {
-        "baseSha": "de968b327fa5a3e2b70ff7a038793b43162c916f",
-        "headSha": "bd1d178b4e9ee522488701d4e04380f337dab5d0",
-        "startSha": "8c047f72c9aa0b2c4c95b8800cd362c5d969c14a"
-       }
+    },
+    {
+      "id": "gid://gitlab/Discussion/51f4393035aebb037d41c4aeb9d4b2ac9b62e5aa",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4401149128",
+            "body": "started session [12761884](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12761884) triggered by @juhee.lee",
+            "createdAt": "2026-12-05T00:02:23Z",
+            "system": true,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
       }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/d837437504dd7bae3a5b825334b459186d542715",
-   "resolvable": true,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/4505445401",
-      "body": "Nice detail refocusing!",
-      "createdAt": "2026-12-16T22:59:39Z",
-      "system": false,
-      "author": {
-       "username": "elwyn-gitlab",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 35,
-       "oldLine": null,
-       "newPath": "packages/ls/webview/app/src/features/duo-agent-platform/components/empty-state/EmptyState.vue",
-       "oldPath": "packages/ls/webview/app/src/features/duo-agent-platform/components/empty-state/EmptyState.vue",
-       "diffRefs": {
-        "baseSha": "de968b327fa5a3e2b70ff7a038793b43162c916f",
-        "headSha": "bd1d178b4e9ee522488701d4e04380f337dab5d0",
-        "startSha": "8c047f72c9aa0b2c4c95b8800cd362c5d969c14a"
-       }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5d28d1fe1dbca374718eb76df5f091baf2c33dfa",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4401149401",
+            "body": "completed session [12761883](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12761883)",
+            "createdAt": "2026-12-05T00:02:27Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
       }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/997420cd622bdccc117b54d82f50d05039d68d9c",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4505445453",
-      "body": "approved this merge request",
-      "createdAt": "2026-12-16T22:59:39Z",
-      "system": true,
-      "author": {
-       "username": "elwyn-gitlab",
-       "bot": false
+    },
+    {
+      "id": "gid://gitlab/Discussion/de2a5bb1098a68ea2cb7aee0c55654e8337835bd",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4401149402",
+            "body": "mentioned in merge request !5085",
+            "createdAt": "2026-12-05T00:02:27Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e8fec621d41b689814c7cf12d06bf73c36c9b9c2",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4401150574",
+            "body": "completed session [12761884](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12761884)",
+            "createdAt": "2026-12-05T00:02:47Z",
+            "system": true,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c5146fdd844eedf8e081875583e30d2b3227496e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4401150982",
+            "body": "mentioned in merge request !5060",
+            "createdAt": "2026-12-05T00:02:54Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9e831b2775ff987052a39216262640084f263c0c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4401152731",
+            "body": "\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-lsp)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-lsp)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-lsp)\nin the area of the merge request.\n\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@mltheuser.gitlab` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/mltheuser.gitlab) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/mltheuser.gitlab.png){width=12} (UTC+1, 8 hours ahead of author) | `@ametke-jimenez` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/ametke-jimenez) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/ametke-jimenez.png){width=12} (UTC-5, 2 hours ahead of author) |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n<p align=\"right\" data-meta=\"generated_by_b66664\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+            "createdAt": "2026-12-05T00:03:30Z",
+            "system": false,
+            "author": {
+              "username": "project_46519181_bot_404a72b192875f3e63523aba0a06f408",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/11055346c481bf9b0794f00929dac023d61c8517",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4421055475",
+            "body": "mentioned in merge request !5023",
+            "createdAt": "2026-12-07T23:56:58Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d8fea1b2653c09452db53bc387be658094bb9373",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4485388853",
+            "body": "deleted the `jl/custom-slash-commands-menu` branch. This merge request now targets the `main` branch",
+            "createdAt": "2026-12-15T04:27:29Z",
+            "system": true,
+            "author": {
+              "username": "elwyn-gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8d805656df6e3abd3da235f0066ecb327c85bc82",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4493306929",
+            "body": "mentioned in merge request !5086",
+            "createdAt": "2026-12-15T19:52:14Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b509ee1cf25ccb2109e37d7f6822e3bdd2ac9f3a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4494951723",
+            "body": "marked the checklist item **GitLab for VS Code extension \\(setup instructions\\)\\.** as completed",
+            "createdAt": "2026-12-15T23:59:26Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/29e5ef53634e9d29a170f84d61188cbbefe757fb",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4494953420",
+            "body": "added 226 commits\n\n<ul><li>a4393e7fb902b57ef6d71bedf67dda10ca5ebb85...a09bdc9c7762d3212040c1993790aa50a1688682 - 223 commits from branch <code>main</code></li><li>ce0dbbd13403830aba9b0577d3658720b4b8ad5f - feat(webview): add custom slash command notices</li><li>bab4bf5c5988b76876b7633c5c0bfbfc58c4b2da - fix(webview): keep slash commands when a new chat starts</li><li>36ca1b241b0c0ca8318060f73929c4ece518746f - refactor(webview): import the skills prompt from a constants entry</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5087/diffs?diff_id=2282163657&start_sha=a4393e7fb902b57ef6d71bedf67dda10ca5ebb85)",
+            "createdAt": "2026-12-15T23:59:43Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/82dea0c3b5dc6581487ceb2f6e2d100afd12815f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4494955221",
+            "body": "marked this merge request as **ready**",
+            "createdAt": "2026-12-16T00:00:12Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/70d73ff61469fff8315c87e164c8f073e2cefc57",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4494955229",
+            "body": "changed the description",
+            "createdAt": "2026-12-16T00:00:12Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1e9d796e1289ff6f17340e630d277c12c5d3dfc7",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4494955474",
+            "body": "✅ Architecture review flow has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13474901\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-16T00:00:13Z",
+            "system": false,
+            "author": {
+              "username": "ai-architecture-review-flow-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fac351e63e887bb35e4e7fbf0d9d5167ff83989d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4494955519",
+            "body": "started session [13474901](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13474901) triggered by @juhee.lee",
+            "createdAt": "2026-12-16T00:00:14Z",
+            "system": true,
+            "author": {
+              "username": "ai-architecture-review-flow-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/df79f4542732e8885f52e05352cc203b4c1c172a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4494955656",
+            "body": "✅ Duo CLI /whatsnew commit message has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13474902\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-16T00:00:16Z",
+            "system": false,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/cad43ec368adaf5aa3800d28864c2695a21165b1",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4494955689",
+            "body": "started session [13474902](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13474902) triggered by @juhee.lee",
+            "createdAt": "2026-12-16T00:00:16Z",
+            "system": true,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/61a0c5c4b3fe7911a6b93e29eac6acf4c6168270",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4494955755",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-12-16T00:00:16Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/71e89f2547919b89416986d9a8dfa38a4d5b9d76",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4494956635",
+            "body": "started session [13474912](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13474912) triggered by @gitlab-bot",
+            "createdAt": "2026-12-16T00:00:23Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6707fe02252515960c59bbe4277f29280e3b6e10",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4494958538",
+            "body": "completed session [13474902](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13474902)",
+            "createdAt": "2026-12-16T00:00:43Z",
+            "system": true,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b43671ae85079adf55e92aad724e87c188a610f1",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4494962199",
+            "body": "changed the description",
+            "createdAt": "2026-12-16T00:01:35Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/231f6ec57d06b03bdd9dfced91434f2e1b76a795",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4494975299",
+            "body": "completed session [13474912](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13474912)",
+            "createdAt": "2026-12-16T00:04:27Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/30066090d1980b70c6600ba0af6fc272b9ac18f6",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4494975555",
+            "body": "## Architecture review - ✅ No findings\n\nChecked against: `packages/ARCHITECTURE.md`, `packages/core/ARCHITECTURE.md`, `packages/ls/ARCHITECTURE.md`, `packages/core/duo_slash_commands/ARCHITECTURE.md`\n\nReviewed: 36ca1b241\n\n<details><summary>Details</summary>\n\n- **`duo_slash_commands` (`./constants` entry, `package.json`, `tsdown.config.mts`, `ARCHITECTURE.md`)**: The MR adds a platform-neutral `./constants` entry and documents it in the package doc. The new paragraph says the chat webview takes types from the root and values from `./constants`.\n- **`.dependency-cruiser.mjs`**: The new `chat-webview-takes-only-constants-from-slash-commands` rule enforces that sentence. This matches the root doc: \"the ones a layer's own docs name, are enforced by `bun run lint:boundaries`\".\n- **Webview code**: `slashCommands.ts` uses `import type` from the package root and takes `SKILLS_INDEX_PROMPT` from `@gitlab-org/duo-slash-commands/constants`. `packages/ls/duo_agent_platform/src/webview/slash_commands.ts` imports types only. Both follow the documented rule.\n- **`persistent_storage`**: It adds a storage key and `getOrThrowWhenUnreadable`. No `ARCHITECTURE.md` covers this package, but the change adds no package or directory and no cross-package dependency. The code stays in its existing layer.\n- **`duo_agent_platform` service and contract**: `markOnboardingFlag` and `getOnboardingFlags` replace the two single-purpose messages. The flag type is defined once in `contract.ts`, and the webview imports it, which agrees with \"One definition per concept\". The flow stays in LS delivery code, and core imports nothing from `ls/`.\n- **Remaining webview components, stores and tests**: These are UI changes inside the existing LS webview and don't touch any rule in the loaded docs.\n\n</details>",
+            "createdAt": "2026-12-16T00:04:30Z",
+            "system": false,
+            "author": {
+              "username": "ai-architecture-review-flow-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/cabd62903df0d202aeab5eb5520f5d2f5e8df06d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4494975819",
+            "body": "completed session [13474901](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13474901)",
+            "createdAt": "2026-12-16T00:04:34Z",
+            "system": true,
+            "author": {
+              "username": "ai-architecture-review-flow-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2047ef6b8b5a53224f5a87b0cacd1f58c2d0ce65",
+      "resolvable": true,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4494984250",
+            "body": "@ychen16 Can you please do a design review on this? :thank_you:",
+            "createdAt": "2026-12-16T00:06:30Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4502448975",
+            "body": "@juhee.lee Some ideas to tweak the timing and frequency of the notices:\n\n1. for the tip, I like the conditions you laid out in the description. I wonder if we can delay it so it shows up when the prompt is slightly longer (e.g. \\~30 characters typed). Mainly to make it relevant that a custom command can save them time on long prompts. If we don't have a way to know this number, what you have is good.\n2. the warning card\n   1. position - I'd stack it below the Developer Flow notice so we don't have all these cards scattered around.\n   2. frequency - I was going back and forth if it should be a one-time card because we already show those info in the `/` menu, but I think it's good for now to keep the behavior you have so no-warning-card means no clash unless user explicitly dismisses it. Let me know if you have other thoughts on this.",
+            "createdAt": "2026-12-16T16:49:35Z",
+            "system": false,
+            "author": {
+              "username": "ychen16",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4504714133",
+            "body": "@ychen16 Thank you for the review! \n\nUpdated:\n\n1. Tip now shows when the prompt is longer (longer than 30 characters)\n2. Moved the warning card to below the Developer Flow notice\n3. Frequency: Yeah, I was wondering about this too. I think the menu is enough to show that there are collisions. One scenario where the warning card is still useful is giving users a heads-up in advance, since some people might type and send the slash command right away before noticing the greyed-out item. I often just type and send things without minding the menu popping up :sweat_smile:\n\n<details>\n<summary>\n\n**Updated Video**\n\n</summary>\n\n![Screen Recording 2026-12-16 at 1.26.03 PM.mov](/uploads/4f5213da470f40801e20ecbb4b812128/Screen_Recording_2026-12-16_at_1.26.03_PM.mov)\n\n</details>",
+            "createdAt": "2026-12-16T21:18:23Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4504738113",
+            "body": "@juhee.lee re: point 3 - That's a good point! We can keep this behavior and change if we hear feedback. The updates look good!",
+            "createdAt": "2026-12-16T21:21:39Z",
+            "system": false,
+            "author": {
+              "username": "ychen16",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8f9cacd69d886b861d42bfc58c5ea58bf26da511",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4494984599",
+            "body": "requested review from @ychen16",
+            "createdAt": "2026-12-16T00:06:35Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/641e01b91cdeaf1b775d7dfa5583ecad3f839867",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4494992238",
+            "body": "changed the description",
+            "createdAt": "2026-12-16T00:08:10Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/92af3b5839459997f69640cd6bf8cd08a042c251",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4495128288",
+            "body": "My comment is about the doc comment on the onboarding flags request in the webview contract.",
+            "createdAt": "2026-12-16T00:38:00Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7608eccb055f95d8048015b41e3e9f99d48637a2",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-16T21:38:57Z",
+      "resolvedBy": {
+        "username": "juhee.lee"
       },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/dd1e6291db0437a3d6e52df5d018b74089b6ee74",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4512266439",
-      "body": "started a [merge train](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_trains)",
-      "createdAt": "2026-12-17T15:28:55Z",
-      "system": true,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4495128262",
+            "body": "This comment says every flag reads true when storage can't be read. The language server never answers that: `#readOnboardingFlags` lets `getOrThrowWhenUnreadable` throw, so the request fails. The webview's `onboardingStore` is what turns a rejection or empty answer into \"all done\". Anyone reading only the contract would expect an all-true result from the handler. Describe what the handler does and leave the fallback to the caller.\n```suggestion:-0+0\n      /** A flag is false until marked. Rejects when storage can't be read; the caller picks the fallback. */\n```",
+            "createdAt": "2026-12-16T00:38:00Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 327,
+              "oldLine": null,
+              "newPath": "packages/ls/duo_agent_platform/src/webview/contract.ts",
+              "oldPath": "packages/ls/duo_agent_platform/src/webview/contract.ts",
+              "diffRefs": {
+                "baseSha": "a09bdc9c7762d3212040c1993790aa50a1688682",
+                "headSha": "36ca1b241b0c0ca8318060f73929c4ece518746f",
+                "startSha": "6b3c81d32c6e455237167aa09570b06ec49171c9"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4504714597",
+            "body": "changed this line in [version 10 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5087/diffs?diff_id=2284856170&start_sha=36ca1b241b0c0ca8318060f73929c4ece518746f#f2472d4bf8bb4ffb06d954c325c61a8333404fc6_327_327)",
+            "createdAt": "2026-12-16T21:18:27Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 327,
+              "oldLine": null,
+              "newPath": "packages/ls/duo_agent_platform/src/webview/contract.ts",
+              "oldPath": "packages/ls/duo_agent_platform/src/webview/contract.ts",
+              "diffRefs": {
+                "baseSha": "a09bdc9c7762d3212040c1993790aa50a1688682",
+                "headSha": "36ca1b241b0c0ca8318060f73929c4ece518746f",
+                "startSha": "6b3c81d32c6e455237167aa09570b06ec49171c9"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/84284247b978863ce20c84cddcc1e11966a4273b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4495128303",
+            "body": "requested changes",
+            "createdAt": "2026-12-16T00:38:01Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/df4d2ef508aaba5f586fd38f8721d159af556358",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4502452039",
+            "body": "left review comments",
+            "createdAt": "2026-12-16T16:49:52Z",
+            "system": true,
+            "author": {
+              "username": "ychen16",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/785efc599defd15f03d1bc1244a0746b7663809b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4504714664",
+            "body": "added 38 commits\n\n<ul><li>36ca1b241b0c0ca8318060f73929c4ece518746f...de968b327fa5a3e2b70ff7a038793b43162c916f - 34 commits from branch <code>main</code></li><li>a676c039db53673200966642f0eb44bc74d50b94 - feat(webview): add custom slash command notices</li><li>d44804693432c1fcb9be3c5a2b350cb6831200d5 - fix(webview): keep slash commands when a new chat starts</li><li>e56890f6ab511eb91a715662ac6cf7edee4f23f9 - refactor(ls): take slash command types from the webview entry</li><li>bd1d178b4e9ee522488701d4e04380f337dab5d0 - feat: show tip for longer prompt and update warning card location</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5087/diffs?diff_id=2284856170&start_sha=36ca1b241b0c0ca8318060f73929c4ece518746f)",
+            "createdAt": "2026-12-16T21:18:27Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2682bdb4a34e214c09c26c346794b4cdedbdc5fa",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4504714957",
+            "body": "started session [13559529](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13559529) triggered by @gitlab-bot",
+            "createdAt": "2026-12-16T21:18:29Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/403f25b05a2e72d02b399beb73f3dba78eddb148",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4504738736",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-16T21:21:45Z",
+            "system": true,
+            "author": {
+              "username": "ychen16",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1021d5ebd07387dcd823a2cc6448804bfd30b96f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4504751962",
+            "body": "completed session [13559529](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13559529)",
+            "createdAt": "2026-12-16T21:23:31Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9f4ed94d250661e67de277650bf6d58b1c941c88",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4505035814",
+            "body": "My comment is about the minimum prompt length for the tip in `PromptInput.vue`, and how it lines up with the MR description and test plan.\n\nSince my last review, the `getOnboardingFlags` comment has been fixed. It now says the handler rejects when storage can't be read and the caller handles the fallback. Nothing from that review is still open.",
+            "createdAt": "2026-12-16T21:57:15Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/731e53fd75c10768800c95678635b77e534e2554",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-16T22:05:03Z",
+      "resolvedBy": {
+        "username": "juhee.lee"
       },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/75de17b90c62d2f34b04098f545165b8651eea06",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4512291361",
-      "body": "removed this merge request from the merge train because the pipeline did not succeed. [Learn more](https://gitlab.com/help/ci/pipelines/merge_trains.md#merge-request-dropped-from-the-merge-train).",
-      "createdAt": "2026-12-17T15:31:41Z",
-      "system": true,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/53e41ddbab56c47398f326f17e98afb1bf423230",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4514255250",
-      "body": "enabled automatic add to merge train when checks pass",
-      "createdAt": "2026-12-17T18:53:07Z",
-      "system": true,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/1ffa9ef9fcc2e398acccfdab7d6dab655c40d734",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4514762968",
-      "body": "started a [merge train](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_trains)",
-      "createdAt": "2026-12-17T19:56:47Z",
-      "system": true,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/beb42ea2de3e0e61f5c1a66012d4ca91131e6d41",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4514879855",
-      "body": "mentioned in commit e5ebe940a7d08c417c6c16f89a49d15ebb2711ee",
-      "createdAt": "2026-12-17T20:13:41Z",
-      "system": true,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/068375d4830c5a9c4f2918c2da3be7e58736c240",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4516827105",
-      "body": "mentioned in merge request !5152",
-      "createdAt": "2026-12-18T01:16:40Z",
-      "system": true,
-      "author": {
-       "username": "elwyn-gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/72fb6c8a2211adadb1143f4b237e15c03c46bc6c",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4521439588",
-      "body": ":tada: This MR is included in version 10.11.0 :tada:\n\nThe release is available on [GitLab release](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/releases/v10.11.0).\n\nYour **[semantic-release](https://github.com/semantic-release/semantic-release)** bot :package: :rocket:",
-      "createdAt": "2026-12-18T13:59:13Z",
-      "system": false,
-      "author": {
-       "username": "project_46519181_bot_ff7bba38e0eaf05d8bda03ad4a40d049",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  }
- ]
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4505035751",
+            "body": "The tip only shows for prompts of 30 or more characters. That doesn't match the MR's own test plan. Step 2 says to type `Summarize this file` and pause, which is 19 characters, so the tip never appears. The description also says the tip shows after a one-second pause and never mentions a minimum length. The tests (`waits for a prompt of at least 30 characters`) confirm the threshold is intended in code. Should the description and test steps be updated, or should the threshold be lower?",
+            "createdAt": "2026-12-16T21:57:15Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 116,
+              "oldLine": null,
+              "newPath": "packages/ls/webview/app/src/features/duo-agent-platform/components/prompt_input/PromptInput.vue",
+              "oldPath": "packages/ls/webview/app/src/features/duo-agent-platform/components/prompt_input/PromptInput.vue",
+              "diffRefs": {
+                "baseSha": "de968b327fa5a3e2b70ff7a038793b43162c916f",
+                "headSha": "bd1d178b4e9ee522488701d4e04380f337dab5d0",
+                "startSha": "8c047f72c9aa0b2c4c95b8800cd362c5d969c14a"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4505092704",
+            "body": "Updated the MR description",
+            "createdAt": "2026-12-16T22:05:03Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 116,
+              "oldLine": null,
+              "newPath": "packages/ls/webview/app/src/features/duo-agent-platform/components/prompt_input/PromptInput.vue",
+              "oldPath": "packages/ls/webview/app/src/features/duo-agent-platform/components/prompt_input/PromptInput.vue",
+              "diffRefs": {
+                "baseSha": "de968b327fa5a3e2b70ff7a038793b43162c916f",
+                "headSha": "bd1d178b4e9ee522488701d4e04380f337dab5d0",
+                "startSha": "8c047f72c9aa0b2c4c95b8800cd362c5d969c14a"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/eaafaeaf38fddadfcecf1669a7cdf8483e1f25d6",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4505035827",
+            "body": "requested changes",
+            "createdAt": "2026-12-16T21:57:15Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b1814b46a078d18197d6a6df9995b4a03daa8e58",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4505091123",
+            "body": "changed the description",
+            "createdAt": "2026-12-16T22:04:48Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/aecd945243d0cc0b8c28c654bceb04f8a9a17f83",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4505092936",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-12-16T22:05:05Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/97eb508dbe1e30f694bf9c12c568632617277a89",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4505107476",
+            "body": "changed the description",
+            "createdAt": "2026-12-16T22:06:49Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/172241d7186de36a24ba4e1539521e1db35128ec",
+      "resolvable": true,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4505109258",
+            "body": "@elwyn-gitlab Can you please review this one?",
+            "createdAt": "2026-12-16T22:07:08Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4505445461",
+            "body": "LGTM @juhee.lee! Please merge any time (I didn't click merge as I see the docs MR is not yet out, not sure if you prefer to wait for that?)",
+            "createdAt": "2026-12-16T22:59:39Z",
+            "system": false,
+            "author": {
+              "username": "elwyn-gitlab",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4505704593",
+            "body": "@elwyn-gitlab Thank you for the review and confirming on the merge. I will wait for the initial review on the docs MR to clarify the support version in the docs :slight_smile:",
+            "createdAt": "2026-12-16T23:48:14Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5c9e2716032692db5c9e2c9466233468892a565f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4505109656",
+            "body": "requested review from @elwyn-gitlab",
+            "createdAt": "2026-12-16T22:07:11Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f672ebb02c7b85aede5cd0e1996e5beb760c9b47",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4505153086",
+            "body": "mentioned in merge request gitlab-org/gitlab!282587",
+            "createdAt": "2026-12-16T22:13:57Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/540d8fc40d961c62da9111cec06535e8429d861d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4505269833",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nSince my last review, the `getOnboardingFlags` comment has been fixed. The author kept the 30-character tip threshold and updated the description and test step 2 to match.\n\n- `onboardingStore.refresh` keeps flags marked mid-request through `markedThisSession`, so a late answer can't unmark them.\n- `markOnboardingFlag` rejects unknown flag names with `Object.hasOwn` before anything is written to storage.\n- The dependency-cruiser rule covers the lib webview folder, and `slash_commands.ts` imports from the `/webview` entry.",
+            "createdAt": "2026-12-16T22:31:34Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d89b124f0bbf0a21a00e67df12319c6104e52be8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4505269881",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-16T22:31:34Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2a4f89f1b8be318c7307dcc8803187405e534570",
+      "resolvable": true,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4505445357",
+            "body": "**suggestion (non-blocking):** I wonder if we should log failures? So we don't silently fall back and hide issues",
+            "createdAt": "2026-12-16T22:59:39Z",
+            "system": false,
+            "author": {
+              "username": "elwyn-gitlab",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 1023,
+              "oldLine": null,
+              "newPath": "packages/ls/duo_agent_platform/src/duo_agent_platform_service.ts",
+              "oldPath": "packages/ls/duo_agent_platform/src/duo_agent_platform_service.ts",
+              "diffRefs": {
+                "baseSha": "de968b327fa5a3e2b70ff7a038793b43162c916f",
+                "headSha": "bd1d178b4e9ee522488701d4e04380f337dab5d0",
+                "startSha": "8c047f72c9aa0b2c4c95b8800cd362c5d969c14a"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/629b7e01600e71c8cdb89a6d1aab8723ac915500",
+      "resolvable": true,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4505445385",
+            "body": "**nitpick (non-blocking):** this has an `any` type lurking inside, we could tighten it up so the tuple-types are preserved\n\n<details>\n<summary>:robot: :speech_balloon: Extra details for agents</summary>\n\nThe mapped flag pairs are inferred as ordinary arrays rather than key-value tuples. That selects the `any`-returning `Object.fromEntries` overload, so the method's declared result type is not checking the keys or values produced here.\n\nMark each returned pair `as const`. The result then stays a boolean-valued map and the compiler can check this construction instead of silently accepting `any`.\n\nAt `duo_agent_platform_service.ts:1738-1744`, the async map callback returns `[flag, boolean]` without a tuple assertion. TypeScript's `lib.es2019.object.d.ts:32` uses `fromEntries(entries: Iterable<readonly any[]>): any` for that shape; the tuple overload is at `:26`. Change the callback body to `async (flag) => [flag, (await this.#storage.getOrThrowWhenUnreadable(ONBOARDING_FLAG_STORAGE_KEYS[flag])) ?? false] as const`. The existing `#readOnboardingFlags(): Promise<Record<OnboardingFlag, boolean>>` annotation currently masks the inferred `any`.\n</details>",
+            "createdAt": "2026-12-16T22:59:39Z",
+            "system": false,
+            "author": {
+              "username": "elwyn-gitlab",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 1739,
+              "oldLine": null,
+              "newPath": "packages/ls/duo_agent_platform/src/duo_agent_platform_service.ts",
+              "oldPath": "packages/ls/duo_agent_platform/src/duo_agent_platform_service.ts",
+              "diffRefs": {
+                "baseSha": "de968b327fa5a3e2b70ff7a038793b43162c916f",
+                "headSha": "bd1d178b4e9ee522488701d4e04380f337dab5d0",
+                "startSha": "8c047f72c9aa0b2c4c95b8800cd362c5d969c14a"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d837437504dd7bae3a5b825334b459186d542715",
+      "resolvable": true,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4505445401",
+            "body": "Nice detail refocusing!",
+            "createdAt": "2026-12-16T22:59:39Z",
+            "system": false,
+            "author": {
+              "username": "elwyn-gitlab",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 35,
+              "oldLine": null,
+              "newPath": "packages/ls/webview/app/src/features/duo-agent-platform/components/empty-state/EmptyState.vue",
+              "oldPath": "packages/ls/webview/app/src/features/duo-agent-platform/components/empty-state/EmptyState.vue",
+              "diffRefs": {
+                "baseSha": "de968b327fa5a3e2b70ff7a038793b43162c916f",
+                "headSha": "bd1d178b4e9ee522488701d4e04380f337dab5d0",
+                "startSha": "8c047f72c9aa0b2c4c95b8800cd362c5d969c14a"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/997420cd622bdccc117b54d82f50d05039d68d9c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4505445453",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-16T22:59:39Z",
+            "system": true,
+            "author": {
+              "username": "elwyn-gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/dd1e6291db0437a3d6e52df5d018b74089b6ee74",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4512266439",
+            "body": "started a [merge train](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_trains)",
+            "createdAt": "2026-12-17T15:28:55Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/75de17b90c62d2f34b04098f545165b8651eea06",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4512291361",
+            "body": "removed this merge request from the merge train because the pipeline did not succeed. [Learn more](https://gitlab.com/help/ci/pipelines/merge_trains.md#merge-request-dropped-from-the-merge-train).",
+            "createdAt": "2026-12-17T15:31:41Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/53e41ddbab56c47398f326f17e98afb1bf423230",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4514255250",
+            "body": "enabled automatic add to merge train when checks pass",
+            "createdAt": "2026-12-17T18:53:07Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1ffa9ef9fcc2e398acccfdab7d6dab655c40d734",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4514762968",
+            "body": "started a [merge train](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_trains)",
+            "createdAt": "2026-12-17T19:56:47Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/beb42ea2de3e0e61f5c1a66012d4ca91131e6d41",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4514879855",
+            "body": "mentioned in commit e5ebe940a7d08c417c6c16f89a49d15ebb2711ee",
+            "createdAt": "2026-12-17T20:13:41Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/068375d4830c5a9c4f2918c2da3be7e58736c240",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4516827105",
+            "body": "mentioned in merge request !5152",
+            "createdAt": "2026-12-18T01:16:40Z",
+            "system": true,
+            "author": {
+              "username": "elwyn-gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/72fb6c8a2211adadb1143f4b237e15c03c46bc6c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4521439588",
+            "body": ":tada: This MR is included in version 10.11.0 :tada:\n\nThe release is available on [GitLab release](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/releases/v10.11.0).\n\nYour **[semantic-release](https://github.com/semantic-release/semantic-release)** bot :package: :rocket:",
+            "createdAt": "2026-12-18T13:59:13Z",
+            "system": false,
+            "author": {
+              "username": "project_46519181_bot_ff7bba38e0eaf05d8bda03ad4a40d049",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    }
+  ]
 }

@@ -1,1541 +1,1541 @@
 {
- "project": "gitlab-org/gitlab-vscode-extension",
- "iid": "3375",
- "title": "feat(chat): show current editor selection in the context row",
- "description": "## Description\n\nExtension side of gitlab-org/editor-extensions/gitlab-lsp!4274. The language server can now show the editor selection as a badge in the chat context row. This MR sends it the data it needs.\n\n![output selection context_Screen Recording 2026-09-30 at 3.03.49 PM.mov](/uploads/55ac34dda4981a702fb452d550178322/output_selection_context_Screen_Recording_2026-09-30_at_3.03.49_PM.mov){width=900 height=592}\n\n- **Selection range in the reply:** the `$/gitlab/ai-context/editor-selection` reply now includes the 0-based range of the main selection, as a plain LSP range. A `vscode.Range` would serialize to `[start, end]`.\n- **Selection change notification:** a new `EditorSelectionNotifier` sends `$/gitlab/ai-context/didChangeEditorSelection` when the active editor's selection changes. It's debounced (200 ms), leaves out the text, and skips sends when nothing changed. It also sends once at startup, so a selection made before the language server started still shows.\n- **Output panel selections:** a selection in an `output:` document is sent with `source: 'output'`, and `fileName` is the channel's readable name. The badge then reads e.g. `GitLab Workflow · 19 lines` rather than looking like a code file. `getOutputChannelName` parses the two path formats VS Code uses (`extension-output-<extensionId>-#<n>-<name>` and `<extensionId>.<name>.log`). For built-in channels it falls back to `Output`.\n- **Language server restarts:** after the client restarts the language server, the current selection is sent again. Sends are skipped while the client isn't running. Open tabs and the active document have the same gap; that's tracked in #2353.\n\nCommits are split for review: selection range and notifier → Output panel label → language server bump → resend after a language server restart.\n\n**Requires gitlab-org/editor-extensions/gitlab-lsp!4274**, which shipped in `@gitlab-org/gitlab-lsp` 9.28.1. This branch bumps the dependency to `^9.28.1`, and `SelectionContext` now comes from the package.\n\n## Related Issues\n\nRelated to gitlab-org/editor-extensions/gitlab-lsp#3087\n\n## How has this been tested?\n\n- [ ]\n\n* Unit tests (Jest): `editor_selection`, `editor_selection_notifier`, `language_client_wrapper`. Against `@gitlab-org/gitlab-lsp` 9.28.1: the full `jest` unit suite passes (2538 tests), with `tsc --noEmit`, `eslint`, and `prettier` clean.\n* `output:` path formats were checked against real Output-panel documents in VS Code 1.92.2 (the minimum supported version at the time; `main` now requires 1.106.0) with a throwaway WebdriverIO spec, and the tests use those paths. The 1.136 formats come from its bundled source: `wdio-vscode-service` can't launch 1.136+ on macOS yet. No committed E2E test.\n\n* [ ] If `src/browser` or `src/common` has been modified, please consider interoperability with the Web IDE. See [Running the Extension in WebIDE.](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/blob/main/CONTRIBUTING.md?ref_type=heads#step---5--running-the-extension-in-webide)\n* [ ] Consider an [end-to-end test](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/blob/main/test/e2e/README.md) for significant new features that aren't covered by integration tests.\n\n## Screenshots (if appropriate)\n\n### What CHANGELOG entry will this MR create?\n\n- [ ] `fix: `Bug fix fixes - a user-facing issue in production - included in changelog\n- [x] `feature: `New feature - a user-facing change which adds functionality - included in changelog\n- [ ] `BREAKING CHANGE:` (fix or feature that would cause existing functionality to change) - should bump major version, mentioned in the changelog\n- [ ] None - other non-user-facing changes",
- "createdAt": "2026-09-30T19:49:21Z",
- "mergedAt": "2026-10-22T18:09:18Z",
- "webUrl": "https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_requests/3375",
- "author": {
-  "username": "ychen16"
- },
- "diffRefs": {
-  "baseSha": "2c12c656018f999121614c0196b0f2e18fc284e9",
-  "headSha": "d3c927dd5a1bc26929ffc99ae65a58d5ce397718",
-  "startSha": "2c12c656018f999121614c0196b0f2e18fc284e9"
- },
- "diffStatsSummary": {
-  "additions": 694,
-  "deletions": 2,
-  "fileCount": 7
- },
- "approvedBy": {
-  "nodes": [
-   {
-    "username": "juhee.lee"
-   },
-   {
-    "username": "kjamoralin"
-   }
+  "project": "gitlab-org/gitlab-vscode-extension",
+  "iid": "3375",
+  "title": "feat(chat): show current editor selection in the context row",
+  "description": "## Description\n\nExtension side of gitlab-org/editor-extensions/gitlab-lsp!4274. The language server can now show the editor selection as a badge in the chat context row. This MR sends it the data it needs.\n\n![output selection context_Screen Recording 2026-09-30 at 3.03.49 PM.mov](/uploads/55ac34dda4981a702fb452d550178322/output_selection_context_Screen_Recording_2026-09-30_at_3.03.49_PM.mov){width=900 height=592}\n\n- **Selection range in the reply:** the `$/gitlab/ai-context/editor-selection` reply now includes the 0-based range of the main selection, as a plain LSP range. A `vscode.Range` would serialize to `[start, end]`.\n- **Selection change notification:** a new `EditorSelectionNotifier` sends `$/gitlab/ai-context/didChangeEditorSelection` when the active editor's selection changes. It's debounced (200 ms), leaves out the text, and skips sends when nothing changed. It also sends once at startup, so a selection made before the language server started still shows.\n- **Output panel selections:** a selection in an `output:` document is sent with `source: 'output'`, and `fileName` is the channel's readable name. The badge then reads e.g. `GitLab Workflow · 19 lines` rather than looking like a code file. `getOutputChannelName` parses the two path formats VS Code uses (`extension-output-<extensionId>-#<n>-<name>` and `<extensionId>.<name>.log`). For built-in channels it falls back to `Output`.\n- **Language server restarts:** after the client restarts the language server, the current selection is sent again. Sends are skipped while the client isn't running. Open tabs and the active document have the same gap; that's tracked in #2353.\n\nCommits are split for review: selection range and notifier → Output panel label → language server bump → resend after a language server restart.\n\n**Requires gitlab-org/editor-extensions/gitlab-lsp!4274**, which shipped in `@gitlab-org/gitlab-lsp` 9.28.1. This branch bumps the dependency to `^9.28.1`, and `SelectionContext` now comes from the package.\n\n## Related Issues\n\nRelated to gitlab-org/editor-extensions/gitlab-lsp#3087\n\n## How has this been tested?\n\n- [ ]\n\n* Unit tests (Jest): `editor_selection`, `editor_selection_notifier`, `language_client_wrapper`. Against `@gitlab-org/gitlab-lsp` 9.28.1: the full `jest` unit suite passes (2538 tests), with `tsc --noEmit`, `eslint`, and `prettier` clean.\n* `output:` path formats were checked against real Output-panel documents in VS Code 1.92.2 (the minimum supported version at the time; `main` now requires 1.106.0) with a throwaway WebdriverIO spec, and the tests use those paths. The 1.136 formats come from its bundled source: `wdio-vscode-service` can't launch 1.136+ on macOS yet. No committed E2E test.\n\n* [ ] If `src/browser` or `src/common` has been modified, please consider interoperability with the Web IDE. See [Running the Extension in WebIDE.](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/blob/main/CONTRIBUTING.md?ref_type=heads#step---5--running-the-extension-in-webide)\n* [ ] Consider an [end-to-end test](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/blob/main/test/e2e/README.md) for significant new features that aren't covered by integration tests.\n\n## Screenshots (if appropriate)\n\n### What CHANGELOG entry will this MR create?\n\n- [ ] `fix: `Bug fix fixes - a user-facing issue in production - included in changelog\n- [x] `feature: `New feature - a user-facing change which adds functionality - included in changelog\n- [ ] `BREAKING CHANGE:` (fix or feature that would cause existing functionality to change) - should bump major version, mentioned in the changelog\n- [ ] None - other non-user-facing changes",
+  "createdAt": "2026-09-30T19:49:21Z",
+  "mergedAt": "2026-10-22T18:09:18Z",
+  "webUrl": "https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_requests/3375",
+  "author": {
+    "username": "ychen16"
+  },
+  "diffRefs": {
+    "baseSha": "2c12c656018f999121614c0196b0f2e18fc284e9",
+    "headSha": "d3c927dd5a1bc26929ffc99ae65a58d5ce397718",
+    "startSha": "2c12c656018f999121614c0196b0f2e18fc284e9"
+  },
+  "diffStatsSummary": {
+    "additions": 694,
+    "deletions": 2,
+    "fileCount": 7
+  },
+  "approvedBy": {
+    "nodes": [
+      {
+        "username": "juhee.lee"
+      },
+      {
+        "username": "kjamoralin"
+      }
+    ]
+  },
+  "commits": {
+    "nodes": [
+      {
+        "sha": "d3c927dd5a1bc26929ffc99ae65a58d5ce397718",
+        "committedDate": "2026-10-14T20:13:22+00:00",
+        "authoredDate": "2026-10-14T20:13:22+00:00"
+      },
+      {
+        "sha": "f893fee2ac1edbde93cc8e2ca9306aba2620d81b",
+        "committedDate": "2026-10-13T19:08:44+00:00",
+        "authoredDate": "2026-10-13T19:08:44+00:00"
+      },
+      {
+        "sha": "333ef59690b4fbe8f6788891ef54730914b5e679",
+        "committedDate": "2026-10-08T14:00:39-04:00",
+        "authoredDate": "2026-10-08T14:00:39-04:00"
+      },
+      {
+        "sha": "e20c4bb1dd7ed8647d60fada2233b9a0367d820a",
+        "committedDate": "2026-10-08T13:45:09-04:00",
+        "authoredDate": "2026-10-08T13:45:09-04:00"
+      },
+      {
+        "sha": "ead8249656646213cd0e919b4bfa6287929d94d4",
+        "committedDate": "2026-10-08T13:45:09-04:00",
+        "authoredDate": "2026-10-08T13:45:09-04:00"
+      },
+      {
+        "sha": "1ccf784dadc6fac47282c2ce3a67bdfe29ebf2ae",
+        "committedDate": "2026-10-08T13:37:44-04:00",
+        "authoredDate": "2026-09-30T17:32:43-04:00"
+      },
+      {
+        "sha": "2da827608ace4fce45f887ca43477eb862542ea9",
+        "committedDate": "2026-10-08T13:37:44-04:00",
+        "authoredDate": "2026-09-30T15:46:58-04:00"
+      },
+      {
+        "sha": "ec0c0a0e197d2c23fc4a3b9b6c15566ed48fc2c9",
+        "committedDate": "2026-10-08T13:37:44-04:00",
+        "authoredDate": "2026-09-30T15:46:33-04:00"
+      }
+    ]
+  },
+  "discussions": [
+    {
+      "id": "gid://gitlab/Discussion/7bf182fd4da61a6d33445e29f6b46840d90c6fc6",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3933237388",
+            "body": "assigned to @ychen16",
+            "createdAt": "2026-09-30T19:49:21Z",
+            "system": true,
+            "author": {
+              "username": "ychen16",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9a776179590ad1983426692ab975f1a6ed4fa918",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3933241286",
+            "body": "\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-vscode-extension)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nin the area of the merge request.\n\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@peterhegman` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/peterhegman) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/peterhegman.png){width=12} (UTC-7, 3 hours behind author) | `@andrei.zubov` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/andrei.zubov) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/andrei.zubov.png){width=12} (UTC+2, 6 hours ahead of author) |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n**If needed, you can retry the [🔁 `danger-review` job](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/jobs/17391303145) that generated this comment.**\n\n<p align=\"right\" data-meta=\"generated_by_b5b81a\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+            "createdAt": "2026-09-30T19:50:21Z",
+            "system": false,
+            "author": {
+              "username": "ghost1",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6731804e2cb15631feaf364c5c519cd808ea7676",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3933257725",
+            "body": "changed the description",
+            "createdAt": "2026-09-30T19:54:14Z",
+            "system": true,
+            "author": {
+              "username": "ychen16",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/53607e20db330d75e61b6ff9265b441f124153a6",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3933257735",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-09-30T19:54:15Z",
+            "system": true,
+            "author": {
+              "username": "ychen16",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5e34c0a0c5a5b878edd8ec18a610c1f3b589985f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3933257904",
+            "body": "marked this merge request as blocked by gitlab-org/editor-extensions/gitlab-lsp!4274",
+            "createdAt": "2026-09-30T19:54:17Z",
+            "system": true,
+            "author": {
+              "username": "ychen16",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a74da793d97fb9818e6a322f0a8fa0fbf6c88e25",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-09-30T19:55:12Z",
+      "resolvedBy": {
+        "username": "gitlab-bot"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/3933258801",
+            "body": "<details>\n<summary markdown=\"span\">Proper labels assigned to this merge request. Please ignore me.</summary>\n\n<!-- triage-serverless TypeLabelNudger -->\n:wave: `@ychen16` - please see the [following guidance](https://handbook.gitlab.com/handbook/product/groups/product-analysis/engineering/metrics/#work-type-classification)\nor try [using AI](https://contributors.gitlab.com/manage-merge-request?action=label&projectId=5261717&mergeRequestIid=3375)\nto update this merge request.\n| | 1 Error |\n| -------- | -------- |\n| :x: | Please add ~\"type::bug\" ~\"type::feature\", or ~\"type::maintenance\" label to this merge request. |\n</details>",
+            "createdAt": "2026-09-30T19:54:26Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3d617ef6024b49e76ff03414326d02aa69ae3b07",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3933262745",
+            "body": "resolved all threads",
+            "createdAt": "2026-09-30T19:55:12Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/31b7bad0fda36025adb55048af32261c7d9e79ee",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3933266178",
+            "body": "mentioned in merge request gitlab-org/editor-extensions/gitlab-lsp!4274",
+            "createdAt": "2026-09-30T19:55:48Z",
+            "system": true,
+            "author": {
+              "username": "ychen16",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7198550548490bbdf183980e18b0dfdb1d328ea7",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3933309364",
+            "body": "I focused on the two new core pieces of behavior: `getEditorSelectionContext`/`getOutputChannelName` in `editor_selection.ts` and the debounced `EditorSelectionNotifier`, since those are the parts most likely to have subtle logic bugs (range normalization, debounce/skip-when-unchanged logic, Output channel name parsing). I traced the removed `getActiveFileContext` usage to confirm it's still used correctly elsewhere (quick chat, duo chat webview) and only the LSP `EDITOR_SELECTION` request handler was switched, which matches the stated intent. The notifier's debounce, equality-skip, retry-on-failure, and dispose/cancel logic all check out against their tests. My main open question is whether the Output-channel path regexes match real VS Code `output:` URIs (the author explicitly flagged this as unverified), plus a low-confidence note on a possible flush/sendNow race and the temporary type-widening caveat already disclosed in the description. This is a small, well-tested diff; the main follow-up work is empirical verification of the Output-panel URI format before merging out of draft.\n\n1 finding (1 major) across 1 file:\n\n**Major**\n- unverified-parsing: `src/common/language_server/editor_selection.ts:20`",
+            "createdAt": "2026-09-30T20:04:40Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/12b70e74bca00abce679679c6c04107094bbfabe",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-09-30T22:00:47Z",
+      "resolvedBy": {
+        "username": "ychen16"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/3933309376",
+            "body": "**[Major] unverified-parsing**\n\nThese two regexes are anchored with `^` on the assumption that `uri.path` for an `output:` document begins directly with `extension-output-...` or `<extensionId>.<name>.log`, with no leading `/`. The author's own PR notes say this was read from VS Code 1.136 source but \"they haven't been checked yet with a real Output-panel document\". If the real `uri.path` for the `output` scheme is normalized with a leading `/` (as it is for many non-`file` VS Code URIs), both regexes will fail to match and every Output selection will silently fall back to the generic `'Output'` name instead of the channel's readable name — the whole feature described in the MR (`GitLab Workflow · 19 lines`) would then never trigger. Worth confirming against an actual Output document (e.g. via a quick manual/E2E check) before merge, or relaxing the regex to tolerate an optional leading slash.",
+            "createdAt": "2026-09-30T20:04:41Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 15,
+              "oldLine": null,
+              "newPath": "src/common/language_server/editor_selection.ts",
+              "oldPath": "src/common/language_server/editor_selection.ts",
+              "diffRefs": {
+                "baseSha": "2c12c656018f999121614c0196b0f2e18fc284e9",
+                "headSha": "d3c927dd5a1bc26929ffc99ae65a58d5ce397718",
+                "startSha": "2c12c656018f999121614c0196b0f2e18fc284e9"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/3933732265",
+            "body": "🤖: Checked against real `output:` documents in VS Code 1.92.2 (the minimum we support), using a throwaway WebdriverIO spec that creates channels, shows them, and reads `activeTextEditor.document.uri`:\n\n| Channel | `uri.path` |\n|---------|------------|\n| `createOutputChannel(name)` | `extension-output-nullExtensionDescription-#1-Duo Plain / Test #1` |\n| `createOutputChannel(name, { log: true })` | `nullExtensionDescription.Duo Log Test` |\n\n- **Leading slash:** none. `output:` isn't one of the schemes (`file`/`http`/`https`) that VS Code's `URI` prefixes with `/`, so the `^` anchors are correct.\n- **Real bug found:** in 1.92 log channels have no `.log` suffix (1.136 adds one), so those selections fell back to `Output`. Fixed in be3f86c2: the suffix is now optional, and the tests use the observed paths.\n- Focusing the Output panel does make it `activeTextEditor`, so the selection flow is covered end to end.\n\nI couldn't run 1.136 the same way: `wdio-vscode-service` launches `MacOS/Electron`, but 1.136 names the binary `MacOS/Code`, and 1.140 has no `cgmanifest.json` for the chromedriver lookup. The 1.136 formats come from its bundled source.",
+            "createdAt": "2026-09-30T21:32:59Z",
+            "system": false,
+            "author": {
+              "username": "ychen16",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 15,
+              "oldLine": null,
+              "newPath": "src/common/language_server/editor_selection.ts",
+              "oldPath": "src/common/language_server/editor_selection.ts",
+              "diffRefs": {
+                "baseSha": "2c12c656018f999121614c0196b0f2e18fc284e9",
+                "headSha": "d3c927dd5a1bc26929ffc99ae65a58d5ce397718",
+                "startSha": "2c12c656018f999121614c0196b0f2e18fc284e9"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/3933771196",
+            "body": "@GitLabDuo can this thread be resolved now?",
+            "createdAt": "2026-09-30T21:43:11Z",
+            "system": false,
+            "author": {
+              "username": "ychen16",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 15,
+              "oldLine": null,
+              "newPath": "src/common/language_server/editor_selection.ts",
+              "oldPath": "src/common/language_server/editor_selection.ts",
+              "diffRefs": {
+                "baseSha": "2c12c656018f999121614c0196b0f2e18fc284e9",
+                "headSha": "d3c927dd5a1bc26929ffc99ae65a58d5ce397718",
+                "startSha": "2c12c656018f999121614c0196b0f2e18fc284e9"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/3933773785",
+            "body": "Yes, this can be resolved. The current code on the branch confirms the fix:\n\n- `EXTENSION_CHANNEL_PATH` and `EXTENSION_LOG_CHANNEL_PATH` are both still anchored with `^`, but you verified against real 1.92.2 `output:` URIs that there's no leading slash — the scheme isn't normalized like `file`/`http`, so the anchors are valid.\n- The log-channel regex now correctly handles the discrepancy you found (`(?:\\.log)?` suffix is optional), matching both the 1.92 (`<extensionId>.<name>`) and 1.136 (`<extensionId>.<sanitized name>.log`) formats — see line 21 of `editor_selection.ts`.\n- The comment above the regexes (lines 16–19) was updated to document the verified behavior across both VS Code versions.\n\nThis addresses the original concern (silent fallback to `'Output'`) with concrete verification rather than just source-reading assumptions. Good to resolve.\n\n[View session](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/8862222)",
+            "createdAt": "2026-09-30T21:44:03Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 15,
+              "oldLine": null,
+              "newPath": "src/common/language_server/editor_selection.ts",
+              "oldPath": "src/common/language_server/editor_selection.ts",
+              "diffRefs": {
+                "baseSha": "2c12c656018f999121614c0196b0f2e18fc284e9",
+                "headSha": "d3c927dd5a1bc26929ffc99ae65a58d5ce397718",
+                "startSha": "2c12c656018f999121614c0196b0f2e18fc284e9"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/84ad9186d3d44ff7c0c7d6548e428c6428741f47",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3933585191",
+            "body": "<p>changed title from <code class=\"idiff\">Draft: feat(chat): s<span class=\"idiff left deletion\">end the</span> editor selection <span class=\"idiff deletion\">to</span> the <span class=\"idiff right deletion\">language server</span></code> to <code class=\"idiff\">Draft: feat(chat): s<span class=\"idiff left addition\">how current</span> editor selection <span class=\"idiff addition\">in</span> the <span class=\"idiff right addition\">context row</span></code></p>",
+            "createdAt": "2026-09-30T21:01:48Z",
+            "system": true,
+            "author": {
+              "username": "ychen16",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e3057d8a6de778e86d127c2b4db478c85f5ed0f5",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3933731461",
+            "body": "added 1 commit\n\n<ul><li>be3f86c2 - fix(chat): read Output log channel names on older VS Code</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3375/diffs?diff_id=2066774839&start_sha=c29157767405d54137c18816aa7a9231081bf6c4)",
+            "createdAt": "2026-09-30T21:32:47Z",
+            "system": true,
+            "author": {
+              "username": "ychen16",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/eb163766ab36acf4fdedb5d5009e198f6ebf3ff7",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3933733193",
+            "body": "changed the description",
+            "createdAt": "2026-09-30T21:33:13Z",
+            "system": true,
+            "author": {
+              "username": "ychen16",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/75b68c679f2822d7576feb8bbde13b00964043c3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3933830189",
+            "body": "resolved all threads",
+            "createdAt": "2026-09-30T22:00:47Z",
+            "system": true,
+            "author": {
+              "username": "ychen16",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/24f67a9d5dde2618a62850d05863f86a39cfa698",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-10-21T16:06:05Z",
+      "resolvedBy": {
+        "username": "ychen16"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/3933875205",
+            "body": "@james.casey see the screen recording in the description that responds to the trial customer's feedback. I decided to keep it simple so all chips are styled the same with solid border, even though current file as context only includes the path and timestamp. The agent will read the file anyway, so differentiating something that user has little control over is adding more confusion than value. Let me know what you think.\n\nThe recording in https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4263 shows more cases when you add/open files in a different order, if you're curious.",
+            "createdAt": "2026-09-30T22:13:25Z",
+            "system": false,
+            "author": {
+              "username": "ychen16",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/3944672717",
+            "body": "@ychen16 looks great. I like the details in both the drop-down and in the chip itself.",
+            "createdAt": "2026-10-02T11:25:02Z",
+            "system": false,
+            "author": {
+              "username": "james.casey",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a0f8e0ad86047af41ecfb4153cead72631031fcd",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3972748248",
+            "body": "requested review from @kjamoralin",
+            "createdAt": "2026-10-07T18:32:51Z",
+            "system": true,
+            "author": {
+              "username": "ychen16",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5a511fc7f823fca402df21296b0e42b9b80f83e9",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-10-08T20:22:54Z",
+      "resolvedBy": {
+        "username": "kjamoralin"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/3973390253",
+            "body": "> 🤖 AI-Generated\n\n**suggestion (non-blocking):** If the language server crashes, the client restarts it on its own (up to 4 times in 3 minutes), but `#lastSent` survives that. The new server starts with no selection, and selecting the same range again gets skipped here by `isEqual`, so the badge stays missing until the selection changes. Could we reset `#lastSent` and call `sendNow()` when `onDidChangeState` reports `Running`? Open tabs and the active document have the same gap today, so I'm fine with a follow-up issue for all three.",
+            "createdAt": "2026-10-07T20:29:11Z",
+            "system": false,
+            "author": {
+              "username": "kjamoralin",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 50,
+              "oldLine": null,
+              "newPath": "src/common/language_server/editor_selection_notifier.ts",
+              "oldPath": "src/common/language_server/editor_selection_notifier.ts",
+              "diffRefs": {
+                "baseSha": "2c12c656018f999121614c0196b0f2e18fc284e9",
+                "headSha": "d3c927dd5a1bc26929ffc99ae65a58d5ce397718",
+                "startSha": "2c12c656018f999121614c0196b0f2e18fc284e9"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/3979710031",
+            "body": "🤖: Fixed in e20c4bb1. `EditorSelectionNotifier` has a new `resend()` that clears `#lastSent` and sends straight away. `LanguageClientWrapper` calls it from `client.onDidChangeState` when the new state is `State.Running`, so a restarted server gets the current selection even if it hasn't changed. Tests cover `resend` with an unchanged selection and a `Starting → Running` change in the wrapper.\n\nOpen tabs and the active document are in #2353. One thing to check there first: `vscode-languageclient` may already re-send `didOpen` for documents it syncs, so the open-tabs part might only affect tabs that haven't been loaded yet.",
+            "createdAt": "2026-10-08T17:47:11Z",
+            "system": false,
+            "author": {
+              "username": "ychen16",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 50,
+              "oldLine": null,
+              "newPath": "src/common/language_server/editor_selection_notifier.ts",
+              "oldPath": "src/common/language_server/editor_selection_notifier.ts",
+              "diffRefs": {
+                "baseSha": "2c12c656018f999121614c0196b0f2e18fc284e9",
+                "headSha": "d3c927dd5a1bc26929ffc99ae65a58d5ce397718",
+                "startSha": "2c12c656018f999121614c0196b0f2e18fc284e9"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/939570db3d76f7bbf6497cb75689ee0f903203ab",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-10-08T20:22:55Z",
+      "resolvedBy": {
+        "username": "kjamoralin"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/3973390278",
+            "body": "> 🤖 AI-Generated\n\n**suggestion (non-blocking):** Once the client is stopped (after the crash limit, or during `restartLanguageServer` before the wrapper is disposed), `sendNotification` rejects with \"Client is not running\". Since the catch also resets `#lastSent`, every selection change after that writes a warning to the output channel. Maybe log this at debug level, or skip the send when `!client.isRunning()`?",
+            "createdAt": "2026-10-07T20:29:12Z",
+            "system": false,
+            "author": {
+              "username": "kjamoralin",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 58,
+              "oldLine": null,
+              "newPath": "src/common/language_server/editor_selection_notifier.ts",
+              "oldPath": "src/common/language_server/editor_selection_notifier.ts",
+              "diffRefs": {
+                "baseSha": "2c12c656018f999121614c0196b0f2e18fc284e9",
+                "headSha": "d3c927dd5a1bc26929ffc99ae65a58d5ce397718",
+                "startSha": "2c12c656018f999121614c0196b0f2e18fc284e9"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/3979710081",
+            "body": "🤖: Went with skipping the send, in e20c4bb1. The notifier now takes a `canSend` check, and the wrapper passes `() => client.isRunning()`. While the client isn't running, changes are skipped and not recorded in `#lastSent`, so there's no warning per selection change, and the `Running` resend from the other thread catches up after a restart. Real send failures still log a warning.",
+            "createdAt": "2026-10-08T17:47:11Z",
+            "system": false,
+            "author": {
+              "username": "ychen16",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 58,
+              "oldLine": null,
+              "newPath": "src/common/language_server/editor_selection_notifier.ts",
+              "oldPath": "src/common/language_server/editor_selection_notifier.ts",
+              "diffRefs": {
+                "baseSha": "2c12c656018f999121614c0196b0f2e18fc284e9",
+                "headSha": "d3c927dd5a1bc26929ffc99ae65a58d5ce397718",
+                "startSha": "2c12c656018f999121614c0196b0f2e18fc284e9"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/923ed4144cfa869d545d6cd8576d9d6ce7c8235b",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-10-08T20:22:56Z",
+      "resolvedBy": {
+        "username": "kjamoralin"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/3973390319",
+            "body": "> 🤖 AI-Generated\n\n**nit (non-blocking):** I think this test only checks the mock `Selection` in `src/common/test_utils/selection.ts`, which already orders `start`/`end`; `toLspRange` just copies them. Could we drop it, or rename it to say it relies on `Selection.start`/`end` being ordered?",
+            "createdAt": "2026-10-07T20:29:12Z",
+            "system": false,
+            "author": {
+              "username": "kjamoralin",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 135,
+              "oldLine": null,
+              "newPath": "src/common/language_server/editor_selection.test.ts",
+              "oldPath": null,
+              "diffRefs": {
+                "baseSha": "c95eadf0b3d41db1f9ebf6f5d688cd4f2923c497",
+                "headSha": "be3f86c200330611875f9d135edbb4e6e4ef38b7",
+                "startSha": "75a2070612a194cbbd9f72441bad2cf6a292c866"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/3979700519",
+            "body": "changed this line in [version 3 of the diff](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3375/diffs?diff_id=2088246830&start_sha=be3f86c200330611875f9d135edbb4e6e4ef38b7#2714e15cf84e443b62dc34482bee80fbc596e463_135_135)",
+            "createdAt": "2026-10-08T17:45:27Z",
+            "system": true,
+            "author": {
+              "username": "ychen16",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 135,
+              "oldLine": null,
+              "newPath": "src/common/language_server/editor_selection.test.ts",
+              "oldPath": null,
+              "diffRefs": {
+                "baseSha": "c95eadf0b3d41db1f9ebf6f5d688cd4f2923c497",
+                "headSha": "be3f86c200330611875f9d135edbb4e6e4ef38b7",
+                "startSha": "75a2070612a194cbbd9f72441bad2cf6a292c866"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/3979710132",
+            "body": "🤖: Renamed it in e20c4bb1 to `uses Selection.start/end (not anchor/active), so a backwards selection starts before it ends`. I kept it rather than dropping it: it still fails if someone switches `toLspRange` to `anchor`/`active`, and the new name says it relies on `start`/`end` being ordered.",
+            "createdAt": "2026-10-08T17:47:12Z",
+            "system": false,
+            "author": {
+              "username": "ychen16",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 135,
+              "oldLine": null,
+              "newPath": "src/common/language_server/editor_selection.test.ts",
+              "oldPath": null,
+              "diffRefs": {
+                "baseSha": "c95eadf0b3d41db1f9ebf6f5d688cd4f2923c497",
+                "headSha": "be3f86c200330611875f9d135edbb4e6e4ef38b7",
+                "startSha": "75a2070612a194cbbd9f72441bad2cf6a292c866"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e00bb028b3d5eb1a63d59bbe1bc27d0bb959981a",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-10-08T20:22:57Z",
+      "resolvedBy": {
+        "username": "kjamoralin"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/3973390432",
+            "body": "> 🤖 AI-Generated\n\nThanks for splitting the commits, that made this easy to follow! The notifier and the Output channel parsing look good to me, and I only left non-blocking comments. Once https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4274 is in a release, this needs a rebase and the language server bump, and then the local `SelectionContext` types can come from the package. :ping_pong:",
+            "createdAt": "2026-10-07T20:29:12Z",
+            "system": false,
+            "author": {
+              "username": "kjamoralin",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/3973463253",
+            "body": "> 🤖 AI-Generated\n\nI ran this branch locally against a build of gitlab-lsp `main`, which includes https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4274:\n\n| Check | Published LS 9.22.0 | LS `main` |\n|---|---|---|\n| `jest` on `editor_selection`, `editor_selection_notifier`, `language_client_wrapper` | 83/83 pass | 83/83 pass |\n| `tsc -p . --noEmit` | 4 errors | 0 errors |\n| `eslint` + `prettier --check` on the changed files | - | clean |\n\nThe 4 type errors on 9.22.0 are the missing `DidChangeEditorSelectionNotificationType` export and `SelectionContext` without `source`, so they should go away with the LS bump. Jest passes on both, so `tsc` is the check that catches a missing bump. I didn't test the badge in VS Code itself.",
+            "createdAt": "2026-10-07T20:39:25Z",
+            "system": false,
+            "author": {
+              "username": "kjamoralin",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/3979710175",
+            "body": "🤖: Done. I rebased onto `main` and bumped `@gitlab-org/gitlab-lsp` to `^9.28.1` in ead82496. 9.27.0 doesn't have the selection API; 9.28.1 does. `SelectionContext` now comes from the package, and the local widening and TODO are gone. `EditorSelectionPreview` stays local because the package doesn't export it.\n\n- **Lockfile:** `npm install` deleted the nested `picomatch` peer entry from 6090bd15. I put it back exactly as it is on `main`. The other lockfile changes are 9.28.1's own dependency bumps.\n- **Checks** against the real 9.28.1 install after `npm ci`:\n  - `tsc -p . --noEmit`: 0 errors\n  - `eslint` and `prettier --check` on the changed files: clean\n  - `jest` (full unit suite): 2538 of 2538 pass\n- **Not run:** the integration tests. I haven't checked the badge by hand in VS Code since the rebase.",
+            "createdAt": "2026-10-08T17:47:12Z",
+            "system": false,
+            "author": {
+              "username": "ychen16",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/86e316518557ff4342d7de5e7c6860665aab4c9a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3973390437",
+            "body": "left review comments",
+            "createdAt": "2026-10-07T20:29:13Z",
+            "system": true,
+            "author": {
+              "username": "kjamoralin",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6b41fabf426367f546221248b222bb2a08e8cd9b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3979700546",
+            "body": "added 51 commits\n\n<ul><li>be3f86c2...230e8445 - 46 commits from branch <code>main</code></li><li>ec0c0a0e - feat(chat): send editor selection range to the language server</li><li>2da82760 - feat(chat): label Output panel selections by channel name</li><li>1ccf784d - fix(chat): read Output log channel names on older VS Code</li><li>ead82496 - chore(deps): update @gitlab-org/gitlab-lsp to ^9.28.1</li><li>e20c4bb1 - fix(chat): resend editor selection after language server restart</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3375/diffs?diff_id=2088246830&start_sha=be3f86c200330611875f9d135edbb4e6e4ef38b7)",
+            "createdAt": "2026-10-08T17:45:27Z",
+            "system": true,
+            "author": {
+              "username": "ychen16",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f38c2fa98d9c7e98ae6de18b46161067b218ce6c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3979705064",
+            "body": "mentioned in issue #2353",
+            "createdAt": "2026-10-08T17:46:18Z",
+            "system": true,
+            "author": {
+              "username": "ychen16",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/745e3a6dcd90ede33cf0c1d64b88af41ac535680",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3979721091",
+            "body": "changed the description",
+            "createdAt": "2026-10-08T17:48:40Z",
+            "system": true,
+            "author": {
+              "username": "ychen16",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/63ad6316af50888a6e87d8cbd24dc37d90279ab9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3979793479",
+            "body": "added 1 commit\n\n<ul><li>333ef596 - chore(chat): note that VS Code 1.106 still uses log channel paths without .log</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3375/diffs?diff_id=2088286471&start_sha=e20c4bb1dd7ed8647d60fada2233b9a0367d820a)",
+            "createdAt": "2026-10-08T18:00:43Z",
+            "system": true,
+            "author": {
+              "username": "ychen16",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f2e90ba2940c7ad6a8ace1b4d5f695e3e6a9dc83",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3979815662",
+            "body": "requested review from @kjamoralin",
+            "createdAt": "2026-10-08T18:04:42Z",
+            "system": true,
+            "author": {
+              "username": "ychen16",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b3a09b82a51916e4eaace4cc7c441c6bc44b7727",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3979817185",
+            "body": "marked this merge request as **ready**",
+            "createdAt": "2026-10-08T18:04:57Z",
+            "system": true,
+            "author": {
+              "username": "ychen16",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/653d495f8b4551bb6ae1d8dc467443d8ad016c2a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3980613155",
+            "body": "approved this merge request",
+            "createdAt": "2026-10-08T20:23:37Z",
+            "system": true,
+            "author": {
+              "username": "kjamoralin",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7da4a84dfec4d34f5a18069ab6eaafb2a63f2833",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-10-21T16:05:57Z",
+      "resolvedBy": {
+        "username": "ychen16"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/3980613236",
+            "body": "> 🤖 AI-Generated\n\n**nit (non-blocking):** I think the two \"on start\" tests pass without the `sendNow()` at the end of `initAndStart`, since the default `onDidChangeState` mock fires `Running` as soon as the wrapper subscribes, so `resend()` sends first and `sendNow()` gets skipped as unchanged. Could we use the non-firing listener mock from the \"when the language server restarts\" block in these two tests?",
+            "createdAt": "2026-10-08T20:23:38Z",
+            "system": false,
+            "author": {
+              "username": "kjamoralin",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 502,
+              "oldLine": null,
+              "newPath": "src/common/language_server/language_client_wrapper.test.ts",
+              "oldPath": "src/common/language_server/language_client_wrapper.test.ts",
+              "diffRefs": {
+                "baseSha": "2c12c656018f999121614c0196b0f2e18fc284e9",
+                "headSha": "d3c927dd5a1bc26929ffc99ae65a58d5ce397718",
+                "startSha": "2c12c656018f999121614c0196b0f2e18fc284e9"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4007568568",
+            "body": "🤖: Good catch, thanks. Fixed in f893fee2ac1edbde93cc8e2ca9306aba2620d81b.\n\nI moved the non-firing `onDidChangeState` listener mock (and `fireStateChange`) out of the `when the language server restarts` block into a `beforeEach` on the parent `send editor selection` block. Now both \"on start\" tests use it too. `Running` no longer fires on subscribe, so the only send on start comes from the `sendNow()` at the end of `initAndStart`. Without that call, neither test gets a selection notification. No production code changed.\n\nMR pipeline [#2943944425](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/pipelines/2943944425): `test-unit` passed (293 suites, 2543 tests, including `language_client_wrapper`, `editor_selection_notifier` and `editor_selection`), and `lint` passed. The e2e jobs failed during setup (`Couldn't fetch Chromedriver version`), which is unrelated to this change.",
+            "createdAt": "2026-10-13T19:33:39Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 502,
+              "oldLine": null,
+              "newPath": "src/common/language_server/language_client_wrapper.test.ts",
+              "oldPath": "src/common/language_server/language_client_wrapper.test.ts",
+              "diffRefs": {
+                "baseSha": "2c12c656018f999121614c0196b0f2e18fc284e9",
+                "headSha": "d3c927dd5a1bc26929ffc99ae65a58d5ce397718",
+                "startSha": "2c12c656018f999121614c0196b0f2e18fc284e9"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6e890fbcb09286b94c69049c9ec6f8b4bff94c24",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-10-21T16:05:45Z",
+      "resolvedBy": {
+        "username": "ychen16"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/3980613295",
+            "body": "Thanks for the quick turnaround on all three threads, the restart resend and the `isRunning()` guard look good to me! Left one test nit, non-blocking. :rocket:",
+            "createdAt": "2026-10-08T20:23:38Z",
+            "system": false,
+            "author": {
+              "username": "kjamoralin",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/3980634881",
+            "body": "Passing this over to @juhee.lee as well for a maintainer review :thankyou:",
+            "createdAt": "2026-10-08T20:27:23Z",
+            "system": false,
+            "author": {
+              "username": "kjamoralin",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0e39b3fc9ab751478c7640b60efab57b44bdd61e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3980634904",
+            "body": "requested review from @juhee.lee",
+            "createdAt": "2026-10-08T20:27:24Z",
+            "system": true,
+            "author": {
+              "username": "kjamoralin",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7c0ea0ea7a7a102f90828ba71859d19f1e92a2f3",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-10-22T17:23:43Z",
+      "resolvedBy": {
+        "username": "juhee.lee"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/3986976628",
+            "body": "@ychen16 LGTM! Nothing blocking from my end. I will wait for you to check out Karl's comment and hold off from merging until LSP is updated to [v9.28.1](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_requests/3393)",
+            "createdAt": "2026-10-09T19:02:29Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4007590515",
+            "body": "Addressed Karl's comment and the LSP version update is now done.\n\n@dbernardi by any chance can you help merge this one while Juhee is OOO?",
+            "createdAt": "2026-10-13T19:37:50Z",
+            "system": false,
+            "author": {
+              "username": "ychen16",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4060030753",
+            "body": "@juhee.lee Just a ping to see if you can help merge this MR this week :) Thank you! (Karl's comment and LSP update are addressed/done)",
+            "createdAt": "2026-10-21T16:04:32Z",
+            "system": false,
+            "author": {
+              "username": "ychen16",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4070015718",
+            "body": "@ychen16 Thank you for addressing the feedbacks and the patience in getting this merged! Merging :ship_it_parrot:",
+            "createdAt": "2026-10-22T17:15:31Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4070068779",
+            "body": "@ychen16 apologies for missing this. Thank you @juhee.lee for getting back to this :rocket:",
+            "createdAt": "2026-10-22T17:23:44Z",
+            "system": false,
+            "author": {
+              "username": "dbernardi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/819a80618814568b87db311dadc588e7aabbe2c5",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3986976935",
+            "body": "approved this merge request",
+            "createdAt": "2026-10-09T19:02:34Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d706508934ed01709c6ad367ee4a3029696f7d7d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3987290644",
+            "body": "mentioned in merge request !3393",
+            "createdAt": "2026-10-09T20:15:32Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/111bdb8c49a805a8d1dcc71075f4bebc8eb50937",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4007428539",
+            "body": "added 1 commit\n\n<ul><li>f893fee2 - test(chat): exercise initAndStart sendNow without Running state firing</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3375/diffs?diff_id=2100578013&start_sha=333ef59690b4fbe8f6788891ef54730914b5e679)",
+            "createdAt": "2026-10-13T19:08:48Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e82f740690c8851b659628fe1f9b44ecace9fb7e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4007435611",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- Output channel name parsing: the regexes match the path formats the author observed in VS Code 1.92 and read from the 1.136 source. The earlier thread on this is resolved and I verified it.\n- Notifier: the debounce, the skip when nothing changed, the clearing of the last-sent value after a failed send, and the dispose and canSend handling all look correct.\n- Language client wiring: the notifier and the state listener are added to the subscriptions after startup, so they are disposed with the wrapper. Restarts trigger a resend, and sends are skipped while the client is not running.\n- Selection range: it is converted to a plain LSP range, and preview and context share one code path. The selected text is read only for the request reply, not for the notification.\n- Tests: they cover each of these behaviours. I found no GraphQL changes in this MR, so the GraphQL compatibility instruction does not apply.",
+            "createdAt": "2026-10-13T19:10:04Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e6f0662d77f179e416d7ab0e891de91498243034",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4015236719",
+            "body": "started session [9493092](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/9493092) triggered by @ychen16",
+            "createdAt": "2026-10-14T20:12:12Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6e245d113a25511ae321f7dc530b44a3525319b5",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4015247443",
+            "body": "added 25 commits\n\n<ul><li>f893fee2...2c12c656 - 24 commits from branch <code>main</code></li><li>d3c927dd - Merge remote-tracking branch &#39;origin/main&#39; into 3087/show-editor-highlight-context-vscode</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3375/diffs?diff_id=2104276635&start_sha=f893fee2ac1edbde93cc8e2ca9306aba2620d81b)",
+            "createdAt": "2026-10-14T20:13:46Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2ecfad61f39475effcb6a6f044bed3e0c4e9d682",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-10-21T16:06:45Z",
+      "resolvedBy": {
+        "username": "ychen16"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4015248229",
+            "body": "Resolved the merge conflicts with `main` in d3c927dd (a regular merge commit, no force push).\n\n**Files with conflicts:** `package.json`, `package-lock.json`. Both were staged individually by path.\n\n**How I resolved them:** every conflict was a dependency version. I took `main`'s side in each case:\n- `@gitlab-org/gitlab-lsp`: this MR bumped it to `^9.28.1` and `main` has `^9.30.0`. The newer version still meets this MR's minimum, so the selection-context support from 9.28.1 is still there.\n- `isomorphic-git` (pulled in by gitlab-lsp in the lockfile): `1.42.4` became `1.42.6`, matching the gitlab-lsp version above.\n\nBoth files are now identical to `main` and parse as valid JSON. No other file in the result differs from what the two branches already had. `src/common/language_server/language_client_wrapper.ts` was changed on both branches, but git merged it automatically with no conflicts.\n\n**Not verified:** `npm ci` failed with a 403 from the npm registry, so I couldn't run unit tests, type-check or lint. Please rely on the MR pipeline. Missing tooling can be set up through `.gitlab/duo/agent-config.yml`.",
+            "createdAt": "2026-10-14T20:13:51Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/dc0ad1d4664be88c27fdc16e680ccc58b31de0c2",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4015249200",
+            "body": "completed session [9493092](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/9493092)",
+            "createdAt": "2026-10-14T20:13:59Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ed37ee1b8df96d0ecea92f87a44826743d09cf37",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4015252168",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- Output channel path parsing: the `^` anchors hold, because real `output:` URIs have no leading slash. The optional `.log` suffix covers both VS Code path formats.\n- Startup and restart flow in `language_client_wrapper.ts`: the notifier is created after the client has started. `sendNow()` covers a selection made before startup, and the Running-state handler covers restarts. `canSend` skips sends while the client is stopped without recording them.\n- Notifier lifecycle: dispose cancels the debounce and the listeners. A failed send resets `lastSent` so the next change retries. The text is never read for notifications.\n- Selection reply: the range is converted to a plain LSP object, so `vscode.Range` array serialization can't affect it. Backwards selections are handled by using `start` and `end`. An empty selection or an empty file name returns null.\n- Nothing here touches GraphQL, so the GraphQL compatibility guide doesn't apply.",
+            "createdAt": "2026-10-14T20:14:27Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ce3fcb1bd0b5a8efec1b4f3a89895d0bdd813181",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4070015738",
+            "body": "resolved all threads",
+            "createdAt": "2026-10-22T17:15:31Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7d90474d8bfeda46a3090169f95b0e34f1a45eae",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4070017385",
+            "body": "added this merge request to the [merge train](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_trains) at position 3",
+            "createdAt": "2026-10-22T17:15:46Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/94c3b16a34dd18b949ecd930de1a6453cc1a79c9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4070386357",
+            "body": "mentioned in commit 7c7070b2aefe5dc6324f82b9599cf5846094b582",
+            "createdAt": "2026-10-22T18:09:18Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1cec9933f046fbbe1760a1073fc394ceeedfdf17",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4070387053",
+            "body": "✅ Duo Developer has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/9912342\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-10-22T18:09:25Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3d12e13845b274142e98218b11afe79e34c1f8e2",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4070387139",
+            "body": "started session [9912342](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/9912342) triggered by @ychen16",
+            "createdAt": "2026-10-22T18:09:26Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/769f5365b18a1aaf135cc28462f7e02708e4d200",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4070402812",
+            "body": "mentioned in merge request !3437",
+            "createdAt": "2026-10-22T18:11:44Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6fe63116042ed748698c104420cf4bd23d0187b4",
+      "resolvable": true,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4070403116",
+            "body": "**Memory distillation summary**\n\nAnalyzed session [9493092](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/9493092) (merge-conflict resolution for this MR).\n\n**Key finding:** `node_modules` was missing and `npm ci` failed with a 403 from registry.npmjs.org, so the agent couldn't run tests, type-check or lint and had to report the merge as unverified. Fix: add `npm ci` to `setup_script` in a new `.gitlab/duo/agent-config.yml`.\n\nThe conflict resolution itself (`package.json`/`package-lock.json` version bumps) went cleanly. It produced no other systemic findings, so no `AGENTS.md` changes.\n\nMR opened: https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_requests/3437\n\nFeedback or issues? https://gitlab.com/gitlab-org/gitlab/-/work_items/613978",
+            "createdAt": "2026-10-22T18:11:46Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9afac72e67618bd1cad820b6c92e8c0287bb2ecf",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4070404762",
+            "body": "completed session [9912342](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/9912342)",
+            "createdAt": "2026-10-22T18:12:00Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/02d32ebeb2b9ef8d76bcb4f5a74f01fe183a4674",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4071107917",
+            "body": ":tada: This MR is included in version 7.3.0 :tada:\n\nThe release is available on [GitLab release](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/releases/v7.3.0).\n\nYour **[semantic-release](https://github.com/semantic-release/semantic-release)** bot :package: :rocket:",
+            "createdAt": "2026-10-22T19:55:26Z",
+            "system": false,
+            "author": {
+              "username": "project_5261717_bot_f2d536c610247c20bf43799289fac78a",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e673881243d49e0caac3bc7aea67e06aa2489e0f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4120265645",
+            "body": "mentioned in merge request gitlab-com/www-gitlab-com!144523",
+            "createdAt": "2026-10-29T20:37:14Z",
+            "system": true,
+            "author": {
+              "username": "kjamoralin",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    }
   ]
- },
- "commits": {
-  "nodes": [
-   {
-    "sha": "d3c927dd5a1bc26929ffc99ae65a58d5ce397718",
-    "committedDate": "2026-10-14T20:13:22+00:00",
-    "authoredDate": "2026-10-14T20:13:22+00:00"
-   },
-   {
-    "sha": "f893fee2ac1edbde93cc8e2ca9306aba2620d81b",
-    "committedDate": "2026-10-13T19:08:44+00:00",
-    "authoredDate": "2026-10-13T19:08:44+00:00"
-   },
-   {
-    "sha": "333ef59690b4fbe8f6788891ef54730914b5e679",
-    "committedDate": "2026-10-08T14:00:39-04:00",
-    "authoredDate": "2026-10-08T14:00:39-04:00"
-   },
-   {
-    "sha": "e20c4bb1dd7ed8647d60fada2233b9a0367d820a",
-    "committedDate": "2026-10-08T13:45:09-04:00",
-    "authoredDate": "2026-10-08T13:45:09-04:00"
-   },
-   {
-    "sha": "ead8249656646213cd0e919b4bfa6287929d94d4",
-    "committedDate": "2026-10-08T13:45:09-04:00",
-    "authoredDate": "2026-10-08T13:45:09-04:00"
-   },
-   {
-    "sha": "1ccf784dadc6fac47282c2ce3a67bdfe29ebf2ae",
-    "committedDate": "2026-10-08T13:37:44-04:00",
-    "authoredDate": "2026-09-30T17:32:43-04:00"
-   },
-   {
-    "sha": "2da827608ace4fce45f887ca43477eb862542ea9",
-    "committedDate": "2026-10-08T13:37:44-04:00",
-    "authoredDate": "2026-09-30T15:46:58-04:00"
-   },
-   {
-    "sha": "ec0c0a0e197d2c23fc4a3b9b6c15566ed48fc2c9",
-    "committedDate": "2026-10-08T13:37:44-04:00",
-    "authoredDate": "2026-09-30T15:46:33-04:00"
-   }
-  ]
- },
- "discussions": [
-  {
-   "id": "gid://gitlab/Discussion/7bf182fd4da61a6d33445e29f6b46840d90c6fc6",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3933237388",
-      "body": "assigned to @ychen16",
-      "createdAt": "2026-09-30T19:49:21Z",
-      "system": true,
-      "author": {
-       "username": "ychen16",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/9a776179590ad1983426692ab975f1a6ed4fa918",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3933241286",
-      "body": "\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-vscode-extension)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nin the area of the merge request.\n\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@peterhegman` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/peterhegman) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/peterhegman.png){width=12} (UTC-7, 3 hours behind author) | `@andrei.zubov` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/andrei.zubov) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/andrei.zubov.png){width=12} (UTC+2, 6 hours ahead of author) |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n**If needed, you can retry the [🔁 `danger-review` job](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/jobs/17391303145) that generated this comment.**\n\n<p align=\"right\" data-meta=\"generated_by_b5b81a\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
-      "createdAt": "2026-09-30T19:50:21Z",
-      "system": false,
-      "author": {
-       "username": "ghost1",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/6731804e2cb15631feaf364c5c519cd808ea7676",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3933257725",
-      "body": "changed the description",
-      "createdAt": "2026-09-30T19:54:14Z",
-      "system": true,
-      "author": {
-       "username": "ychen16",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/53607e20db330d75e61b6ff9265b441f124153a6",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3933257735",
-      "body": "requested review from @GitLabDuo",
-      "createdAt": "2026-09-30T19:54:15Z",
-      "system": true,
-      "author": {
-       "username": "ychen16",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/5e34c0a0c5a5b878edd8ec18a610c1f3b589985f",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3933257904",
-      "body": "marked this merge request as blocked by gitlab-org/editor-extensions/gitlab-lsp!4274",
-      "createdAt": "2026-09-30T19:54:17Z",
-      "system": true,
-      "author": {
-       "username": "ychen16",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/a74da793d97fb9818e6a322f0a8fa0fbf6c88e25",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-09-30T19:55:12Z",
-   "resolvedBy": {
-    "username": "gitlab-bot"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiscussionNote/3933258801",
-      "body": "<details>\n<summary markdown=\"span\">Proper labels assigned to this merge request. Please ignore me.</summary>\n\n<!-- triage-serverless TypeLabelNudger -->\n:wave: `@ychen16` - please see the [following guidance](https://handbook.gitlab.com/handbook/product/groups/product-analysis/engineering/metrics/#work-type-classification)\nor try [using AI](https://contributors.gitlab.com/manage-merge-request?action=label&projectId=5261717&mergeRequestIid=3375)\nto update this merge request.\n| | 1 Error |\n| -------- | -------- |\n| :x: | Please add ~\"type::bug\" ~\"type::feature\", or ~\"type::maintenance\" label to this merge request. |\n</details>",
-      "createdAt": "2026-09-30T19:54:26Z",
-      "system": false,
-      "author": {
-       "username": "gitlab-bot",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/3d617ef6024b49e76ff03414326d02aa69ae3b07",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3933262745",
-      "body": "resolved all threads",
-      "createdAt": "2026-09-30T19:55:12Z",
-      "system": true,
-      "author": {
-       "username": "gitlab-bot",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/31b7bad0fda36025adb55048af32261c7d9e79ee",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3933266178",
-      "body": "mentioned in merge request gitlab-org/editor-extensions/gitlab-lsp!4274",
-      "createdAt": "2026-09-30T19:55:48Z",
-      "system": true,
-      "author": {
-       "username": "ychen16",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/7198550548490bbdf183980e18b0dfdb1d328ea7",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3933309364",
-      "body": "I focused on the two new core pieces of behavior: `getEditorSelectionContext`/`getOutputChannelName` in `editor_selection.ts` and the debounced `EditorSelectionNotifier`, since those are the parts most likely to have subtle logic bugs (range normalization, debounce/skip-when-unchanged logic, Output channel name parsing). I traced the removed `getActiveFileContext` usage to confirm it's still used correctly elsewhere (quick chat, duo chat webview) and only the LSP `EDITOR_SELECTION` request handler was switched, which matches the stated intent. The notifier's debounce, equality-skip, retry-on-failure, and dispose/cancel logic all check out against their tests. My main open question is whether the Output-channel path regexes match real VS Code `output:` URIs (the author explicitly flagged this as unverified), plus a low-confidence note on a possible flush/sendNow race and the temporary type-widening caveat already disclosed in the description. This is a small, well-tested diff; the main follow-up work is empirical verification of the Output-panel URI format before merging out of draft.\n\n1 finding (1 major) across 1 file:\n\n**Major**\n- unverified-parsing: `src/common/language_server/editor_selection.ts:20`",
-      "createdAt": "2026-09-30T20:04:40Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/12b70e74bca00abce679679c6c04107094bbfabe",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-09-30T22:00:47Z",
-   "resolvedBy": {
-    "username": "ychen16"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/3933309376",
-      "body": "**[Major] unverified-parsing**\n\nThese two regexes are anchored with `^` on the assumption that `uri.path` for an `output:` document begins directly with `extension-output-...` or `<extensionId>.<name>.log`, with no leading `/`. The author's own PR notes say this was read from VS Code 1.136 source but \"they haven't been checked yet with a real Output-panel document\". If the real `uri.path` for the `output` scheme is normalized with a leading `/` (as it is for many non-`file` VS Code URIs), both regexes will fail to match and every Output selection will silently fall back to the generic `'Output'` name instead of the channel's readable name — the whole feature described in the MR (`GitLab Workflow · 19 lines`) would then never trigger. Worth confirming against an actual Output document (e.g. via a quick manual/E2E check) before merge, or relaxing the regex to tolerate an optional leading slash.",
-      "createdAt": "2026-09-30T20:04:41Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 15,
-       "oldLine": null,
-       "newPath": "src/common/language_server/editor_selection.ts",
-       "oldPath": "src/common/language_server/editor_selection.ts",
-       "diffRefs": {
-        "baseSha": "2c12c656018f999121614c0196b0f2e18fc284e9",
-        "headSha": "d3c927dd5a1bc26929ffc99ae65a58d5ce397718",
-        "startSha": "2c12c656018f999121614c0196b0f2e18fc284e9"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/3933732265",
-      "body": "🤖: Checked against real `output:` documents in VS Code 1.92.2 (the minimum we support), using a throwaway WebdriverIO spec that creates channels, shows them, and reads `activeTextEditor.document.uri`:\n\n| Channel | `uri.path` |\n|---------|------------|\n| `createOutputChannel(name)` | `extension-output-nullExtensionDescription-#1-Duo Plain / Test #1` |\n| `createOutputChannel(name, { log: true })` | `nullExtensionDescription.Duo Log Test` |\n\n- **Leading slash:** none. `output:` isn't one of the schemes (`file`/`http`/`https`) that VS Code's `URI` prefixes with `/`, so the `^` anchors are correct.\n- **Real bug found:** in 1.92 log channels have no `.log` suffix (1.136 adds one), so those selections fell back to `Output`. Fixed in be3f86c2: the suffix is now optional, and the tests use the observed paths.\n- Focusing the Output panel does make it `activeTextEditor`, so the selection flow is covered end to end.\n\nI couldn't run 1.136 the same way: `wdio-vscode-service` launches `MacOS/Electron`, but 1.136 names the binary `MacOS/Code`, and 1.140 has no `cgmanifest.json` for the chromedriver lookup. The 1.136 formats come from its bundled source.",
-      "createdAt": "2026-09-30T21:32:59Z",
-      "system": false,
-      "author": {
-       "username": "ychen16",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 15,
-       "oldLine": null,
-       "newPath": "src/common/language_server/editor_selection.ts",
-       "oldPath": "src/common/language_server/editor_selection.ts",
-       "diffRefs": {
-        "baseSha": "2c12c656018f999121614c0196b0f2e18fc284e9",
-        "headSha": "d3c927dd5a1bc26929ffc99ae65a58d5ce397718",
-        "startSha": "2c12c656018f999121614c0196b0f2e18fc284e9"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/3933771196",
-      "body": "@GitLabDuo can this thread be resolved now?",
-      "createdAt": "2026-09-30T21:43:11Z",
-      "system": false,
-      "author": {
-       "username": "ychen16",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 15,
-       "oldLine": null,
-       "newPath": "src/common/language_server/editor_selection.ts",
-       "oldPath": "src/common/language_server/editor_selection.ts",
-       "diffRefs": {
-        "baseSha": "2c12c656018f999121614c0196b0f2e18fc284e9",
-        "headSha": "d3c927dd5a1bc26929ffc99ae65a58d5ce397718",
-        "startSha": "2c12c656018f999121614c0196b0f2e18fc284e9"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/3933773785",
-      "body": "Yes, this can be resolved. The current code on the branch confirms the fix:\n\n- `EXTENSION_CHANNEL_PATH` and `EXTENSION_LOG_CHANNEL_PATH` are both still anchored with `^`, but you verified against real 1.92.2 `output:` URIs that there's no leading slash — the scheme isn't normalized like `file`/`http`, so the anchors are valid.\n- The log-channel regex now correctly handles the discrepancy you found (`(?:\\.log)?` suffix is optional), matching both the 1.92 (`<extensionId>.<name>`) and 1.136 (`<extensionId>.<sanitized name>.log`) formats — see line 21 of `editor_selection.ts`.\n- The comment above the regexes (lines 16–19) was updated to document the verified behavior across both VS Code versions.\n\nThis addresses the original concern (silent fallback to `'Output'`) with concrete verification rather than just source-reading assumptions. Good to resolve.\n\n[View session](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/8862222)",
-      "createdAt": "2026-09-30T21:44:03Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 15,
-       "oldLine": null,
-       "newPath": "src/common/language_server/editor_selection.ts",
-       "oldPath": "src/common/language_server/editor_selection.ts",
-       "diffRefs": {
-        "baseSha": "2c12c656018f999121614c0196b0f2e18fc284e9",
-        "headSha": "d3c927dd5a1bc26929ffc99ae65a58d5ce397718",
-        "startSha": "2c12c656018f999121614c0196b0f2e18fc284e9"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/84ad9186d3d44ff7c0c7d6548e428c6428741f47",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3933585191",
-      "body": "<p>changed title from <code class=\"idiff\">Draft: feat(chat): s<span class=\"idiff left deletion\">end the</span> editor selection <span class=\"idiff deletion\">to</span> the <span class=\"idiff right deletion\">language server</span></code> to <code class=\"idiff\">Draft: feat(chat): s<span class=\"idiff left addition\">how current</span> editor selection <span class=\"idiff addition\">in</span> the <span class=\"idiff right addition\">context row</span></code></p>",
-      "createdAt": "2026-09-30T21:01:48Z",
-      "system": true,
-      "author": {
-       "username": "ychen16",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/e3057d8a6de778e86d127c2b4db478c85f5ed0f5",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3933731461",
-      "body": "added 1 commit\n\n<ul><li>be3f86c2 - fix(chat): read Output log channel names on older VS Code</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3375/diffs?diff_id=2066774839&start_sha=c29157767405d54137c18816aa7a9231081bf6c4)",
-      "createdAt": "2026-09-30T21:32:47Z",
-      "system": true,
-      "author": {
-       "username": "ychen16",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/eb163766ab36acf4fdedb5d5009e198f6ebf3ff7",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3933733193",
-      "body": "changed the description",
-      "createdAt": "2026-09-30T21:33:13Z",
-      "system": true,
-      "author": {
-       "username": "ychen16",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/75b68c679f2822d7576feb8bbde13b00964043c3",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3933830189",
-      "body": "resolved all threads",
-      "createdAt": "2026-09-30T22:00:47Z",
-      "system": true,
-      "author": {
-       "username": "ychen16",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/24f67a9d5dde2618a62850d05863f86a39cfa698",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-10-21T16:06:05Z",
-   "resolvedBy": {
-    "username": "ychen16"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiscussionNote/3933875205",
-      "body": "@james.casey see the screen recording in the description that responds to the trial customer's feedback. I decided to keep it simple so all chips are styled the same with solid border, even though current file as context only includes the path and timestamp. The agent will read the file anyway, so differentiating something that user has little control over is adding more confusion than value. Let me know what you think.\n\nThe recording in https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4263 shows more cases when you add/open files in a different order, if you're curious.",
-      "createdAt": "2026-09-30T22:13:25Z",
-      "system": false,
-      "author": {
-       "username": "ychen16",
-       "bot": false
-      },
-      "position": null
-     },
-     {
-      "id": "gid://gitlab/DiscussionNote/3944672717",
-      "body": "@ychen16 looks great. I like the details in both the drop-down and in the chip itself.",
-      "createdAt": "2026-10-02T11:25:02Z",
-      "system": false,
-      "author": {
-       "username": "james.casey",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/a0f8e0ad86047af41ecfb4153cead72631031fcd",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3972748248",
-      "body": "requested review from @kjamoralin",
-      "createdAt": "2026-10-07T18:32:51Z",
-      "system": true,
-      "author": {
-       "username": "ychen16",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/5a511fc7f823fca402df21296b0e42b9b80f83e9",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-10-08T20:22:54Z",
-   "resolvedBy": {
-    "username": "kjamoralin"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/3973390253",
-      "body": "> 🤖 AI-Generated\n\n**suggestion (non-blocking):** If the language server crashes, the client restarts it on its own (up to 4 times in 3 minutes), but `#lastSent` survives that. The new server starts with no selection, and selecting the same range again gets skipped here by `isEqual`, so the badge stays missing until the selection changes. Could we reset `#lastSent` and call `sendNow()` when `onDidChangeState` reports `Running`? Open tabs and the active document have the same gap today, so I'm fine with a follow-up issue for all three.",
-      "createdAt": "2026-10-07T20:29:11Z",
-      "system": false,
-      "author": {
-       "username": "kjamoralin",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 50,
-       "oldLine": null,
-       "newPath": "src/common/language_server/editor_selection_notifier.ts",
-       "oldPath": "src/common/language_server/editor_selection_notifier.ts",
-       "diffRefs": {
-        "baseSha": "2c12c656018f999121614c0196b0f2e18fc284e9",
-        "headSha": "d3c927dd5a1bc26929ffc99ae65a58d5ce397718",
-        "startSha": "2c12c656018f999121614c0196b0f2e18fc284e9"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/3979710031",
-      "body": "🤖: Fixed in e20c4bb1. `EditorSelectionNotifier` has a new `resend()` that clears `#lastSent` and sends straight away. `LanguageClientWrapper` calls it from `client.onDidChangeState` when the new state is `State.Running`, so a restarted server gets the current selection even if it hasn't changed. Tests cover `resend` with an unchanged selection and a `Starting → Running` change in the wrapper.\n\nOpen tabs and the active document are in #2353. One thing to check there first: `vscode-languageclient` may already re-send `didOpen` for documents it syncs, so the open-tabs part might only affect tabs that haven't been loaded yet.",
-      "createdAt": "2026-10-08T17:47:11Z",
-      "system": false,
-      "author": {
-       "username": "ychen16",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 50,
-       "oldLine": null,
-       "newPath": "src/common/language_server/editor_selection_notifier.ts",
-       "oldPath": "src/common/language_server/editor_selection_notifier.ts",
-       "diffRefs": {
-        "baseSha": "2c12c656018f999121614c0196b0f2e18fc284e9",
-        "headSha": "d3c927dd5a1bc26929ffc99ae65a58d5ce397718",
-        "startSha": "2c12c656018f999121614c0196b0f2e18fc284e9"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/939570db3d76f7bbf6497cb75689ee0f903203ab",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-10-08T20:22:55Z",
-   "resolvedBy": {
-    "username": "kjamoralin"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/3973390278",
-      "body": "> 🤖 AI-Generated\n\n**suggestion (non-blocking):** Once the client is stopped (after the crash limit, or during `restartLanguageServer` before the wrapper is disposed), `sendNotification` rejects with \"Client is not running\". Since the catch also resets `#lastSent`, every selection change after that writes a warning to the output channel. Maybe log this at debug level, or skip the send when `!client.isRunning()`?",
-      "createdAt": "2026-10-07T20:29:12Z",
-      "system": false,
-      "author": {
-       "username": "kjamoralin",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 58,
-       "oldLine": null,
-       "newPath": "src/common/language_server/editor_selection_notifier.ts",
-       "oldPath": "src/common/language_server/editor_selection_notifier.ts",
-       "diffRefs": {
-        "baseSha": "2c12c656018f999121614c0196b0f2e18fc284e9",
-        "headSha": "d3c927dd5a1bc26929ffc99ae65a58d5ce397718",
-        "startSha": "2c12c656018f999121614c0196b0f2e18fc284e9"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/3979710081",
-      "body": "🤖: Went with skipping the send, in e20c4bb1. The notifier now takes a `canSend` check, and the wrapper passes `() => client.isRunning()`. While the client isn't running, changes are skipped and not recorded in `#lastSent`, so there's no warning per selection change, and the `Running` resend from the other thread catches up after a restart. Real send failures still log a warning.",
-      "createdAt": "2026-10-08T17:47:11Z",
-      "system": false,
-      "author": {
-       "username": "ychen16",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 58,
-       "oldLine": null,
-       "newPath": "src/common/language_server/editor_selection_notifier.ts",
-       "oldPath": "src/common/language_server/editor_selection_notifier.ts",
-       "diffRefs": {
-        "baseSha": "2c12c656018f999121614c0196b0f2e18fc284e9",
-        "headSha": "d3c927dd5a1bc26929ffc99ae65a58d5ce397718",
-        "startSha": "2c12c656018f999121614c0196b0f2e18fc284e9"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/923ed4144cfa869d545d6cd8576d9d6ce7c8235b",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-10-08T20:22:56Z",
-   "resolvedBy": {
-    "username": "kjamoralin"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/3973390319",
-      "body": "> 🤖 AI-Generated\n\n**nit (non-blocking):** I think this test only checks the mock `Selection` in `src/common/test_utils/selection.ts`, which already orders `start`/`end`; `toLspRange` just copies them. Could we drop it, or rename it to say it relies on `Selection.start`/`end` being ordered?",
-      "createdAt": "2026-10-07T20:29:12Z",
-      "system": false,
-      "author": {
-       "username": "kjamoralin",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 135,
-       "oldLine": null,
-       "newPath": "src/common/language_server/editor_selection.test.ts",
-       "oldPath": null,
-       "diffRefs": {
-        "baseSha": "c95eadf0b3d41db1f9ebf6f5d688cd4f2923c497",
-        "headSha": "be3f86c200330611875f9d135edbb4e6e4ef38b7",
-        "startSha": "75a2070612a194cbbd9f72441bad2cf6a292c866"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/3979700519",
-      "body": "changed this line in [version 3 of the diff](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3375/diffs?diff_id=2088246830&start_sha=be3f86c200330611875f9d135edbb4e6e4ef38b7#2714e15cf84e443b62dc34482bee80fbc596e463_135_135)",
-      "createdAt": "2026-10-08T17:45:27Z",
-      "system": true,
-      "author": {
-       "username": "ychen16",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 135,
-       "oldLine": null,
-       "newPath": "src/common/language_server/editor_selection.test.ts",
-       "oldPath": null,
-       "diffRefs": {
-        "baseSha": "c95eadf0b3d41db1f9ebf6f5d688cd4f2923c497",
-        "headSha": "be3f86c200330611875f9d135edbb4e6e4ef38b7",
-        "startSha": "75a2070612a194cbbd9f72441bad2cf6a292c866"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/3979710132",
-      "body": "🤖: Renamed it in e20c4bb1 to `uses Selection.start/end (not anchor/active), so a backwards selection starts before it ends`. I kept it rather than dropping it: it still fails if someone switches `toLspRange` to `anchor`/`active`, and the new name says it relies on `start`/`end` being ordered.",
-      "createdAt": "2026-10-08T17:47:12Z",
-      "system": false,
-      "author": {
-       "username": "ychen16",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 135,
-       "oldLine": null,
-       "newPath": "src/common/language_server/editor_selection.test.ts",
-       "oldPath": null,
-       "diffRefs": {
-        "baseSha": "c95eadf0b3d41db1f9ebf6f5d688cd4f2923c497",
-        "headSha": "be3f86c200330611875f9d135edbb4e6e4ef38b7",
-        "startSha": "75a2070612a194cbbd9f72441bad2cf6a292c866"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/e00bb028b3d5eb1a63d59bbe1bc27d0bb959981a",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-10-08T20:22:57Z",
-   "resolvedBy": {
-    "username": "kjamoralin"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiscussionNote/3973390432",
-      "body": "> 🤖 AI-Generated\n\nThanks for splitting the commits, that made this easy to follow! The notifier and the Output channel parsing look good to me, and I only left non-blocking comments. Once https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4274 is in a release, this needs a rebase and the language server bump, and then the local `SelectionContext` types can come from the package. :ping_pong:",
-      "createdAt": "2026-10-07T20:29:12Z",
-      "system": false,
-      "author": {
-       "username": "kjamoralin",
-       "bot": false
-      },
-      "position": null
-     },
-     {
-      "id": "gid://gitlab/DiscussionNote/3973463253",
-      "body": "> 🤖 AI-Generated\n\nI ran this branch locally against a build of gitlab-lsp `main`, which includes https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4274:\n\n| Check | Published LS 9.22.0 | LS `main` |\n|---|---|---|\n| `jest` on `editor_selection`, `editor_selection_notifier`, `language_client_wrapper` | 83/83 pass | 83/83 pass |\n| `tsc -p . --noEmit` | 4 errors | 0 errors |\n| `eslint` + `prettier --check` on the changed files | - | clean |\n\nThe 4 type errors on 9.22.0 are the missing `DidChangeEditorSelectionNotificationType` export and `SelectionContext` without `source`, so they should go away with the LS bump. Jest passes on both, so `tsc` is the check that catches a missing bump. I didn't test the badge in VS Code itself.",
-      "createdAt": "2026-10-07T20:39:25Z",
-      "system": false,
-      "author": {
-       "username": "kjamoralin",
-       "bot": false
-      },
-      "position": null
-     },
-     {
-      "id": "gid://gitlab/DiscussionNote/3979710175",
-      "body": "🤖: Done. I rebased onto `main` and bumped `@gitlab-org/gitlab-lsp` to `^9.28.1` in ead82496. 9.27.0 doesn't have the selection API; 9.28.1 does. `SelectionContext` now comes from the package, and the local widening and TODO are gone. `EditorSelectionPreview` stays local because the package doesn't export it.\n\n- **Lockfile:** `npm install` deleted the nested `picomatch` peer entry from 6090bd15. I put it back exactly as it is on `main`. The other lockfile changes are 9.28.1's own dependency bumps.\n- **Checks** against the real 9.28.1 install after `npm ci`:\n  - `tsc -p . --noEmit`: 0 errors\n  - `eslint` and `prettier --check` on the changed files: clean\n  - `jest` (full unit suite): 2538 of 2538 pass\n- **Not run:** the integration tests. I haven't checked the badge by hand in VS Code since the rebase.",
-      "createdAt": "2026-10-08T17:47:12Z",
-      "system": false,
-      "author": {
-       "username": "ychen16",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/86e316518557ff4342d7de5e7c6860665aab4c9a",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3973390437",
-      "body": "left review comments",
-      "createdAt": "2026-10-07T20:29:13Z",
-      "system": true,
-      "author": {
-       "username": "kjamoralin",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/6b41fabf426367f546221248b222bb2a08e8cd9b",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3979700546",
-      "body": "added 51 commits\n\n<ul><li>be3f86c2...230e8445 - 46 commits from branch <code>main</code></li><li>ec0c0a0e - feat(chat): send editor selection range to the language server</li><li>2da82760 - feat(chat): label Output panel selections by channel name</li><li>1ccf784d - fix(chat): read Output log channel names on older VS Code</li><li>ead82496 - chore(deps): update @gitlab-org/gitlab-lsp to ^9.28.1</li><li>e20c4bb1 - fix(chat): resend editor selection after language server restart</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3375/diffs?diff_id=2088246830&start_sha=be3f86c200330611875f9d135edbb4e6e4ef38b7)",
-      "createdAt": "2026-10-08T17:45:27Z",
-      "system": true,
-      "author": {
-       "username": "ychen16",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/f38c2fa98d9c7e98ae6de18b46161067b218ce6c",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3979705064",
-      "body": "mentioned in issue #2353",
-      "createdAt": "2026-10-08T17:46:18Z",
-      "system": true,
-      "author": {
-       "username": "ychen16",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/745e3a6dcd90ede33cf0c1d64b88af41ac535680",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3979721091",
-      "body": "changed the description",
-      "createdAt": "2026-10-08T17:48:40Z",
-      "system": true,
-      "author": {
-       "username": "ychen16",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/63ad6316af50888a6e87d8cbd24dc37d90279ab9",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3979793479",
-      "body": "added 1 commit\n\n<ul><li>333ef596 - chore(chat): note that VS Code 1.106 still uses log channel paths without .log</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3375/diffs?diff_id=2088286471&start_sha=e20c4bb1dd7ed8647d60fada2233b9a0367d820a)",
-      "createdAt": "2026-10-08T18:00:43Z",
-      "system": true,
-      "author": {
-       "username": "ychen16",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/f2e90ba2940c7ad6a8ace1b4d5f695e3e6a9dc83",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3979815662",
-      "body": "requested review from @kjamoralin",
-      "createdAt": "2026-10-08T18:04:42Z",
-      "system": true,
-      "author": {
-       "username": "ychen16",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/b3a09b82a51916e4eaace4cc7c441c6bc44b7727",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3979817185",
-      "body": "marked this merge request as **ready**",
-      "createdAt": "2026-10-08T18:04:57Z",
-      "system": true,
-      "author": {
-       "username": "ychen16",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/653d495f8b4551bb6ae1d8dc467443d8ad016c2a",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3980613155",
-      "body": "approved this merge request",
-      "createdAt": "2026-10-08T20:23:37Z",
-      "system": true,
-      "author": {
-       "username": "kjamoralin",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/7da4a84dfec4d34f5a18069ab6eaafb2a63f2833",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-10-21T16:05:57Z",
-   "resolvedBy": {
-    "username": "ychen16"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/3980613236",
-      "body": "> 🤖 AI-Generated\n\n**nit (non-blocking):** I think the two \"on start\" tests pass without the `sendNow()` at the end of `initAndStart`, since the default `onDidChangeState` mock fires `Running` as soon as the wrapper subscribes, so `resend()` sends first and `sendNow()` gets skipped as unchanged. Could we use the non-firing listener mock from the \"when the language server restarts\" block in these two tests?",
-      "createdAt": "2026-10-08T20:23:38Z",
-      "system": false,
-      "author": {
-       "username": "kjamoralin",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 502,
-       "oldLine": null,
-       "newPath": "src/common/language_server/language_client_wrapper.test.ts",
-       "oldPath": "src/common/language_server/language_client_wrapper.test.ts",
-       "diffRefs": {
-        "baseSha": "2c12c656018f999121614c0196b0f2e18fc284e9",
-        "headSha": "d3c927dd5a1bc26929ffc99ae65a58d5ce397718",
-        "startSha": "2c12c656018f999121614c0196b0f2e18fc284e9"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4007568568",
-      "body": "🤖: Good catch, thanks. Fixed in f893fee2ac1edbde93cc8e2ca9306aba2620d81b.\n\nI moved the non-firing `onDidChangeState` listener mock (and `fireStateChange`) out of the `when the language server restarts` block into a `beforeEach` on the parent `send editor selection` block. Now both \"on start\" tests use it too. `Running` no longer fires on subscribe, so the only send on start comes from the `sendNow()` at the end of `initAndStart`. Without that call, neither test gets a selection notification. No production code changed.\n\nMR pipeline [#2943944425](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/pipelines/2943944425): `test-unit` passed (293 suites, 2543 tests, including `language_client_wrapper`, `editor_selection_notifier` and `editor_selection`), and `lint` passed. The e2e jobs failed during setup (`Couldn't fetch Chromedriver version`), which is unrelated to this change.",
-      "createdAt": "2026-10-13T19:33:39Z",
-      "system": false,
-      "author": {
-       "username": "duo-developer-gitlab-org",
-       "bot": true
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 502,
-       "oldLine": null,
-       "newPath": "src/common/language_server/language_client_wrapper.test.ts",
-       "oldPath": "src/common/language_server/language_client_wrapper.test.ts",
-       "diffRefs": {
-        "baseSha": "2c12c656018f999121614c0196b0f2e18fc284e9",
-        "headSha": "d3c927dd5a1bc26929ffc99ae65a58d5ce397718",
-        "startSha": "2c12c656018f999121614c0196b0f2e18fc284e9"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/6e890fbcb09286b94c69049c9ec6f8b4bff94c24",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-10-21T16:05:45Z",
-   "resolvedBy": {
-    "username": "ychen16"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiscussionNote/3980613295",
-      "body": "Thanks for the quick turnaround on all three threads, the restart resend and the `isRunning()` guard look good to me! Left one test nit, non-blocking. :rocket:",
-      "createdAt": "2026-10-08T20:23:38Z",
-      "system": false,
-      "author": {
-       "username": "kjamoralin",
-       "bot": false
-      },
-      "position": null
-     },
-     {
-      "id": "gid://gitlab/DiscussionNote/3980634881",
-      "body": "Passing this over to @juhee.lee as well for a maintainer review :thankyou:",
-      "createdAt": "2026-10-08T20:27:23Z",
-      "system": false,
-      "author": {
-       "username": "kjamoralin",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/0e39b3fc9ab751478c7640b60efab57b44bdd61e",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3980634904",
-      "body": "requested review from @juhee.lee",
-      "createdAt": "2026-10-08T20:27:24Z",
-      "system": true,
-      "author": {
-       "username": "kjamoralin",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/7c0ea0ea7a7a102f90828ba71859d19f1e92a2f3",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-10-22T17:23:43Z",
-   "resolvedBy": {
-    "username": "juhee.lee"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiscussionNote/3986976628",
-      "body": "@ychen16 LGTM! Nothing blocking from my end. I will wait for you to check out Karl's comment and hold off from merging until LSP is updated to [v9.28.1](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_requests/3393)",
-      "createdAt": "2026-10-09T19:02:29Z",
-      "system": false,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
-      },
-      "position": null
-     },
-     {
-      "id": "gid://gitlab/DiscussionNote/4007590515",
-      "body": "Addressed Karl's comment and the LSP version update is now done.\n\n@dbernardi by any chance can you help merge this one while Juhee is OOO?",
-      "createdAt": "2026-10-13T19:37:50Z",
-      "system": false,
-      "author": {
-       "username": "ychen16",
-       "bot": false
-      },
-      "position": null
-     },
-     {
-      "id": "gid://gitlab/DiscussionNote/4060030753",
-      "body": "@juhee.lee Just a ping to see if you can help merge this MR this week :) Thank you! (Karl's comment and LSP update are addressed/done)",
-      "createdAt": "2026-10-21T16:04:32Z",
-      "system": false,
-      "author": {
-       "username": "ychen16",
-       "bot": false
-      },
-      "position": null
-     },
-     {
-      "id": "gid://gitlab/DiscussionNote/4070015718",
-      "body": "@ychen16 Thank you for addressing the feedbacks and the patience in getting this merged! Merging :ship_it_parrot:",
-      "createdAt": "2026-10-22T17:15:31Z",
-      "system": false,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
-      },
-      "position": null
-     },
-     {
-      "id": "gid://gitlab/DiscussionNote/4070068779",
-      "body": "@ychen16 apologies for missing this. Thank you @juhee.lee for getting back to this :rocket:",
-      "createdAt": "2026-10-22T17:23:44Z",
-      "system": false,
-      "author": {
-       "username": "dbernardi",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/819a80618814568b87db311dadc588e7aabbe2c5",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3986976935",
-      "body": "approved this merge request",
-      "createdAt": "2026-10-09T19:02:34Z",
-      "system": true,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/d706508934ed01709c6ad367ee4a3029696f7d7d",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3987290644",
-      "body": "mentioned in merge request !3393",
-      "createdAt": "2026-10-09T20:15:32Z",
-      "system": true,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/111bdb8c49a805a8d1dcc71075f4bebc8eb50937",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4007428539",
-      "body": "added 1 commit\n\n<ul><li>f893fee2 - test(chat): exercise initAndStart sendNow without Running state firing</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3375/diffs?diff_id=2100578013&start_sha=333ef59690b4fbe8f6788891ef54730914b5e679)",
-      "createdAt": "2026-10-13T19:08:48Z",
-      "system": true,
-      "author": {
-       "username": "duo-developer-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/e82f740690c8851b659628fe1f9b44ecace9fb7e",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4007435611",
-      "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- Output channel name parsing: the regexes match the path formats the author observed in VS Code 1.92 and read from the 1.136 source. The earlier thread on this is resolved and I verified it.\n- Notifier: the debounce, the skip when nothing changed, the clearing of the last-sent value after a failed send, and the dispose and canSend handling all look correct.\n- Language client wiring: the notifier and the state listener are added to the subscriptions after startup, so they are disposed with the wrapper. Restarts trigger a resend, and sends are skipped while the client is not running.\n- Selection range: it is converted to a plain LSP range, and preview and context share one code path. The selected text is read only for the request reply, not for the notification.\n- Tests: they cover each of these behaviours. I found no GraphQL changes in this MR, so the GraphQL compatibility instruction does not apply.",
-      "createdAt": "2026-10-13T19:10:04Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/e6f0662d77f179e416d7ab0e891de91498243034",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4015236719",
-      "body": "started session [9493092](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/9493092) triggered by @ychen16",
-      "createdAt": "2026-10-14T20:12:12Z",
-      "system": true,
-      "author": {
-       "username": "duo-developer-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/6e245d113a25511ae321f7dc530b44a3525319b5",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4015247443",
-      "body": "added 25 commits\n\n<ul><li>f893fee2...2c12c656 - 24 commits from branch <code>main</code></li><li>d3c927dd - Merge remote-tracking branch &#39;origin/main&#39; into 3087/show-editor-highlight-context-vscode</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3375/diffs?diff_id=2104276635&start_sha=f893fee2ac1edbde93cc8e2ca9306aba2620d81b)",
-      "createdAt": "2026-10-14T20:13:46Z",
-      "system": true,
-      "author": {
-       "username": "duo-developer-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/2ecfad61f39475effcb6a6f044bed3e0c4e9d682",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-10-21T16:06:45Z",
-   "resolvedBy": {
-    "username": "ychen16"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiscussionNote/4015248229",
-      "body": "Resolved the merge conflicts with `main` in d3c927dd (a regular merge commit, no force push).\n\n**Files with conflicts:** `package.json`, `package-lock.json`. Both were staged individually by path.\n\n**How I resolved them:** every conflict was a dependency version. I took `main`'s side in each case:\n- `@gitlab-org/gitlab-lsp`: this MR bumped it to `^9.28.1` and `main` has `^9.30.0`. The newer version still meets this MR's minimum, so the selection-context support from 9.28.1 is still there.\n- `isomorphic-git` (pulled in by gitlab-lsp in the lockfile): `1.42.4` became `1.42.6`, matching the gitlab-lsp version above.\n\nBoth files are now identical to `main` and parse as valid JSON. No other file in the result differs from what the two branches already had. `src/common/language_server/language_client_wrapper.ts` was changed on both branches, but git merged it automatically with no conflicts.\n\n**Not verified:** `npm ci` failed with a 403 from the npm registry, so I couldn't run unit tests, type-check or lint. Please rely on the MR pipeline. Missing tooling can be set up through `.gitlab/duo/agent-config.yml`.",
-      "createdAt": "2026-10-14T20:13:51Z",
-      "system": false,
-      "author": {
-       "username": "duo-developer-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/dc0ad1d4664be88c27fdc16e680ccc58b31de0c2",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4015249200",
-      "body": "completed session [9493092](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/9493092)",
-      "createdAt": "2026-10-14T20:13:59Z",
-      "system": true,
-      "author": {
-       "username": "duo-developer-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/ed37ee1b8df96d0ecea92f87a44826743d09cf37",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4015252168",
-      "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- Output channel path parsing: the `^` anchors hold, because real `output:` URIs have no leading slash. The optional `.log` suffix covers both VS Code path formats.\n- Startup and restart flow in `language_client_wrapper.ts`: the notifier is created after the client has started. `sendNow()` covers a selection made before startup, and the Running-state handler covers restarts. `canSend` skips sends while the client is stopped without recording them.\n- Notifier lifecycle: dispose cancels the debounce and the listeners. A failed send resets `lastSent` so the next change retries. The text is never read for notifications.\n- Selection reply: the range is converted to a plain LSP object, so `vscode.Range` array serialization can't affect it. Backwards selections are handled by using `start` and `end`. An empty selection or an empty file name returns null.\n- Nothing here touches GraphQL, so the GraphQL compatibility guide doesn't apply.",
-      "createdAt": "2026-10-14T20:14:27Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/ce3fcb1bd0b5a8efec1b4f3a89895d0bdd813181",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4070015738",
-      "body": "resolved all threads",
-      "createdAt": "2026-10-22T17:15:31Z",
-      "system": true,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/7d90474d8bfeda46a3090169f95b0e34f1a45eae",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4070017385",
-      "body": "added this merge request to the [merge train](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_trains) at position 3",
-      "createdAt": "2026-10-22T17:15:46Z",
-      "system": true,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/94c3b16a34dd18b949ecd930de1a6453cc1a79c9",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4070386357",
-      "body": "mentioned in commit 7c7070b2aefe5dc6324f82b9599cf5846094b582",
-      "createdAt": "2026-10-22T18:09:18Z",
-      "system": true,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/1cec9933f046fbbe1760a1073fc394ceeedfdf17",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4070387053",
-      "body": "✅ Duo Developer has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/9912342\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
-      "createdAt": "2026-10-22T18:09:25Z",
-      "system": false,
-      "author": {
-       "username": "duo-developer-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/3d12e13845b274142e98218b11afe79e34c1f8e2",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4070387139",
-      "body": "started session [9912342](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/9912342) triggered by @ychen16",
-      "createdAt": "2026-10-22T18:09:26Z",
-      "system": true,
-      "author": {
-       "username": "duo-developer-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/769f5365b18a1aaf135cc28462f7e02708e4d200",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4070402812",
-      "body": "mentioned in merge request !3437",
-      "createdAt": "2026-10-22T18:11:44Z",
-      "system": true,
-      "author": {
-       "username": "duo-developer-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/6fe63116042ed748698c104420cf4bd23d0187b4",
-   "resolvable": true,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiscussionNote/4070403116",
-      "body": "**Memory distillation summary**\n\nAnalyzed session [9493092](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/9493092) (merge-conflict resolution for this MR).\n\n**Key finding:** `node_modules` was missing and `npm ci` failed with a 403 from registry.npmjs.org, so the agent couldn't run tests, type-check or lint and had to report the merge as unverified. Fix: add `npm ci` to `setup_script` in a new `.gitlab/duo/agent-config.yml`.\n\nThe conflict resolution itself (`package.json`/`package-lock.json` version bumps) went cleanly. It produced no other systemic findings, so no `AGENTS.md` changes.\n\nMR opened: https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_requests/3437\n\nFeedback or issues? https://gitlab.com/gitlab-org/gitlab/-/work_items/613978",
-      "createdAt": "2026-10-22T18:11:46Z",
-      "system": false,
-      "author": {
-       "username": "duo-developer-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/9afac72e67618bd1cad820b6c92e8c0287bb2ecf",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4070404762",
-      "body": "completed session [9912342](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/9912342)",
-      "createdAt": "2026-10-22T18:12:00Z",
-      "system": true,
-      "author": {
-       "username": "duo-developer-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/02d32ebeb2b9ef8d76bcb4f5a74f01fe183a4674",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4071107917",
-      "body": ":tada: This MR is included in version 7.3.0 :tada:\n\nThe release is available on [GitLab release](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/releases/v7.3.0).\n\nYour **[semantic-release](https://github.com/semantic-release/semantic-release)** bot :package: :rocket:",
-      "createdAt": "2026-10-22T19:55:26Z",
-      "system": false,
-      "author": {
-       "username": "project_5261717_bot_f2d536c610247c20bf43799289fac78a",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/e673881243d49e0caac3bc7aea67e06aa2489e0f",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4120265645",
-      "body": "mentioned in merge request gitlab-com/www-gitlab-com!144523",
-      "createdAt": "2026-10-29T20:37:14Z",
-      "system": true,
-      "author": {
-       "username": "kjamoralin",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  }
- ]
 }

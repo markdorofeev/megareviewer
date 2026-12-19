@@ -1,1082 +1,1082 @@
 {
- "project": "gitlab-org/editor-extensions/gitlab-lsp",
- "iid": "5210",
- "title": "fix(cli): run a new review instead of replaying old findings once the checkout changed",
- "description": "## Description\n\nThe Duo CLI now runs a fresh review when the checkout has changed since the previous review. Previously, repeating the same request in the same workflow within 15 minutes could return old findings, even after the developer had fixed the issue they described.\n\nBefore starting a review, the CLI takes a read-only fingerprint of what the review will cover. Both review modes include HEAD, the base commit and the merge base. Working-tree reviews also include uncommitted changes to tracked files and the contents of untracked files that Git does not ignore. A completed review is replayed only if the request and fingerprint still match.\n\nA duplicate request still joins a review that is already running. If the CLI cannot fingerprint the checkout within its time or size limits, the review can still run, but its result is not stored for replay. Cancelling a request while the checkout is being read does not discard a previously stored review.\n\n## Related Issues\n\nIssue #3923\n\n## How has this been tested?\n\nTo check the behavior manually, use the same Duo CLI session, scope, mode and base ref for each request. Wait for each review to finish and repeat the requests within 15 minutes.\n\n1. Start a working-tree review with `/review` and note its review session ID.\\\\\n2. Repeat the request without changing any files. Expect the earlier result and the same review session ID.\\\\\n3. Change the contents of a tracked file without committing, then repeat the request. Expect a new review session ID. The findings themselves need not differ.\\\\\n4. As a control, run a branch-mode review, make another uncommitted edit, and repeat that branch-mode request. Expect the same review session ID: the commits under\\\n   review have not changed.\n\n_:warning: Does this MR include a GitLab Duo UI update? If so, please smoke test **all** webviews in a downstream project to ensure there are no visual regressions_\n\n- One of:\n  - [ ] GitLab for VS Code extension ([setup instructions](https://gitlab.com/gitlab-org/gitlab-vscode-extension/blob/main/docs/developer/language-server.md)).\n  - [ ] GitLab JetBrains Plugin ([setup instructions](https://gitlab.com/gitlab-org/editor-extensions/gitlab-jetbrains-plugin/-/blob/main/docs/dev/language_server.md)).\n\n### What CHANGELOG entry will this MR create?\n\n- [x] `fix: `Bug fix fixes - a user-facing issue in production - included in changelog\n- [ ] `feature: `New feature - a user-facing change which adds functionality - included in changelog\n- [ ] `BREAKING CHANGE:` (fix or feature that would cause existing functionality to change) - should bump major version, mentioned in the changelog\n- [ ] other non-user-facing changes",
- "createdAt": "2026-12-14T20:01:14Z",
- "mergedAt": "2026-12-15T09:35:29Z",
- "webUrl": "https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5210",
- "author": {
-  "username": "ametke-jimenez"
- },
- "diffRefs": {
-  "baseSha": "7f5bfdff0777657933ce8ce726a6becda35192f0",
-  "headSha": "c1acc237a8688a5eff1c073d245de55cf4508538",
-  "startSha": "9892f0ad0dd8b9347d192ac127cb61e1e0b8e144"
- },
- "diffStatsSummary": {
-  "additions": 1392,
-  "deletions": 116,
-  "fileCount": 12
- },
- "approvedBy": {
-  "nodes": [
-   {
-    "username": "GitLabDuo"
-   },
-   {
-    "username": "viktomas"
-   }
+  "project": "gitlab-org/editor-extensions/gitlab-lsp",
+  "iid": "5210",
+  "title": "fix(cli): run a new review instead of replaying old findings once the checkout changed",
+  "description": "## Description\n\nThe Duo CLI now runs a fresh review when the checkout has changed since the previous review. Previously, repeating the same request in the same workflow within 15 minutes could return old findings, even after the developer had fixed the issue they described.\n\nBefore starting a review, the CLI takes a read-only fingerprint of what the review will cover. Both review modes include HEAD, the base commit and the merge base. Working-tree reviews also include uncommitted changes to tracked files and the contents of untracked files that Git does not ignore. A completed review is replayed only if the request and fingerprint still match.\n\nA duplicate request still joins a review that is already running. If the CLI cannot fingerprint the checkout within its time or size limits, the review can still run, but its result is not stored for replay. Cancelling a request while the checkout is being read does not discard a previously stored review.\n\n## Related Issues\n\nIssue #3923\n\n## How has this been tested?\n\nTo check the behavior manually, use the same Duo CLI session, scope, mode and base ref for each request. Wait for each review to finish and repeat the requests within 15 minutes.\n\n1. Start a working-tree review with `/review` and note its review session ID.\\\\\n2. Repeat the request without changing any files. Expect the earlier result and the same review session ID.\\\\\n3. Change the contents of a tracked file without committing, then repeat the request. Expect a new review session ID. The findings themselves need not differ.\\\\\n4. As a control, run a branch-mode review, make another uncommitted edit, and repeat that branch-mode request. Expect the same review session ID: the commits under\\\n   review have not changed.\n\n_:warning: Does this MR include a GitLab Duo UI update? If so, please smoke test **all** webviews in a downstream project to ensure there are no visual regressions_\n\n- One of:\n  - [ ] GitLab for VS Code extension ([setup instructions](https://gitlab.com/gitlab-org/gitlab-vscode-extension/blob/main/docs/developer/language-server.md)).\n  - [ ] GitLab JetBrains Plugin ([setup instructions](https://gitlab.com/gitlab-org/editor-extensions/gitlab-jetbrains-plugin/-/blob/main/docs/dev/language_server.md)).\n\n### What CHANGELOG entry will this MR create?\n\n- [x] `fix: `Bug fix fixes - a user-facing issue in production - included in changelog\n- [ ] `feature: `New feature - a user-facing change which adds functionality - included in changelog\n- [ ] `BREAKING CHANGE:` (fix or feature that would cause existing functionality to change) - should bump major version, mentioned in the changelog\n- [ ] other non-user-facing changes",
+  "createdAt": "2026-12-14T20:01:14Z",
+  "mergedAt": "2026-12-15T09:35:29Z",
+  "webUrl": "https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5210",
+  "author": {
+    "username": "ametke-jimenez"
+  },
+  "diffRefs": {
+    "baseSha": "7f5bfdff0777657933ce8ce726a6becda35192f0",
+    "headSha": "c1acc237a8688a5eff1c073d245de55cf4508538",
+    "startSha": "9892f0ad0dd8b9347d192ac127cb61e1e0b8e144"
+  },
+  "diffStatsSummary": {
+    "additions": 1392,
+    "deletions": 116,
+    "fileCount": 12
+  },
+  "approvedBy": {
+    "nodes": [
+      {
+        "username": "GitLabDuo"
+      },
+      {
+        "username": "viktomas"
+      }
+    ]
+  },
+  "commits": {
+    "nodes": [
+      {
+        "sha": "c1acc237a8688a5eff1c073d245de55cf4508538",
+        "committedDate": "2026-12-14T16:21:04-05:00",
+        "authoredDate": "2026-12-14T16:21:04-05:00"
+      },
+      {
+        "sha": "8eb840bfbfa96247ad3dc4695bbe2831d124ff36",
+        "committedDate": "2026-12-14T15:46:48-05:00",
+        "authoredDate": "2026-12-14T15:46:48-05:00"
+      },
+      {
+        "sha": "95b5936ea1c9413b9e771760487b3720dab48801",
+        "committedDate": "2026-12-14T14:37:38-05:00",
+        "authoredDate": "2026-12-11T16:37:13-05:00"
+      }
+    ]
+  },
+  "discussions": [
+    {
+      "id": "gid://gitlab/Discussion/8b7714c63a25e2698d6b306ea0326281700ad367",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4482210744",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-12-14T20:01:14Z",
+            "system": true,
+            "author": {
+              "username": "ametke-jimenez",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a1953e2f9b9604753387726d996bd0f48ff112f8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4482210750",
+            "body": "assigned to @ametke-jimenez",
+            "createdAt": "2026-12-14T20:01:14Z",
+            "system": true,
+            "author": {
+              "username": "ametke-jimenez",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/49c1f64c2a8d8b69a8782ac28f62fe59d0495748",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4482210954",
+            "body": "✅ Architecture review flow has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13362243\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-14T20:01:16Z",
+            "system": false,
+            "author": {
+              "username": "ai-architecture-review-flow-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/51b5cebbda117b44d14cb81d8f717bee503fbc11",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4482211651",
+            "body": "started session [13362243](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13362243) triggered by @ametke-jimenez",
+            "createdAt": "2026-12-14T20:01:20Z",
+            "system": true,
+            "author": {
+              "username": "ai-architecture-review-flow-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7941e64e4d613a02def84a9e12b2afe4d0160036",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4482211716",
+            "body": "started session [13362251](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13362251) triggered by @gitlab-bot",
+            "createdAt": "2026-12-14T20:01:21Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/dbccbdda9ad040c7c6a263625dc64d7a6f71c4d3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4482213332",
+            "body": "started session [13362263](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13362263) triggered by @ametke-jimenez",
+            "createdAt": "2026-12-14T20:01:31Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8cf4b8e10b91356dabb854810c8d337712407b92",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4482213488",
+            "body": "✅ Duo CLI /whatsnew commit message has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13362267\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-14T20:01:32Z",
+            "system": false,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2f4068335a641212a66d4d4209af9f6a815d5fa1",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4482213642",
+            "body": "started session [13362267](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13362267) triggered by @ametke-jimenez",
+            "createdAt": "2026-12-14T20:01:33Z",
+            "system": true,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e13347652f183ee42918256336fea7eea1a45fd7",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4482214243",
+            "body": "completed session [13362263](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13362263)",
+            "createdAt": "2026-12-14T20:01:38Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/945a2601896b9ed578732e55a888d6d840aec289",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4482216743",
+            "body": "changed the description",
+            "createdAt": "2026-12-14T20:01:58Z",
+            "system": true,
+            "author": {
+              "username": "ametke-jimenez",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ec7be96e8a9da5ae79cd4891a8bce55fa9024c62",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4482217125",
+            "body": "completed session [13362267](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13362267)",
+            "createdAt": "2026-12-14T20:02:01Z",
+            "system": true,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d23bf5a51fcfaa322549c346171bfebca9c2bba2",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4482220291",
+            "body": "\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-lsp)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-lsp)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-lsp)\nin the area of the merge request.\n\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@dbernardi` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/dbernardi) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/dbernardi.png){width=12} (UTC-8, 3 hours behind author) | `@juhee.lee` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/juhee.lee) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/juhee.lee.png){width=12} (UTC-7, 2 hours behind author) |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n<p align=\"right\" data-meta=\"generated_by_b66664\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+            "createdAt": "2026-12-14T20:02:25Z",
+            "system": false,
+            "author": {
+              "username": "project_46519181_bot_404a72b192875f3e63523aba0a06f408",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0388f52c6fd83cc027b41a18eee1e60f86a5c07b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4482256181",
+            "body": "completed session [13362251](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13362251)",
+            "createdAt": "2026-12-14T20:05:43Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1efea0a5de82f48cc26ff611634ec24746b0abe5",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4482257443",
+            "body": "## Architecture review - ✅ No findings\n\nChecked against: `packages/ARCHITECTURE.md`, `packages/cli/ARCHITECTURE.md`, `packages/cli/app/ARCHITECTURE.md`\n\nReviewed: 95b5936ea\n\n<details><summary>Details</summary>\n\n- All changes are in `packages/cli/app/src/commands/mcp_serve/` and `app/src/di.ts`, plus a wording update in `docs/developer/telemetry-and-tracking.md`. All of it is L3 delivery code in the CLI and stays inside `app/`. No core, `ls/`, TUI or `model/` imports were added.\n- `ReviewCheckoutFingerprinter` is a new DI service registered in `app/src/di.ts` with the other `mcp-serve` services. It uses only `Logger`, `ConfigService` and `ParsedCliInput`, and `DuoMcpServer` depends on it. This matches the `cli/ARCHITECTURE.md` rule that `app/` wires DI in `di.ts`.\n- `review_target_git.ts` pulls the shared read-only git helpers and base-ref resolution out of `ReviewInputMeasurer`. It reuses `gitEnvironment` from `session_capsule/capsule_git`, which stays within `app/`. No doc rule is touched.\n- The fingerprint and replay behaviour agrees with the `mcp-serve` text in `cli/ARCHITECTURE.md`. It makes no change to the `review` tool's inputs, the pinned flow's privileges, the one-backend-per-call creation, or the capability check. It only decides whether a stored result is repeated. The cancellation handling matches \"the child cancels the reviews still running\". The user-facing replay semantics are documented in the telemetry doc, which this MR updates.\n- Join and replay (`ReviewCallTable`) is not described in any `ARCHITECTURE.md`. It is an existing implementation detail of `mcp-serve`, not a new package, backend, delivery surface or cross-package dependency, so it doesn't call for an architecture update.\n\n</details>",
+            "createdAt": "2026-12-14T20:05:48Z",
+            "system": false,
+            "author": {
+              "username": "ai-architecture-review-flow-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/bdeb5edc187f928ed33c87ef4562b5cfd5b86b2c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4482258303",
+            "body": "completed session [13362243](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13362243)",
+            "createdAt": "2026-12-14T20:05:53Z",
+            "system": true,
+            "author": {
+              "username": "ai-architecture-review-flow-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/97d5b86fa3f6813bb6b6040735550d4d6d4c9b0f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4482475089",
+            "body": "My comments are about how the new checkout fingerprint in `review_checkout_fingerprint.ts` picks a base when the call has none, and how it reads untracked files.\n\nI also checked these and they hold up:\n\n- A call cancelled before it starts runs uncached, so the stored review stays for the next call.\n- `readOnlyGit` keeps the old measurer's maxBuffer, abort signal and lock-free environment.\n- `DuoMcpServer` is only built through DI and in tests, so the new parameter breaks no caller.",
+            "createdAt": "2026-12-14T20:30:16Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2275519a204f18a9d57d8385bd9b1356284f0426",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-14T20:48:47Z",
+      "resolvedBy": {
+        "username": "ametke-jimenez"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4482474988",
+            "body": "If the call has no `base_ref` and the checkout has no `refs/remotes/origin/HEAD`, replay now never happens. `symbolic-ref` fails, the fingerprint comes back `undefined`, and every repeated call in that checkout starts a new review. `git clone` sets `origin/HEAD`. A repository made with `git init` and `git remote add origin`, then pushed, does not have it unless `git remote set-head origin -a` is run. Before this change, replay worked in those checkouts. The MR description only mentions the time and size limits as the cases where nothing is stored, so this looks unintended. Should the fingerprint fall back to something stable when there is no default base, or should the docs say replay needs `origin/HEAD`?",
+            "createdAt": "2026-12-14T20:30:16Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 83,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/commands/mcp_serve/review_checkout_fingerprint.ts",
+              "oldPath": "packages/cli/app/src/commands/mcp_serve/review_checkout_fingerprint.ts",
+              "diffRefs": {
+                "baseSha": "7f5bfdff0777657933ce8ce726a6becda35192f0",
+                "headSha": "95b5936ea1c9413b9e771760487b3720dab48801",
+                "startSha": "7f5bfdff0777657933ce8ce726a6becda35192f0"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4482619254",
+            "body": "changed this line in [version 2 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5210/diffs?diff_id=2278757995&start_sha=95b5936ea1c9413b9e771760487b3720dab48801#ecf08002e9300e42e129da16c4387cab2dd44d5d_83_88)",
+            "createdAt": "2026-12-14T20:47:24Z",
+            "system": true,
+            "author": {
+              "username": "ametke-jimenez",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 83,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/commands/mcp_serve/review_checkout_fingerprint.ts",
+              "oldPath": "packages/cli/app/src/commands/mcp_serve/review_checkout_fingerprint.ts",
+              "diffRefs": {
+                "baseSha": "7f5bfdff0777657933ce8ce726a6becda35192f0",
+                "headSha": "95b5936ea1c9413b9e771760487b3720dab48801",
+                "startSha": "7f5bfdff0777657933ce8ce726a6becda35192f0"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4482629629",
+            "body": "Good catch, this was unintended. The review itself works in such a checkout, because the flow picks its base from the project's default branch and never reads `origin/HEAD`, so the result was a working review that never replayed.\n\nFixed in 8eb840bfb with a fallback. When the call names no `base_ref` and the checkout has no `origin/HEAD`, the fingerprint now covers every branch, remote-tracking branch and tag in place of the base and merge-base commits. The CLI does not know the project's default branch name, so it cannot pick the one ref the flow will use. Pinning all of them keeps replay correct, at the cost of a new review when an unrelated branch or tag moves. The CLI's own `refs/duo-session-local` refs are left out.\n\nOnly a missing `origin/HEAD` takes the fallback. Any other git failure still gives no fingerprint, as before. The telemetry doc now describes this case.\n\nOne note on scope: since Git 2.48 a `git fetch` creates `origin/HEAD` when it is missing, so on recent Git this only affected a checkout between `git remote add` plus push and its first fetch.",
+            "createdAt": "2026-12-14T20:48:43Z",
+            "system": false,
+            "author": {
+              "username": "ametke-jimenez",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 83,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/commands/mcp_serve/review_checkout_fingerprint.ts",
+              "oldPath": "packages/cli/app/src/commands/mcp_serve/review_checkout_fingerprint.ts",
+              "diffRefs": {
+                "baseSha": "7f5bfdff0777657933ce8ce726a6becda35192f0",
+                "headSha": "95b5936ea1c9413b9e771760487b3720dab48801",
+                "startSha": "7f5bfdff0777657933ce8ce726a6becda35192f0"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5dd6aa1ab783868c74cb89258cff508a37afd726",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-14T20:49:19Z",
+      "resolvedBy": {
+        "username": "ametke-jimenez"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4482475031",
+            "body": "According to custom instructions in 'Reuse existing helpers': `#digestUntrackedFiles` copies what `ReviewInputMeasurer#linesOfUntrackedFiles` already does. Both list files with the same `ls-files --others --exclude-standard -z`, `lstat` every path, check the same 500-file and 32 MB limits, and read files in batches of 16. They handle symbolic links the same way, with `readlink`. The constants on lines 14-20 (`UNTRACKED_FILES_MAX`, `UNTRACKED_TOTAL_MAX_BYTES`, `UNTRACKED_READ_BATCH`, `NUL`) also repeat the measurer's. This MR already moved `readOnlyGit` and `resolveReviewBase` into `review_target_git.ts`. Moving the untracked-file listing and batched reads there too would keep the two limits from drifting apart.",
+            "createdAt": "2026-12-14T20:30:16Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 127,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/commands/mcp_serve/review_checkout_fingerprint.ts",
+              "oldPath": "packages/cli/app/src/commands/mcp_serve/review_checkout_fingerprint.ts",
+              "diffRefs": {
+                "baseSha": "7f5bfdff0777657933ce8ce726a6becda35192f0",
+                "headSha": "95b5936ea1c9413b9e771760487b3720dab48801",
+                "startSha": "7f5bfdff0777657933ce8ce726a6becda35192f0"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4482619269",
+            "body": "changed this line in [version 2 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5210/diffs?diff_id=2278757995&start_sha=95b5936ea1c9413b9e771760487b3720dab48801#ecf08002e9300e42e129da16c4387cab2dd44d5d_127_144)",
+            "createdAt": "2026-12-14T20:47:24Z",
+            "system": true,
+            "author": {
+              "username": "ametke-jimenez",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 127,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/commands/mcp_serve/review_checkout_fingerprint.ts",
+              "oldPath": "packages/cli/app/src/commands/mcp_serve/review_checkout_fingerprint.ts",
+              "diffRefs": {
+                "baseSha": "7f5bfdff0777657933ce8ce726a6becda35192f0",
+                "headSha": "95b5936ea1c9413b9e771760487b3720dab48801",
+                "startSha": "7f5bfdff0777657933ce8ce726a6becda35192f0"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4482634773",
+            "body": "Done in 8eb840bfb. The untracked-file listing, the `lstat` step with the 500-file and 32 MB limits, and the batched read (including the symbolic link handling) now live in `review_target_git.ts`, and both callers use them.\n\nI kept what differs with each caller:\n\n- The measurer keeps its 2 MB per-file cap and still reports the file count without a line count when a limit is passed.\n- The fingerprinter still gives no fingerprint in that case, and still builds its own record per file (path, kind, content digest).",
+            "createdAt": "2026-12-14T20:49:16Z",
+            "system": false,
+            "author": {
+              "username": "ametke-jimenez",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 127,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/commands/mcp_serve/review_checkout_fingerprint.ts",
+              "oldPath": "packages/cli/app/src/commands/mcp_serve/review_checkout_fingerprint.ts",
+              "diffRefs": {
+                "baseSha": "7f5bfdff0777657933ce8ce726a6becda35192f0",
+                "headSha": "95b5936ea1c9413b9e771760487b3720dab48801",
+                "startSha": "7f5bfdff0777657933ce8ce726a6becda35192f0"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4e84e2910847c5f014023bab629dfc26217b6491",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4482475141",
+            "body": "requested changes",
+            "createdAt": "2026-12-14T20:30:17Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/26c321c73497634a6fbe90b6e54d791d390a4d10",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4482619305",
+            "body": "added 1 commit\n\n<ul><li>8eb840bfbfa96247ad3dc4695bbe2831d124ff36 - fix(cli): replay reviews in checkouts without origin/HEAD and share the untracked-file reads</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5210/diffs?diff_id=2278757995&start_sha=95b5936ea1c9413b9e771760487b3720dab48801)",
+            "createdAt": "2026-12-14T20:47:24Z",
+            "system": true,
+            "author": {
+              "username": "ametke-jimenez",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/59026d6d45a6202cbf5fe05f0741058f6999c923",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4482619576",
+            "body": "started session [13366127](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13366127) triggered by @gitlab-bot",
+            "createdAt": "2026-12-14T20:47:26Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e7c27e9b3bf9fd99f9d1ff757ccc93b18b8bf1e3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4482635388",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-14T20:49:19Z",
+            "system": true,
+            "author": {
+              "username": "ametke-jimenez",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e911bd4c30d51fe5ff964061622ccb3983bee192",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4482666174",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-14T20:52:30Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a3e6b649bc96e2a29bb7b69f7df4a5e3a004e076",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4482666274",
+            "body": "completed session [13366127](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13366127)",
+            "createdAt": "2026-12-14T20:52:31Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/de5bcc1294ec7c3f2a91fcf639abdf67fd6da8ac",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4482811789",
+            "body": "My comment is about how `review_checkout_fingerprint.ts` reads the execute bit on untracked files. Since my last review, both earlier threads are fixed. When origin/HEAD is missing, `#pinBase` now hashes the branches, remote branches and tags, and the shared listing and read helpers now live in `review_target_git.ts`. Nothing from those threads is still open.",
+            "createdAt": "2026-12-14T21:09:20Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c0336dcd3d07906c82580d67fdf3add1a874f389",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-14T21:21:33Z",
+      "resolvedBy": {
+        "username": "ametke-jimenez"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4482811751",
+            "body": "This test looks at any execute bit, but Git only looks at the owner's bit (`S_IXUSR`, 0o100) when it records a file as 755 or 644. Say an untracked file changes from 0o754 to 0o654. Git now sees 644 instead of 755, but `mode & 0o111` stays non-zero, so the fingerprint does not change and the stored review can still be replayed. The reverse case only causes an extra review, which is harmless. Real cases are rare, but checking 0o100 would match Git exactly.\n```suggestion:-0+0\n  return stats.mode & 0o100 ? 'executable' : 'file';\n```",
+            "createdAt": "2026-12-14T21:09:20Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 27,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/commands/mcp_serve/review_checkout_fingerprint.ts",
+              "oldPath": "packages/cli/app/src/commands/mcp_serve/review_checkout_fingerprint.ts",
+              "diffRefs": {
+                "baseSha": "7f5bfdff0777657933ce8ce726a6becda35192f0",
+                "headSha": "8eb840bfbfa96247ad3dc4695bbe2831d124ff36",
+                "startSha": "d0462122731102fdcc7f87ad3ef181324cefb0cd"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4482919512",
+            "body": "changed this line in [version 3 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5210/diffs?diff_id=2278835217&start_sha=8eb840bfbfa96247ad3dc4695bbe2831d124ff36#ecf08002e9300e42e129da16c4387cab2dd44d5d_27_26)",
+            "createdAt": "2026-12-14T21:21:19Z",
+            "system": true,
+            "author": {
+              "username": "ametke-jimenez",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 27,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/commands/mcp_serve/review_checkout_fingerprint.ts",
+              "oldPath": "packages/cli/app/src/commands/mcp_serve/review_checkout_fingerprint.ts",
+              "diffRefs": {
+                "baseSha": "7f5bfdff0777657933ce8ce726a6becda35192f0",
+                "headSha": "8eb840bfbfa96247ad3dc4695bbe2831d124ff36",
+                "startSha": "d0462122731102fdcc7f87ad3ef181324cefb0cd"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4482921310",
+            "body": "Agreed, applied. Git records a file as executable from the owner's execute bit only, so the fingerprint now checks `0o100`. I also added a test where an untracked file goes from mode 754 to 654 and the fingerprint has to change.",
+            "createdAt": "2026-12-14T21:21:32Z",
+            "system": false,
+            "author": {
+              "username": "ametke-jimenez",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 27,
+              "oldLine": null,
+              "newPath": "packages/cli/app/src/commands/mcp_serve/review_checkout_fingerprint.ts",
+              "oldPath": "packages/cli/app/src/commands/mcp_serve/review_checkout_fingerprint.ts",
+              "diffRefs": {
+                "baseSha": "7f5bfdff0777657933ce8ce726a6becda35192f0",
+                "headSha": "8eb840bfbfa96247ad3dc4695bbe2831d124ff36",
+                "startSha": "d0462122731102fdcc7f87ad3ef181324cefb0cd"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/dc5ceea049a3df3b3da9f564da6b5d10c8b268c5",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4482811821",
+            "body": "requested changes",
+            "createdAt": "2026-12-14T21:09:21Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b4c41a5fca500eb023a5ee1e6a8702cbca71108a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4482919592",
+            "body": "added 1 commit\n\n<ul><li>c1acc237a8688a5eff1c073d245de55cf4508538 - fix(cli): read only the owner&#39;s execute bit of untracked files, as Git does</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5210/diffs?diff_id=2278835217&start_sha=8eb840bfbfa96247ad3dc4695bbe2831d124ff36)",
+            "createdAt": "2026-12-14T21:21:20Z",
+            "system": true,
+            "author": {
+              "username": "ametke-jimenez",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7478dbb0ef3577cfd8d905d0de410ee49779b738",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4482919957",
+            "body": "started session [13368849](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13368849) triggered by @gitlab-bot",
+            "createdAt": "2026-12-14T21:21:22Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fb9644b60bb23fb2a28dd15c83d50e9dd380d8ef",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4482921483",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-14T21:21:33Z",
+            "system": true,
+            "author": {
+              "username": "ametke-jimenez",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/263eddd988b950f5ced795d1219fa9e8ddac7ce9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4482957923",
+            "body": "completed session [13368849](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13368849)",
+            "createdAt": "2026-12-14T21:25:38Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ee4328bcee73a3484211cfa42829e9aa8b9563c3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4482983421",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nSince my last review, all three earlier threads are fixed: the base pinning fallback, the shared untracked-file code, and the execute bit check. None still stand.\n\n- `kindOfUntrackedFile` follows Git's rule: only the owner execute bit (`0o100`) picks 755 or 644.\n- The new 754-to-654 test changes the fingerprint with `0o100` and would fail with `0o111`.\n- A cancelled call still joins a running review and never drops a stored one.",
+            "createdAt": "2026-12-14T21:27:57Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f3d24492ff83de35c5dcd9e563ba388252ff5705",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4482983521",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-14T21:27:58Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fed93e4855a65fcadb4e13cb21cec94539c7d757",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4483050229",
+            "body": "@viktomas can you please have a look at this one? :pray:",
+            "createdAt": "2026-12-14T21:34:46Z",
+            "system": false,
+            "author": {
+              "username": "ametke-jimenez",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/41d0eca5f54196e08f7a827982fa9c71038d7a4e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4483051221",
+            "body": "requested review from @viktomas",
+            "createdAt": "2026-12-14T21:34:54Z",
+            "system": true,
+            "author": {
+              "username": "ametke-jimenez",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ea26aafa0a89ca45bf54fa786267c688676e7c4b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4486928375",
+            "body": "added this merge request to the [merge train](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_trains) at position 2",
+            "createdAt": "2026-12-15T09:10:43Z",
+            "system": true,
+            "author": {
+              "username": "viktomas",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f60b13eeb7756a04727ebad8edb37a5007cfd59e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4486929556",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-15T09:10:50Z",
+            "system": true,
+            "author": {
+              "username": "viktomas",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6c921f8da9ae960ffd564438e369e618789b0ee6",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4487173953",
+            "body": "mentioned in commit 49a346c648912faae6a665f4fabebfbbe4891ebd",
+            "createdAt": "2026-12-15T09:35:28Z",
+            "system": true,
+            "author": {
+              "username": "viktomas",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3f5e5e3874d441c8d4d68fbbac2cd3d1e6baae94",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4521439610",
+            "body": ":tada: This MR is included in version 10.11.0 :tada:\n\nThe release is available on [GitLab release](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/releases/v10.11.0).\n\nYour **[semantic-release](https://github.com/semantic-release/semantic-release)** bot :package: :rocket:",
+            "createdAt": "2026-12-18T13:59:13Z",
+            "system": false,
+            "author": {
+              "username": "project_46519181_bot_ff7bba38e0eaf05d8bda03ad4a40d049",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    }
   ]
- },
- "commits": {
-  "nodes": [
-   {
-    "sha": "c1acc237a8688a5eff1c073d245de55cf4508538",
-    "committedDate": "2026-12-14T16:21:04-05:00",
-    "authoredDate": "2026-12-14T16:21:04-05:00"
-   },
-   {
-    "sha": "8eb840bfbfa96247ad3dc4695bbe2831d124ff36",
-    "committedDate": "2026-12-14T15:46:48-05:00",
-    "authoredDate": "2026-12-14T15:46:48-05:00"
-   },
-   {
-    "sha": "95b5936ea1c9413b9e771760487b3720dab48801",
-    "committedDate": "2026-12-14T14:37:38-05:00",
-    "authoredDate": "2026-12-11T16:37:13-05:00"
-   }
-  ]
- },
- "discussions": [
-  {
-   "id": "gid://gitlab/Discussion/8b7714c63a25e2698d6b306ea0326281700ad367",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4482210744",
-      "body": "requested review from @GitLabDuo",
-      "createdAt": "2026-12-14T20:01:14Z",
-      "system": true,
-      "author": {
-       "username": "ametke-jimenez",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/a1953e2f9b9604753387726d996bd0f48ff112f8",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4482210750",
-      "body": "assigned to @ametke-jimenez",
-      "createdAt": "2026-12-14T20:01:14Z",
-      "system": true,
-      "author": {
-       "username": "ametke-jimenez",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/49c1f64c2a8d8b69a8782ac28f62fe59d0495748",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4482210954",
-      "body": "✅ Architecture review flow has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13362243\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
-      "createdAt": "2026-12-14T20:01:16Z",
-      "system": false,
-      "author": {
-       "username": "ai-architecture-review-flow-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/51b5cebbda117b44d14cb81d8f717bee503fbc11",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4482211651",
-      "body": "started session [13362243](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13362243) triggered by @ametke-jimenez",
-      "createdAt": "2026-12-14T20:01:20Z",
-      "system": true,
-      "author": {
-       "username": "ai-architecture-review-flow-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/7941e64e4d613a02def84a9e12b2afe4d0160036",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4482211716",
-      "body": "started session [13362251](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13362251) triggered by @gitlab-bot",
-      "createdAt": "2026-12-14T20:01:21Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/dbccbdda9ad040c7c6a263625dc64d7a6f71c4d3",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4482213332",
-      "body": "started session [13362263](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13362263) triggered by @ametke-jimenez",
-      "createdAt": "2026-12-14T20:01:31Z",
-      "system": true,
-      "author": {
-       "username": "duo-recommend-reviewers-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/8cf4b8e10b91356dabb854810c8d337712407b92",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4482213488",
-      "body": "✅ Duo CLI /whatsnew commit message has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13362267\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
-      "createdAt": "2026-12-14T20:01:32Z",
-      "system": false,
-      "author": {
-       "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/2f4068335a641212a66d4d4209af9f6a815d5fa1",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4482213642",
-      "body": "started session [13362267](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13362267) triggered by @ametke-jimenez",
-      "createdAt": "2026-12-14T20:01:33Z",
-      "system": true,
-      "author": {
-       "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/e13347652f183ee42918256336fea7eea1a45fd7",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4482214243",
-      "body": "completed session [13362263](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13362263)",
-      "createdAt": "2026-12-14T20:01:38Z",
-      "system": true,
-      "author": {
-       "username": "duo-recommend-reviewers-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/945a2601896b9ed578732e55a888d6d840aec289",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4482216743",
-      "body": "changed the description",
-      "createdAt": "2026-12-14T20:01:58Z",
-      "system": true,
-      "author": {
-       "username": "ametke-jimenez",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/ec7be96e8a9da5ae79cd4891a8bce55fa9024c62",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4482217125",
-      "body": "completed session [13362267](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13362267)",
-      "createdAt": "2026-12-14T20:02:01Z",
-      "system": true,
-      "author": {
-       "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/d23bf5a51fcfaa322549c346171bfebca9c2bba2",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4482220291",
-      "body": "\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-lsp)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-lsp)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-lsp)\nin the area of the merge request.\n\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@dbernardi` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/dbernardi) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/dbernardi.png){width=12} (UTC-8, 3 hours behind author) | `@juhee.lee` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/juhee.lee) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/juhee.lee.png){width=12} (UTC-7, 2 hours behind author) |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n<p align=\"right\" data-meta=\"generated_by_b66664\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
-      "createdAt": "2026-12-14T20:02:25Z",
-      "system": false,
-      "author": {
-       "username": "project_46519181_bot_404a72b192875f3e63523aba0a06f408",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/0388f52c6fd83cc027b41a18eee1e60f86a5c07b",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4482256181",
-      "body": "completed session [13362251](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13362251)",
-      "createdAt": "2026-12-14T20:05:43Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/1efea0a5de82f48cc26ff611634ec24746b0abe5",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4482257443",
-      "body": "## Architecture review - ✅ No findings\n\nChecked against: `packages/ARCHITECTURE.md`, `packages/cli/ARCHITECTURE.md`, `packages/cli/app/ARCHITECTURE.md`\n\nReviewed: 95b5936ea\n\n<details><summary>Details</summary>\n\n- All changes are in `packages/cli/app/src/commands/mcp_serve/` and `app/src/di.ts`, plus a wording update in `docs/developer/telemetry-and-tracking.md`. All of it is L3 delivery code in the CLI and stays inside `app/`. No core, `ls/`, TUI or `model/` imports were added.\n- `ReviewCheckoutFingerprinter` is a new DI service registered in `app/src/di.ts` with the other `mcp-serve` services. It uses only `Logger`, `ConfigService` and `ParsedCliInput`, and `DuoMcpServer` depends on it. This matches the `cli/ARCHITECTURE.md` rule that `app/` wires DI in `di.ts`.\n- `review_target_git.ts` pulls the shared read-only git helpers and base-ref resolution out of `ReviewInputMeasurer`. It reuses `gitEnvironment` from `session_capsule/capsule_git`, which stays within `app/`. No doc rule is touched.\n- The fingerprint and replay behaviour agrees with the `mcp-serve` text in `cli/ARCHITECTURE.md`. It makes no change to the `review` tool's inputs, the pinned flow's privileges, the one-backend-per-call creation, or the capability check. It only decides whether a stored result is repeated. The cancellation handling matches \"the child cancels the reviews still running\". The user-facing replay semantics are documented in the telemetry doc, which this MR updates.\n- Join and replay (`ReviewCallTable`) is not described in any `ARCHITECTURE.md`. It is an existing implementation detail of `mcp-serve`, not a new package, backend, delivery surface or cross-package dependency, so it doesn't call for an architecture update.\n\n</details>",
-      "createdAt": "2026-12-14T20:05:48Z",
-      "system": false,
-      "author": {
-       "username": "ai-architecture-review-flow-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/bdeb5edc187f928ed33c87ef4562b5cfd5b86b2c",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4482258303",
-      "body": "completed session [13362243](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13362243)",
-      "createdAt": "2026-12-14T20:05:53Z",
-      "system": true,
-      "author": {
-       "username": "ai-architecture-review-flow-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/97d5b86fa3f6813bb6b6040735550d4d6d4c9b0f",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4482475089",
-      "body": "My comments are about how the new checkout fingerprint in `review_checkout_fingerprint.ts` picks a base when the call has none, and how it reads untracked files.\n\nI also checked these and they hold up:\n\n- A call cancelled before it starts runs uncached, so the stored review stays for the next call.\n- `readOnlyGit` keeps the old measurer's maxBuffer, abort signal and lock-free environment.\n- `DuoMcpServer` is only built through DI and in tests, so the new parameter breaks no caller.",
-      "createdAt": "2026-12-14T20:30:16Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/2275519a204f18a9d57d8385bd9b1356284f0426",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-12-14T20:48:47Z",
-   "resolvedBy": {
-    "username": "ametke-jimenez"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/4482474988",
-      "body": "If the call has no `base_ref` and the checkout has no `refs/remotes/origin/HEAD`, replay now never happens. `symbolic-ref` fails, the fingerprint comes back `undefined`, and every repeated call in that checkout starts a new review. `git clone` sets `origin/HEAD`. A repository made with `git init` and `git remote add origin`, then pushed, does not have it unless `git remote set-head origin -a` is run. Before this change, replay worked in those checkouts. The MR description only mentions the time and size limits as the cases where nothing is stored, so this looks unintended. Should the fingerprint fall back to something stable when there is no default base, or should the docs say replay needs `origin/HEAD`?",
-      "createdAt": "2026-12-14T20:30:16Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 83,
-       "oldLine": null,
-       "newPath": "packages/cli/app/src/commands/mcp_serve/review_checkout_fingerprint.ts",
-       "oldPath": "packages/cli/app/src/commands/mcp_serve/review_checkout_fingerprint.ts",
-       "diffRefs": {
-        "baseSha": "7f5bfdff0777657933ce8ce726a6becda35192f0",
-        "headSha": "95b5936ea1c9413b9e771760487b3720dab48801",
-        "startSha": "7f5bfdff0777657933ce8ce726a6becda35192f0"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4482619254",
-      "body": "changed this line in [version 2 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5210/diffs?diff_id=2278757995&start_sha=95b5936ea1c9413b9e771760487b3720dab48801#ecf08002e9300e42e129da16c4387cab2dd44d5d_83_88)",
-      "createdAt": "2026-12-14T20:47:24Z",
-      "system": true,
-      "author": {
-       "username": "ametke-jimenez",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 83,
-       "oldLine": null,
-       "newPath": "packages/cli/app/src/commands/mcp_serve/review_checkout_fingerprint.ts",
-       "oldPath": "packages/cli/app/src/commands/mcp_serve/review_checkout_fingerprint.ts",
-       "diffRefs": {
-        "baseSha": "7f5bfdff0777657933ce8ce726a6becda35192f0",
-        "headSha": "95b5936ea1c9413b9e771760487b3720dab48801",
-        "startSha": "7f5bfdff0777657933ce8ce726a6becda35192f0"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4482629629",
-      "body": "Good catch, this was unintended. The review itself works in such a checkout, because the flow picks its base from the project's default branch and never reads `origin/HEAD`, so the result was a working review that never replayed.\n\nFixed in 8eb840bfb with a fallback. When the call names no `base_ref` and the checkout has no `origin/HEAD`, the fingerprint now covers every branch, remote-tracking branch and tag in place of the base and merge-base commits. The CLI does not know the project's default branch name, so it cannot pick the one ref the flow will use. Pinning all of them keeps replay correct, at the cost of a new review when an unrelated branch or tag moves. The CLI's own `refs/duo-session-local` refs are left out.\n\nOnly a missing `origin/HEAD` takes the fallback. Any other git failure still gives no fingerprint, as before. The telemetry doc now describes this case.\n\nOne note on scope: since Git 2.48 a `git fetch` creates `origin/HEAD` when it is missing, so on recent Git this only affected a checkout between `git remote add` plus push and its first fetch.",
-      "createdAt": "2026-12-14T20:48:43Z",
-      "system": false,
-      "author": {
-       "username": "ametke-jimenez",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 83,
-       "oldLine": null,
-       "newPath": "packages/cli/app/src/commands/mcp_serve/review_checkout_fingerprint.ts",
-       "oldPath": "packages/cli/app/src/commands/mcp_serve/review_checkout_fingerprint.ts",
-       "diffRefs": {
-        "baseSha": "7f5bfdff0777657933ce8ce726a6becda35192f0",
-        "headSha": "95b5936ea1c9413b9e771760487b3720dab48801",
-        "startSha": "7f5bfdff0777657933ce8ce726a6becda35192f0"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/5dd6aa1ab783868c74cb89258cff508a37afd726",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-12-14T20:49:19Z",
-   "resolvedBy": {
-    "username": "ametke-jimenez"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/4482475031",
-      "body": "According to custom instructions in 'Reuse existing helpers': `#digestUntrackedFiles` copies what `ReviewInputMeasurer#linesOfUntrackedFiles` already does. Both list files with the same `ls-files --others --exclude-standard -z`, `lstat` every path, check the same 500-file and 32 MB limits, and read files in batches of 16. They handle symbolic links the same way, with `readlink`. The constants on lines 14-20 (`UNTRACKED_FILES_MAX`, `UNTRACKED_TOTAL_MAX_BYTES`, `UNTRACKED_READ_BATCH`, `NUL`) also repeat the measurer's. This MR already moved `readOnlyGit` and `resolveReviewBase` into `review_target_git.ts`. Moving the untracked-file listing and batched reads there too would keep the two limits from drifting apart.",
-      "createdAt": "2026-12-14T20:30:16Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 127,
-       "oldLine": null,
-       "newPath": "packages/cli/app/src/commands/mcp_serve/review_checkout_fingerprint.ts",
-       "oldPath": "packages/cli/app/src/commands/mcp_serve/review_checkout_fingerprint.ts",
-       "diffRefs": {
-        "baseSha": "7f5bfdff0777657933ce8ce726a6becda35192f0",
-        "headSha": "95b5936ea1c9413b9e771760487b3720dab48801",
-        "startSha": "7f5bfdff0777657933ce8ce726a6becda35192f0"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4482619269",
-      "body": "changed this line in [version 2 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5210/diffs?diff_id=2278757995&start_sha=95b5936ea1c9413b9e771760487b3720dab48801#ecf08002e9300e42e129da16c4387cab2dd44d5d_127_144)",
-      "createdAt": "2026-12-14T20:47:24Z",
-      "system": true,
-      "author": {
-       "username": "ametke-jimenez",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 127,
-       "oldLine": null,
-       "newPath": "packages/cli/app/src/commands/mcp_serve/review_checkout_fingerprint.ts",
-       "oldPath": "packages/cli/app/src/commands/mcp_serve/review_checkout_fingerprint.ts",
-       "diffRefs": {
-        "baseSha": "7f5bfdff0777657933ce8ce726a6becda35192f0",
-        "headSha": "95b5936ea1c9413b9e771760487b3720dab48801",
-        "startSha": "7f5bfdff0777657933ce8ce726a6becda35192f0"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4482634773",
-      "body": "Done in 8eb840bfb. The untracked-file listing, the `lstat` step with the 500-file and 32 MB limits, and the batched read (including the symbolic link handling) now live in `review_target_git.ts`, and both callers use them.\n\nI kept what differs with each caller:\n\n- The measurer keeps its 2 MB per-file cap and still reports the file count without a line count when a limit is passed.\n- The fingerprinter still gives no fingerprint in that case, and still builds its own record per file (path, kind, content digest).",
-      "createdAt": "2026-12-14T20:49:16Z",
-      "system": false,
-      "author": {
-       "username": "ametke-jimenez",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 127,
-       "oldLine": null,
-       "newPath": "packages/cli/app/src/commands/mcp_serve/review_checkout_fingerprint.ts",
-       "oldPath": "packages/cli/app/src/commands/mcp_serve/review_checkout_fingerprint.ts",
-       "diffRefs": {
-        "baseSha": "7f5bfdff0777657933ce8ce726a6becda35192f0",
-        "headSha": "95b5936ea1c9413b9e771760487b3720dab48801",
-        "startSha": "7f5bfdff0777657933ce8ce726a6becda35192f0"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/4e84e2910847c5f014023bab629dfc26217b6491",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4482475141",
-      "body": "requested changes",
-      "createdAt": "2026-12-14T20:30:17Z",
-      "system": true,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/26c321c73497634a6fbe90b6e54d791d390a4d10",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4482619305",
-      "body": "added 1 commit\n\n<ul><li>8eb840bfbfa96247ad3dc4695bbe2831d124ff36 - fix(cli): replay reviews in checkouts without origin/HEAD and share the untracked-file reads</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5210/diffs?diff_id=2278757995&start_sha=95b5936ea1c9413b9e771760487b3720dab48801)",
-      "createdAt": "2026-12-14T20:47:24Z",
-      "system": true,
-      "author": {
-       "username": "ametke-jimenez",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/59026d6d45a6202cbf5fe05f0741058f6999c923",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4482619576",
-      "body": "started session [13366127](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13366127) triggered by @gitlab-bot",
-      "createdAt": "2026-12-14T20:47:26Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/e7c27e9b3bf9fd99f9d1ff757ccc93b18b8bf1e3",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4482635388",
-      "body": "resolved all threads",
-      "createdAt": "2026-12-14T20:49:19Z",
-      "system": true,
-      "author": {
-       "username": "ametke-jimenez",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/e911bd4c30d51fe5ff964061622ccb3983bee192",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4482666174",
-      "body": "resolved all threads",
-      "createdAt": "2026-12-14T20:52:30Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/a3e6b649bc96e2a29bb7b69f7df4a5e3a004e076",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4482666274",
-      "body": "completed session [13366127](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13366127)",
-      "createdAt": "2026-12-14T20:52:31Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/de5bcc1294ec7c3f2a91fcf639abdf67fd6da8ac",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4482811789",
-      "body": "My comment is about how `review_checkout_fingerprint.ts` reads the execute bit on untracked files. Since my last review, both earlier threads are fixed. When origin/HEAD is missing, `#pinBase` now hashes the branches, remote branches and tags, and the shared listing and read helpers now live in `review_target_git.ts`. Nothing from those threads is still open.",
-      "createdAt": "2026-12-14T21:09:20Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/c0336dcd3d07906c82580d67fdf3add1a874f389",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-12-14T21:21:33Z",
-   "resolvedBy": {
-    "username": "ametke-jimenez"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/4482811751",
-      "body": "This test looks at any execute bit, but Git only looks at the owner's bit (`S_IXUSR`, 0o100) when it records a file as 755 or 644. Say an untracked file changes from 0o754 to 0o654. Git now sees 644 instead of 755, but `mode & 0o111` stays non-zero, so the fingerprint does not change and the stored review can still be replayed. The reverse case only causes an extra review, which is harmless. Real cases are rare, but checking 0o100 would match Git exactly.\n```suggestion:-0+0\n  return stats.mode & 0o100 ? 'executable' : 'file';\n```",
-      "createdAt": "2026-12-14T21:09:20Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 27,
-       "oldLine": null,
-       "newPath": "packages/cli/app/src/commands/mcp_serve/review_checkout_fingerprint.ts",
-       "oldPath": "packages/cli/app/src/commands/mcp_serve/review_checkout_fingerprint.ts",
-       "diffRefs": {
-        "baseSha": "7f5bfdff0777657933ce8ce726a6becda35192f0",
-        "headSha": "8eb840bfbfa96247ad3dc4695bbe2831d124ff36",
-        "startSha": "d0462122731102fdcc7f87ad3ef181324cefb0cd"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4482919512",
-      "body": "changed this line in [version 3 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5210/diffs?diff_id=2278835217&start_sha=8eb840bfbfa96247ad3dc4695bbe2831d124ff36#ecf08002e9300e42e129da16c4387cab2dd44d5d_27_26)",
-      "createdAt": "2026-12-14T21:21:19Z",
-      "system": true,
-      "author": {
-       "username": "ametke-jimenez",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 27,
-       "oldLine": null,
-       "newPath": "packages/cli/app/src/commands/mcp_serve/review_checkout_fingerprint.ts",
-       "oldPath": "packages/cli/app/src/commands/mcp_serve/review_checkout_fingerprint.ts",
-       "diffRefs": {
-        "baseSha": "7f5bfdff0777657933ce8ce726a6becda35192f0",
-        "headSha": "8eb840bfbfa96247ad3dc4695bbe2831d124ff36",
-        "startSha": "d0462122731102fdcc7f87ad3ef181324cefb0cd"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4482921310",
-      "body": "Agreed, applied. Git records a file as executable from the owner's execute bit only, so the fingerprint now checks `0o100`. I also added a test where an untracked file goes from mode 754 to 654 and the fingerprint has to change.",
-      "createdAt": "2026-12-14T21:21:32Z",
-      "system": false,
-      "author": {
-       "username": "ametke-jimenez",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 27,
-       "oldLine": null,
-       "newPath": "packages/cli/app/src/commands/mcp_serve/review_checkout_fingerprint.ts",
-       "oldPath": "packages/cli/app/src/commands/mcp_serve/review_checkout_fingerprint.ts",
-       "diffRefs": {
-        "baseSha": "7f5bfdff0777657933ce8ce726a6becda35192f0",
-        "headSha": "8eb840bfbfa96247ad3dc4695bbe2831d124ff36",
-        "startSha": "d0462122731102fdcc7f87ad3ef181324cefb0cd"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/dc5ceea049a3df3b3da9f564da6b5d10c8b268c5",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4482811821",
-      "body": "requested changes",
-      "createdAt": "2026-12-14T21:09:21Z",
-      "system": true,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/b4c41a5fca500eb023a5ee1e6a8702cbca71108a",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4482919592",
-      "body": "added 1 commit\n\n<ul><li>c1acc237a8688a5eff1c073d245de55cf4508538 - fix(cli): read only the owner&#39;s execute bit of untracked files, as Git does</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5210/diffs?diff_id=2278835217&start_sha=8eb840bfbfa96247ad3dc4695bbe2831d124ff36)",
-      "createdAt": "2026-12-14T21:21:20Z",
-      "system": true,
-      "author": {
-       "username": "ametke-jimenez",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/7478dbb0ef3577cfd8d905d0de410ee49779b738",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4482919957",
-      "body": "started session [13368849](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13368849) triggered by @gitlab-bot",
-      "createdAt": "2026-12-14T21:21:22Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/fb9644b60bb23fb2a28dd15c83d50e9dd380d8ef",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4482921483",
-      "body": "resolved all threads",
-      "createdAt": "2026-12-14T21:21:33Z",
-      "system": true,
-      "author": {
-       "username": "ametke-jimenez",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/263eddd988b950f5ced795d1219fa9e8ddac7ce9",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4482957923",
-      "body": "completed session [13368849](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13368849)",
-      "createdAt": "2026-12-14T21:25:38Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/ee4328bcee73a3484211cfa42829e9aa8b9563c3",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4482983421",
-      "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nSince my last review, all three earlier threads are fixed: the base pinning fallback, the shared untracked-file code, and the execute bit check. None still stand.\n\n- `kindOfUntrackedFile` follows Git's rule: only the owner execute bit (`0o100`) picks 755 or 644.\n- The new 754-to-654 test changes the fingerprint with `0o100` and would fail with `0o111`.\n- A cancelled call still joins a running review and never drops a stored one.",
-      "createdAt": "2026-12-14T21:27:57Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/f3d24492ff83de35c5dcd9e563ba388252ff5705",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4482983521",
-      "body": "approved this merge request",
-      "createdAt": "2026-12-14T21:27:58Z",
-      "system": true,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/fed93e4855a65fcadb4e13cb21cec94539c7d757",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4483050229",
-      "body": "@viktomas can you please have a look at this one? :pray:",
-      "createdAt": "2026-12-14T21:34:46Z",
-      "system": false,
-      "author": {
-       "username": "ametke-jimenez",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/41d0eca5f54196e08f7a827982fa9c71038d7a4e",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4483051221",
-      "body": "requested review from @viktomas",
-      "createdAt": "2026-12-14T21:34:54Z",
-      "system": true,
-      "author": {
-       "username": "ametke-jimenez",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/ea26aafa0a89ca45bf54fa786267c688676e7c4b",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4486928375",
-      "body": "added this merge request to the [merge train](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_trains) at position 2",
-      "createdAt": "2026-12-15T09:10:43Z",
-      "system": true,
-      "author": {
-       "username": "viktomas",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/f60b13eeb7756a04727ebad8edb37a5007cfd59e",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4486929556",
-      "body": "approved this merge request",
-      "createdAt": "2026-12-15T09:10:50Z",
-      "system": true,
-      "author": {
-       "username": "viktomas",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/6c921f8da9ae960ffd564438e369e618789b0ee6",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4487173953",
-      "body": "mentioned in commit 49a346c648912faae6a665f4fabebfbbe4891ebd",
-      "createdAt": "2026-12-15T09:35:28Z",
-      "system": true,
-      "author": {
-       "username": "viktomas",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/3f5e5e3874d441c8d4d68fbbac2cd3d1e6baae94",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4521439610",
-      "body": ":tada: This MR is included in version 10.11.0 :tada:\n\nThe release is available on [GitLab release](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/releases/v10.11.0).\n\nYour **[semantic-release](https://github.com/semantic-release/semantic-release)** bot :package: :rocket:",
-      "createdAt": "2026-12-18T13:59:13Z",
-      "system": false,
-      "author": {
-       "username": "project_46519181_bot_ff7bba38e0eaf05d8bda03ad4a40d049",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  }
- ]
 }

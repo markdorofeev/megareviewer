@@ -1,2141 +1,2141 @@
 {
- "project": "gitlab-org/gitlab",
- "iid": "282658",
- "title": "Show batched background migrations on database diagnostics page",
- "description": "## What does this MR do and why?\n\nShows the `batched_background_migrations` check on the Admin area database diagnostics page. `Gitlab::Database::DatabaseInformation` already merges the result into each database payload, but `db_information_card.vue` dropped it.\n\n- Adds `DbBatchedBackgroundMigrationsSection`, mirroring the pending migrations section. It lists ID (`<database>_<id>`, the value `gitlab:background_migrations:execute` takes, linked to the page of that migration in the Admin area), job class, table, column, and status. Failed rows get a `danger` badge, other statuses a `warning` badge. An unknown status shows its raw value.\n- Renders it in the database information card after pending migrations, guarded by `v-if=\"payload.batched_background_migrations\"`.\n- The capped note reuses the pending migrations string and shows only on the backend's `migrations_capped` flag.\n- Adds stories, fixtures, specs (including the 50-row boundary), and the new strings in `locale/gitlab.pot`.\n- Updates `doc/administration/postgresql/diagnostics.md`.\n\nNo backend change.\n\n## References\n\n- Work item: https://gitlab.com/gitlab-org/gitlab/-/issues/648418\n- Check: https://gitlab.com/gitlab-org/gitlab/-/merge_requests/279459\n- Pattern: https://gitlab.com/gitlab-org/gitlab/-/merge_requests/273032\n\n## Screenshots or screen recordings\n\n| State | Screenshot |\n|-------|------------|\n| Before: a failed and three unfinished migrations, nothing on the card | ![before-no-section](/uploads/ee2204dcf941f75384bc9528a109349a/before-no-section.png) |\n| After: a failed migration (error) and paused, active and finalizing migrations (warning) | ![after-failed-and-unfinished](/uploads/5aa93eecf98d4a44160c42f864a21af9/after-failed-and-unfinished.png) |\n| After: no failed or unfinished migration | ![after-all-clear](/uploads/4f287cd70836bf5be9874adb101cc9b2/after-all-clear.png) |\n\n## How to set up and validate locally\n\n1. In a GDK, open Admin > Monitoring > Database diagnostics.\n1. In the `main` database, set a `batched_background_migrations` row to status `4` (failed). The section shows the error finding and the row, with ID `main_<id>`.\n1. Set it back to `3` (finished). The all-clear line shows, with no table.\n\nVerified: `yarn jest spec/frontend/admin/database_diagnostics` (32 suites, 456 tests passed), ESLint and Prettier on the touched directories, and the gettext extractor.\n`markdownlint-cli2` and `vale --minAlertLevel error` on the doc also pass.\nThe screenshots above are from a local development instance on this branch, with rows in `batched_background_migrations` set to each status.\n\nCloses https://gitlab.com/gitlab-org/gitlab/-/issues/648418",
- "createdAt": "2026-12-16T05:32:57Z",
- "mergedAt": "2026-12-18T19:12:44Z",
- "webUrl": "https://gitlab.com/gitlab-org/gitlab/-/merge_requests/282658",
- "author": {
-  "username": "amsingh6"
- },
- "diffRefs": {
-  "baseSha": "0b571d783b9dd8801c6985b0723db9bd842c57ce",
-  "headSha": "9302cf2d8365c7437e642dbc8d18fab08522a214",
-  "startSha": "7f537e67137e2f56be51c2dad8eeea0df191b29e"
- },
- "diffStatsSummary": {
-  "additions": 575,
-  "deletions": 7,
-  "fileCount": 8
- },
- "approvedBy": {
-  "nodes": [
-   {
-    "username": "JoannaNiemczyk"
-   },
-   {
-    "username": "allison_villa"
-   },
-   {
-    "username": "GitLabDuo"
-   },
-   {
-    "username": "gitlab-bot"
-   }
+  "project": "gitlab-org/gitlab",
+  "iid": "282658",
+  "title": "Show batched background migrations on database diagnostics page",
+  "description": "## What does this MR do and why?\n\nShows the `batched_background_migrations` check on the Admin area database diagnostics page. `Gitlab::Database::DatabaseInformation` already merges the result into each database payload, but `db_information_card.vue` dropped it.\n\n- Adds `DbBatchedBackgroundMigrationsSection`, mirroring the pending migrations section. It lists ID (`<database>_<id>`, the value `gitlab:background_migrations:execute` takes, linked to the page of that migration in the Admin area), job class, table, column, and status. Failed rows get a `danger` badge, other statuses a `warning` badge. An unknown status shows its raw value.\n- Renders it in the database information card after pending migrations, guarded by `v-if=\"payload.batched_background_migrations\"`.\n- The capped note reuses the pending migrations string and shows only on the backend's `migrations_capped` flag.\n- Adds stories, fixtures, specs (including the 50-row boundary), and the new strings in `locale/gitlab.pot`.\n- Updates `doc/administration/postgresql/diagnostics.md`.\n\nNo backend change.\n\n## References\n\n- Work item: https://gitlab.com/gitlab-org/gitlab/-/issues/648418\n- Check: https://gitlab.com/gitlab-org/gitlab/-/merge_requests/279459\n- Pattern: https://gitlab.com/gitlab-org/gitlab/-/merge_requests/273032\n\n## Screenshots or screen recordings\n\n| State | Screenshot |\n|-------|------------|\n| Before: a failed and three unfinished migrations, nothing on the card | ![before-no-section](/uploads/ee2204dcf941f75384bc9528a109349a/before-no-section.png) |\n| After: a failed migration (error) and paused, active and finalizing migrations (warning) | ![after-failed-and-unfinished](/uploads/5aa93eecf98d4a44160c42f864a21af9/after-failed-and-unfinished.png) |\n| After: no failed or unfinished migration | ![after-all-clear](/uploads/4f287cd70836bf5be9874adb101cc9b2/after-all-clear.png) |\n\n## How to set up and validate locally\n\n1. In a GDK, open Admin > Monitoring > Database diagnostics.\n1. In the `main` database, set a `batched_background_migrations` row to status `4` (failed). The section shows the error finding and the row, with ID `main_<id>`.\n1. Set it back to `3` (finished). The all-clear line shows, with no table.\n\nVerified: `yarn jest spec/frontend/admin/database_diagnostics` (32 suites, 456 tests passed), ESLint and Prettier on the touched directories, and the gettext extractor.\n`markdownlint-cli2` and `vale --minAlertLevel error` on the doc also pass.\nThe screenshots above are from a local development instance on this branch, with rows in `batched_background_migrations` set to each status.\n\nCloses https://gitlab.com/gitlab-org/gitlab/-/issues/648418",
+  "createdAt": "2026-12-16T05:32:57Z",
+  "mergedAt": "2026-12-18T19:12:44Z",
+  "webUrl": "https://gitlab.com/gitlab-org/gitlab/-/merge_requests/282658",
+  "author": {
+    "username": "amsingh6"
+  },
+  "diffRefs": {
+    "baseSha": "0b571d783b9dd8801c6985b0723db9bd842c57ce",
+    "headSha": "9302cf2d8365c7437e642dbc8d18fab08522a214",
+    "startSha": "7f537e67137e2f56be51c2dad8eeea0df191b29e"
+  },
+  "diffStatsSummary": {
+    "additions": 575,
+    "deletions": 7,
+    "fileCount": 8
+  },
+  "approvedBy": {
+    "nodes": [
+      {
+        "username": "JoannaNiemczyk"
+      },
+      {
+        "username": "allison_villa"
+      },
+      {
+        "username": "GitLabDuo"
+      },
+      {
+        "username": "gitlab-bot"
+      }
+    ]
+  },
+  "commits": {
+    "nodes": [
+      {
+        "sha": "9302cf2d8365c7437e642dbc8d18fab08522a214",
+        "committedDate": "2026-12-18T09:22:09+05:30",
+        "authoredDate": "2026-12-18T09:22:09+05:30"
+      },
+      {
+        "sha": "361fb4d5aefe2e8d1f03d66c2a2e94b7089dd26c",
+        "committedDate": "2026-12-16T05:50:25+00:00",
+        "authoredDate": "2026-12-16T05:50:25+00:00"
+      },
+      {
+        "sha": "48cb1822007e3496e8efae56d60fdd80cba718e0",
+        "committedDate": "2026-12-16T05:33:06+00:00",
+        "authoredDate": "2026-12-16T05:33:06+00:00"
+      },
+      {
+        "sha": "f446d7e557e3ce9135044f7e21e14ab78688e1f4",
+        "committedDate": "2026-12-16T05:30:49+00:00",
+        "authoredDate": "2026-12-16T05:30:49+00:00"
+      }
+    ]
+  },
+  "discussions": [
+    {
+      "id": "gid://gitlab/Discussion/16dec0c7345ce46da1329e9a0e709b7333b24747",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4496388473",
+            "body": "assigned to @amsingh6",
+            "createdAt": "2026-12-16T05:32:57Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/cbc1eda954c802f5a49862e712b557182f315c52",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4496388589",
+            "body": "started session [13483914](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13483914) triggered by @amsingh6",
+            "createdAt": "2026-12-16T05:33:00Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3c4f99119ff9963f3108855c5edc0aadc7d044e5",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4496389052",
+            "body": "completed session [13483914](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13483914)",
+            "createdAt": "2026-12-16T05:33:09Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/bf3bb97c102c3b6c239174aff41b9937ea18ea83",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4496393644",
+            "body": "added 1 commit\n\n<ul><li>48cb1822007e3496e8efae56d60fdd80cba718e0 - Document batched background migrations on diagnostics page</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/282658/diffs?diff_id=2282558152&start_sha=f446d7e557e3ce9135044f7e21e14ab78688e1f4)",
+            "createdAt": "2026-12-16T05:34:24Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/26e7d049b6efe159b68015b360af9044cafbe759",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4496393890",
+            "body": "changed the description",
+            "createdAt": "2026-12-16T05:34:28Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/62169c46d37fa861948532b5400670923de23b0e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4496394123",
+            "body": "mentioned in issue #648418",
+            "createdAt": "2026-12-16T05:34:32Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ed13ed6fddf7ae3df02a74ac379955444e20d13b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4496394358",
+            "body": "marked this merge request as **ready**",
+            "createdAt": "2026-12-16T05:34:37Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ec3621f35b860ef208fb58422b9567d93b7ab186",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4496394387",
+            "body": "requested review from @GitLabDuo and @duo-security-review-gitlab-org",
+            "createdAt": "2026-12-16T05:34:37Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/68f13c4a8be8cb3277ec8a841182dbab08def59b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4496394560",
+            "body": "✅ Duo Security Review has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13483964\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-16T05:34:40Z",
+            "system": false,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ec5f5d4c38d7289c85c903edfe529399691eeaef",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4496394594",
+            "body": "started session [13483964](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13483964) triggered by @amsingh6",
+            "createdAt": "2026-12-16T05:34:41Z",
+            "system": true,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/21b82c1669d30769f226a984f294ad2116feec22",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4496394840",
+            "body": "started session [13483966](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13483966) triggered by @gitlab-bot",
+            "createdAt": "2026-12-16T05:34:45Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f7d61814c73b5e3fb850db9de604137819713487",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4496406023",
+            "body": "<table>\n  <thead>\n    <tr>\n      <th width=\"5%\"></th>\n      <th width=\"95%\" data-danger-table=\"true\" data-kind=\"Warning\">\n          3 Warnings\n      </th>\n     </tr>\n  </thead>\n  <tbody>\n    <tr>\n      <td>:warning:</td>\n      <td data-sticky=\"false\">This merge request is quite big (582 lines changed), please consider splitting it into multiple merge requests.</td>\n    </tr>\n    <tr>\n      <td>:warning:</td>\n      <td data-sticky=\"false\">This merge request contains lines with testid selectors. Please ensure <code>e2e:test-on-omnibus-ee</code> job is run.</td>\n    </tr>\n    <tr>\n      <td>:warning:</td>\n      <td data-sticky=\"false\">This merge request changed Vue components that have Storybook stories, but not the stories.</td>\n    </tr>\n  </tbody>\n</table>\n<table>\n  <thead>\n    <tr>\n      <th width=\"5%\"></th>\n      <th width=\"95%\" data-danger-table=\"true\" data-kind=\"Message\">\n          1 Message\n      </th>\n     </tr>\n  </thead>\n  <tbody>\n    <tr>\n      <td>:book:</td>\n      <td data-sticky=\"false\">This merge request makes documentation changes and requires Technical Writing review before merge. For time-sensitive exceptions, request a post-merge review. If possible, check GitLab Duo comments before assigning a writer.</td>\n    </tr>\n  </tbody>\n</table>\n\n\n\n## Documentation review\n\nThe following files require a review from a technical writer:\n\n* `doc/administration/postgresql/diagnostics.md` ([Link to current live version](https://docs.gitlab.com/administration/postgresql/diagnostics/))\n\nTechnical Writing review should happen before merge. For time-sensitive exceptions, request a post-merge review. If possible, check GitLab Duo comments before assigning a writer. See the:\n\n- [Metadata for the `*.md` files](https://docs.gitlab.com/development/documentation/metadata/) that you've changed. The first few lines of each `*.md` file identify the stage and group most closely associated with your documentation changes.\n- The [Technical Writer assigned](https://handbook.gitlab.com/handbook/marketing/product-and-technical-marketing/technical-writing/#assignments) for that stage and group.\n- [Documentation workflows](https://docs.gitlab.com/development/documentation/workflow/) for information on when to assign a merge request for review.\n\n\n### `testid` selectors\n\nThe following changed lines in this MR contain `testid` selectors:\n\n\n\n#### `app/assets/javascripts/admin/database_diagnostics/components/db_batched_background_migrations_section.vue`\n\n```shell\n+      testid-prefix=\"batched-background-migrations\"\n+          data-testid=\"batched-background-migrations-table\"\n+              :data-testid=\"`batched-background-migrations-status-${item.status}`\"\n+          data-testid=\"batched-background-migrations-capped\"\n+        data-testid=\"batched-background-migrations-empty\"\n```\n\n\n\nIf the `e2e:test-on-omnibus-ee` job in the `qa` stage has run automatically, please ensure the tests are passing.\nIf the job has not run, please start the `manual:e2e-test-pipeline-generate` job in the `prepare` stage and ensure the tests in `follow-up:e2e:test-on-omnibus-ee` pipeline are passing.\n\nFor the list of known failures please refer to [the latest pipeline triage issue](https://gitlab.com/gitlab-org/quality/pipeline-triage/-/issues).\n\nIf your changes are under a feature flag, please check our [Testing with feature flags](https://docs.gitlab.com/development/testing_guide/end_to_end/feature_flags/#automatic-test-execution-when-a-feature-flag-definition-changes) documentation for instructions.\n\n\n\n## Reviewer roulette suggestions\n\n\n\n| Category | Maintainer |\n| -------- | ---------- |\n| ~\"frontend\" | `@ms.mondrian` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/ms.mondrian) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/ms.mondrian.png){width=12} (UTC-6, 11.5 hours behind author) |\n\n\nPlease refer to [documentation page](https://docs.gitlab.com/development/code_review/#reviewer-roulette)\nfor guidance on how you can benefit from the Reviewer Roulette, or use the\n[GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/)\nto find other available reviewers.\n\n\n\n## Storybook stories\n\nThese components have a story that this merge request doesn't change. If the change affects\na component's props, slots, events or rendering, please [update its stories](https://docs.gitlab.com/development/fe_guide/storybook/):\n\n* `app/assets/javascripts/admin/database_diagnostics/components/db_information_card.vue` (`app/assets/javascripts/admin/database_diagnostics/components/db_information_card.stories.js`)\n\n\n**If needed, you can retry the [🔁 `danger-review` job](https://gitlab.com/gitlab-org/gitlab/-/jobs/19128433165) that generated this comment.**\n\n<p align=\"right\" data-meta=\"generated_by_480afa\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+            "createdAt": "2026-12-16T05:37:51Z",
+            "system": false,
+            "author": {
+              "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9041dce238b81dab97a5151e4f31be2ab8bb0284",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4496414284",
+            "body": "completed session [13483966](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13483966)",
+            "createdAt": "2026-12-16T05:39:44Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/abde4e63fa29dd6edfdfd1582347ba1e0cc07ea2",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4496417473",
+            "body": "left review comments",
+            "createdAt": "2026-12-16T05:40:41Z",
+            "system": true,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/78ecefa0520cc2edb9b972240dc99fd756a53db6",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4496417584",
+            "body": "removed review request for @duo-security-review-gitlab-org",
+            "createdAt": "2026-12-16T05:40:43Z",
+            "system": true,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/454e8c12250c9dd0570ba90e2ce38f25c9332820",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4496417854",
+            "body": "completed session [13483964](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13483964)",
+            "createdAt": "2026-12-16T05:40:48Z",
+            "system": true,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/39f3dfd7071d402d8458e23f57742c825d28272d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4496430331",
+            "body": "My comments cover the tests for the batched background migrations section and the new history entry in the diagnostics docs.",
+            "createdAt": "2026-12-16T05:44:10Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/648f014cb095842d94ba3c59d7952760eccc4e49",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-16T08:31:30Z",
+      "resolvedBy": {
+        "username": "amsingh6"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4496430173",
+            "body": "The new history entry doesn't read as a sentence. Other entries on this page follow \"<noun phrase> [introduced](...) in GitLab X.Y\", for example \"Per-table overrides and scale factor risk [introduced](...)\". \"Shown on the database diagnostics page introduced in GitLab 19.8\" has no subject. The check itself also lands in 19.8, so a technical writer may prefer to fold both into one entry.\n```suggestion:-0+0\n- [Added](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/282658) to the database diagnostics page in GitLab 19.8.\n```",
+            "createdAt": "2026-12-16T05:44:10Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 298,
+              "oldLine": null,
+              "newPath": "doc/administration/postgresql/diagnostics.md",
+              "oldPath": "doc/administration/postgresql/diagnostics.md",
+              "diffRefs": {
+                "baseSha": "0b571d783b9dd8801c6985b0723db9bd842c57ce",
+                "headSha": "48cb1822007e3496e8efae56d60fdd80cba718e0",
+                "startSha": "ca74fb2dfafe2af543e631fcb4b731de89f615d9"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4496455990",
+            "body": "Applied the suggestion: the history entry is now \"[Added](...) to the database diagnostics page in GitLab 19.8.\", which reads as a sentence.",
+            "createdAt": "2026-12-16T05:50:25Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 298,
+              "oldLine": null,
+              "newPath": "doc/administration/postgresql/diagnostics.md",
+              "oldPath": "doc/administration/postgresql/diagnostics.md",
+              "diffRefs": {
+                "baseSha": "0b571d783b9dd8801c6985b0723db9bd842c57ce",
+                "headSha": "48cb1822007e3496e8efae56d60fdd80cba718e0",
+                "startSha": "ca74fb2dfafe2af543e631fcb4b731de89f615d9"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4496475195",
+            "body": "changed this line in [version 3 of the diff](/gitlab-org/gitlab/-/merge_requests/282658/diffs?diff_id=2282580233&start_sha=48cb1822007e3496e8efae56d60fdd80cba718e0#03c90d7bed2964a135b8b9647bc6fdb0380e4772_298_298)",
+            "createdAt": "2026-12-16T05:55:06Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 298,
+              "oldLine": null,
+              "newPath": "doc/administration/postgresql/diagnostics.md",
+              "oldPath": "doc/administration/postgresql/diagnostics.md",
+              "diffRefs": {
+                "baseSha": "0b571d783b9dd8801c6985b0723db9bd842c57ce",
+                "headSha": "48cb1822007e3496e8efae56d60fdd80cba718e0",
+                "startSha": "ca74fb2dfafe2af543e631fcb4b731de89f615d9"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8f164944df05f40a2e858c06a909be68343c9e98",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-16T08:31:28Z",
+      "resolvedBy": {
+        "username": "amsingh6"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4496430216",
+            "body": "Nothing checks the translated status labels. The `statusLabel` switch maps `failed`, `paused`, `active` and `finalizing` to \"Failed\", \"Paused\", \"Active\" and \"Finalizing\". These tests only assert the badge variant, and only the unknown-status case checks badge text. A swapped or missing label would still pass. The pending migrations spec checks both variant and text for its type badges.\n```suggestion:-0+6\n    it('marks a failed migration as an error', () => {\n      expect(findStatusBadge('failed').props('variant')).toBe('danger');\n      expect(findStatusBadge('failed').text()).toBe('Failed');\n    });\n\n    it.each([\n      ['paused', 'Paused'],\n      ['active', 'Active'],\n      ['finalizing', 'Finalizing'],\n    ])('marks a %s migration as a warning', (status, label) => {\n      expect(findStatusBadge(status).props('variant')).toBe('warning');\n      expect(findStatusBadge(status).text()).toBe(label);\n    });\n```",
+            "createdAt": "2026-12-16T05:44:11Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 110,
+              "oldLine": null,
+              "newPath": "spec/frontend/admin/database_diagnostics/components/db_batched_background_migrations_section_spec.js",
+              "oldPath": "spec/frontend/admin/database_diagnostics/components/db_batched_background_migrations_section_spec.js",
+              "diffRefs": {
+                "baseSha": "0b571d783b9dd8801c6985b0723db9bd842c57ce",
+                "headSha": "9302cf2d8365c7437e642dbc8d18fab08522a214",
+                "startSha": "7f537e67137e2f56be51c2dad8eeea0df191b29e"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4496456045",
+            "body": "Applied. The failed case now also checks the \"Failed\" text, and the paused, active and finalizing cases are an `it.each` that checks both variant and label, so a swapped or missing label fails the spec.",
+            "createdAt": "2026-12-16T05:50:26Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 110,
+              "oldLine": null,
+              "newPath": "spec/frontend/admin/database_diagnostics/components/db_batched_background_migrations_section_spec.js",
+              "oldPath": "spec/frontend/admin/database_diagnostics/components/db_batched_background_migrations_section_spec.js",
+              "diffRefs": {
+                "baseSha": "0b571d783b9dd8801c6985b0723db9bd842c57ce",
+                "headSha": "9302cf2d8365c7437e642dbc8d18fab08522a214",
+                "startSha": "7f537e67137e2f56be51c2dad8eeea0df191b29e"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/67e52dce6b9a402d8e599215bba2d0f5318831b8",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-16T08:31:35Z",
+      "resolvedBy": {
+        "username": "amsingh6"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4496430250",
+            "body": "`toContain('4')` passes for any note that happens to contain the digit 4. Examples are a count like `14` or an unrelated number in the string. The same applies to `toContain('50')` on line 211. The pending migrations spec compares the full rendered string. That catches a broken placeholder or the wrong source string.\n```suggestion:-0+0\n      expect(findCapped().text()).toBe(\n        'Only the first 4 migrations are listed. The findings above count every migration.',\n      );\n```",
+            "createdAt": "2026-12-16T05:44:11Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 174,
+              "oldLine": null,
+              "newPath": "spec/frontend/admin/database_diagnostics/components/db_batched_background_migrations_section_spec.js",
+              "oldPath": "spec/frontend/admin/database_diagnostics/components/db_batched_background_migrations_section_spec.js",
+              "diffRefs": {
+                "baseSha": "0b571d783b9dd8801c6985b0723db9bd842c57ce",
+                "headSha": "48cb1822007e3496e8efae56d60fdd80cba718e0",
+                "startSha": "ca74fb2dfafe2af543e631fcb4b731de89f615d9"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4496456110",
+            "body": "Applied to both cases. The 4-row and 50-row specs now compare the full note text, so a broken placeholder or wrong source string fails.",
+            "createdAt": "2026-12-16T05:50:27Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 174,
+              "oldLine": null,
+              "newPath": "spec/frontend/admin/database_diagnostics/components/db_batched_background_migrations_section_spec.js",
+              "oldPath": "spec/frontend/admin/database_diagnostics/components/db_batched_background_migrations_section_spec.js",
+              "diffRefs": {
+                "baseSha": "0b571d783b9dd8801c6985b0723db9bd842c57ce",
+                "headSha": "48cb1822007e3496e8efae56d60fdd80cba718e0",
+                "startSha": "ca74fb2dfafe2af543e631fcb4b731de89f615d9"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4496475206",
+            "body": "changed this line in [version 3 of the diff](/gitlab-org/gitlab/-/merge_requests/282658/diffs?diff_id=2282580233&start_sha=48cb1822007e3496e8efae56d60fdd80cba718e0#493803a2cc7795548f3736eead63877cd766b345_174_180)",
+            "createdAt": "2026-12-16T05:55:06Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 174,
+              "oldLine": null,
+              "newPath": "spec/frontend/admin/database_diagnostics/components/db_batched_background_migrations_section_spec.js",
+              "oldPath": "spec/frontend/admin/database_diagnostics/components/db_batched_background_migrations_section_spec.js",
+              "diffRefs": {
+                "baseSha": "0b571d783b9dd8801c6985b0723db9bd842c57ce",
+                "headSha": "48cb1822007e3496e8efae56d60fdd80cba718e0",
+                "startSha": "ca74fb2dfafe2af543e631fcb4b731de89f615d9"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e4fb6420fed5324771c2a60fae56a7fdc8e87523",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4496430436",
+            "body": "requested changes",
+            "createdAt": "2026-12-16T05:44:14Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/55743d0352a166faf11345b3292b65a61256a0db",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4496430798",
+            "body": "✅ Duo Developer has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13484236\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-16T05:44:19Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1d9ab8c410bba460de63c488975e85ec7bea0d24",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4496430829",
+            "body": "started session [13484236](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13484236) triggered by @amsingh6",
+            "createdAt": "2026-12-16T05:44:19Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/854b05728b0416f58f890e66a93ae909c7c53e66",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4496475241",
+            "body": "added 1 commit\n\n<ul><li>361fb4d5aefe2e8d1f03d66c2a2e94b7089dd26c - Address review feedback on batched background migrations section</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/282658/diffs?diff_id=2282580233&start_sha=48cb1822007e3496e8efae56d60fdd80cba718e0)",
+            "createdAt": "2026-12-16T05:55:06Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/da5a3575c8457c6a9389fd7a3fec31207c9addc6",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4496475475",
+            "body": "started session [13484583](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13484583) triggered by @gitlab-bot",
+            "createdAt": "2026-12-16T05:55:11Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3ef99269ae0b38029ff7a10b0ea06b178601cb80",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4496475694",
+            "body": "completed session [13484236](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13484236)",
+            "createdAt": "2026-12-16T05:55:15Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/647c782c359a4d42b21de9e38bba3eac825983cf",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4496495748",
+            "body": "completed session [13484583](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13484583)",
+            "createdAt": "2026-12-16T06:00:34Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8f7fd6d88a766e722379c5bd376b082b815a66ca",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4496500505",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- The capped note text matches the existing pending migrations msgid in `gitlab.pot`, so no new string is needed.\n- The four names in `STATUS_NAMES` match the component's status constants.\n- The 50-row spec boundary matches the backend `MIGRATIONS_LIMIT` and its `migrations_capped` rule.",
+            "createdAt": "2026-12-16T06:01:52Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f3f9e64167af6e7f71932e6a45442cfa9ae01ee7",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4496500651",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-16T06:01:55Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/821ac8a9fdac23136140bff0aa5ce8c371f1c3a5",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4496500665",
+            "body": "@amsingh6 `GitLabDuo` approved this merge request after 1 fix run. The merge request is ready for the final review. [The pipeline](https://gitlab.com/gitlab-org/gitlab/-/pipelines/3205864206) still runs. If it fails, a note here tells you whether Duo Developer starts a fix run for the failed jobs.",
+            "createdAt": "2026-12-16T06:01:55Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/44aa3b4d1abe8ee5336fe2d1316baa1247d1252b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4496501278",
+            "body": "requested review from @gitlab-bot",
+            "createdAt": "2026-12-16T06:02:06Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/cfd2015edf92b42efffd163415d37284545e7fac",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4496501330",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-16T06:02:06Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0354bae4de491db435b6685c902af0a893c515ab",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4496551568",
+            "body": "<!-- test-result-summary -->\n\n## Test Result Summary\n\n<!-- section:msw -->\n### Frontend Integration Test Result Summary\n\n**jest-integration**: ✅ [job log](https://gitlab.com/gitlab-org/gitlab/-/jobs/19128433238)\n\n> ℹ️ No master baseline available yet — runtime delta omitted.\n\n<details><summary>Full suite stats</summary>\n\n|  | Tests | Passed | Failed | Skipped | Suites | Test duration | CI job duration |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| ✅ | 0 | 0 | 0 | 0 | 0 | 0s | 10s |\n\n</details>\n\n<!-- /section:msw -->\n\n<!-- section:rspec -->\n### RSpec Test Result Summary\n\n**rspec:test-summary**: ✅ [job log](https://gitlab.com/gitlab-org/gitlab/-/jobs/19128433301)\n\nNo changed RSpec spec files detected in this MR.\n\n<!-- /section:rspec -->",
+            "createdAt": "2026-12-16T06:12:45Z",
+            "system": false,
+            "author": {
+              "username": "project_278964_bot_8ecac3c468424b967455acc91bac2215",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/acd8dbc34441e8b73d884911c4c02f51bc311b89",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4496682368",
+            "body": "✅ Duo Developer has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13486205\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-16T06:40:55Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/530904c4b3ed224af7ea3bd3f1bd47523f1c31f6",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4496682435",
+            "body": "started session [13486205](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13486205) triggered by @amsingh6",
+            "createdAt": "2026-12-16T06:40:55Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/be221798f03440a681e58bb6a800446bfa1d7901",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4496682578",
+            "body": "`GitLabDuo` approved this merge request, and [the pipeline](https://gitlab.com/gitlab-org/gitlab/-/pipelines/3205879628) failed. Duo Developer starts a fix run for the failed jobs.",
+            "createdAt": "2026-12-16T06:40:57Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/42559eb1b726c74052345c7397d89d353d28ae13",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4496708566",
+            "body": "The only failed job in [pipeline 3205879628](https://gitlab.com/gitlab-org/gitlab/-/pipelines/3205879628) is [`rspec system pg17 14/27`](https://gitlab.com/gitlab-org/gitlab/-/jobs/19024062362). This merge request did not cause it, so I made no change and pushed nothing.\n\nThe runner killed the job with `OOMKilled` (exit code 137, `runner_configuration_error`). It was running unrelated feature specs such as `spec/features/profiles/user_manages_applications_spec.rb`. This merge request changes only the admin database diagnostics frontend, docs and `locale/gitlab.pot`. This failure is already tracked in [ci-health-systemic#232](https://gitlab.com/gitlab-org/quality/analytics/ci-health-systemic/-/work_items/232) (`oom_killed`).\n\n<details><summary>Evidence</summary>\n\n- The job log ends with `ERROR: Job failed: Error in container build: exit code: 137, reason: 'OOMKilled'`. Before that, the pod shows a sandbox `WaitPID ... EOF` error and the `after_script` step reports the pod in phase `Failed`.\n- Every other job in the pipeline passed or was skipped.\n\n</details>",
+            "createdAt": "2026-12-16T06:46:29Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c8b9b9932778aeb28e2a60fdff9bea37f1900748",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4496709543",
+            "body": "completed session [13486205](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13486205)",
+            "createdAt": "2026-12-16T06:46:36Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/329365aa3ca43af66ae43fdee4eb4bd106326f59",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4496709572",
+            "body": "@amsingh6 [The fix run](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13486205) for the failed pipeline finished without a push. A fix run fixes only the failures that this merge request causes, and explains the other failures in a note. The merge request is ready for the final review.",
+            "createdAt": "2026-12-16T06:46:37Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/941a770d314cd613bf05e2b24dbd2bcf08d7c5a1",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4497336553",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-16T08:31:35Z",
+            "system": true,
+            "author": {
+              "username": "amsingh6",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/efec7a7dad8206ed505a43b4c16aa9eca3499c37",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4506786872",
+            "body": "changed the description",
+            "createdAt": "2026-12-17T03:50:44Z",
+            "system": true,
+            "author": {
+              "username": "amsingh6",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/79a989e3ccfa7ea71412edbaa4f5af640827f591",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-18T18:13:04Z",
+      "resolvedBy": {
+        "username": "allison_villa"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4507274831",
+            "body": "@JoannaNiemczyk could you please take the front end review, thanks",
+            "createdAt": "2026-12-17T05:43:43Z",
+            "system": false,
+            "author": {
+              "username": "amsingh6",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4516464549",
+            "body": "Thanks @amsingh6! :approved: and left a few suggestions :smile: \n\nPassing to @allison_villa for maintainer review :thank_you:",
+            "createdAt": "2026-12-18T00:02:51Z",
+            "system": false,
+            "author": {
+              "username": "JoannaNiemczyk",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4517489792",
+            "body": "@JoannaNiemczyk applied all suggestions , thanks for the review",
+            "createdAt": "2026-12-18T04:08:56Z",
+            "system": false,
+            "author": {
+              "username": "amsingh6",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4523652059",
+            "body": "Thanks @amsingh6 for working on this and @JoannaNiemczyk for the great review! Nothing else to add here, so I'll approve",
+            "createdAt": "2026-12-18T18:13:04Z",
+            "system": false,
+            "author": {
+              "username": "allison_villa",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/911f15399a07bb09d794c26c929fd74d7a5e1663",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4507275132",
+            "body": "requested review from @JoannaNiemczyk",
+            "createdAt": "2026-12-17T05:43:47Z",
+            "system": true,
+            "author": {
+              "username": "amsingh6",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/66f79e8b338c143c096da6b2f7b45c486543944e",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-18T03:54:29Z",
+      "resolvedBy": {
+        "username": "amsingh6"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4516459252",
+            "body": "**Question (non-blocking):** The failed finding tells the admin to `See the failed migration on the background migrations page of the Admin area`. We could possibly link the ID (or job class) to that migration's page so they don't have to go and find it? :thinking: Not an expert in this area and more so just feedback",
+            "createdAt": "2026-12-18T00:01:55Z",
+            "system": false,
+            "author": {
+              "username": "JoannaNiemczyk",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 114,
+              "oldLine": null,
+              "newPath": "app/assets/javascripts/admin/database_diagnostics/components/db_batched_background_migrations_section.vue",
+              "oldPath": "app/assets/javascripts/admin/database_diagnostics/components/db_batched_background_migrations_section.vue",
+              "diffRefs": {
+                "baseSha": "0b571d783b9dd8801c6985b0723db9bd842c57ce",
+                "headSha": "361fb4d5aefe2e8d1f03d66c2a2e94b7089dd26c",
+                "startSha": "c106d9853dec1dea8b11e0687687fd1a678e17cd"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4517433039",
+            "body": "changed this line in [version 4 of the diff](/gitlab-org/gitlab/-/merge_requests/282658/diffs?diff_id=2288280737&start_sha=361fb4d5aefe2e8d1f03d66c2a2e94b7089dd26c#4986dec58686f09b7ef5291649605f0c31c5c35e_114_118)",
+            "createdAt": "2026-12-18T03:53:41Z",
+            "system": true,
+            "author": {
+              "username": "amsingh6",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 114,
+              "oldLine": null,
+              "newPath": "app/assets/javascripts/admin/database_diagnostics/components/db_batched_background_migrations_section.vue",
+              "oldPath": "app/assets/javascripts/admin/database_diagnostics/components/db_batched_background_migrations_section.vue",
+              "diffRefs": {
+                "baseSha": "0b571d783b9dd8801c6985b0723db9bd842c57ce",
+                "headSha": "361fb4d5aefe2e8d1f03d66c2a2e94b7089dd26c",
+                "startSha": "c106d9853dec1dea8b11e0687687fd1a678e17cd"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4517436921",
+            "body": "good idea - the row already has the id and the database, so the ID now links to that migration's page in the Admin area. applied in latest commit",
+            "createdAt": "2026-12-18T03:54:28Z",
+            "system": false,
+            "author": {
+              "username": "amsingh6",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 114,
+              "oldLine": null,
+              "newPath": "app/assets/javascripts/admin/database_diagnostics/components/db_batched_background_migrations_section.vue",
+              "oldPath": "app/assets/javascripts/admin/database_diagnostics/components/db_batched_background_migrations_section.vue",
+              "diffRefs": {
+                "baseSha": "0b571d783b9dd8801c6985b0723db9bd842c57ce",
+                "headSha": "361fb4d5aefe2e8d1f03d66c2a2e94b7089dd26c",
+                "startSha": "c106d9853dec1dea8b11e0687687fd1a678e17cd"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ece9e08b086b7d5d105c31f468afa736823c55dd",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-18T03:54:32Z",
+      "resolvedBy": {
+        "username": "amsingh6"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4516459267",
+            "body": "**Suggestion (non-blocking):** It looks like this checks `DiagnosticsSection`'s toggle rather than anything this component does, and `diagnostics_section_spec.js` already covers it (`renders the slot content, collapsed until toggled`). Could we remove it here? If we'd rather keep it, can we move the click into a `beforeEach` in its own `describe` (e.g. `when Details is toggled`) so the `it` only holds the assertion, per the [BDD guidelines](https://docs.gitlab.com/development/testing_guide/frontend_testing/#extract-conditions-into-describe-blocks)?",
+            "createdAt": "2026-12-18T00:01:55Z",
+            "system": false,
+            "author": {
+              "username": "JoannaNiemczyk",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 57,
+              "oldLine": null,
+              "newPath": "spec/frontend/admin/database_diagnostics/components/db_batched_background_migrations_section_spec.js",
+              "oldPath": "spec/frontend/admin/database_diagnostics/components/db_batched_background_migrations_section_spec.js",
+              "diffRefs": {
+                "baseSha": "0b571d783b9dd8801c6985b0723db9bd842c57ce",
+                "headSha": "361fb4d5aefe2e8d1f03d66c2a2e94b7089dd26c",
+                "startSha": "c106d9853dec1dea8b11e0687687fd1a678e17cd"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4517433048",
+            "body": "changed this line in [version 4 of the diff](/gitlab-org/gitlab/-/merge_requests/282658/diffs?diff_id=2288280737&start_sha=361fb4d5aefe2e8d1f03d66c2a2e94b7089dd26c#493803a2cc7795548f3736eead63877cd766b345_57_54)",
+            "createdAt": "2026-12-18T03:53:42Z",
+            "system": true,
+            "author": {
+              "username": "amsingh6",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 57,
+              "oldLine": null,
+              "newPath": "spec/frontend/admin/database_diagnostics/components/db_batched_background_migrations_section_spec.js",
+              "oldPath": "spec/frontend/admin/database_diagnostics/components/db_batched_background_migrations_section_spec.js",
+              "diffRefs": {
+                "baseSha": "0b571d783b9dd8801c6985b0723db9bd842c57ce",
+                "headSha": "361fb4d5aefe2e8d1f03d66c2a2e94b7089dd26c",
+                "startSha": "c106d9853dec1dea8b11e0687687fd1a678e17cd"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4517437086",
+            "body": "agreed, diagnostics_section_spec already covers the toggle. removed it here in latest commit",
+            "createdAt": "2026-12-18T03:54:30Z",
+            "system": false,
+            "author": {
+              "username": "amsingh6",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 57,
+              "oldLine": null,
+              "newPath": "spec/frontend/admin/database_diagnostics/components/db_batched_background_migrations_section_spec.js",
+              "oldPath": "spec/frontend/admin/database_diagnostics/components/db_batched_background_migrations_section_spec.js",
+              "diffRefs": {
+                "baseSha": "0b571d783b9dd8801c6985b0723db9bd842c57ce",
+                "headSha": "361fb4d5aefe2e8d1f03d66c2a2e94b7089dd26c",
+                "startSha": "c106d9853dec1dea8b11e0687687fd1a678e17cd"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7b7144e7831b3ab26235908c5a3790935872b756",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-18T03:54:34Z",
+      "resolvedBy": {
+        "username": "amsingh6"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4516459281",
+            "body": "**Nit (non-blocking):** This would still pass if the empty line rendered the wrong copy. Could we assert the text like the pending migrations spec does?\n\n```suggestion:-0+0\n      expect(findEmpty().text()).toBe('No batched background migration failed or is unfinished.');\n```",
+            "createdAt": "2026-12-18T00:01:55Z",
+            "system": false,
+            "author": {
+              "username": "JoannaNiemczyk",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 67,
+              "oldLine": null,
+              "newPath": "spec/frontend/admin/database_diagnostics/components/db_batched_background_migrations_section_spec.js",
+              "oldPath": "spec/frontend/admin/database_diagnostics/components/db_batched_background_migrations_section_spec.js",
+              "diffRefs": {
+                "baseSha": "0b571d783b9dd8801c6985b0723db9bd842c57ce",
+                "headSha": "361fb4d5aefe2e8d1f03d66c2a2e94b7089dd26c",
+                "startSha": "c106d9853dec1dea8b11e0687687fd1a678e17cd"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4517433057",
+            "body": "changed this line in [version 4 of the diff](/gitlab-org/gitlab/-/merge_requests/282658/diffs?diff_id=2288280737&start_sha=361fb4d5aefe2e8d1f03d66c2a2e94b7089dd26c#493803a2cc7795548f3736eead63877cd766b345_67_55)",
+            "createdAt": "2026-12-18T03:53:42Z",
+            "system": true,
+            "author": {
+              "username": "amsingh6",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 67,
+              "oldLine": null,
+              "newPath": "spec/frontend/admin/database_diagnostics/components/db_batched_background_migrations_section_spec.js",
+              "oldPath": "spec/frontend/admin/database_diagnostics/components/db_batched_background_migrations_section_spec.js",
+              "diffRefs": {
+                "baseSha": "0b571d783b9dd8801c6985b0723db9bd842c57ce",
+                "headSha": "361fb4d5aefe2e8d1f03d66c2a2e94b7089dd26c",
+                "startSha": "c106d9853dec1dea8b11e0687687fd1a678e17cd"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4517437196",
+            "body": "applied in latest commit, with the new copy from your other suggestion",
+            "createdAt": "2026-12-18T03:54:33Z",
+            "system": false,
+            "author": {
+              "username": "amsingh6",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 67,
+              "oldLine": null,
+              "newPath": "spec/frontend/admin/database_diagnostics/components/db_batched_background_migrations_section_spec.js",
+              "oldPath": "spec/frontend/admin/database_diagnostics/components/db_batched_background_migrations_section_spec.js",
+              "diffRefs": {
+                "baseSha": "0b571d783b9dd8801c6985b0723db9bd842c57ce",
+                "headSha": "361fb4d5aefe2e8d1f03d66c2a2e94b7089dd26c",
+                "startSha": "c106d9853dec1dea8b11e0687687fd1a678e17cd"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8f13d89243ae124196f108a9d380e3080f0dcbe3",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-18T03:54:37Z",
+      "resolvedBy": {
+        "username": "amsingh6"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4516459291",
+            "body": ":wave: Hey @amsingh6, thanks for the tag! This mirrors the pending migrations section closely and the screenshots made it easy to follow :smile: I've left a few non-blocking comments and suggestions",
+            "createdAt": "2026-12-18T00:01:55Z",
+            "system": false,
+            "author": {
+              "username": "JoannaNiemczyk",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4517437328",
+            "body": "thanks for the review, resolved all",
+            "createdAt": "2026-12-18T03:54:35Z",
+            "system": false,
+            "author": {
+              "username": "amsingh6",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/82689f24f0ac35c915d2660adfb8c0c30e992ced",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-18T03:54:39Z",
+      "resolvedBy": {
+        "username": "amsingh6"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4516459313",
+            "body": "**Suggestion (non-blocking):** `No batched background migration failed or is unfinished.` reads a bit awkwardly to me and I think would be easier to understand if written in a positive way. Would something closer to the pending migrations line be clearer? Happy to leave this to the technical writer too.\n\n```suggestion:-0+0\n        {{ s__('DatabaseDiagnostics|All batched background migrations have finished.') }}\n```",
+            "createdAt": "2026-12-18T00:01:56Z",
+            "system": false,
+            "author": {
+              "username": "JoannaNiemczyk",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 141,
+              "oldLine": null,
+              "newPath": "app/assets/javascripts/admin/database_diagnostics/components/db_batched_background_migrations_section.vue",
+              "oldPath": "app/assets/javascripts/admin/database_diagnostics/components/db_batched_background_migrations_section.vue",
+              "diffRefs": {
+                "baseSha": "0b571d783b9dd8801c6985b0723db9bd842c57ce",
+                "headSha": "361fb4d5aefe2e8d1f03d66c2a2e94b7089dd26c",
+                "startSha": "c106d9853dec1dea8b11e0687687fd1a678e17cd"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4517433067",
+            "body": "changed this line in [version 4 of the diff](/gitlab-org/gitlab/-/merge_requests/282658/diffs?diff_id=2288280737&start_sha=361fb4d5aefe2e8d1f03d66c2a2e94b7089dd26c#4986dec58686f09b7ef5291649605f0c31c5c35e_141_147)",
+            "createdAt": "2026-12-18T03:53:42Z",
+            "system": true,
+            "author": {
+              "username": "amsingh6",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 141,
+              "oldLine": null,
+              "newPath": "app/assets/javascripts/admin/database_diagnostics/components/db_batched_background_migrations_section.vue",
+              "oldPath": "app/assets/javascripts/admin/database_diagnostics/components/db_batched_background_migrations_section.vue",
+              "diffRefs": {
+                "baseSha": "0b571d783b9dd8801c6985b0723db9bd842c57ce",
+                "headSha": "361fb4d5aefe2e8d1f03d66c2a2e94b7089dd26c",
+                "startSha": "c106d9853dec1dea8b11e0687687fd1a678e17cd"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4517437400",
+            "body": "applied your suggestion as is in latest commit",
+            "createdAt": "2026-12-18T03:54:38Z",
+            "system": false,
+            "author": {
+              "username": "amsingh6",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 141,
+              "oldLine": null,
+              "newPath": "app/assets/javascripts/admin/database_diagnostics/components/db_batched_background_migrations_section.vue",
+              "oldPath": "app/assets/javascripts/admin/database_diagnostics/components/db_batched_background_migrations_section.vue",
+              "diffRefs": {
+                "baseSha": "0b571d783b9dd8801c6985b0723db9bd842c57ce",
+                "headSha": "361fb4d5aefe2e8d1f03d66c2a2e94b7089dd26c",
+                "startSha": "c106d9853dec1dea8b11e0687687fd1a678e17cd"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/bfa806eeb802a4cfd779b029f8a6c7b009e63a49",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4516459383",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-18T00:01:56Z",
+            "system": true,
+            "author": {
+              "username": "JoannaNiemczyk",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/13df400d087199f0ba59052cb6a05f81b71df11c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4516464903",
+            "body": "requested review from @allison_villa",
+            "createdAt": "2026-12-18T00:02:56Z",
+            "system": true,
+            "author": {
+              "username": "JoannaNiemczyk",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7b9a4907d817b10a8450283cd648958c04d511ad",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4517433096",
+            "body": "added 1 commit\n\n<ul><li>9302cf2d8365c7437e642dbc8d18fab08522a214 - Link batched background migration IDs to their admin page</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/282658/diffs?diff_id=2288280737&start_sha=361fb4d5aefe2e8d1f03d66c2a2e94b7089dd26c)",
+            "createdAt": "2026-12-18T03:53:42Z",
+            "system": true,
+            "author": {
+              "username": "amsingh6",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2b70892d7c93fda8c7b09fd357c7c5a7bd28e889",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4517434187",
+            "body": "started session [13667583](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13667583) triggered by @gitlab-bot",
+            "createdAt": "2026-12-18T03:53:48Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c84a1206315fc24de94afa5a560ec604ae71f423",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4517434367",
+            "body": "unapproved this merge request",
+            "createdAt": "2026-12-18T03:53:49Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c170d179160cc2f31751ac208234c6405fca9346",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4517434925",
+            "body": "changed the description",
+            "createdAt": "2026-12-18T03:54:02Z",
+            "system": true,
+            "author": {
+              "username": "amsingh6",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b0ed74ff866d143464a9368c739dd8a323382daa",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4517437469",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-18T03:54:39Z",
+            "system": true,
+            "author": {
+              "username": "amsingh6",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4256c0072d39f0ec8e6ec1d1e3dab5283f1bb1c9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4517455252",
+            "body": "completed session [13667583](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13667583)",
+            "createdAt": "2026-12-18T04:00:25Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e46a3108019f4daa03489e5926103ad5ddd2b9e1",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4517462742",
+            "body": "changed the description",
+            "createdAt": "2026-12-18T04:02:31Z",
+            "system": true,
+            "author": {
+              "username": "amsingh6",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/284a9c0bc037e5acbca3ddd53e3902c3d6f22fbc",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4517475314",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nSince my last review, the docs history entry, the badge variant and label checks, and the full-string capped-note specs are all fixed, and none of my earlier comments still stand.\n\n- `adminBackgroundMigrationPath` builds `/admin/background_migrations/:id?database=`, which the controller uses to pick the database.\n- Every admin who can open database diagnostics can also open the background migration page the new link points to.\n- The new all-clear string is inline, namespaced, and listed in alphabetical order in `gitlab.pot`.",
+            "createdAt": "2026-12-18T04:05:38Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/57c61a596957693192f3d889e88a09538cf86863",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4517475426",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-18T04:05:39Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b2db28ecb0b1334464194130ea78462e338ddbf3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4517475441",
+            "body": "@amsingh6 `GitLabDuo` approved this merge request after 1 fix run. The merge request is ready for the final review. [The pipeline](https://gitlab.com/gitlab-org/gitlab/-/pipelines/3216305622) still runs. If it fails, a note here tells you whether Duo Developer starts a fix run for the failed jobs.",
+            "createdAt": "2026-12-18T04:05:39Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/beac8a8404f73660ff484557d393e02cfa64b7ed",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4517476166",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-18T04:05:50Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ad60190bdb5e87514ed74d27196cf1355a496f15",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4523652070",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-18T18:13:04Z",
+            "system": true,
+            "author": {
+              "username": "allison_villa",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e04de230c2c87dcf82df52e68f54d5451318a6fd",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4523653746",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-18T18:13:14Z",
+            "system": true,
+            "author": {
+              "username": "allison_villa",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/63870c2e7ffea874dbae3951e293e1200870d129",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4523654605",
+            "body": "added this merge request to the [merge train](https://gitlab.com/gitlab-org/gitlab/-/merge_trains) at position 3",
+            "createdAt": "2026-12-18T18:13:20Z",
+            "system": true,
+            "author": {
+              "username": "allison_villa",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d2b45b4247df549ec6d0e1877972b7e0f5f541a9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4523680150",
+            "body": "✅ Duo Developer has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13721163\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-18T18:15:39Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8474f55baecbd63ef707bafe1e3a640fdf83cbee",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4523680350",
+            "body": "started session [13721163](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13721163) triggered by @amsingh6",
+            "createdAt": "2026-12-18T18:15:40Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5c815877bcefe7f2e0880cb9214dd281748d3d24",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4523680691",
+            "body": "`GitLabDuo` approved this merge request, and [the pipeline](https://gitlab.com/gitlab-org/gitlab/-/pipelines/3219518647) failed. Duo Developer starts a fix run for the failed jobs.",
+            "createdAt": "2026-12-18T18:15:42Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f1e400bbc8c6c8494a55748e6f5bb4bcd036020f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4523682948",
+            "body": "removed this merge request from the merge train because the pipeline did not succeed. [Learn more](https://gitlab.com/help/ci/pipelines/merge_trains.md#merge-request-dropped-from-the-merge-train).",
+            "createdAt": "2026-12-18T18:16:00Z",
+            "system": true,
+            "author": {
+              "username": "allison_villa",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/dd4df787a0c9122000ff3686293152fe09fc0bb1",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4523696150",
+            "body": "enabled automatic add to merge train when checks pass",
+            "createdAt": "2026-12-18T18:17:23Z",
+            "system": true,
+            "author": {
+              "username": "amsingh6",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3d84c02a19598944f343be800fb3abb83dbdcd20",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4523702249",
+            "body": "It got removed from merge train as pipeline was old - started a new pipeline and re added",
+            "createdAt": "2026-12-18T18:18:06Z",
+            "system": false,
+            "author": {
+              "username": "amsingh6",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/67370498ca8d0ebc4ba11429808faa72e0c418d3",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-18T18:25:36Z",
+      "resolvedBy": {
+        "username": "amsingh6"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4523746766",
+            "body": "The [merge-train pipeline](https://gitlab.com/gitlab-org/gitlab/-/pipelines/3219518647) failed because its prerequisite pipeline was still running, not because of a code change in this merge request. No fix or push was needed.\n\n<details><summary>CI evidence</summary>\n\n[`pre-merge-checks`](https://gitlab.com/gitlab-org/gitlab/-/jobs/19128373821) was the only failed job. It required the [latest merge request pipeline](https://gitlab.com/gitlab-org/gitlab/-/pipelines/3219513011) to have succeeded, but that pipeline was still `running` when the check ran. A [replacement pipeline](https://gitlab.com/gitlab-org/gitlab/-/pipelines/3219526163) has already been started.\n\n</details>",
+            "createdAt": "2026-12-18T18:23:53Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7de63dd9cb035a6b87764144c655a8cdce241340",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4523747391",
+            "body": "@amsingh6 [The fix run](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13721163) for the failed pipeline finished without a push. A fix run fixes only the failures that this merge request causes, and explains the other failures in a note. The merge request is ready for the final review.",
+            "createdAt": "2026-12-18T18:23:59Z",
+            "system": false,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/25b0f53ee4167ef7f99fc42aba1f260b930a092d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4523758710",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-18T18:25:36Z",
+            "system": true,
+            "author": {
+              "username": "amsingh6",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/77a33bac9ef37133eb99b689eae67733f750b18e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4524118824",
+            "body": "added this merge request to the [merge train](https://gitlab.com/gitlab-org/gitlab/-/merge_trains) at position 3",
+            "createdAt": "2026-12-18T19:08:47Z",
+            "system": true,
+            "author": {
+              "username": "amsingh6",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3ba39a022606f7fc43edb457ac8993c070c3bcce",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4524150038",
+            "body": "mentioned in commit f828f8d3bfe9639c6d79c36a7ffc5070efc9455a",
+            "createdAt": "2026-12-18T19:12:50Z",
+            "system": true,
+            "author": {
+              "username": "amsingh6",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    }
   ]
- },
- "commits": {
-  "nodes": [
-   {
-    "sha": "9302cf2d8365c7437e642dbc8d18fab08522a214",
-    "committedDate": "2026-12-18T09:22:09+05:30",
-    "authoredDate": "2026-12-18T09:22:09+05:30"
-   },
-   {
-    "sha": "361fb4d5aefe2e8d1f03d66c2a2e94b7089dd26c",
-    "committedDate": "2026-12-16T05:50:25+00:00",
-    "authoredDate": "2026-12-16T05:50:25+00:00"
-   },
-   {
-    "sha": "48cb1822007e3496e8efae56d60fdd80cba718e0",
-    "committedDate": "2026-12-16T05:33:06+00:00",
-    "authoredDate": "2026-12-16T05:33:06+00:00"
-   },
-   {
-    "sha": "f446d7e557e3ce9135044f7e21e14ab78688e1f4",
-    "committedDate": "2026-12-16T05:30:49+00:00",
-    "authoredDate": "2026-12-16T05:30:49+00:00"
-   }
-  ]
- },
- "discussions": [
-  {
-   "id": "gid://gitlab/Discussion/16dec0c7345ce46da1329e9a0e709b7333b24747",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4496388473",
-      "body": "assigned to @amsingh6",
-      "createdAt": "2026-12-16T05:32:57Z",
-      "system": true,
-      "author": {
-       "username": "duo-developer-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/cbc1eda954c802f5a49862e712b557182f315c52",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4496388589",
-      "body": "started session [13483914](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13483914) triggered by @amsingh6",
-      "createdAt": "2026-12-16T05:33:00Z",
-      "system": true,
-      "author": {
-       "username": "duo-recommend-reviewers-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/3c4f99119ff9963f3108855c5edc0aadc7d044e5",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4496389052",
-      "body": "completed session [13483914](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13483914)",
-      "createdAt": "2026-12-16T05:33:09Z",
-      "system": true,
-      "author": {
-       "username": "duo-recommend-reviewers-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/bf3bb97c102c3b6c239174aff41b9937ea18ea83",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4496393644",
-      "body": "added 1 commit\n\n<ul><li>48cb1822007e3496e8efae56d60fdd80cba718e0 - Document batched background migrations on diagnostics page</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/282658/diffs?diff_id=2282558152&start_sha=f446d7e557e3ce9135044f7e21e14ab78688e1f4)",
-      "createdAt": "2026-12-16T05:34:24Z",
-      "system": true,
-      "author": {
-       "username": "duo-developer-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/26e7d049b6efe159b68015b360af9044cafbe759",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4496393890",
-      "body": "changed the description",
-      "createdAt": "2026-12-16T05:34:28Z",
-      "system": true,
-      "author": {
-       "username": "duo-developer-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/62169c46d37fa861948532b5400670923de23b0e",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4496394123",
-      "body": "mentioned in issue #648418",
-      "createdAt": "2026-12-16T05:34:32Z",
-      "system": true,
-      "author": {
-       "username": "duo-developer-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/ed13ed6fddf7ae3df02a74ac379955444e20d13b",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4496394358",
-      "body": "marked this merge request as **ready**",
-      "createdAt": "2026-12-16T05:34:37Z",
-      "system": true,
-      "author": {
-       "username": "duo-developer-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/ec3621f35b860ef208fb58422b9567d93b7ab186",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4496394387",
-      "body": "requested review from @GitLabDuo and @duo-security-review-gitlab-org",
-      "createdAt": "2026-12-16T05:34:37Z",
-      "system": true,
-      "author": {
-       "username": "duo-developer-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/68f13c4a8be8cb3277ec8a841182dbab08def59b",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4496394560",
-      "body": "✅ Duo Security Review has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13483964\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
-      "createdAt": "2026-12-16T05:34:40Z",
-      "system": false,
-      "author": {
-       "username": "duo-security-review-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/ec5f5d4c38d7289c85c903edfe529399691eeaef",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4496394594",
-      "body": "started session [13483964](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13483964) triggered by @amsingh6",
-      "createdAt": "2026-12-16T05:34:41Z",
-      "system": true,
-      "author": {
-       "username": "duo-security-review-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/21b82c1669d30769f226a984f294ad2116feec22",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4496394840",
-      "body": "started session [13483966](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13483966) triggered by @gitlab-bot",
-      "createdAt": "2026-12-16T05:34:45Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/f7d61814c73b5e3fb850db9de604137819713487",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4496406023",
-      "body": "<table>\n  <thead>\n    <tr>\n      <th width=\"5%\"></th>\n      <th width=\"95%\" data-danger-table=\"true\" data-kind=\"Warning\">\n          3 Warnings\n      </th>\n     </tr>\n  </thead>\n  <tbody>\n    <tr>\n      <td>:warning:</td>\n      <td data-sticky=\"false\">This merge request is quite big (582 lines changed), please consider splitting it into multiple merge requests.</td>\n    </tr>\n    <tr>\n      <td>:warning:</td>\n      <td data-sticky=\"false\">This merge request contains lines with testid selectors. Please ensure <code>e2e:test-on-omnibus-ee</code> job is run.</td>\n    </tr>\n    <tr>\n      <td>:warning:</td>\n      <td data-sticky=\"false\">This merge request changed Vue components that have Storybook stories, but not the stories.</td>\n    </tr>\n  </tbody>\n</table>\n<table>\n  <thead>\n    <tr>\n      <th width=\"5%\"></th>\n      <th width=\"95%\" data-danger-table=\"true\" data-kind=\"Message\">\n          1 Message\n      </th>\n     </tr>\n  </thead>\n  <tbody>\n    <tr>\n      <td>:book:</td>\n      <td data-sticky=\"false\">This merge request makes documentation changes and requires Technical Writing review before merge. For time-sensitive exceptions, request a post-merge review. If possible, check GitLab Duo comments before assigning a writer.</td>\n    </tr>\n  </tbody>\n</table>\n\n\n\n## Documentation review\n\nThe following files require a review from a technical writer:\n\n* `doc/administration/postgresql/diagnostics.md` ([Link to current live version](https://docs.gitlab.com/administration/postgresql/diagnostics/))\n\nTechnical Writing review should happen before merge. For time-sensitive exceptions, request a post-merge review. If possible, check GitLab Duo comments before assigning a writer. See the:\n\n- [Metadata for the `*.md` files](https://docs.gitlab.com/development/documentation/metadata/) that you've changed. The first few lines of each `*.md` file identify the stage and group most closely associated with your documentation changes.\n- The [Technical Writer assigned](https://handbook.gitlab.com/handbook/marketing/product-and-technical-marketing/technical-writing/#assignments) for that stage and group.\n- [Documentation workflows](https://docs.gitlab.com/development/documentation/workflow/) for information on when to assign a merge request for review.\n\n\n### `testid` selectors\n\nThe following changed lines in this MR contain `testid` selectors:\n\n\n\n#### `app/assets/javascripts/admin/database_diagnostics/components/db_batched_background_migrations_section.vue`\n\n```shell\n+      testid-prefix=\"batched-background-migrations\"\n+          data-testid=\"batched-background-migrations-table\"\n+              :data-testid=\"`batched-background-migrations-status-${item.status}`\"\n+          data-testid=\"batched-background-migrations-capped\"\n+        data-testid=\"batched-background-migrations-empty\"\n```\n\n\n\nIf the `e2e:test-on-omnibus-ee` job in the `qa` stage has run automatically, please ensure the tests are passing.\nIf the job has not run, please start the `manual:e2e-test-pipeline-generate` job in the `prepare` stage and ensure the tests in `follow-up:e2e:test-on-omnibus-ee` pipeline are passing.\n\nFor the list of known failures please refer to [the latest pipeline triage issue](https://gitlab.com/gitlab-org/quality/pipeline-triage/-/issues).\n\nIf your changes are under a feature flag, please check our [Testing with feature flags](https://docs.gitlab.com/development/testing_guide/end_to_end/feature_flags/#automatic-test-execution-when-a-feature-flag-definition-changes) documentation for instructions.\n\n\n\n## Reviewer roulette suggestions\n\n\n\n| Category | Maintainer |\n| -------- | ---------- |\n| ~\"frontend\" | `@ms.mondrian` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/ms.mondrian) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/ms.mondrian.png){width=12} (UTC-6, 11.5 hours behind author) |\n\n\nPlease refer to [documentation page](https://docs.gitlab.com/development/code_review/#reviewer-roulette)\nfor guidance on how you can benefit from the Reviewer Roulette, or use the\n[GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/)\nto find other available reviewers.\n\n\n\n## Storybook stories\n\nThese components have a story that this merge request doesn't change. If the change affects\na component's props, slots, events or rendering, please [update its stories](https://docs.gitlab.com/development/fe_guide/storybook/):\n\n* `app/assets/javascripts/admin/database_diagnostics/components/db_information_card.vue` (`app/assets/javascripts/admin/database_diagnostics/components/db_information_card.stories.js`)\n\n\n**If needed, you can retry the [🔁 `danger-review` job](https://gitlab.com/gitlab-org/gitlab/-/jobs/19128433165) that generated this comment.**\n\n<p align=\"right\" data-meta=\"generated_by_480afa\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
-      "createdAt": "2026-12-16T05:37:51Z",
-      "system": false,
-      "author": {
-       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/9041dce238b81dab97a5151e4f31be2ab8bb0284",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4496414284",
-      "body": "completed session [13483966](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13483966)",
-      "createdAt": "2026-12-16T05:39:44Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/abde4e63fa29dd6edfdfd1582347ba1e0cc07ea2",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4496417473",
-      "body": "left review comments",
-      "createdAt": "2026-12-16T05:40:41Z",
-      "system": true,
-      "author": {
-       "username": "duo-security-review-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/78ecefa0520cc2edb9b972240dc99fd756a53db6",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4496417584",
-      "body": "removed review request for @duo-security-review-gitlab-org",
-      "createdAt": "2026-12-16T05:40:43Z",
-      "system": true,
-      "author": {
-       "username": "duo-security-review-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/454e8c12250c9dd0570ba90e2ce38f25c9332820",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4496417854",
-      "body": "completed session [13483964](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13483964)",
-      "createdAt": "2026-12-16T05:40:48Z",
-      "system": true,
-      "author": {
-       "username": "duo-security-review-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/39f3dfd7071d402d8458e23f57742c825d28272d",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4496430331",
-      "body": "My comments cover the tests for the batched background migrations section and the new history entry in the diagnostics docs.",
-      "createdAt": "2026-12-16T05:44:10Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/648f014cb095842d94ba3c59d7952760eccc4e49",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-12-16T08:31:30Z",
-   "resolvedBy": {
-    "username": "amsingh6"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/4496430173",
-      "body": "The new history entry doesn't read as a sentence. Other entries on this page follow \"<noun phrase> [introduced](...) in GitLab X.Y\", for example \"Per-table overrides and scale factor risk [introduced](...)\". \"Shown on the database diagnostics page introduced in GitLab 19.8\" has no subject. The check itself also lands in 19.8, so a technical writer may prefer to fold both into one entry.\n```suggestion:-0+0\n- [Added](https://gitlab.com/gitlab-org/gitlab/-/merge_requests/282658) to the database diagnostics page in GitLab 19.8.\n```",
-      "createdAt": "2026-12-16T05:44:10Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 298,
-       "oldLine": null,
-       "newPath": "doc/administration/postgresql/diagnostics.md",
-       "oldPath": "doc/administration/postgresql/diagnostics.md",
-       "diffRefs": {
-        "baseSha": "0b571d783b9dd8801c6985b0723db9bd842c57ce",
-        "headSha": "48cb1822007e3496e8efae56d60fdd80cba718e0",
-        "startSha": "ca74fb2dfafe2af543e631fcb4b731de89f615d9"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4496455990",
-      "body": "Applied the suggestion: the history entry is now \"[Added](...) to the database diagnostics page in GitLab 19.8.\", which reads as a sentence.",
-      "createdAt": "2026-12-16T05:50:25Z",
-      "system": false,
-      "author": {
-       "username": "duo-developer-gitlab-org",
-       "bot": true
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 298,
-       "oldLine": null,
-       "newPath": "doc/administration/postgresql/diagnostics.md",
-       "oldPath": "doc/administration/postgresql/diagnostics.md",
-       "diffRefs": {
-        "baseSha": "0b571d783b9dd8801c6985b0723db9bd842c57ce",
-        "headSha": "48cb1822007e3496e8efae56d60fdd80cba718e0",
-        "startSha": "ca74fb2dfafe2af543e631fcb4b731de89f615d9"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4496475195",
-      "body": "changed this line in [version 3 of the diff](/gitlab-org/gitlab/-/merge_requests/282658/diffs?diff_id=2282580233&start_sha=48cb1822007e3496e8efae56d60fdd80cba718e0#03c90d7bed2964a135b8b9647bc6fdb0380e4772_298_298)",
-      "createdAt": "2026-12-16T05:55:06Z",
-      "system": true,
-      "author": {
-       "username": "duo-developer-gitlab-org",
-       "bot": true
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 298,
-       "oldLine": null,
-       "newPath": "doc/administration/postgresql/diagnostics.md",
-       "oldPath": "doc/administration/postgresql/diagnostics.md",
-       "diffRefs": {
-        "baseSha": "0b571d783b9dd8801c6985b0723db9bd842c57ce",
-        "headSha": "48cb1822007e3496e8efae56d60fdd80cba718e0",
-        "startSha": "ca74fb2dfafe2af543e631fcb4b731de89f615d9"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/8f164944df05f40a2e858c06a909be68343c9e98",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-12-16T08:31:28Z",
-   "resolvedBy": {
-    "username": "amsingh6"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/4496430216",
-      "body": "Nothing checks the translated status labels. The `statusLabel` switch maps `failed`, `paused`, `active` and `finalizing` to \"Failed\", \"Paused\", \"Active\" and \"Finalizing\". These tests only assert the badge variant, and only the unknown-status case checks badge text. A swapped or missing label would still pass. The pending migrations spec checks both variant and text for its type badges.\n```suggestion:-0+6\n    it('marks a failed migration as an error', () => {\n      expect(findStatusBadge('failed').props('variant')).toBe('danger');\n      expect(findStatusBadge('failed').text()).toBe('Failed');\n    });\n\n    it.each([\n      ['paused', 'Paused'],\n      ['active', 'Active'],\n      ['finalizing', 'Finalizing'],\n    ])('marks a %s migration as a warning', (status, label) => {\n      expect(findStatusBadge(status).props('variant')).toBe('warning');\n      expect(findStatusBadge(status).text()).toBe(label);\n    });\n```",
-      "createdAt": "2026-12-16T05:44:11Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 110,
-       "oldLine": null,
-       "newPath": "spec/frontend/admin/database_diagnostics/components/db_batched_background_migrations_section_spec.js",
-       "oldPath": "spec/frontend/admin/database_diagnostics/components/db_batched_background_migrations_section_spec.js",
-       "diffRefs": {
-        "baseSha": "0b571d783b9dd8801c6985b0723db9bd842c57ce",
-        "headSha": "9302cf2d8365c7437e642dbc8d18fab08522a214",
-        "startSha": "7f537e67137e2f56be51c2dad8eeea0df191b29e"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4496456045",
-      "body": "Applied. The failed case now also checks the \"Failed\" text, and the paused, active and finalizing cases are an `it.each` that checks both variant and label, so a swapped or missing label fails the spec.",
-      "createdAt": "2026-12-16T05:50:26Z",
-      "system": false,
-      "author": {
-       "username": "duo-developer-gitlab-org",
-       "bot": true
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 110,
-       "oldLine": null,
-       "newPath": "spec/frontend/admin/database_diagnostics/components/db_batched_background_migrations_section_spec.js",
-       "oldPath": "spec/frontend/admin/database_diagnostics/components/db_batched_background_migrations_section_spec.js",
-       "diffRefs": {
-        "baseSha": "0b571d783b9dd8801c6985b0723db9bd842c57ce",
-        "headSha": "9302cf2d8365c7437e642dbc8d18fab08522a214",
-        "startSha": "7f537e67137e2f56be51c2dad8eeea0df191b29e"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/67e52dce6b9a402d8e599215bba2d0f5318831b8",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-12-16T08:31:35Z",
-   "resolvedBy": {
-    "username": "amsingh6"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/4496430250",
-      "body": "`toContain('4')` passes for any note that happens to contain the digit 4. Examples are a count like `14` or an unrelated number in the string. The same applies to `toContain('50')` on line 211. The pending migrations spec compares the full rendered string. That catches a broken placeholder or the wrong source string.\n```suggestion:-0+0\n      expect(findCapped().text()).toBe(\n        'Only the first 4 migrations are listed. The findings above count every migration.',\n      );\n```",
-      "createdAt": "2026-12-16T05:44:11Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 174,
-       "oldLine": null,
-       "newPath": "spec/frontend/admin/database_diagnostics/components/db_batched_background_migrations_section_spec.js",
-       "oldPath": "spec/frontend/admin/database_diagnostics/components/db_batched_background_migrations_section_spec.js",
-       "diffRefs": {
-        "baseSha": "0b571d783b9dd8801c6985b0723db9bd842c57ce",
-        "headSha": "48cb1822007e3496e8efae56d60fdd80cba718e0",
-        "startSha": "ca74fb2dfafe2af543e631fcb4b731de89f615d9"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4496456110",
-      "body": "Applied to both cases. The 4-row and 50-row specs now compare the full note text, so a broken placeholder or wrong source string fails.",
-      "createdAt": "2026-12-16T05:50:27Z",
-      "system": false,
-      "author": {
-       "username": "duo-developer-gitlab-org",
-       "bot": true
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 174,
-       "oldLine": null,
-       "newPath": "spec/frontend/admin/database_diagnostics/components/db_batched_background_migrations_section_spec.js",
-       "oldPath": "spec/frontend/admin/database_diagnostics/components/db_batched_background_migrations_section_spec.js",
-       "diffRefs": {
-        "baseSha": "0b571d783b9dd8801c6985b0723db9bd842c57ce",
-        "headSha": "48cb1822007e3496e8efae56d60fdd80cba718e0",
-        "startSha": "ca74fb2dfafe2af543e631fcb4b731de89f615d9"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4496475206",
-      "body": "changed this line in [version 3 of the diff](/gitlab-org/gitlab/-/merge_requests/282658/diffs?diff_id=2282580233&start_sha=48cb1822007e3496e8efae56d60fdd80cba718e0#493803a2cc7795548f3736eead63877cd766b345_174_180)",
-      "createdAt": "2026-12-16T05:55:06Z",
-      "system": true,
-      "author": {
-       "username": "duo-developer-gitlab-org",
-       "bot": true
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 174,
-       "oldLine": null,
-       "newPath": "spec/frontend/admin/database_diagnostics/components/db_batched_background_migrations_section_spec.js",
-       "oldPath": "spec/frontend/admin/database_diagnostics/components/db_batched_background_migrations_section_spec.js",
-       "diffRefs": {
-        "baseSha": "0b571d783b9dd8801c6985b0723db9bd842c57ce",
-        "headSha": "48cb1822007e3496e8efae56d60fdd80cba718e0",
-        "startSha": "ca74fb2dfafe2af543e631fcb4b731de89f615d9"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/e4fb6420fed5324771c2a60fae56a7fdc8e87523",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4496430436",
-      "body": "requested changes",
-      "createdAt": "2026-12-16T05:44:14Z",
-      "system": true,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/55743d0352a166faf11345b3292b65a61256a0db",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4496430798",
-      "body": "✅ Duo Developer has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13484236\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
-      "createdAt": "2026-12-16T05:44:19Z",
-      "system": false,
-      "author": {
-       "username": "duo-developer-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/1d9ab8c410bba460de63c488975e85ec7bea0d24",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4496430829",
-      "body": "started session [13484236](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13484236) triggered by @amsingh6",
-      "createdAt": "2026-12-16T05:44:19Z",
-      "system": true,
-      "author": {
-       "username": "duo-developer-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/854b05728b0416f58f890e66a93ae909c7c53e66",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4496475241",
-      "body": "added 1 commit\n\n<ul><li>361fb4d5aefe2e8d1f03d66c2a2e94b7089dd26c - Address review feedback on batched background migrations section</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/282658/diffs?diff_id=2282580233&start_sha=48cb1822007e3496e8efae56d60fdd80cba718e0)",
-      "createdAt": "2026-12-16T05:55:06Z",
-      "system": true,
-      "author": {
-       "username": "duo-developer-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/da5a3575c8457c6a9389fd7a3fec31207c9addc6",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4496475475",
-      "body": "started session [13484583](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13484583) triggered by @gitlab-bot",
-      "createdAt": "2026-12-16T05:55:11Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/3ef99269ae0b38029ff7a10b0ea06b178601cb80",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4496475694",
-      "body": "completed session [13484236](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13484236)",
-      "createdAt": "2026-12-16T05:55:15Z",
-      "system": true,
-      "author": {
-       "username": "duo-developer-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/647c782c359a4d42b21de9e38bba3eac825983cf",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4496495748",
-      "body": "completed session [13484583](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13484583)",
-      "createdAt": "2026-12-16T06:00:34Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/8f7fd6d88a766e722379c5bd376b082b815a66ca",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4496500505",
-      "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- The capped note text matches the existing pending migrations msgid in `gitlab.pot`, so no new string is needed.\n- The four names in `STATUS_NAMES` match the component's status constants.\n- The 50-row spec boundary matches the backend `MIGRATIONS_LIMIT` and its `migrations_capped` rule.",
-      "createdAt": "2026-12-16T06:01:52Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/f3f9e64167af6e7f71932e6a45442cfa9ae01ee7",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4496500651",
-      "body": "approved this merge request",
-      "createdAt": "2026-12-16T06:01:55Z",
-      "system": true,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/821ac8a9fdac23136140bff0aa5ce8c371f1c3a5",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4496500665",
-      "body": "@amsingh6 `GitLabDuo` approved this merge request after 1 fix run. The merge request is ready for the final review. [The pipeline](https://gitlab.com/gitlab-org/gitlab/-/pipelines/3205864206) still runs. If it fails, a note here tells you whether Duo Developer starts a fix run for the failed jobs.",
-      "createdAt": "2026-12-16T06:01:55Z",
-      "system": false,
-      "author": {
-       "username": "duo-developer-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/44aa3b4d1abe8ee5336fe2d1316baa1247d1252b",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4496501278",
-      "body": "requested review from @gitlab-bot",
-      "createdAt": "2026-12-16T06:02:06Z",
-      "system": true,
-      "author": {
-       "username": "gitlab-bot",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/cfd2015edf92b42efffd163415d37284545e7fac",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4496501330",
-      "body": "approved this merge request",
-      "createdAt": "2026-12-16T06:02:06Z",
-      "system": true,
-      "author": {
-       "username": "gitlab-bot",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/0354bae4de491db435b6685c902af0a893c515ab",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4496551568",
-      "body": "<!-- test-result-summary -->\n\n## Test Result Summary\n\n<!-- section:msw -->\n### Frontend Integration Test Result Summary\n\n**jest-integration**: ✅ [job log](https://gitlab.com/gitlab-org/gitlab/-/jobs/19128433238)\n\n> ℹ️ No master baseline available yet — runtime delta omitted.\n\n<details><summary>Full suite stats</summary>\n\n|  | Tests | Passed | Failed | Skipped | Suites | Test duration | CI job duration |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| ✅ | 0 | 0 | 0 | 0 | 0 | 0s | 10s |\n\n</details>\n\n<!-- /section:msw -->\n\n<!-- section:rspec -->\n### RSpec Test Result Summary\n\n**rspec:test-summary**: ✅ [job log](https://gitlab.com/gitlab-org/gitlab/-/jobs/19128433301)\n\nNo changed RSpec spec files detected in this MR.\n\n<!-- /section:rspec -->",
-      "createdAt": "2026-12-16T06:12:45Z",
-      "system": false,
-      "author": {
-       "username": "project_278964_bot_8ecac3c468424b967455acc91bac2215",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/acd8dbc34441e8b73d884911c4c02f51bc311b89",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4496682368",
-      "body": "✅ Duo Developer has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13486205\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
-      "createdAt": "2026-12-16T06:40:55Z",
-      "system": false,
-      "author": {
-       "username": "duo-developer-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/530904c4b3ed224af7ea3bd3f1bd47523f1c31f6",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4496682435",
-      "body": "started session [13486205](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13486205) triggered by @amsingh6",
-      "createdAt": "2026-12-16T06:40:55Z",
-      "system": true,
-      "author": {
-       "username": "duo-developer-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/be221798f03440a681e58bb6a800446bfa1d7901",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4496682578",
-      "body": "`GitLabDuo` approved this merge request, and [the pipeline](https://gitlab.com/gitlab-org/gitlab/-/pipelines/3205879628) failed. Duo Developer starts a fix run for the failed jobs.",
-      "createdAt": "2026-12-16T06:40:57Z",
-      "system": false,
-      "author": {
-       "username": "duo-developer-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/42559eb1b726c74052345c7397d89d353d28ae13",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4496708566",
-      "body": "The only failed job in [pipeline 3205879628](https://gitlab.com/gitlab-org/gitlab/-/pipelines/3205879628) is [`rspec system pg17 14/27`](https://gitlab.com/gitlab-org/gitlab/-/jobs/19024062362). This merge request did not cause it, so I made no change and pushed nothing.\n\nThe runner killed the job with `OOMKilled` (exit code 137, `runner_configuration_error`). It was running unrelated feature specs such as `spec/features/profiles/user_manages_applications_spec.rb`. This merge request changes only the admin database diagnostics frontend, docs and `locale/gitlab.pot`. This failure is already tracked in [ci-health-systemic#232](https://gitlab.com/gitlab-org/quality/analytics/ci-health-systemic/-/work_items/232) (`oom_killed`).\n\n<details><summary>Evidence</summary>\n\n- The job log ends with `ERROR: Job failed: Error in container build: exit code: 137, reason: 'OOMKilled'`. Before that, the pod shows a sandbox `WaitPID ... EOF` error and the `after_script` step reports the pod in phase `Failed`.\n- Every other job in the pipeline passed or was skipped.\n\n</details>",
-      "createdAt": "2026-12-16T06:46:29Z",
-      "system": false,
-      "author": {
-       "username": "duo-developer-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/c8b9b9932778aeb28e2a60fdff9bea37f1900748",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4496709543",
-      "body": "completed session [13486205](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13486205)",
-      "createdAt": "2026-12-16T06:46:36Z",
-      "system": true,
-      "author": {
-       "username": "duo-developer-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/329365aa3ca43af66ae43fdee4eb4bd106326f59",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4496709572",
-      "body": "@amsingh6 [The fix run](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13486205) for the failed pipeline finished without a push. A fix run fixes only the failures that this merge request causes, and explains the other failures in a note. The merge request is ready for the final review.",
-      "createdAt": "2026-12-16T06:46:37Z",
-      "system": false,
-      "author": {
-       "username": "duo-developer-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/941a770d314cd613bf05e2b24dbd2bcf08d7c5a1",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4497336553",
-      "body": "resolved all threads",
-      "createdAt": "2026-12-16T08:31:35Z",
-      "system": true,
-      "author": {
-       "username": "amsingh6",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/efec7a7dad8206ed505a43b4c16aa9eca3499c37",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4506786872",
-      "body": "changed the description",
-      "createdAt": "2026-12-17T03:50:44Z",
-      "system": true,
-      "author": {
-       "username": "amsingh6",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/79a989e3ccfa7ea71412edbaa4f5af640827f591",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-12-18T18:13:04Z",
-   "resolvedBy": {
-    "username": "allison_villa"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiscussionNote/4507274831",
-      "body": "@JoannaNiemczyk could you please take the front end review, thanks",
-      "createdAt": "2026-12-17T05:43:43Z",
-      "system": false,
-      "author": {
-       "username": "amsingh6",
-       "bot": false
-      },
-      "position": null
-     },
-     {
-      "id": "gid://gitlab/DiscussionNote/4516464549",
-      "body": "Thanks @amsingh6! :approved: and left a few suggestions :smile: \n\nPassing to @allison_villa for maintainer review :thank_you:",
-      "createdAt": "2026-12-18T00:02:51Z",
-      "system": false,
-      "author": {
-       "username": "JoannaNiemczyk",
-       "bot": false
-      },
-      "position": null
-     },
-     {
-      "id": "gid://gitlab/DiscussionNote/4517489792",
-      "body": "@JoannaNiemczyk applied all suggestions , thanks for the review",
-      "createdAt": "2026-12-18T04:08:56Z",
-      "system": false,
-      "author": {
-       "username": "amsingh6",
-       "bot": false
-      },
-      "position": null
-     },
-     {
-      "id": "gid://gitlab/DiscussionNote/4523652059",
-      "body": "Thanks @amsingh6 for working on this and @JoannaNiemczyk for the great review! Nothing else to add here, so I'll approve",
-      "createdAt": "2026-12-18T18:13:04Z",
-      "system": false,
-      "author": {
-       "username": "allison_villa",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/911f15399a07bb09d794c26c929fd74d7a5e1663",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4507275132",
-      "body": "requested review from @JoannaNiemczyk",
-      "createdAt": "2026-12-17T05:43:47Z",
-      "system": true,
-      "author": {
-       "username": "amsingh6",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/66f79e8b338c143c096da6b2f7b45c486543944e",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-12-18T03:54:29Z",
-   "resolvedBy": {
-    "username": "amsingh6"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/4516459252",
-      "body": "**Question (non-blocking):** The failed finding tells the admin to `See the failed migration on the background migrations page of the Admin area`. We could possibly link the ID (or job class) to that migration's page so they don't have to go and find it? :thinking: Not an expert in this area and more so just feedback",
-      "createdAt": "2026-12-18T00:01:55Z",
-      "system": false,
-      "author": {
-       "username": "JoannaNiemczyk",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 114,
-       "oldLine": null,
-       "newPath": "app/assets/javascripts/admin/database_diagnostics/components/db_batched_background_migrations_section.vue",
-       "oldPath": "app/assets/javascripts/admin/database_diagnostics/components/db_batched_background_migrations_section.vue",
-       "diffRefs": {
-        "baseSha": "0b571d783b9dd8801c6985b0723db9bd842c57ce",
-        "headSha": "361fb4d5aefe2e8d1f03d66c2a2e94b7089dd26c",
-        "startSha": "c106d9853dec1dea8b11e0687687fd1a678e17cd"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4517433039",
-      "body": "changed this line in [version 4 of the diff](/gitlab-org/gitlab/-/merge_requests/282658/diffs?diff_id=2288280737&start_sha=361fb4d5aefe2e8d1f03d66c2a2e94b7089dd26c#4986dec58686f09b7ef5291649605f0c31c5c35e_114_118)",
-      "createdAt": "2026-12-18T03:53:41Z",
-      "system": true,
-      "author": {
-       "username": "amsingh6",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 114,
-       "oldLine": null,
-       "newPath": "app/assets/javascripts/admin/database_diagnostics/components/db_batched_background_migrations_section.vue",
-       "oldPath": "app/assets/javascripts/admin/database_diagnostics/components/db_batched_background_migrations_section.vue",
-       "diffRefs": {
-        "baseSha": "0b571d783b9dd8801c6985b0723db9bd842c57ce",
-        "headSha": "361fb4d5aefe2e8d1f03d66c2a2e94b7089dd26c",
-        "startSha": "c106d9853dec1dea8b11e0687687fd1a678e17cd"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4517436921",
-      "body": "good idea - the row already has the id and the database, so the ID now links to that migration's page in the Admin area. applied in latest commit",
-      "createdAt": "2026-12-18T03:54:28Z",
-      "system": false,
-      "author": {
-       "username": "amsingh6",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 114,
-       "oldLine": null,
-       "newPath": "app/assets/javascripts/admin/database_diagnostics/components/db_batched_background_migrations_section.vue",
-       "oldPath": "app/assets/javascripts/admin/database_diagnostics/components/db_batched_background_migrations_section.vue",
-       "diffRefs": {
-        "baseSha": "0b571d783b9dd8801c6985b0723db9bd842c57ce",
-        "headSha": "361fb4d5aefe2e8d1f03d66c2a2e94b7089dd26c",
-        "startSha": "c106d9853dec1dea8b11e0687687fd1a678e17cd"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/ece9e08b086b7d5d105c31f468afa736823c55dd",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-12-18T03:54:32Z",
-   "resolvedBy": {
-    "username": "amsingh6"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/4516459267",
-      "body": "**Suggestion (non-blocking):** It looks like this checks `DiagnosticsSection`'s toggle rather than anything this component does, and `diagnostics_section_spec.js` already covers it (`renders the slot content, collapsed until toggled`). Could we remove it here? If we'd rather keep it, can we move the click into a `beforeEach` in its own `describe` (e.g. `when Details is toggled`) so the `it` only holds the assertion, per the [BDD guidelines](https://docs.gitlab.com/development/testing_guide/frontend_testing/#extract-conditions-into-describe-blocks)?",
-      "createdAt": "2026-12-18T00:01:55Z",
-      "system": false,
-      "author": {
-       "username": "JoannaNiemczyk",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 57,
-       "oldLine": null,
-       "newPath": "spec/frontend/admin/database_diagnostics/components/db_batched_background_migrations_section_spec.js",
-       "oldPath": "spec/frontend/admin/database_diagnostics/components/db_batched_background_migrations_section_spec.js",
-       "diffRefs": {
-        "baseSha": "0b571d783b9dd8801c6985b0723db9bd842c57ce",
-        "headSha": "361fb4d5aefe2e8d1f03d66c2a2e94b7089dd26c",
-        "startSha": "c106d9853dec1dea8b11e0687687fd1a678e17cd"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4517433048",
-      "body": "changed this line in [version 4 of the diff](/gitlab-org/gitlab/-/merge_requests/282658/diffs?diff_id=2288280737&start_sha=361fb4d5aefe2e8d1f03d66c2a2e94b7089dd26c#493803a2cc7795548f3736eead63877cd766b345_57_54)",
-      "createdAt": "2026-12-18T03:53:42Z",
-      "system": true,
-      "author": {
-       "username": "amsingh6",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 57,
-       "oldLine": null,
-       "newPath": "spec/frontend/admin/database_diagnostics/components/db_batched_background_migrations_section_spec.js",
-       "oldPath": "spec/frontend/admin/database_diagnostics/components/db_batched_background_migrations_section_spec.js",
-       "diffRefs": {
-        "baseSha": "0b571d783b9dd8801c6985b0723db9bd842c57ce",
-        "headSha": "361fb4d5aefe2e8d1f03d66c2a2e94b7089dd26c",
-        "startSha": "c106d9853dec1dea8b11e0687687fd1a678e17cd"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4517437086",
-      "body": "agreed, diagnostics_section_spec already covers the toggle. removed it here in latest commit",
-      "createdAt": "2026-12-18T03:54:30Z",
-      "system": false,
-      "author": {
-       "username": "amsingh6",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 57,
-       "oldLine": null,
-       "newPath": "spec/frontend/admin/database_diagnostics/components/db_batched_background_migrations_section_spec.js",
-       "oldPath": "spec/frontend/admin/database_diagnostics/components/db_batched_background_migrations_section_spec.js",
-       "diffRefs": {
-        "baseSha": "0b571d783b9dd8801c6985b0723db9bd842c57ce",
-        "headSha": "361fb4d5aefe2e8d1f03d66c2a2e94b7089dd26c",
-        "startSha": "c106d9853dec1dea8b11e0687687fd1a678e17cd"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/7b7144e7831b3ab26235908c5a3790935872b756",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-12-18T03:54:34Z",
-   "resolvedBy": {
-    "username": "amsingh6"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/4516459281",
-      "body": "**Nit (non-blocking):** This would still pass if the empty line rendered the wrong copy. Could we assert the text like the pending migrations spec does?\n\n```suggestion:-0+0\n      expect(findEmpty().text()).toBe('No batched background migration failed or is unfinished.');\n```",
-      "createdAt": "2026-12-18T00:01:55Z",
-      "system": false,
-      "author": {
-       "username": "JoannaNiemczyk",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 67,
-       "oldLine": null,
-       "newPath": "spec/frontend/admin/database_diagnostics/components/db_batched_background_migrations_section_spec.js",
-       "oldPath": "spec/frontend/admin/database_diagnostics/components/db_batched_background_migrations_section_spec.js",
-       "diffRefs": {
-        "baseSha": "0b571d783b9dd8801c6985b0723db9bd842c57ce",
-        "headSha": "361fb4d5aefe2e8d1f03d66c2a2e94b7089dd26c",
-        "startSha": "c106d9853dec1dea8b11e0687687fd1a678e17cd"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4517433057",
-      "body": "changed this line in [version 4 of the diff](/gitlab-org/gitlab/-/merge_requests/282658/diffs?diff_id=2288280737&start_sha=361fb4d5aefe2e8d1f03d66c2a2e94b7089dd26c#493803a2cc7795548f3736eead63877cd766b345_67_55)",
-      "createdAt": "2026-12-18T03:53:42Z",
-      "system": true,
-      "author": {
-       "username": "amsingh6",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 67,
-       "oldLine": null,
-       "newPath": "spec/frontend/admin/database_diagnostics/components/db_batched_background_migrations_section_spec.js",
-       "oldPath": "spec/frontend/admin/database_diagnostics/components/db_batched_background_migrations_section_spec.js",
-       "diffRefs": {
-        "baseSha": "0b571d783b9dd8801c6985b0723db9bd842c57ce",
-        "headSha": "361fb4d5aefe2e8d1f03d66c2a2e94b7089dd26c",
-        "startSha": "c106d9853dec1dea8b11e0687687fd1a678e17cd"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4517437196",
-      "body": "applied in latest commit, with the new copy from your other suggestion",
-      "createdAt": "2026-12-18T03:54:33Z",
-      "system": false,
-      "author": {
-       "username": "amsingh6",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 67,
-       "oldLine": null,
-       "newPath": "spec/frontend/admin/database_diagnostics/components/db_batched_background_migrations_section_spec.js",
-       "oldPath": "spec/frontend/admin/database_diagnostics/components/db_batched_background_migrations_section_spec.js",
-       "diffRefs": {
-        "baseSha": "0b571d783b9dd8801c6985b0723db9bd842c57ce",
-        "headSha": "361fb4d5aefe2e8d1f03d66c2a2e94b7089dd26c",
-        "startSha": "c106d9853dec1dea8b11e0687687fd1a678e17cd"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/8f13d89243ae124196f108a9d380e3080f0dcbe3",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-12-18T03:54:37Z",
-   "resolvedBy": {
-    "username": "amsingh6"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiscussionNote/4516459291",
-      "body": ":wave: Hey @amsingh6, thanks for the tag! This mirrors the pending migrations section closely and the screenshots made it easy to follow :smile: I've left a few non-blocking comments and suggestions",
-      "createdAt": "2026-12-18T00:01:55Z",
-      "system": false,
-      "author": {
-       "username": "JoannaNiemczyk",
-       "bot": false
-      },
-      "position": null
-     },
-     {
-      "id": "gid://gitlab/DiscussionNote/4517437328",
-      "body": "thanks for the review, resolved all",
-      "createdAt": "2026-12-18T03:54:35Z",
-      "system": false,
-      "author": {
-       "username": "amsingh6",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/82689f24f0ac35c915d2660adfb8c0c30e992ced",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-12-18T03:54:39Z",
-   "resolvedBy": {
-    "username": "amsingh6"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/4516459313",
-      "body": "**Suggestion (non-blocking):** `No batched background migration failed or is unfinished.` reads a bit awkwardly to me and I think would be easier to understand if written in a positive way. Would something closer to the pending migrations line be clearer? Happy to leave this to the technical writer too.\n\n```suggestion:-0+0\n        {{ s__('DatabaseDiagnostics|All batched background migrations have finished.') }}\n```",
-      "createdAt": "2026-12-18T00:01:56Z",
-      "system": false,
-      "author": {
-       "username": "JoannaNiemczyk",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 141,
-       "oldLine": null,
-       "newPath": "app/assets/javascripts/admin/database_diagnostics/components/db_batched_background_migrations_section.vue",
-       "oldPath": "app/assets/javascripts/admin/database_diagnostics/components/db_batched_background_migrations_section.vue",
-       "diffRefs": {
-        "baseSha": "0b571d783b9dd8801c6985b0723db9bd842c57ce",
-        "headSha": "361fb4d5aefe2e8d1f03d66c2a2e94b7089dd26c",
-        "startSha": "c106d9853dec1dea8b11e0687687fd1a678e17cd"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4517433067",
-      "body": "changed this line in [version 4 of the diff](/gitlab-org/gitlab/-/merge_requests/282658/diffs?diff_id=2288280737&start_sha=361fb4d5aefe2e8d1f03d66c2a2e94b7089dd26c#4986dec58686f09b7ef5291649605f0c31c5c35e_141_147)",
-      "createdAt": "2026-12-18T03:53:42Z",
-      "system": true,
-      "author": {
-       "username": "amsingh6",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 141,
-       "oldLine": null,
-       "newPath": "app/assets/javascripts/admin/database_diagnostics/components/db_batched_background_migrations_section.vue",
-       "oldPath": "app/assets/javascripts/admin/database_diagnostics/components/db_batched_background_migrations_section.vue",
-       "diffRefs": {
-        "baseSha": "0b571d783b9dd8801c6985b0723db9bd842c57ce",
-        "headSha": "361fb4d5aefe2e8d1f03d66c2a2e94b7089dd26c",
-        "startSha": "c106d9853dec1dea8b11e0687687fd1a678e17cd"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4517437400",
-      "body": "applied your suggestion as is in latest commit",
-      "createdAt": "2026-12-18T03:54:38Z",
-      "system": false,
-      "author": {
-       "username": "amsingh6",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 141,
-       "oldLine": null,
-       "newPath": "app/assets/javascripts/admin/database_diagnostics/components/db_batched_background_migrations_section.vue",
-       "oldPath": "app/assets/javascripts/admin/database_diagnostics/components/db_batched_background_migrations_section.vue",
-       "diffRefs": {
-        "baseSha": "0b571d783b9dd8801c6985b0723db9bd842c57ce",
-        "headSha": "361fb4d5aefe2e8d1f03d66c2a2e94b7089dd26c",
-        "startSha": "c106d9853dec1dea8b11e0687687fd1a678e17cd"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/bfa806eeb802a4cfd779b029f8a6c7b009e63a49",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4516459383",
-      "body": "approved this merge request",
-      "createdAt": "2026-12-18T00:01:56Z",
-      "system": true,
-      "author": {
-       "username": "JoannaNiemczyk",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/13df400d087199f0ba59052cb6a05f81b71df11c",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4516464903",
-      "body": "requested review from @allison_villa",
-      "createdAt": "2026-12-18T00:02:56Z",
-      "system": true,
-      "author": {
-       "username": "JoannaNiemczyk",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/7b9a4907d817b10a8450283cd648958c04d511ad",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4517433096",
-      "body": "added 1 commit\n\n<ul><li>9302cf2d8365c7437e642dbc8d18fab08522a214 - Link batched background migration IDs to their admin page</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/282658/diffs?diff_id=2288280737&start_sha=361fb4d5aefe2e8d1f03d66c2a2e94b7089dd26c)",
-      "createdAt": "2026-12-18T03:53:42Z",
-      "system": true,
-      "author": {
-       "username": "amsingh6",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/2b70892d7c93fda8c7b09fd357c7c5a7bd28e889",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4517434187",
-      "body": "started session [13667583](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13667583) triggered by @gitlab-bot",
-      "createdAt": "2026-12-18T03:53:48Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/c84a1206315fc24de94afa5a560ec604ae71f423",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4517434367",
-      "body": "unapproved this merge request",
-      "createdAt": "2026-12-18T03:53:49Z",
-      "system": true,
-      "author": {
-       "username": "gitlab-bot",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/c170d179160cc2f31751ac208234c6405fca9346",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4517434925",
-      "body": "changed the description",
-      "createdAt": "2026-12-18T03:54:02Z",
-      "system": true,
-      "author": {
-       "username": "amsingh6",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/b0ed74ff866d143464a9368c739dd8a323382daa",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4517437469",
-      "body": "resolved all threads",
-      "createdAt": "2026-12-18T03:54:39Z",
-      "system": true,
-      "author": {
-       "username": "amsingh6",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/4256c0072d39f0ec8e6ec1d1e3dab5283f1bb1c9",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4517455252",
-      "body": "completed session [13667583](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13667583)",
-      "createdAt": "2026-12-18T04:00:25Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/e46a3108019f4daa03489e5926103ad5ddd2b9e1",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4517462742",
-      "body": "changed the description",
-      "createdAt": "2026-12-18T04:02:31Z",
-      "system": true,
-      "author": {
-       "username": "amsingh6",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/284a9c0bc037e5acbca3ddd53e3902c3d6f22fbc",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4517475314",
-      "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nSince my last review, the docs history entry, the badge variant and label checks, and the full-string capped-note specs are all fixed, and none of my earlier comments still stand.\n\n- `adminBackgroundMigrationPath` builds `/admin/background_migrations/:id?database=`, which the controller uses to pick the database.\n- Every admin who can open database diagnostics can also open the background migration page the new link points to.\n- The new all-clear string is inline, namespaced, and listed in alphabetical order in `gitlab.pot`.",
-      "createdAt": "2026-12-18T04:05:38Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/57c61a596957693192f3d889e88a09538cf86863",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4517475426",
-      "body": "approved this merge request",
-      "createdAt": "2026-12-18T04:05:39Z",
-      "system": true,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/b2db28ecb0b1334464194130ea78462e338ddbf3",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4517475441",
-      "body": "@amsingh6 `GitLabDuo` approved this merge request after 1 fix run. The merge request is ready for the final review. [The pipeline](https://gitlab.com/gitlab-org/gitlab/-/pipelines/3216305622) still runs. If it fails, a note here tells you whether Duo Developer starts a fix run for the failed jobs.",
-      "createdAt": "2026-12-18T04:05:39Z",
-      "system": false,
-      "author": {
-       "username": "duo-developer-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/beac8a8404f73660ff484557d393e02cfa64b7ed",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4517476166",
-      "body": "approved this merge request",
-      "createdAt": "2026-12-18T04:05:50Z",
-      "system": true,
-      "author": {
-       "username": "gitlab-bot",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/ad60190bdb5e87514ed74d27196cf1355a496f15",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4523652070",
-      "body": "resolved all threads",
-      "createdAt": "2026-12-18T18:13:04Z",
-      "system": true,
-      "author": {
-       "username": "allison_villa",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/e04de230c2c87dcf82df52e68f54d5451318a6fd",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4523653746",
-      "body": "approved this merge request",
-      "createdAt": "2026-12-18T18:13:14Z",
-      "system": true,
-      "author": {
-       "username": "allison_villa",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/63870c2e7ffea874dbae3951e293e1200870d129",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4523654605",
-      "body": "added this merge request to the [merge train](https://gitlab.com/gitlab-org/gitlab/-/merge_trains) at position 3",
-      "createdAt": "2026-12-18T18:13:20Z",
-      "system": true,
-      "author": {
-       "username": "allison_villa",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/d2b45b4247df549ec6d0e1877972b7e0f5f541a9",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4523680150",
-      "body": "✅ Duo Developer has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13721163\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
-      "createdAt": "2026-12-18T18:15:39Z",
-      "system": false,
-      "author": {
-       "username": "duo-developer-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/8474f55baecbd63ef707bafe1e3a640fdf83cbee",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4523680350",
-      "body": "started session [13721163](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13721163) triggered by @amsingh6",
-      "createdAt": "2026-12-18T18:15:40Z",
-      "system": true,
-      "author": {
-       "username": "duo-developer-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/5c815877bcefe7f2e0880cb9214dd281748d3d24",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4523680691",
-      "body": "`GitLabDuo` approved this merge request, and [the pipeline](https://gitlab.com/gitlab-org/gitlab/-/pipelines/3219518647) failed. Duo Developer starts a fix run for the failed jobs.",
-      "createdAt": "2026-12-18T18:15:42Z",
-      "system": false,
-      "author": {
-       "username": "duo-developer-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/f1e400bbc8c6c8494a55748e6f5bb4bcd036020f",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4523682948",
-      "body": "removed this merge request from the merge train because the pipeline did not succeed. [Learn more](https://gitlab.com/help/ci/pipelines/merge_trains.md#merge-request-dropped-from-the-merge-train).",
-      "createdAt": "2026-12-18T18:16:00Z",
-      "system": true,
-      "author": {
-       "username": "allison_villa",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/dd4df787a0c9122000ff3686293152fe09fc0bb1",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4523696150",
-      "body": "enabled automatic add to merge train when checks pass",
-      "createdAt": "2026-12-18T18:17:23Z",
-      "system": true,
-      "author": {
-       "username": "amsingh6",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/3d84c02a19598944f343be800fb3abb83dbdcd20",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4523702249",
-      "body": "It got removed from merge train as pipeline was old - started a new pipeline and re added",
-      "createdAt": "2026-12-18T18:18:06Z",
-      "system": false,
-      "author": {
-       "username": "amsingh6",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/67370498ca8d0ebc4ba11429808faa72e0c418d3",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-12-18T18:25:36Z",
-   "resolvedBy": {
-    "username": "amsingh6"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiscussionNote/4523746766",
-      "body": "The [merge-train pipeline](https://gitlab.com/gitlab-org/gitlab/-/pipelines/3219518647) failed because its prerequisite pipeline was still running, not because of a code change in this merge request. No fix or push was needed.\n\n<details><summary>CI evidence</summary>\n\n[`pre-merge-checks`](https://gitlab.com/gitlab-org/gitlab/-/jobs/19128373821) was the only failed job. It required the [latest merge request pipeline](https://gitlab.com/gitlab-org/gitlab/-/pipelines/3219513011) to have succeeded, but that pipeline was still `running` when the check ran. A [replacement pipeline](https://gitlab.com/gitlab-org/gitlab/-/pipelines/3219526163) has already been started.\n\n</details>",
-      "createdAt": "2026-12-18T18:23:53Z",
-      "system": false,
-      "author": {
-       "username": "duo-developer-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/7de63dd9cb035a6b87764144c655a8cdce241340",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4523747391",
-      "body": "@amsingh6 [The fix run](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13721163) for the failed pipeline finished without a push. A fix run fixes only the failures that this merge request causes, and explains the other failures in a note. The merge request is ready for the final review.",
-      "createdAt": "2026-12-18T18:23:59Z",
-      "system": false,
-      "author": {
-       "username": "duo-developer-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/25b0f53ee4167ef7f99fc42aba1f260b930a092d",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4523758710",
-      "body": "resolved all threads",
-      "createdAt": "2026-12-18T18:25:36Z",
-      "system": true,
-      "author": {
-       "username": "amsingh6",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/77a33bac9ef37133eb99b689eae67733f750b18e",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4524118824",
-      "body": "added this merge request to the [merge train](https://gitlab.com/gitlab-org/gitlab/-/merge_trains) at position 3",
-      "createdAt": "2026-12-18T19:08:47Z",
-      "system": true,
-      "author": {
-       "username": "amsingh6",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/3ba39a022606f7fc43edb457ac8993c070c3bcce",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4524150038",
-      "body": "mentioned in commit f828f8d3bfe9639c6d79c36a7ffc5070efc9455a",
-      "createdAt": "2026-12-18T19:12:50Z",
-      "system": true,
-      "author": {
-       "username": "amsingh6",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  }
- ]
 }

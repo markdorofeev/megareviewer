@@ -1,1666 +1,1666 @@
 {
- "project": "gitlab-org/cli",
- "iid": "4523",
- "title": "fix(stack): keep saved branches and merge request targets aligned",
- "description": "## Summary\n\n- Require `glab stack save` to run from the last diff of an existing stack. Reject an earlier or unrelated branch before changing the index, branch, or stack metadata.\n- Reconcile stale targets for tracked open MRs after any required branch push succeeds. Confirm the MR matches the saved URL and source branch, and verify the predecessor is an ancestor before retargeting a later diff. Keep `--skip-push` free of remote writes.\n\n## Validation\n\n- Reproduced the save bug with real Git branches. Added regression coverage for rejected saves, a valid append, matching and unrelated MRs, and a rejected push.\n- Passed `go test -race ./internal/commands/stack/... ./internal/git`.\n- Passed the configured pre-push hook: build, Go lint, generated docs and code checks, and 293 tests. The hook skipped four optional Markdown tools that were not installed.\n\nCloses #8536.\n\nAI assistance was used to prepare and test the patch.\n\n## Command output from local validation\n\nCaptured on the main-side and MR command sources in an isolated CLI harness. GitLab API responses were mocked where applicable.\n\n**Main**\n\n```text\n$ glab stack save -m Fixture third diff\n! warning: you are not on the last diff of the stack. Consider using 'glab stack amend' to modify the diff you have checked out. New changes will be appended to the end of the stack.\nexit=0\nSaved diffs: 3\n```\n\n**MR**\n\n```text\n$ glab stack save -m Fixture third diff\ncannot save a new diff from \"diff-one\". Run `glab stack last` to switch to \"diff-two\" before saving, or use `glab stack amend` to edit the current diff\nexit=1\nSaved diffs: 2\n```\n\nAI assistance was used to prepare and verify this example.",
- "createdAt": "2026-11-21T15:42:25Z",
- "mergedAt": "2026-12-15T04:55:59Z",
- "webUrl": "https://gitlab.com/gitlab-org/cli/-/merge_requests/4523",
- "author": {
-  "username": "jhahimanshu653"
- },
- "diffRefs": {
-  "baseSha": "1eb6dda668ed40d229ef9a1ea8a4902535eda343",
-  "headSha": "c32010eb14f3ae057a60cd1a9f75fada5f2f9146",
-  "startSha": "a1bce42b2b9db76e862d6180b37da69d992e8479"
- },
- "diffStatsSummary": {
-  "additions": 487,
-  "deletions": 84,
-  "fileCount": 7
- },
- "approvedBy": {
-  "nodes": [
-   {
-    "username": "kjamoralin"
-   },
-   {
-    "username": "GitLabDuo"
-   },
-   {
-    "username": "jay_mccure"
-   }
+  "project": "gitlab-org/cli",
+  "iid": "4523",
+  "title": "fix(stack): keep saved branches and merge request targets aligned",
+  "description": "## Summary\n\n- Require `glab stack save` to run from the last diff of an existing stack. Reject an earlier or unrelated branch before changing the index, branch, or stack metadata.\n- Reconcile stale targets for tracked open MRs after any required branch push succeeds. Confirm the MR matches the saved URL and source branch, and verify the predecessor is an ancestor before retargeting a later diff. Keep `--skip-push` free of remote writes.\n\n## Validation\n\n- Reproduced the save bug with real Git branches. Added regression coverage for rejected saves, a valid append, matching and unrelated MRs, and a rejected push.\n- Passed `go test -race ./internal/commands/stack/... ./internal/git`.\n- Passed the configured pre-push hook: build, Go lint, generated docs and code checks, and 293 tests. The hook skipped four optional Markdown tools that were not installed.\n\nCloses #8536.\n\nAI assistance was used to prepare and test the patch.\n\n## Command output from local validation\n\nCaptured on the main-side and MR command sources in an isolated CLI harness. GitLab API responses were mocked where applicable.\n\n**Main**\n\n```text\n$ glab stack save -m Fixture third diff\n! warning: you are not on the last diff of the stack. Consider using 'glab stack amend' to modify the diff you have checked out. New changes will be appended to the end of the stack.\nexit=0\nSaved diffs: 3\n```\n\n**MR**\n\n```text\n$ glab stack save -m Fixture third diff\ncannot save a new diff from \"diff-one\". Run `glab stack last` to switch to \"diff-two\" before saving, or use `glab stack amend` to edit the current diff\nexit=1\nSaved diffs: 2\n```\n\nAI assistance was used to prepare and verify this example.",
+  "createdAt": "2026-11-21T15:42:25Z",
+  "mergedAt": "2026-12-15T04:55:59Z",
+  "webUrl": "https://gitlab.com/gitlab-org/cli/-/merge_requests/4523",
+  "author": {
+    "username": "jhahimanshu653"
+  },
+  "diffRefs": {
+    "baseSha": "1eb6dda668ed40d229ef9a1ea8a4902535eda343",
+    "headSha": "c32010eb14f3ae057a60cd1a9f75fada5f2f9146",
+    "startSha": "a1bce42b2b9db76e862d6180b37da69d992e8479"
+  },
+  "diffStatsSummary": {
+    "additions": 487,
+    "deletions": 84,
+    "fileCount": 7
+  },
+  "approvedBy": {
+    "nodes": [
+      {
+        "username": "kjamoralin"
+      },
+      {
+        "username": "GitLabDuo"
+      },
+      {
+        "username": "jay_mccure"
+      }
+    ]
+  },
+  "commits": {
+    "nodes": [
+      {
+        "sha": "c32010eb14f3ae057a60cd1a9f75fada5f2f9146",
+        "committedDate": "2026-12-09T16:25:00+00:00",
+        "authoredDate": "2026-12-09T16:25:00+00:00"
+      },
+      {
+        "sha": "e7a7c34472cb3d853c11b7d79589266c3aa73552",
+        "committedDate": "2026-12-08T01:41:39+00:00",
+        "authoredDate": "2026-12-08T01:41:20+00:00"
+      },
+      {
+        "sha": "3ab3ac9a42f7f3c524ed29bc8a444bb0f8ffc4ec",
+        "committedDate": "2026-12-08T01:40:10+00:00",
+        "authoredDate": "2026-12-08T01:40:10+00:00"
+      },
+      {
+        "sha": "141164c182297b7b1385e5d53a0cdd3a173b4f8d",
+        "committedDate": "2026-12-07T04:37:33+00:00",
+        "authoredDate": "2026-12-07T04:37:33+00:00"
+      },
+      {
+        "sha": "18ef382c316eafd6d81ff992553969b9d8d36ad6",
+        "committedDate": "2026-11-24T03:59:48+00:00",
+        "authoredDate": "2026-11-24T03:59:48+00:00"
+      },
+      {
+        "sha": "4671727397d57357efac0464a7150929bf728782",
+        "committedDate": "2026-11-21T16:35:30+00:00",
+        "authoredDate": "2026-11-21T16:35:30+00:00"
+      },
+      {
+        "sha": "4ada46b7435d7fb02c98ad32c633d002391dd266",
+        "committedDate": "2026-11-21T15:41:37+00:00",
+        "authoredDate": "2026-11-21T15:41:37+00:00"
+      }
+    ]
+  },
+  "discussions": [
+    {
+      "id": "gid://gitlab/Discussion/82b37141186b4dcacbec0abbe48b1d8c946f9078",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4292170847",
+            "body": "assigned to @jhahimanshu653",
+            "createdAt": "2026-11-21T15:42:31Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/801abbd2733845f3142c7f86f62d5bdccf27820a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4292170860",
+            "body": "<!-- triage-serverless ThankContribution -->\nThanks for your contribution to GitLab @jhahimanshu653! :tada:\n\nThis merge request closes #8536, please assign yourself to it first so nobody else picks it up.\n\n* Request a review, help or apply labels by [clicking here](https://contributors.gitlab.com/manage-merge-request?projectId=34675721&mergeRequestIid=4523) or come say hi on [Discord](https://discord.gg/gitlab).\n* We welcome AI-generated contributions and offer [complimentary access to GitLab Duo](https://gitlab.com/gitlab-community/meta#gitlab-duo)!\n\n*This message was [generated automatically](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations).\n[Improve it](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/triage/processor/community/thank_contribution.rb)\nor [delete it](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations/#reactive-delete_bot_comment-command).*\n\n<!-- triage-serverless ContributionImpact -->\n<details>\n<summary markdown=\"span\">Contribution impact: Low</summary>\n\n| Issue | Issue impact | Delivered |\n| --- | --- | --- |\n| https://gitlab.com/gitlab-org/cli/-/work_items/8536+ | Low | Full |\n</details>",
+            "createdAt": "2026-11-21T15:42:31Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2bd55baaae7b8e11f55d88cb7ad652bb48ab4678",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4292189334",
+            "body": "@gitlab-bot ready",
+            "createdAt": "2026-11-21T15:48:43Z",
+            "system": false,
+            "author": {
+              "username": "jhahimanshu653",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c804ec115c467b89dd940060a7892118b8dfbe8f",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-11-21T17:31:08Z",
+      "resolvedBy": {
+        "username": "jhahimanshu653"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4292189557",
+            "body": "Hey @jhahimanshu653, thanks for requesting a review!\n\nPlease review all feedback from `@GitLabDuo`: apply the suggestions you're confident about, and leave a note on any you are unsure or disagree with. Then, come back to the merge request management page to request a human review.\n\n\n<!--\n@gitlab-bot ready @GitLabDuo\n-->\n\n\n\n_Posted via [contributors.gitlab.com](https://contributors.gitlab.com)._",
+            "createdAt": "2026-11-21T15:48:49Z",
+            "system": false,
+            "author": {
+              "username": "contributors.gitlab.com",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ebee646a0880c036316281766f108312a64ffd6a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4292189709",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-11-21T15:48:53Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5af30ec24f98e0f01c2a2c5a498d8ff514be6501",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4292214445",
+            "body": "I focused my comments on the `glab stack save` change and the bundled `glab-stack` skill doc that describes it.",
+            "createdAt": "2026-11-21T16:00:00Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3a0d0e6fc700908345f6d7ab973dffbe3104ab25",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-11-21T16:38:25Z",
+      "resolvedBy": {
+        "username": "jhahimanshu653"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4292214437",
+            "body": "According to custom instructions in 'Bundled skills': `glab stack save` now fails when run from an earlier or unrelated branch, but the bundled skill `internal/commands/skills/bundled/assets/glab-stack/SKILL.md` still says the opposite. Its \"save vs amend\" section says that if you run `save` from an earlier diff \"the CLI will warn you but still proceed\". An agent following that text now hits a hard error. The MR changes the user-visible contract of `save`, so the skill should be updated in this MR. It should say that `save` must run from the last diff and that `glab stack last` is the fix. The core workflow section may also need a note on this. Can you update `SKILL.md` here?",
+            "createdAt": "2026-11-21T16:00:00Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 83,
+              "oldLine": null,
+              "newPath": "internal/commands/stack/save/stack_save.go",
+              "oldPath": "internal/commands/stack/save/stack_save.go",
+              "diffRefs": {
+                "baseSha": "0dd7574dce9e385c5c30540e6c15657adc6bdce9",
+                "headSha": "4671727397d57357efac0464a7150929bf728782",
+                "startSha": "06cf146650d936573b573859dcf42b67fbe2518d"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4292341385",
+            "body": "Updated the bundled stack guide in `46717273`. It now explains that an existing stack must be on its last diff to save again, shows how to get there with `glab stack last`, and keeps `amend` for editing earlier diffs. The bundled-skills, stack, and Git tests passed locally with the race detector.",
+            "createdAt": "2026-11-21T16:35:50Z",
+            "system": false,
+            "author": {
+              "username": "jhahimanshu653",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 83,
+              "oldLine": null,
+              "newPath": "internal/commands/stack/save/stack_save.go",
+              "oldPath": "internal/commands/stack/save/stack_save.go",
+              "diffRefs": {
+                "baseSha": "0dd7574dce9e385c5c30540e6c15657adc6bdce9",
+                "headSha": "4671727397d57357efac0464a7150929bf728782",
+                "startSha": "06cf146650d936573b573859dcf42b67fbe2518d"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4307805841",
+            "body": "changed this line in [version 4 of the diff](/gitlab-org/cli/-/merge_requests/4523/diffs?diff_id=2233235974&start_sha=4671727397d57357efac0464a7150929bf728782#314bdc3a07fc6d95b6ff8b770b525d85b7b6d5eb_83_87)",
+            "createdAt": "2026-11-24T03:59:51Z",
+            "system": true,
+            "author": {
+              "username": "jhahimanshu653",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 83,
+              "oldLine": null,
+              "newPath": "internal/commands/stack/save/stack_save.go",
+              "oldPath": "internal/commands/stack/save/stack_save.go",
+              "diffRefs": {
+                "baseSha": "0dd7574dce9e385c5c30540e6c15657adc6bdce9",
+                "headSha": "4671727397d57357efac0464a7150929bf728782",
+                "startSha": "06cf146650d936573b573859dcf42b67fbe2518d"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f3accbb8349ba364b4f0e1a6f339ab3aea9e4b7a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4292214450",
+            "body": "requested changes",
+            "createdAt": "2026-11-21T16:00:00Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d8b825ba99b668b988e8c27ab642aeebf39c53fd",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4292340637",
+            "body": "added 1 commit\n\n<ul><li>4671727397d57357efac0464a7150929bf728782 - docs(stack): describe where to save a new diff</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4523/diffs?diff_id=2229528187&start_sha=4ada46b7435d7fb02c98ad32c633d002391dd266)",
+            "createdAt": "2026-11-21T16:35:33Z",
+            "system": true,
+            "author": {
+              "username": "jhahimanshu653",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/71db49b8b18b5cddcd2369b3a26e446a9d39f07e",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-05T14:14:33Z",
+      "resolvedBy": {
+        "username": "jhahimanshu653"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4292356860",
+            "body": "Hey @jhahimanshu653, thanks for requesting a review!\n\nHey @kjamoralin :wave:\n\n- Do you have capacity and domain expertise to review this? If not, find one or more [reviewers](https://gitlab-org.gitlab.io/gitlab-roulette/) and assign to them.\n- If you've reviewed it, add the ~\"workflow::in dev\" label if these changes need more work before the next review.\n- Please ensure the group's Product Manager has validated the linked issue.\n\n\n\n_Posted via [contributors.gitlab.com](https://contributors.gitlab.com)._",
+            "createdAt": "2026-11-21T16:41:33Z",
+            "system": false,
+            "author": {
+              "username": "contributors.gitlab.com",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/65b263213775d9cbb9f5af7d128ee95aa09ec318",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4292356868",
+            "body": "requested review from @kjamoralin",
+            "createdAt": "2026-11-21T16:41:34Z",
+            "system": true,
+            "author": {
+              "username": "contributors.gitlab.com",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3f36a68639445f016a5031e7dc3757df8147a640",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-11-21T17:31:08Z",
+      "resolvedBy": {
+        "username": "jhahimanshu653"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4292358831",
+            "body": "\\/request_review @GitLabDuo",
+            "createdAt": "2026-11-21T16:42:14Z",
+            "system": false,
+            "author": {
+              "username": "jhahimanshu653",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4292358910",
+            "body": "I'm sorry, you have not selected a default GitLab Duo namespace. Please go to GitLab and in user Preferences - Behavior, select a default namespace for GitLab Duo.",
+            "createdAt": "2026-11-21T16:42:16Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0b5073f067eb2bfa001e49708503637b6b426291",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-11-21T17:31:10Z",
+      "resolvedBy": {
+        "username": "jhahimanshu653"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4292360179",
+            "body": "@gitlab-bot ready @GitLabDuo",
+            "createdAt": "2026-11-21T16:42:40Z",
+            "system": false,
+            "author": {
+              "username": "jhahimanshu653",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4292360331",
+            "body": "I'm sorry, you have not selected a default GitLab Duo namespace. Please go to GitLab and in user Preferences - Behavior, select a default namespace for GitLab Duo.",
+            "createdAt": "2026-11-21T16:42:42Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/640cb2c3663cc0ba8e0281f17860d49a50e2b5cd",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4292360518",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-11-21T16:42:46Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/adff829a33976dbf9f4b96c8a3e32b516c7a5ed1",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4292375077",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- I checked the new `SKILL.md` save rule against `stack_save.go`. The guard rejects any branch that isn't the last diff.\n- I checked that each save checks out the new last diff. `save` calls `CheckoutNewBranch` before committing.\n- I checked that the `SKILL.md` edits add no new commands or flags that could prompt or need a TTY.",
+            "createdAt": "2026-11-21T16:47:51Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e80cfbdcfdf57fa4e31030786ab894d211f7ad44",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4292375105",
+            "body": "approved this merge request",
+            "createdAt": "2026-11-21T16:47:52Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7815174e86ceaef9dbfb6e99b39cb4fdabbcb31d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4297577996",
+            "body": "Hello @jhahimanshu653, :wave: please ensure the issue is assigned to yourself before picking it up. Thank you :bow:",
+            "createdAt": "2026-11-23T04:10:35Z",
+            "system": false,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/590106f31d2a406b7e0998367b064e2091a42689",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4297578204",
+            "body": "<!-- triage-serverless CodeReviewExperienceFeedback -->\nHi @jhahimanshu653 :wave:\n\nHow was your experience with this merge request? Please tell us how we can continue to [iterate](https://handbook.gitlab.com/handbook/values/#iteration) and improve:\n\n1. React with a :thumbsup: or a :thumbsdown: on this comment to describe your experience.\n1. Create a new comment starting with `@gitlab-bot feedback` below, and leave any additional feedback you have for us in the comment.\n\nAs a community contributor, you have complimentary access to [GitLab Duo Agent Platform](https://docs.gitlab.com/user/duo_agent_platform/): an AI teammate for understanding unfamiliar code, investigating a failed pipeline, and preparing a merge request for review.\n\n🎉 See where you rank! Check your spot on the [contributor leaderboard](https://contributors.gitlab.com/leaderboard/jhahimanshu653) and unlock rewards.\n\nThanks for your help! :heart:\n\n*This message was [generated automatically](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations).\n[Improve it](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/triage/processor/community/code_review_experience_feedback.rb)\nor [delete it](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations/#reactive-delete_bot_comment-command).*",
+            "createdAt": "2026-11-23T04:10:37Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b8d277f6ab4dfe34381af35eee0d9715a152ed43",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4297708163",
+            "body": "Thanks, Jay. I’m now assigned to [#8536](https://gitlab.com/gitlab-org/cli/-/work_items/8536) and have reopened this merge request.",
+            "createdAt": "2026-11-23T04:35:35Z",
+            "system": false,
+            "author": {
+              "username": "jhahimanshu653",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d2aa4a60f0980c99c86fa21bdd0f68d582d3b29d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4306987709",
+            "body": "<!-- triage-ops plan-mr-review-nudge-kjamoralin info -->\n`kjamoralin` currently has 5 active review requests — response may be delayed. Consider reassigning to a different reviewer.\n\n---\n_[Improve this message](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/lib/mr_reviewer_response_helper.rb)_",
+            "createdAt": "2026-11-24T00:29:59Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/58b8de65353f9a717992426a8a87d8a923d5ebd6",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4307185829",
+            "body": "approved this merge request",
+            "createdAt": "2026-11-24T01:15:34Z",
+            "system": true,
+            "author": {
+              "username": "kjamoralin",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6d31116eb3ec86faaf5d7729acd6e4a94535139c",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-11-24T04:00:06Z",
+      "resolvedBy": {
+        "username": "jhahimanshu653"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4307186427",
+            "body": "**suggestion (non-blocking):** Could we drop the `mr.TargetBranch == \"\"` check from the filter in `syncMergeRequestTargets`?\n\n<details><summary>🤖 Generated: why and evidence</summary>\n\n- The merge request comes from the single-merge-request endpoint, which returns `target_branch`, so I don't see how this case can happen.\n- No test covers it. Removing the check left all the stack tests green.\n\n</details>",
+            "createdAt": "2026-11-24T01:15:41Z",
+            "system": false,
+            "author": {
+              "username": "kjamoralin",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 306,
+              "oldLine": null,
+              "newPath": "internal/commands/stack/sync/stack_sync.go",
+              "oldPath": "internal/commands/stack/sync/stack_sync.go",
+              "diffRefs": {
+                "baseSha": "0dd7574dce9e385c5c30540e6c15657adc6bdce9",
+                "headSha": "4671727397d57357efac0464a7150929bf728782",
+                "startSha": "06cf146650d936573b573859dcf42b67fbe2518d"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4307805854",
+            "body": "changed this line in [version 4 of the diff](/gitlab-org/cli/-/merge_requests/4523/diffs?diff_id=2233235974&start_sha=4671727397d57357efac0464a7150929bf728782#72c4da9c5c88c4e90f25bf38157121c126189f42_306_306)",
+            "createdAt": "2026-11-24T03:59:51Z",
+            "system": true,
+            "author": {
+              "username": "jhahimanshu653",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 306,
+              "oldLine": null,
+              "newPath": "internal/commands/stack/sync/stack_sync.go",
+              "oldPath": "internal/commands/stack/sync/stack_sync.go",
+              "diffRefs": {
+                "baseSha": "0dd7574dce9e385c5c30540e6c15657adc6bdce9",
+                "headSha": "4671727397d57357efac0464a7150929bf728782",
+                "startSha": "06cf146650d936573b573859dcf42b67fbe2518d"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4d05a8a3c71784b52711a3525755072218997452",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-11-24T04:00:05Z",
+      "resolvedBy": {
+        "username": "jhahimanshu653"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4307186452",
+            "body": "**question (non-blocking):** Should the first diff skip the retarget when its base branch no longer exists on the remote?\n\n<details><summary>🤖 Generated: scenario and existing check</summary>\n\n- For the first diff, `stackTargetBranch` returns the stack's recorded base branch, for example the branch checked out at `glab stack create` (`internal/commands/stack/create/stack_create.go:81-86`).\n- If that branch was merged and deleted, GitLab may retarget the merge request, and the next sync would try to point it back at the deleted branch. I have not checked whether the API accepts that. If it rejects it, every later sync fails the same way.\n- `createMR` already guards this with `git.RemoteBranchExists` before it uses the base branch.\n\n</details>",
+            "createdAt": "2026-11-24T01:15:42Z",
+            "system": false,
+            "author": {
+              "username": "kjamoralin",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 313,
+              "oldLine": null,
+              "newPath": "internal/commands/stack/sync/stack_sync.go",
+              "oldPath": "internal/commands/stack/sync/stack_sync.go",
+              "diffRefs": {
+                "baseSha": "1eb6dda668ed40d229ef9a1ea8a4902535eda343",
+                "headSha": "c32010eb14f3ae057a60cd1a9f75fada5f2f9146",
+                "startSha": "a1bce42b2b9db76e862d6180b37da69d992e8479"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fa2a2af6c6a10fdaaf0df436aca8de306bd78890",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-11-24T04:00:06Z",
+      "resolvedBy": {
+        "username": "jhahimanshu653"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4307186476",
+            "body": "**suggestion (non-blocking):** Could we name both branches in this error, and only suggest `glab stack amend` when the current branch is part of the stack?\n\n<details><summary>🤖 Generated: why and example wording</summary>\n\n- On a branch outside the stack, `glab stack amend` also fails with `error checking for stack: Could not find stack ref for branch: <branch>`, so the hint does not help there.\n- On a detached HEAD, `git.CurrentBranch()` returns `ErrNotOnAnyBranch`, so the user sees `error checking the current branch: you're not on any Git branch (a 'detached HEAD' state)` with no next step.\n- Example wording: `you are on \"<branch>\", but new diffs can only be saved from the last diff \"<last>\". Run glab stack last first.`\n\n</details>",
+            "createdAt": "2026-11-24T01:15:42Z",
+            "system": false,
+            "author": {
+              "username": "kjamoralin",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 83,
+              "oldLine": null,
+              "newPath": "internal/commands/stack/save/stack_save.go",
+              "oldPath": "internal/commands/stack/save/stack_save.go",
+              "diffRefs": {
+                "baseSha": "0dd7574dce9e385c5c30540e6c15657adc6bdce9",
+                "headSha": "4671727397d57357efac0464a7150929bf728782",
+                "startSha": "06cf146650d936573b573859dcf42b67fbe2518d"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4307805889",
+            "body": "changed this line in [version 4 of the diff](/gitlab-org/cli/-/merge_requests/4523/diffs?diff_id=2233235974&start_sha=4671727397d57357efac0464a7150929bf728782#314bdc3a07fc6d95b6ff8b770b525d85b7b6d5eb_83_87)",
+            "createdAt": "2026-11-24T03:59:51Z",
+            "system": true,
+            "author": {
+              "username": "jhahimanshu653",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 83,
+              "oldLine": null,
+              "newPath": "internal/commands/stack/save/stack_save.go",
+              "oldPath": "internal/commands/stack/save/stack_save.go",
+              "diffRefs": {
+                "baseSha": "0dd7574dce9e385c5c30540e6c15657adc6bdce9",
+                "headSha": "4671727397d57357efac0464a7150929bf728782",
+                "startSha": "06cf146650d936573b573859dcf42b67fbe2518d"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/82559d58deaab61a55e9b7e46cea9ea2a142f3db",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4307186514",
+            "body": "@jhahimanshu653 LGTM! Left a few non-blocking suggestions to consider 🚀",
+            "createdAt": "2026-11-24T01:15:42Z",
+            "system": false,
+            "author": {
+              "username": "kjamoralin",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e569c2c456a4a09289cda2ea783bc09bc5c6975a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4307805908",
+            "body": "added 1 commit\n\n<ul><li>18ef382c316eafd6d81ff992553969b9d8d36ad6 - fix(stack): handle unavailable bases and clarify save guidance</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4523/diffs?diff_id=2233235974&start_sha=4671727397d57357efac0464a7150929bf728782)",
+            "createdAt": "2026-11-24T03:59:52Z",
+            "system": true,
+            "author": {
+              "username": "jhahimanshu653",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/95d1527e386678b984227545931ad82f4fd91290",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4327489194",
+            "body": "Hi @jhahimanshu653, thanks for these contributions. We've just published [merge request expectations](https://gitlab.com/gitlab-org/cli/-/blob/main/CONTRIBUTING.md#merge-request-expectations), and one of them is to show that the change works.\n\nThe description lists the tests you ran, but not what the change does for a user. Can you add the `glab` commands you ran and their output, as text or screenshots? For a bug fix or behavior change, show the output on `main` compared to your branch, so a reviewer can see the problem and the fix without reproducing them.\n\nThanks",
+            "createdAt": "2026-11-26T01:02:59Z",
+            "system": false,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/27ce985d81de9a4dd3293793a27474022a62f695",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4327938667",
+            "body": "changed the description",
+            "createdAt": "2026-11-26T03:09:01Z",
+            "system": true,
+            "author": {
+              "username": "jhahimanshu653",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f680f75a9096a51c513db4f3a18e83cd9cb373b6",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4403855510",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-05T14:14:33Z",
+            "system": true,
+            "author": {
+              "username": "jhahimanshu653",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1373c97b4be9b4d3530be9b7e3cc4b72b4dc49e6",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4403898286",
+            "body": "Hi @jay_mccure, the description now includes the requested main-vs-MR `glab stack save` output. kjamoralin’s review is LGTM, the pipeline is green, and all discussions are resolved. Could you please do the maintainer review when you have capacity?",
+            "createdAt": "2026-12-05T14:30:13Z",
+            "system": false,
+            "author": {
+              "username": "jhahimanshu653",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/765cd4a8257e5e2fcaf29c4533cbb3a721ecac1d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4410668147",
+            "body": "requested review from @jay_mccure",
+            "createdAt": "2026-12-07T01:52:52Z",
+            "system": true,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8dc068f525d45d08497eee0b3e2bc1403357604b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4411328575",
+            "body": "requested changes",
+            "createdAt": "2026-12-07T04:27:51Z",
+            "system": true,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/da71492a1dc8b5267a011be6edadc01c2b402cdb",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-07T11:07:52Z",
+      "resolvedBy": {
+        "username": "jhahimanshu653"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4411328593",
+            "body": "This now retargets any open MR whose target differs from the stack order, without a prompt or an opt-out. If a user deliberately retargets the first MR in the UI (say to `release-1.2`), the next `glab stack sync` silently moves it back to the stack's base branch.\n\nIt's riskier for stacks without a base-branch file: `Stack.BaseBranch` falls back to the remote's default branch (`internal/git/stack_struct.go`), so a stack built on a feature branch could have its first MR moved to `main`.\n\nCould we narrow this to the case from the issue, retargeting only when the current target is a stack branch that was merged or no longer exists? If you'd rather keep the broad behavior, please add a way to opt out.",
+            "createdAt": "2026-12-07T04:27:51Z",
+            "system": false,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 317,
+              "oldLine": null,
+              "newPath": "internal/commands/stack/sync/stack_sync.go",
+              "oldPath": "internal/commands/stack/sync/stack_sync.go",
+              "diffRefs": {
+                "baseSha": "1eb6dda668ed40d229ef9a1ea8a4902535eda343",
+                "headSha": "c32010eb14f3ae057a60cd1a9f75fada5f2f9146",
+                "startSha": "a1bce42b2b9db76e862d6180b37da69d992e8479"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4414255832",
+            "body": "I kept the order-sync behavior because it is required for the inserted-layer case in #8536, and added `--skip-mr-retargeting` as an explicit opt-out. The flag is documented in the command help and generated docs.",
+            "createdAt": "2026-12-07T11:07:33Z",
+            "system": false,
+            "author": {
+              "username": "jhahimanshu653",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 317,
+              "oldLine": null,
+              "newPath": "internal/commands/stack/sync/stack_sync.go",
+              "oldPath": "internal/commands/stack/sync/stack_sync.go",
+              "diffRefs": {
+                "baseSha": "1eb6dda668ed40d229ef9a1ea8a4902535eda343",
+                "headSha": "c32010eb14f3ae057a60cd1a9f75fada5f2f9146",
+                "startSha": "a1bce42b2b9db76e862d6180b37da69d992e8479"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5e14ef19a17fa9e362dd0a639a0979627ecce1e2",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-07T11:07:54Z",
+      "resolvedBy": {
+        "username": "jhahimanshu653"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4411328612",
+            "body": "If this check fails, sync returns an error after the branches are already pushed. The remaining MRs aren't retargeted and \"Sync finished!\" never prints. A missing base branch, a few lines up, logs a skip and continues. Could this do the same: warn and `continue`?\n\nAlso, any git failure ends up here, such as a missing local ref, and is reported as \"is not based on\". Only exit code 1 from `merge-base --is-ancestor` means \"not an ancestor\", so please give other failures their own error.",
+            "createdAt": "2026-12-07T04:27:52Z",
+            "system": false,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 330,
+              "oldLine": null,
+              "newPath": "internal/commands/stack/sync/stack_sync.go",
+              "oldPath": "internal/commands/stack/sync/stack_sync.go",
+              "diffRefs": {
+                "baseSha": "1eb6dda668ed40d229ef9a1ea8a4902535eda343",
+                "headSha": "c32010eb14f3ae057a60cd1a9f75fada5f2f9146",
+                "startSha": "a1bce42b2b9db76e862d6180b37da69d992e8479"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4414256481",
+            "body": "Done. A real not-ancestor result (exit code 1) now logs a skip and continues with the remaining merge requests. Other Git failures return a separate ancestor-check error instead of being misreported as ‘not based on’.",
+            "createdAt": "2026-12-07T11:07:35Z",
+            "system": false,
+            "author": {
+              "username": "jhahimanshu653",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 330,
+              "oldLine": null,
+              "newPath": "internal/commands/stack/sync/stack_sync.go",
+              "oldPath": "internal/commands/stack/sync/stack_sync.go",
+              "diffRefs": {
+                "baseSha": "1eb6dda668ed40d229ef9a1ea8a4902535eda343",
+                "headSha": "c32010eb14f3ae057a60cd1a9f75fada5f2f9146",
+                "startSha": "a1bce42b2b9db76e862d6180b37da69d992e8479"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/736a348e1fd8145281f5b3321db31f1a583ba94e",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-07T11:07:56Z",
+      "resolvedBy": {
+        "username": "jhahimanshu653"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4411328621",
+            "body": "The main case for this change doesn't have a test yet: the previous diff merged during this sync. `removeOldMrs` → `RemoveRef` relinks the next ref so it becomes first, and the retarget pass should then move that MR to the base branch, through the `GetBranch` check.\n\n`TestSyncMergeRequestTargets` only builds static stacks, and this test doesn't merge anything. Could you add a run-level test with a merged MR followed by an open MR that targets the merged diff's branch, and assert that it's retargeted to the base branch?",
+            "createdAt": "2026-12-07T04:27:52Z",
+            "system": false,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 305,
+              "oldLine": null,
+              "newPath": "internal/commands/stack/sync/stack_sync_test.go",
+              "oldPath": "internal/commands/stack/sync/stack_sync_test.go",
+              "diffRefs": {
+                "baseSha": "1eb6dda668ed40d229ef9a1ea8a4902535eda343",
+                "headSha": "c32010eb14f3ae057a60cd1a9f75fada5f2f9146",
+                "startSha": "a1bce42b2b9db76e862d6180b37da69d992e8479"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4414256881",
+            "body": "Added `TestStackSyncRetargetsOpenMRAfterMergedDiffRemoval`, a run-level test where the first merge request is merged, its ref is removed, and the following open merge request is retargeted to the base branch through the `GetBranch` check.",
+            "createdAt": "2026-12-07T11:07:38Z",
+            "system": false,
+            "author": {
+              "username": "jhahimanshu653",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 305,
+              "oldLine": null,
+              "newPath": "internal/commands/stack/sync/stack_sync_test.go",
+              "oldPath": "internal/commands/stack/sync/stack_sync_test.go",
+              "diffRefs": {
+                "baseSha": "1eb6dda668ed40d229ef9a1ea8a4902535eda343",
+                "headSha": "c32010eb14f3ae057a60cd1a9f75fada5f2f9146",
+                "startSha": "a1bce42b2b9db76e862d6180b37da69d992e8479"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/bdf2e0b3aab8a39a9eaf0404f51582993ffbe812",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4411328644",
+            "body": "Thanks for the work on this. Three things before I can approve. See the inline comments.",
+            "createdAt": "2026-12-07T04:27:52Z",
+            "system": false,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8dadf899d96fd70459ddc1e8457cd2230a7743af",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4411378252",
+            "body": "added 1 commit\n\n<ul><li>141164c182297b7b1385e5d53a0cdd3a173b4f8d - fix(stack): make sync retargeting safer</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4523/diffs?diff_id=2260304000&start_sha=18ef382c316eafd6d81ff992553969b9d8d36ad6)",
+            "createdAt": "2026-12-07T04:38:32Z",
+            "system": true,
+            "author": {
+              "username": "jhahimanshu653",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8ac12cccb3e9eee2806b54950516796d3197f833",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4414261178",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-07T11:07:56Z",
+            "system": true,
+            "author": {
+              "username": "jhahimanshu653",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c509754c3f4dc1d9482b4ac661d55a936f25c22d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4421368316",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-12-08T00:58:42Z",
+            "system": true,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/cc048a88c5cee9a136f1e88248126337fb078ede",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4421423155",
+            "body": "My comments cover the exit-code helper in `stack_sync.go` and the test setup for `--skip-mr-retargeting` in `stack_sync_test.go`.\n\nSince my last review, SKILL.md now says that save needs the last diff and points to `glab stack last`, so that thread is fixed. Nothing else was open from before.",
+            "createdAt": "2026-12-08T01:10:18Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5f9f9c26179dffded8995b36b63523340aca26b0",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-08T01:56:32Z",
+      "resolvedBy": {
+        "username": "jhahimanshu653"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4421423097",
+            "body": "According to custom instructions in 'Code reuse and dead code': The first `errors.As` block in `gitExitCode` never changes the result. `run.CmdError` has an `Unwrap()` that returns its `Err`, so the second `errors.As(err, &exitErr)` already finds the `*exec.ExitError` inside a `*run.CmdError`. That leaves two lookups that do the same thing. `internal/git` already has this pattern in `isUnsetConfigKey` and `CommitRefMissing`, using `errors.AsType`. Collapse this to one lookup. You could also move the ancestor check into `internal/git` (for example a `git.IsAncestor` helper) so the exit-code handling stays with the other Git plumbing.\n```suggestion:-0+14\nfunc gitExitCode(err error) (int, bool) {\n\texitErr, ok := errors.AsType[*exec.ExitError](err)\n\tif !ok {\n\t\treturn 0, false\n\t}\n\treturn exitErr.ExitCode(), true\n}\n```",
+            "createdAt": "2026-12-08T01:10:19Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 349,
+              "oldLine": null,
+              "newPath": "internal/commands/stack/sync/stack_sync.go",
+              "oldPath": "internal/commands/stack/sync/stack_sync.go",
+              "diffRefs": {
+                "baseSha": "1eb6dda668ed40d229ef9a1ea8a4902535eda343",
+                "headSha": "c32010eb14f3ae057a60cd1a9f75fada5f2f9146",
+                "startSha": "a1bce42b2b9db76e862d6180b37da69d992e8479"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4421626214",
+            "body": "Done. `gitExitCode` now uses a single `errors.AsType[*exec.ExitError]` lookup; after merging current `main`, `run.CmdError.Unwrap()` exposes the nested exit error. I kept the ancestor handling local rather than adding a broader `internal/git` API in this review round.",
+            "createdAt": "2026-12-08T01:56:31Z",
+            "system": false,
+            "author": {
+              "username": "jhahimanshu653",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 349,
+              "oldLine": null,
+              "newPath": "internal/commands/stack/sync/stack_sync.go",
+              "oldPath": "internal/commands/stack/sync/stack_sync.go",
+              "diffRefs": {
+                "baseSha": "1eb6dda668ed40d229ef9a1ea8a4902535eda343",
+                "headSha": "c32010eb14f3ae057a60cd1a9f75fada5f2f9146",
+                "startSha": "a1bce42b2b9db76e862d6180b37da69d992e8479"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f4a4c51b2bb1fdeb485fec76fa8ffd74b768d24f",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-08T01:56:37Z",
+      "resolvedBy": {
+        "username": "jhahimanshu653"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4421423128",
+            "body": "According to custom instructions in 'Test discipline': No `Test_stackSync` scenario sets `skipMRRetargeting`, so this field and its assignment at line 1559 do nothing. That leaves `--skip-mr-retargeting` without a test that goes through `run`. The only test of the flag, `TestSyncMergeRequestTargetsHonorsSkipMRRetarget`, builds `options{}` by hand and calls the method directly. So nothing checks that a full sync with the flag sends no `UpdateMergeRequest` call for a stale target. Can you add a scenario with an open, URL-matched MR on the wrong target and `skipMRRetargeting: true`, or remove the unused field?",
+            "createdAt": "2026-12-08T01:10:19Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 42,
+              "oldLine": null,
+              "newPath": "internal/commands/stack/sync/stack_sync_test.go",
+              "oldPath": "internal/commands/stack/sync/stack_sync_test.go",
+              "diffRefs": {
+                "baseSha": "1eb6dda668ed40d229ef9a1ea8a4902535eda343",
+                "headSha": "e7a7c34472cb3d853c11b7d79589266c3aa73552",
+                "startSha": "1eb6dda668ed40d229ef9a1ea8a4902535eda343"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4421626440",
+            "body": "Added `TestStackSyncSkipMRRetargeting`, a full `run` regression test with an open URL-matched merge request on the wrong target. Since the mock expects no `UpdateMergeRequest` call, the test fails if `--skip-mr-retargeting` stops being honored.",
+            "createdAt": "2026-12-08T01:56:35Z",
+            "system": false,
+            "author": {
+              "username": "jhahimanshu653",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 42,
+              "oldLine": null,
+              "newPath": "internal/commands/stack/sync/stack_sync_test.go",
+              "oldPath": "internal/commands/stack/sync/stack_sync_test.go",
+              "diffRefs": {
+                "baseSha": "1eb6dda668ed40d229ef9a1ea8a4902535eda343",
+                "headSha": "e7a7c34472cb3d853c11b7d79589266c3aa73552",
+                "startSha": "1eb6dda668ed40d229ef9a1ea8a4902535eda343"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4439366757",
+            "body": "changed this line in [version 7 of the diff](/gitlab-org/cli/-/merge_requests/4523/diffs?diff_id=2267616610&start_sha=e7a7c34472cb3d853c11b7d79589266c3aa73552#7451d65718ff7bf81a54b5845bfda4890304e6cf_42_42)",
+            "createdAt": "2026-12-09T16:25:23Z",
+            "system": true,
+            "author": {
+              "username": "jhahimanshu653",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 42,
+              "oldLine": null,
+              "newPath": "internal/commands/stack/sync/stack_sync_test.go",
+              "oldPath": "internal/commands/stack/sync/stack_sync_test.go",
+              "diffRefs": {
+                "baseSha": "1eb6dda668ed40d229ef9a1ea8a4902535eda343",
+                "headSha": "e7a7c34472cb3d853c11b7d79589266c3aa73552",
+                "startSha": "1eb6dda668ed40d229ef9a1ea8a4902535eda343"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/098d4f5319a234084ac7aac00b752471bf145fa9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4421423168",
+            "body": "requested changes",
+            "createdAt": "2026-12-08T01:10:19Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9eabc70cb13642e6876fd38353fe51c9e5f22f71",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4421571400",
+            "body": "added 259 commits\n\n<ul><li>141164c182297b7b1385e5d53a0cdd3a173b4f8d...1eb6dda668ed40d229ef9a1ea8a4902535eda343 - 257 commits from branch <code>gitlab-org:main</code></li><li>3ab3ac9a42f7f3c524ed29bc8a444bb0f8ffc4ec - Merge remote-tracking branch &#39;origin/main&#39; into devin/4523-review-fixes</li><li>e7a7c34472cb3d853c11b7d79589266c3aa73552 - fix(stack): simplify sync exit handling</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4523/diffs?diff_id=2262930429&start_sha=141164c182297b7b1385e5d53a0cdd3a173b4f8d)",
+            "createdAt": "2026-12-08T01:42:33Z",
+            "system": true,
+            "author": {
+              "username": "jhahimanshu653",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fa20326bffeabf9fe166e2d7ceac13016511734f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4421626514",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-08T01:56:37Z",
+            "system": true,
+            "author": {
+              "username": "jhahimanshu653",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1654d8df0fb5d7f84a7c5010238bd08407bda73a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4432405134",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-12-09T01:47:54Z",
+            "system": true,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/43904a2971542a0758260800f32a407c75b01770",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-09T16:58:11Z",
+      "resolvedBy": {
+        "username": "jhahimanshu653"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4432469614",
+            "body": "I reviewed the changes since my last review and found no new issues. Previous findings:\n\n- **Partially fixed:** `internal/commands/stack/sync/stack_sync_test.go`: TestStackSyncSkipMRRetargeting now tests the flag through run. The SyncScenario field is still never set by any scenario, so it and its assignment do nothing.\n\n2 resolved threads are not listed.",
+            "createdAt": "2026-12-09T02:04:37Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/4439685268",
+            "body": "Done. The unused `skipMRRetargeting` field and its assignment are removed from `SyncScenario`. `TestStackSyncSkipMRRetargeting` still exercises the option directly through `run`.",
+            "createdAt": "2026-12-09T16:55:02Z",
+            "system": false,
+            "author": {
+              "username": "jhahimanshu653",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f73e2904f68d74c8be714c35bf09d033d0cafcc0",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4439366815",
+            "body": "added 1 commit\n\n<ul><li>c32010eb14f3ae057a60cd1a9f75fada5f2f9146 - test(stack): remove dead retargeting scenario field</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4523/diffs?diff_id=2267616610&start_sha=e7a7c34472cb3d853c11b7d79589266c3aa73552)",
+            "createdAt": "2026-12-09T16:25:24Z",
+            "system": true,
+            "author": {
+              "username": "jhahimanshu653",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/dd768ad6658e41ee3ccd3d263ddc720e1db48c72",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4439721441",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-09T16:58:11Z",
+            "system": true,
+            "author": {
+              "username": "jhahimanshu653",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/46101bcf4e5bc478f383d9fdc14c6c1dc08680df",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4443606344",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-12-10T01:56:00Z",
+            "system": true,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c2e46b92c1c4d44957a930b90d513cd168c46986",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4443704440",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nSince my last review, all four earlier threads are fixed: the SKILL.md note, the single `errors.AsType` lookup in `gitExitCode`, and the two test cleanups. None of them are still open.\n\n- The save guard runs before staging, prompting, branch creation, and metadata writes.\n- Retargeting runs only after `forcePushAllWithLease` succeeds, and `--skip-push` skips it.\n- `gitExitCode` gets the exit code through `run.CmdError`'s `Unwrap`, so only exit 1 means not based.",
+            "createdAt": "2026-12-10T02:18:36Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/070d7a9d158680daf36a89594a1812cc4783b792",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4443704504",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-10T02:18:36Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/38785a84e638ba568f6489b6cdd7249e6032b49b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4485450597",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-15T04:45:02Z",
+            "system": true,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f2247b391654fe8df50c6c4c372d0e5487ee20af",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4485450608",
+            "body": "added this merge request to the [merge train](https://gitlab.com/gitlab-org/cli/-/merge_trains) at position 2",
+            "createdAt": "2026-12-15T04:45:02Z",
+            "system": true,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/06e9bb283adca02cc91a174fb5d39e549a6e66fc",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4485488465",
+            "body": "mentioned in commit 84d41404ea729f437e9a915234c3969a4cc7133f",
+            "createdAt": "2026-12-15T04:55:59Z",
+            "system": true,
+            "author": {
+              "username": "jay_mccure",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    }
   ]
- },
- "commits": {
-  "nodes": [
-   {
-    "sha": "c32010eb14f3ae057a60cd1a9f75fada5f2f9146",
-    "committedDate": "2026-12-09T16:25:00+00:00",
-    "authoredDate": "2026-12-09T16:25:00+00:00"
-   },
-   {
-    "sha": "e7a7c34472cb3d853c11b7d79589266c3aa73552",
-    "committedDate": "2026-12-08T01:41:39+00:00",
-    "authoredDate": "2026-12-08T01:41:20+00:00"
-   },
-   {
-    "sha": "3ab3ac9a42f7f3c524ed29bc8a444bb0f8ffc4ec",
-    "committedDate": "2026-12-08T01:40:10+00:00",
-    "authoredDate": "2026-12-08T01:40:10+00:00"
-   },
-   {
-    "sha": "141164c182297b7b1385e5d53a0cdd3a173b4f8d",
-    "committedDate": "2026-12-07T04:37:33+00:00",
-    "authoredDate": "2026-12-07T04:37:33+00:00"
-   },
-   {
-    "sha": "18ef382c316eafd6d81ff992553969b9d8d36ad6",
-    "committedDate": "2026-11-24T03:59:48+00:00",
-    "authoredDate": "2026-11-24T03:59:48+00:00"
-   },
-   {
-    "sha": "4671727397d57357efac0464a7150929bf728782",
-    "committedDate": "2026-11-21T16:35:30+00:00",
-    "authoredDate": "2026-11-21T16:35:30+00:00"
-   },
-   {
-    "sha": "4ada46b7435d7fb02c98ad32c633d002391dd266",
-    "committedDate": "2026-11-21T15:41:37+00:00",
-    "authoredDate": "2026-11-21T15:41:37+00:00"
-   }
-  ]
- },
- "discussions": [
-  {
-   "id": "gid://gitlab/Discussion/82b37141186b4dcacbec0abbe48b1d8c946f9078",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4292170847",
-      "body": "assigned to @jhahimanshu653",
-      "createdAt": "2026-11-21T15:42:31Z",
-      "system": true,
-      "author": {
-       "username": "gitlab-bot",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/801abbd2733845f3142c7f86f62d5bdccf27820a",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4292170860",
-      "body": "<!-- triage-serverless ThankContribution -->\nThanks for your contribution to GitLab @jhahimanshu653! :tada:\n\nThis merge request closes #8536, please assign yourself to it first so nobody else picks it up.\n\n* Request a review, help or apply labels by [clicking here](https://contributors.gitlab.com/manage-merge-request?projectId=34675721&mergeRequestIid=4523) or come say hi on [Discord](https://discord.gg/gitlab).\n* We welcome AI-generated contributions and offer [complimentary access to GitLab Duo](https://gitlab.com/gitlab-community/meta#gitlab-duo)!\n\n*This message was [generated automatically](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations).\n[Improve it](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/triage/processor/community/thank_contribution.rb)\nor [delete it](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations/#reactive-delete_bot_comment-command).*\n\n<!-- triage-serverless ContributionImpact -->\n<details>\n<summary markdown=\"span\">Contribution impact: Low</summary>\n\n| Issue | Issue impact | Delivered |\n| --- | --- | --- |\n| https://gitlab.com/gitlab-org/cli/-/work_items/8536+ | Low | Full |\n</details>",
-      "createdAt": "2026-11-21T15:42:31Z",
-      "system": false,
-      "author": {
-       "username": "gitlab-bot",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/2bd55baaae7b8e11f55d88cb7ad652bb48ab4678",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4292189334",
-      "body": "@gitlab-bot ready",
-      "createdAt": "2026-11-21T15:48:43Z",
-      "system": false,
-      "author": {
-       "username": "jhahimanshu653",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/c804ec115c467b89dd940060a7892118b8dfbe8f",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-11-21T17:31:08Z",
-   "resolvedBy": {
-    "username": "jhahimanshu653"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiscussionNote/4292189557",
-      "body": "Hey @jhahimanshu653, thanks for requesting a review!\n\nPlease review all feedback from `@GitLabDuo`: apply the suggestions you're confident about, and leave a note on any you are unsure or disagree with. Then, come back to the merge request management page to request a human review.\n\n\n<!--\n@gitlab-bot ready @GitLabDuo\n-->\n\n\n\n_Posted via [contributors.gitlab.com](https://contributors.gitlab.com)._",
-      "createdAt": "2026-11-21T15:48:49Z",
-      "system": false,
-      "author": {
-       "username": "contributors.gitlab.com",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/ebee646a0880c036316281766f108312a64ffd6a",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4292189709",
-      "body": "requested review from @GitLabDuo",
-      "createdAt": "2026-11-21T15:48:53Z",
-      "system": true,
-      "author": {
-       "username": "gitlab-bot",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/5af30ec24f98e0f01c2a2c5a498d8ff514be6501",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4292214445",
-      "body": "I focused my comments on the `glab stack save` change and the bundled `glab-stack` skill doc that describes it.",
-      "createdAt": "2026-11-21T16:00:00Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/3a0d0e6fc700908345f6d7ab973dffbe3104ab25",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-11-21T16:38:25Z",
-   "resolvedBy": {
-    "username": "jhahimanshu653"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/4292214437",
-      "body": "According to custom instructions in 'Bundled skills': `glab stack save` now fails when run from an earlier or unrelated branch, but the bundled skill `internal/commands/skills/bundled/assets/glab-stack/SKILL.md` still says the opposite. Its \"save vs amend\" section says that if you run `save` from an earlier diff \"the CLI will warn you but still proceed\". An agent following that text now hits a hard error. The MR changes the user-visible contract of `save`, so the skill should be updated in this MR. It should say that `save` must run from the last diff and that `glab stack last` is the fix. The core workflow section may also need a note on this. Can you update `SKILL.md` here?",
-      "createdAt": "2026-11-21T16:00:00Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 83,
-       "oldLine": null,
-       "newPath": "internal/commands/stack/save/stack_save.go",
-       "oldPath": "internal/commands/stack/save/stack_save.go",
-       "diffRefs": {
-        "baseSha": "0dd7574dce9e385c5c30540e6c15657adc6bdce9",
-        "headSha": "4671727397d57357efac0464a7150929bf728782",
-        "startSha": "06cf146650d936573b573859dcf42b67fbe2518d"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4292341385",
-      "body": "Updated the bundled stack guide in `46717273`. It now explains that an existing stack must be on its last diff to save again, shows how to get there with `glab stack last`, and keeps `amend` for editing earlier diffs. The bundled-skills, stack, and Git tests passed locally with the race detector.",
-      "createdAt": "2026-11-21T16:35:50Z",
-      "system": false,
-      "author": {
-       "username": "jhahimanshu653",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 83,
-       "oldLine": null,
-       "newPath": "internal/commands/stack/save/stack_save.go",
-       "oldPath": "internal/commands/stack/save/stack_save.go",
-       "diffRefs": {
-        "baseSha": "0dd7574dce9e385c5c30540e6c15657adc6bdce9",
-        "headSha": "4671727397d57357efac0464a7150929bf728782",
-        "startSha": "06cf146650d936573b573859dcf42b67fbe2518d"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4307805841",
-      "body": "changed this line in [version 4 of the diff](/gitlab-org/cli/-/merge_requests/4523/diffs?diff_id=2233235974&start_sha=4671727397d57357efac0464a7150929bf728782#314bdc3a07fc6d95b6ff8b770b525d85b7b6d5eb_83_87)",
-      "createdAt": "2026-11-24T03:59:51Z",
-      "system": true,
-      "author": {
-       "username": "jhahimanshu653",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 83,
-       "oldLine": null,
-       "newPath": "internal/commands/stack/save/stack_save.go",
-       "oldPath": "internal/commands/stack/save/stack_save.go",
-       "diffRefs": {
-        "baseSha": "0dd7574dce9e385c5c30540e6c15657adc6bdce9",
-        "headSha": "4671727397d57357efac0464a7150929bf728782",
-        "startSha": "06cf146650d936573b573859dcf42b67fbe2518d"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/f3accbb8349ba364b4f0e1a6f339ab3aea9e4b7a",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4292214450",
-      "body": "requested changes",
-      "createdAt": "2026-11-21T16:00:00Z",
-      "system": true,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/d8b825ba99b668b988e8c27ab642aeebf39c53fd",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4292340637",
-      "body": "added 1 commit\n\n<ul><li>4671727397d57357efac0464a7150929bf728782 - docs(stack): describe where to save a new diff</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4523/diffs?diff_id=2229528187&start_sha=4ada46b7435d7fb02c98ad32c633d002391dd266)",
-      "createdAt": "2026-11-21T16:35:33Z",
-      "system": true,
-      "author": {
-       "username": "jhahimanshu653",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/71db49b8b18b5cddcd2369b3a26e446a9d39f07e",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-12-05T14:14:33Z",
-   "resolvedBy": {
-    "username": "jhahimanshu653"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiscussionNote/4292356860",
-      "body": "Hey @jhahimanshu653, thanks for requesting a review!\n\nHey @kjamoralin :wave:\n\n- Do you have capacity and domain expertise to review this? If not, find one or more [reviewers](https://gitlab-org.gitlab.io/gitlab-roulette/) and assign to them.\n- If you've reviewed it, add the ~\"workflow::in dev\" label if these changes need more work before the next review.\n- Please ensure the group's Product Manager has validated the linked issue.\n\n\n\n_Posted via [contributors.gitlab.com](https://contributors.gitlab.com)._",
-      "createdAt": "2026-11-21T16:41:33Z",
-      "system": false,
-      "author": {
-       "username": "contributors.gitlab.com",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/65b263213775d9cbb9f5af7d128ee95aa09ec318",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4292356868",
-      "body": "requested review from @kjamoralin",
-      "createdAt": "2026-11-21T16:41:34Z",
-      "system": true,
-      "author": {
-       "username": "contributors.gitlab.com",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/3f36a68639445f016a5031e7dc3757df8147a640",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-11-21T17:31:08Z",
-   "resolvedBy": {
-    "username": "jhahimanshu653"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiscussionNote/4292358831",
-      "body": "\\/request_review @GitLabDuo",
-      "createdAt": "2026-11-21T16:42:14Z",
-      "system": false,
-      "author": {
-       "username": "jhahimanshu653",
-       "bot": false
-      },
-      "position": null
-     },
-     {
-      "id": "gid://gitlab/DiscussionNote/4292358910",
-      "body": "I'm sorry, you have not selected a default GitLab Duo namespace. Please go to GitLab and in user Preferences - Behavior, select a default namespace for GitLab Duo.",
-      "createdAt": "2026-11-21T16:42:16Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/0b5073f067eb2bfa001e49708503637b6b426291",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-11-21T17:31:10Z",
-   "resolvedBy": {
-    "username": "jhahimanshu653"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiscussionNote/4292360179",
-      "body": "@gitlab-bot ready @GitLabDuo",
-      "createdAt": "2026-11-21T16:42:40Z",
-      "system": false,
-      "author": {
-       "username": "jhahimanshu653",
-       "bot": false
-      },
-      "position": null
-     },
-     {
-      "id": "gid://gitlab/DiscussionNote/4292360331",
-      "body": "I'm sorry, you have not selected a default GitLab Duo namespace. Please go to GitLab and in user Preferences - Behavior, select a default namespace for GitLab Duo.",
-      "createdAt": "2026-11-21T16:42:42Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/640cb2c3663cc0ba8e0281f17860d49a50e2b5cd",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4292360518",
-      "body": "requested review from @GitLabDuo",
-      "createdAt": "2026-11-21T16:42:46Z",
-      "system": true,
-      "author": {
-       "username": "gitlab-bot",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/adff829a33976dbf9f4b96c8a3e32b516c7a5ed1",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4292375077",
-      "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- I checked the new `SKILL.md` save rule against `stack_save.go`. The guard rejects any branch that isn't the last diff.\n- I checked that each save checks out the new last diff. `save` calls `CheckoutNewBranch` before committing.\n- I checked that the `SKILL.md` edits add no new commands or flags that could prompt or need a TTY.",
-      "createdAt": "2026-11-21T16:47:51Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/e80cfbdcfdf57fa4e31030786ab894d211f7ad44",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4292375105",
-      "body": "approved this merge request",
-      "createdAt": "2026-11-21T16:47:52Z",
-      "system": true,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/7815174e86ceaef9dbfb6e99b39cb4fdabbcb31d",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4297577996",
-      "body": "Hello @jhahimanshu653, :wave: please ensure the issue is assigned to yourself before picking it up. Thank you :bow:",
-      "createdAt": "2026-11-23T04:10:35Z",
-      "system": false,
-      "author": {
-       "username": "jay_mccure",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/590106f31d2a406b7e0998367b064e2091a42689",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4297578204",
-      "body": "<!-- triage-serverless CodeReviewExperienceFeedback -->\nHi @jhahimanshu653 :wave:\n\nHow was your experience with this merge request? Please tell us how we can continue to [iterate](https://handbook.gitlab.com/handbook/values/#iteration) and improve:\n\n1. React with a :thumbsup: or a :thumbsdown: on this comment to describe your experience.\n1. Create a new comment starting with `@gitlab-bot feedback` below, and leave any additional feedback you have for us in the comment.\n\nAs a community contributor, you have complimentary access to [GitLab Duo Agent Platform](https://docs.gitlab.com/user/duo_agent_platform/): an AI teammate for understanding unfamiliar code, investigating a failed pipeline, and preparing a merge request for review.\n\n🎉 See where you rank! Check your spot on the [contributor leaderboard](https://contributors.gitlab.com/leaderboard/jhahimanshu653) and unlock rewards.\n\nThanks for your help! :heart:\n\n*This message was [generated automatically](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations).\n[Improve it](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/triage/processor/community/code_review_experience_feedback.rb)\nor [delete it](https://handbook.gitlab.com/handbook/engineering/infrastructure/engineering-productivity/triage-operations/#reactive-delete_bot_comment-command).*",
-      "createdAt": "2026-11-23T04:10:37Z",
-      "system": false,
-      "author": {
-       "username": "gitlab-bot",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/b8d277f6ab4dfe34381af35eee0d9715a152ed43",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4297708163",
-      "body": "Thanks, Jay. I’m now assigned to [#8536](https://gitlab.com/gitlab-org/cli/-/work_items/8536) and have reopened this merge request.",
-      "createdAt": "2026-11-23T04:35:35Z",
-      "system": false,
-      "author": {
-       "username": "jhahimanshu653",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/d2aa4a60f0980c99c86fa21bdd0f68d582d3b29d",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4306987709",
-      "body": "<!-- triage-ops plan-mr-review-nudge-kjamoralin info -->\n`kjamoralin` currently has 5 active review requests — response may be delayed. Consider reassigning to a different reviewer.\n\n---\n_[Improve this message](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/lib/mr_reviewer_response_helper.rb)_",
-      "createdAt": "2026-11-24T00:29:59Z",
-      "system": false,
-      "author": {
-       "username": "gitlab-bot",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/58b8de65353f9a717992426a8a87d8a923d5ebd6",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4307185829",
-      "body": "approved this merge request",
-      "createdAt": "2026-11-24T01:15:34Z",
-      "system": true,
-      "author": {
-       "username": "kjamoralin",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/6d31116eb3ec86faaf5d7729acd6e4a94535139c",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-11-24T04:00:06Z",
-   "resolvedBy": {
-    "username": "jhahimanshu653"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/4307186427",
-      "body": "**suggestion (non-blocking):** Could we drop the `mr.TargetBranch == \"\"` check from the filter in `syncMergeRequestTargets`?\n\n<details><summary>🤖 Generated: why and evidence</summary>\n\n- The merge request comes from the single-merge-request endpoint, which returns `target_branch`, so I don't see how this case can happen.\n- No test covers it. Removing the check left all the stack tests green.\n\n</details>",
-      "createdAt": "2026-11-24T01:15:41Z",
-      "system": false,
-      "author": {
-       "username": "kjamoralin",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 306,
-       "oldLine": null,
-       "newPath": "internal/commands/stack/sync/stack_sync.go",
-       "oldPath": "internal/commands/stack/sync/stack_sync.go",
-       "diffRefs": {
-        "baseSha": "0dd7574dce9e385c5c30540e6c15657adc6bdce9",
-        "headSha": "4671727397d57357efac0464a7150929bf728782",
-        "startSha": "06cf146650d936573b573859dcf42b67fbe2518d"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4307805854",
-      "body": "changed this line in [version 4 of the diff](/gitlab-org/cli/-/merge_requests/4523/diffs?diff_id=2233235974&start_sha=4671727397d57357efac0464a7150929bf728782#72c4da9c5c88c4e90f25bf38157121c126189f42_306_306)",
-      "createdAt": "2026-11-24T03:59:51Z",
-      "system": true,
-      "author": {
-       "username": "jhahimanshu653",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 306,
-       "oldLine": null,
-       "newPath": "internal/commands/stack/sync/stack_sync.go",
-       "oldPath": "internal/commands/stack/sync/stack_sync.go",
-       "diffRefs": {
-        "baseSha": "0dd7574dce9e385c5c30540e6c15657adc6bdce9",
-        "headSha": "4671727397d57357efac0464a7150929bf728782",
-        "startSha": "06cf146650d936573b573859dcf42b67fbe2518d"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/4d05a8a3c71784b52711a3525755072218997452",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-11-24T04:00:05Z",
-   "resolvedBy": {
-    "username": "jhahimanshu653"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/4307186452",
-      "body": "**question (non-blocking):** Should the first diff skip the retarget when its base branch no longer exists on the remote?\n\n<details><summary>🤖 Generated: scenario and existing check</summary>\n\n- For the first diff, `stackTargetBranch` returns the stack's recorded base branch, for example the branch checked out at `glab stack create` (`internal/commands/stack/create/stack_create.go:81-86`).\n- If that branch was merged and deleted, GitLab may retarget the merge request, and the next sync would try to point it back at the deleted branch. I have not checked whether the API accepts that. If it rejects it, every later sync fails the same way.\n- `createMR` already guards this with `git.RemoteBranchExists` before it uses the base branch.\n\n</details>",
-      "createdAt": "2026-11-24T01:15:42Z",
-      "system": false,
-      "author": {
-       "username": "kjamoralin",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 313,
-       "oldLine": null,
-       "newPath": "internal/commands/stack/sync/stack_sync.go",
-       "oldPath": "internal/commands/stack/sync/stack_sync.go",
-       "diffRefs": {
-        "baseSha": "1eb6dda668ed40d229ef9a1ea8a4902535eda343",
-        "headSha": "c32010eb14f3ae057a60cd1a9f75fada5f2f9146",
-        "startSha": "a1bce42b2b9db76e862d6180b37da69d992e8479"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/fa2a2af6c6a10fdaaf0df436aca8de306bd78890",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-11-24T04:00:06Z",
-   "resolvedBy": {
-    "username": "jhahimanshu653"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/4307186476",
-      "body": "**suggestion (non-blocking):** Could we name both branches in this error, and only suggest `glab stack amend` when the current branch is part of the stack?\n\n<details><summary>🤖 Generated: why and example wording</summary>\n\n- On a branch outside the stack, `glab stack amend` also fails with `error checking for stack: Could not find stack ref for branch: <branch>`, so the hint does not help there.\n- On a detached HEAD, `git.CurrentBranch()` returns `ErrNotOnAnyBranch`, so the user sees `error checking the current branch: you're not on any Git branch (a 'detached HEAD' state)` with no next step.\n- Example wording: `you are on \"<branch>\", but new diffs can only be saved from the last diff \"<last>\". Run glab stack last first.`\n\n</details>",
-      "createdAt": "2026-11-24T01:15:42Z",
-      "system": false,
-      "author": {
-       "username": "kjamoralin",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 83,
-       "oldLine": null,
-       "newPath": "internal/commands/stack/save/stack_save.go",
-       "oldPath": "internal/commands/stack/save/stack_save.go",
-       "diffRefs": {
-        "baseSha": "0dd7574dce9e385c5c30540e6c15657adc6bdce9",
-        "headSha": "4671727397d57357efac0464a7150929bf728782",
-        "startSha": "06cf146650d936573b573859dcf42b67fbe2518d"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4307805889",
-      "body": "changed this line in [version 4 of the diff](/gitlab-org/cli/-/merge_requests/4523/diffs?diff_id=2233235974&start_sha=4671727397d57357efac0464a7150929bf728782#314bdc3a07fc6d95b6ff8b770b525d85b7b6d5eb_83_87)",
-      "createdAt": "2026-11-24T03:59:51Z",
-      "system": true,
-      "author": {
-       "username": "jhahimanshu653",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 83,
-       "oldLine": null,
-       "newPath": "internal/commands/stack/save/stack_save.go",
-       "oldPath": "internal/commands/stack/save/stack_save.go",
-       "diffRefs": {
-        "baseSha": "0dd7574dce9e385c5c30540e6c15657adc6bdce9",
-        "headSha": "4671727397d57357efac0464a7150929bf728782",
-        "startSha": "06cf146650d936573b573859dcf42b67fbe2518d"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/82559d58deaab61a55e9b7e46cea9ea2a142f3db",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4307186514",
-      "body": "@jhahimanshu653 LGTM! Left a few non-blocking suggestions to consider 🚀",
-      "createdAt": "2026-11-24T01:15:42Z",
-      "system": false,
-      "author": {
-       "username": "kjamoralin",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/e569c2c456a4a09289cda2ea783bc09bc5c6975a",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4307805908",
-      "body": "added 1 commit\n\n<ul><li>18ef382c316eafd6d81ff992553969b9d8d36ad6 - fix(stack): handle unavailable bases and clarify save guidance</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4523/diffs?diff_id=2233235974&start_sha=4671727397d57357efac0464a7150929bf728782)",
-      "createdAt": "2026-11-24T03:59:52Z",
-      "system": true,
-      "author": {
-       "username": "jhahimanshu653",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/95d1527e386678b984227545931ad82f4fd91290",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4327489194",
-      "body": "Hi @jhahimanshu653, thanks for these contributions. We've just published [merge request expectations](https://gitlab.com/gitlab-org/cli/-/blob/main/CONTRIBUTING.md#merge-request-expectations), and one of them is to show that the change works.\n\nThe description lists the tests you ran, but not what the change does for a user. Can you add the `glab` commands you ran and their output, as text or screenshots? For a bug fix or behavior change, show the output on `main` compared to your branch, so a reviewer can see the problem and the fix without reproducing them.\n\nThanks",
-      "createdAt": "2026-11-26T01:02:59Z",
-      "system": false,
-      "author": {
-       "username": "jay_mccure",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/27ce985d81de9a4dd3293793a27474022a62f695",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4327938667",
-      "body": "changed the description",
-      "createdAt": "2026-11-26T03:09:01Z",
-      "system": true,
-      "author": {
-       "username": "jhahimanshu653",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/f680f75a9096a51c513db4f3a18e83cd9cb373b6",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4403855510",
-      "body": "resolved all threads",
-      "createdAt": "2026-12-05T14:14:33Z",
-      "system": true,
-      "author": {
-       "username": "jhahimanshu653",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/1373c97b4be9b4d3530be9b7e3cc4b72b4dc49e6",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4403898286",
-      "body": "Hi @jay_mccure, the description now includes the requested main-vs-MR `glab stack save` output. kjamoralin’s review is LGTM, the pipeline is green, and all discussions are resolved. Could you please do the maintainer review when you have capacity?",
-      "createdAt": "2026-12-05T14:30:13Z",
-      "system": false,
-      "author": {
-       "username": "jhahimanshu653",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/765cd4a8257e5e2fcaf29c4533cbb3a721ecac1d",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4410668147",
-      "body": "requested review from @jay_mccure",
-      "createdAt": "2026-12-07T01:52:52Z",
-      "system": true,
-      "author": {
-       "username": "jay_mccure",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/8dc068f525d45d08497eee0b3e2bc1403357604b",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4411328575",
-      "body": "requested changes",
-      "createdAt": "2026-12-07T04:27:51Z",
-      "system": true,
-      "author": {
-       "username": "jay_mccure",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/da71492a1dc8b5267a011be6edadc01c2b402cdb",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-12-07T11:07:52Z",
-   "resolvedBy": {
-    "username": "jhahimanshu653"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/4411328593",
-      "body": "This now retargets any open MR whose target differs from the stack order, without a prompt or an opt-out. If a user deliberately retargets the first MR in the UI (say to `release-1.2`), the next `glab stack sync` silently moves it back to the stack's base branch.\n\nIt's riskier for stacks without a base-branch file: `Stack.BaseBranch` falls back to the remote's default branch (`internal/git/stack_struct.go`), so a stack built on a feature branch could have its first MR moved to `main`.\n\nCould we narrow this to the case from the issue, retargeting only when the current target is a stack branch that was merged or no longer exists? If you'd rather keep the broad behavior, please add a way to opt out.",
-      "createdAt": "2026-12-07T04:27:51Z",
-      "system": false,
-      "author": {
-       "username": "jay_mccure",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 317,
-       "oldLine": null,
-       "newPath": "internal/commands/stack/sync/stack_sync.go",
-       "oldPath": "internal/commands/stack/sync/stack_sync.go",
-       "diffRefs": {
-        "baseSha": "1eb6dda668ed40d229ef9a1ea8a4902535eda343",
-        "headSha": "c32010eb14f3ae057a60cd1a9f75fada5f2f9146",
-        "startSha": "a1bce42b2b9db76e862d6180b37da69d992e8479"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4414255832",
-      "body": "I kept the order-sync behavior because it is required for the inserted-layer case in #8536, and added `--skip-mr-retargeting` as an explicit opt-out. The flag is documented in the command help and generated docs.",
-      "createdAt": "2026-12-07T11:07:33Z",
-      "system": false,
-      "author": {
-       "username": "jhahimanshu653",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 317,
-       "oldLine": null,
-       "newPath": "internal/commands/stack/sync/stack_sync.go",
-       "oldPath": "internal/commands/stack/sync/stack_sync.go",
-       "diffRefs": {
-        "baseSha": "1eb6dda668ed40d229ef9a1ea8a4902535eda343",
-        "headSha": "c32010eb14f3ae057a60cd1a9f75fada5f2f9146",
-        "startSha": "a1bce42b2b9db76e862d6180b37da69d992e8479"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/5e14ef19a17fa9e362dd0a639a0979627ecce1e2",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-12-07T11:07:54Z",
-   "resolvedBy": {
-    "username": "jhahimanshu653"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/4411328612",
-      "body": "If this check fails, sync returns an error after the branches are already pushed. The remaining MRs aren't retargeted and \"Sync finished!\" never prints. A missing base branch, a few lines up, logs a skip and continues. Could this do the same: warn and `continue`?\n\nAlso, any git failure ends up here, such as a missing local ref, and is reported as \"is not based on\". Only exit code 1 from `merge-base --is-ancestor` means \"not an ancestor\", so please give other failures their own error.",
-      "createdAt": "2026-12-07T04:27:52Z",
-      "system": false,
-      "author": {
-       "username": "jay_mccure",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 330,
-       "oldLine": null,
-       "newPath": "internal/commands/stack/sync/stack_sync.go",
-       "oldPath": "internal/commands/stack/sync/stack_sync.go",
-       "diffRefs": {
-        "baseSha": "1eb6dda668ed40d229ef9a1ea8a4902535eda343",
-        "headSha": "c32010eb14f3ae057a60cd1a9f75fada5f2f9146",
-        "startSha": "a1bce42b2b9db76e862d6180b37da69d992e8479"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4414256481",
-      "body": "Done. A real not-ancestor result (exit code 1) now logs a skip and continues with the remaining merge requests. Other Git failures return a separate ancestor-check error instead of being misreported as ‘not based on’.",
-      "createdAt": "2026-12-07T11:07:35Z",
-      "system": false,
-      "author": {
-       "username": "jhahimanshu653",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 330,
-       "oldLine": null,
-       "newPath": "internal/commands/stack/sync/stack_sync.go",
-       "oldPath": "internal/commands/stack/sync/stack_sync.go",
-       "diffRefs": {
-        "baseSha": "1eb6dda668ed40d229ef9a1ea8a4902535eda343",
-        "headSha": "c32010eb14f3ae057a60cd1a9f75fada5f2f9146",
-        "startSha": "a1bce42b2b9db76e862d6180b37da69d992e8479"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/736a348e1fd8145281f5b3321db31f1a583ba94e",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-12-07T11:07:56Z",
-   "resolvedBy": {
-    "username": "jhahimanshu653"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/4411328621",
-      "body": "The main case for this change doesn't have a test yet: the previous diff merged during this sync. `removeOldMrs` → `RemoveRef` relinks the next ref so it becomes first, and the retarget pass should then move that MR to the base branch, through the `GetBranch` check.\n\n`TestSyncMergeRequestTargets` only builds static stacks, and this test doesn't merge anything. Could you add a run-level test with a merged MR followed by an open MR that targets the merged diff's branch, and assert that it's retargeted to the base branch?",
-      "createdAt": "2026-12-07T04:27:52Z",
-      "system": false,
-      "author": {
-       "username": "jay_mccure",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 305,
-       "oldLine": null,
-       "newPath": "internal/commands/stack/sync/stack_sync_test.go",
-       "oldPath": "internal/commands/stack/sync/stack_sync_test.go",
-       "diffRefs": {
-        "baseSha": "1eb6dda668ed40d229ef9a1ea8a4902535eda343",
-        "headSha": "c32010eb14f3ae057a60cd1a9f75fada5f2f9146",
-        "startSha": "a1bce42b2b9db76e862d6180b37da69d992e8479"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4414256881",
-      "body": "Added `TestStackSyncRetargetsOpenMRAfterMergedDiffRemoval`, a run-level test where the first merge request is merged, its ref is removed, and the following open merge request is retargeted to the base branch through the `GetBranch` check.",
-      "createdAt": "2026-12-07T11:07:38Z",
-      "system": false,
-      "author": {
-       "username": "jhahimanshu653",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 305,
-       "oldLine": null,
-       "newPath": "internal/commands/stack/sync/stack_sync_test.go",
-       "oldPath": "internal/commands/stack/sync/stack_sync_test.go",
-       "diffRefs": {
-        "baseSha": "1eb6dda668ed40d229ef9a1ea8a4902535eda343",
-        "headSha": "c32010eb14f3ae057a60cd1a9f75fada5f2f9146",
-        "startSha": "a1bce42b2b9db76e862d6180b37da69d992e8479"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/bdf2e0b3aab8a39a9eaf0404f51582993ffbe812",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4411328644",
-      "body": "Thanks for the work on this. Three things before I can approve. See the inline comments.",
-      "createdAt": "2026-12-07T04:27:52Z",
-      "system": false,
-      "author": {
-       "username": "jay_mccure",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/8dadf899d96fd70459ddc1e8457cd2230a7743af",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4411378252",
-      "body": "added 1 commit\n\n<ul><li>141164c182297b7b1385e5d53a0cdd3a173b4f8d - fix(stack): make sync retargeting safer</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4523/diffs?diff_id=2260304000&start_sha=18ef382c316eafd6d81ff992553969b9d8d36ad6)",
-      "createdAt": "2026-12-07T04:38:32Z",
-      "system": true,
-      "author": {
-       "username": "jhahimanshu653",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/8ac12cccb3e9eee2806b54950516796d3197f833",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4414261178",
-      "body": "resolved all threads",
-      "createdAt": "2026-12-07T11:07:56Z",
-      "system": true,
-      "author": {
-       "username": "jhahimanshu653",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/c509754c3f4dc1d9482b4ac661d55a936f25c22d",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4421368316",
-      "body": "requested review from @GitLabDuo",
-      "createdAt": "2026-12-08T00:58:42Z",
-      "system": true,
-      "author": {
-       "username": "jay_mccure",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/cc048a88c5cee9a136f1e88248126337fb078ede",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4421423155",
-      "body": "My comments cover the exit-code helper in `stack_sync.go` and the test setup for `--skip-mr-retargeting` in `stack_sync_test.go`.\n\nSince my last review, SKILL.md now says that save needs the last diff and points to `glab stack last`, so that thread is fixed. Nothing else was open from before.",
-      "createdAt": "2026-12-08T01:10:18Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/5f9f9c26179dffded8995b36b63523340aca26b0",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-12-08T01:56:32Z",
-   "resolvedBy": {
-    "username": "jhahimanshu653"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/4421423097",
-      "body": "According to custom instructions in 'Code reuse and dead code': The first `errors.As` block in `gitExitCode` never changes the result. `run.CmdError` has an `Unwrap()` that returns its `Err`, so the second `errors.As(err, &exitErr)` already finds the `*exec.ExitError` inside a `*run.CmdError`. That leaves two lookups that do the same thing. `internal/git` already has this pattern in `isUnsetConfigKey` and `CommitRefMissing`, using `errors.AsType`. Collapse this to one lookup. You could also move the ancestor check into `internal/git` (for example a `git.IsAncestor` helper) so the exit-code handling stays with the other Git plumbing.\n```suggestion:-0+14\nfunc gitExitCode(err error) (int, bool) {\n\texitErr, ok := errors.AsType[*exec.ExitError](err)\n\tif !ok {\n\t\treturn 0, false\n\t}\n\treturn exitErr.ExitCode(), true\n}\n```",
-      "createdAt": "2026-12-08T01:10:19Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 349,
-       "oldLine": null,
-       "newPath": "internal/commands/stack/sync/stack_sync.go",
-       "oldPath": "internal/commands/stack/sync/stack_sync.go",
-       "diffRefs": {
-        "baseSha": "1eb6dda668ed40d229ef9a1ea8a4902535eda343",
-        "headSha": "c32010eb14f3ae057a60cd1a9f75fada5f2f9146",
-        "startSha": "a1bce42b2b9db76e862d6180b37da69d992e8479"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4421626214",
-      "body": "Done. `gitExitCode` now uses a single `errors.AsType[*exec.ExitError]` lookup; after merging current `main`, `run.CmdError.Unwrap()` exposes the nested exit error. I kept the ancestor handling local rather than adding a broader `internal/git` API in this review round.",
-      "createdAt": "2026-12-08T01:56:31Z",
-      "system": false,
-      "author": {
-       "username": "jhahimanshu653",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 349,
-       "oldLine": null,
-       "newPath": "internal/commands/stack/sync/stack_sync.go",
-       "oldPath": "internal/commands/stack/sync/stack_sync.go",
-       "diffRefs": {
-        "baseSha": "1eb6dda668ed40d229ef9a1ea8a4902535eda343",
-        "headSha": "c32010eb14f3ae057a60cd1a9f75fada5f2f9146",
-        "startSha": "a1bce42b2b9db76e862d6180b37da69d992e8479"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/f4a4c51b2bb1fdeb485fec76fa8ffd74b768d24f",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-12-08T01:56:37Z",
-   "resolvedBy": {
-    "username": "jhahimanshu653"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/4421423128",
-      "body": "According to custom instructions in 'Test discipline': No `Test_stackSync` scenario sets `skipMRRetargeting`, so this field and its assignment at line 1559 do nothing. That leaves `--skip-mr-retargeting` without a test that goes through `run`. The only test of the flag, `TestSyncMergeRequestTargetsHonorsSkipMRRetarget`, builds `options{}` by hand and calls the method directly. So nothing checks that a full sync with the flag sends no `UpdateMergeRequest` call for a stale target. Can you add a scenario with an open, URL-matched MR on the wrong target and `skipMRRetargeting: true`, or remove the unused field?",
-      "createdAt": "2026-12-08T01:10:19Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 42,
-       "oldLine": null,
-       "newPath": "internal/commands/stack/sync/stack_sync_test.go",
-       "oldPath": "internal/commands/stack/sync/stack_sync_test.go",
-       "diffRefs": {
-        "baseSha": "1eb6dda668ed40d229ef9a1ea8a4902535eda343",
-        "headSha": "e7a7c34472cb3d853c11b7d79589266c3aa73552",
-        "startSha": "1eb6dda668ed40d229ef9a1ea8a4902535eda343"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4421626440",
-      "body": "Added `TestStackSyncSkipMRRetargeting`, a full `run` regression test with an open URL-matched merge request on the wrong target. Since the mock expects no `UpdateMergeRequest` call, the test fails if `--skip-mr-retargeting` stops being honored.",
-      "createdAt": "2026-12-08T01:56:35Z",
-      "system": false,
-      "author": {
-       "username": "jhahimanshu653",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 42,
-       "oldLine": null,
-       "newPath": "internal/commands/stack/sync/stack_sync_test.go",
-       "oldPath": "internal/commands/stack/sync/stack_sync_test.go",
-       "diffRefs": {
-        "baseSha": "1eb6dda668ed40d229ef9a1ea8a4902535eda343",
-        "headSha": "e7a7c34472cb3d853c11b7d79589266c3aa73552",
-        "startSha": "1eb6dda668ed40d229ef9a1ea8a4902535eda343"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4439366757",
-      "body": "changed this line in [version 7 of the diff](/gitlab-org/cli/-/merge_requests/4523/diffs?diff_id=2267616610&start_sha=e7a7c34472cb3d853c11b7d79589266c3aa73552#7451d65718ff7bf81a54b5845bfda4890304e6cf_42_42)",
-      "createdAt": "2026-12-09T16:25:23Z",
-      "system": true,
-      "author": {
-       "username": "jhahimanshu653",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 42,
-       "oldLine": null,
-       "newPath": "internal/commands/stack/sync/stack_sync_test.go",
-       "oldPath": "internal/commands/stack/sync/stack_sync_test.go",
-       "diffRefs": {
-        "baseSha": "1eb6dda668ed40d229ef9a1ea8a4902535eda343",
-        "headSha": "e7a7c34472cb3d853c11b7d79589266c3aa73552",
-        "startSha": "1eb6dda668ed40d229ef9a1ea8a4902535eda343"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/098d4f5319a234084ac7aac00b752471bf145fa9",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4421423168",
-      "body": "requested changes",
-      "createdAt": "2026-12-08T01:10:19Z",
-      "system": true,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/9eabc70cb13642e6876fd38353fe51c9e5f22f71",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4421571400",
-      "body": "added 259 commits\n\n<ul><li>141164c182297b7b1385e5d53a0cdd3a173b4f8d...1eb6dda668ed40d229ef9a1ea8a4902535eda343 - 257 commits from branch <code>gitlab-org:main</code></li><li>3ab3ac9a42f7f3c524ed29bc8a444bb0f8ffc4ec - Merge remote-tracking branch &#39;origin/main&#39; into devin/4523-review-fixes</li><li>e7a7c34472cb3d853c11b7d79589266c3aa73552 - fix(stack): simplify sync exit handling</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4523/diffs?diff_id=2262930429&start_sha=141164c182297b7b1385e5d53a0cdd3a173b4f8d)",
-      "createdAt": "2026-12-08T01:42:33Z",
-      "system": true,
-      "author": {
-       "username": "jhahimanshu653",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/fa20326bffeabf9fe166e2d7ceac13016511734f",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4421626514",
-      "body": "resolved all threads",
-      "createdAt": "2026-12-08T01:56:37Z",
-      "system": true,
-      "author": {
-       "username": "jhahimanshu653",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/1654d8df0fb5d7f84a7c5010238bd08407bda73a",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4432405134",
-      "body": "requested review from @GitLabDuo",
-      "createdAt": "2026-12-09T01:47:54Z",
-      "system": true,
-      "author": {
-       "username": "jay_mccure",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/43904a2971542a0758260800f32a407c75b01770",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-12-09T16:58:11Z",
-   "resolvedBy": {
-    "username": "jhahimanshu653"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiscussionNote/4432469614",
-      "body": "I reviewed the changes since my last review and found no new issues. Previous findings:\n\n- **Partially fixed:** `internal/commands/stack/sync/stack_sync_test.go`: TestStackSyncSkipMRRetargeting now tests the flag through run. The SyncScenario field is still never set by any scenario, so it and its assignment do nothing.\n\n2 resolved threads are not listed.",
-      "createdAt": "2026-12-09T02:04:37Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     },
-     {
-      "id": "gid://gitlab/DiscussionNote/4439685268",
-      "body": "Done. The unused `skipMRRetargeting` field and its assignment are removed from `SyncScenario`. `TestStackSyncSkipMRRetargeting` still exercises the option directly through `run`.",
-      "createdAt": "2026-12-09T16:55:02Z",
-      "system": false,
-      "author": {
-       "username": "jhahimanshu653",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/f73e2904f68d74c8be714c35bf09d033d0cafcc0",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4439366815",
-      "body": "added 1 commit\n\n<ul><li>c32010eb14f3ae057a60cd1a9f75fada5f2f9146 - test(stack): remove dead retargeting scenario field</li></ul>\n\n[Compare with previous version](/gitlab-org/cli/-/merge_requests/4523/diffs?diff_id=2267616610&start_sha=e7a7c34472cb3d853c11b7d79589266c3aa73552)",
-      "createdAt": "2026-12-09T16:25:24Z",
-      "system": true,
-      "author": {
-       "username": "jhahimanshu653",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/dd768ad6658e41ee3ccd3d263ddc720e1db48c72",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4439721441",
-      "body": "resolved all threads",
-      "createdAt": "2026-12-09T16:58:11Z",
-      "system": true,
-      "author": {
-       "username": "jhahimanshu653",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/46101bcf4e5bc478f383d9fdc14c6c1dc08680df",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4443606344",
-      "body": "requested review from @GitLabDuo",
-      "createdAt": "2026-12-10T01:56:00Z",
-      "system": true,
-      "author": {
-       "username": "jay_mccure",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/c2e46b92c1c4d44957a930b90d513cd168c46986",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4443704440",
-      "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nSince my last review, all four earlier threads are fixed: the SKILL.md note, the single `errors.AsType` lookup in `gitExitCode`, and the two test cleanups. None of them are still open.\n\n- The save guard runs before staging, prompting, branch creation, and metadata writes.\n- Retargeting runs only after `forcePushAllWithLease` succeeds, and `--skip-push` skips it.\n- `gitExitCode` gets the exit code through `run.CmdError`'s `Unwrap`, so only exit 1 means not based.",
-      "createdAt": "2026-12-10T02:18:36Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/070d7a9d158680daf36a89594a1812cc4783b792",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4443704504",
-      "body": "approved this merge request",
-      "createdAt": "2026-12-10T02:18:36Z",
-      "system": true,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/38785a84e638ba568f6489b6cdd7249e6032b49b",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4485450597",
-      "body": "approved this merge request",
-      "createdAt": "2026-12-15T04:45:02Z",
-      "system": true,
-      "author": {
-       "username": "jay_mccure",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/f2247b391654fe8df50c6c4c372d0e5487ee20af",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4485450608",
-      "body": "added this merge request to the [merge train](https://gitlab.com/gitlab-org/cli/-/merge_trains) at position 2",
-      "createdAt": "2026-12-15T04:45:02Z",
-      "system": true,
-      "author": {
-       "username": "jay_mccure",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/06e9bb283adca02cc91a174fb5d39e549a6e66fc",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4485488465",
-      "body": "mentioned in commit 84d41404ea729f437e9a915234c3969a4cc7133f",
-      "createdAt": "2026-12-15T04:55:59Z",
-      "system": true,
-      "author": {
-       "username": "jay_mccure",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  }
- ]
 }

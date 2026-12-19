@@ -1,930 +1,930 @@
 {
- "project": "gitlab-org/editor-extensions/gitlab-lsp",
- "iid": "5204",
- "title": "chore(cli): add the satisfaction survey to OpenTUI",
- "description": "## Description\n\nWhen the satisfaction survey opens after a turn, OpenTUI shows an unsupported dialog and the only way out is to quit the CLI (#3943). This MR lets users rate Duo, postpone the survey or opt out, then return to their prompt.\n\nLike `/feedback`, the dialog keeps unfinished answers locally. The app only receives the final decision. Each step binds its own keys, so the hints change with the step and a stray Enter can't skip the comment as the screen changes. The architecture guide clarifies that only steps users can revisit need to keep their state.\n\nIn OpenTUI, **Esc** skips the comment and sends the rating. **Ctrl+C** discards both. Ink still keeps the rating on Ctrl+C. The digit-based rating stays the same in both; #3992 tracks alternatives.\n\n![Duo CLI survey: navigate the choices, rate 4, add a comment and submit](/uploads/a515dbfc42d28225879e287fddb55814/opentui-satisfaction-survey.gif)\n\n## Related Issues\n\nCloses https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/issues/3943\n\n## How has this been tested?\n\nFrom the repository root, with surveys enabled:\n\n```shell\nDUO_WORKFLOW_TELEMETRY_ENABLED=true mise exec -- bun run cli:watch -- --tui opentui --satisfaction-survey force\n```\n\nSend `Reply with only the word pong.` When the survey appears, press **4**. You should see **Satisfied** and an optional comment field. Type a comment and press **Ctrl+C**. The prompt should return without sending the score or comment.\n\nTo check submission without sending real analytics, run the end-to-end scenario. It intercepts the outgoing request and checks the score and comment:\n\n```shell\ncd packages/cli/app && mise exec -- bun run test:e2e test/e2e/opentui/scenarios/satisfaction_survey.scenario.ts\n```\n\n### What CHANGELOG entry will this MR create?\n\n- [x] Other non-user-facing changes (development-only renderer)",
- "createdAt": "2026-12-14T15:14:21Z",
- "mergedAt": "2026-12-15T12:33:25Z",
- "webUrl": "https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5204",
- "author": {
-  "username": "mltheuser.gitlab"
- },
- "diffRefs": {
-  "baseSha": "930bd8524833dfa705acbb4ce2d7df41b5679c11",
-  "headSha": "cbf5d1f972ddd8f7fa8656d76c27934dca0de5c1",
-  "startSha": "930bd8524833dfa705acbb4ce2d7df41b5679c11"
- },
- "diffStatsSummary": {
-  "additions": 426,
-  "deletions": 182,
-  "fileCount": 21
- },
- "approvedBy": {
-  "nodes": [
-   {
-    "username": "viktomas"
-   }
+  "project": "gitlab-org/editor-extensions/gitlab-lsp",
+  "iid": "5204",
+  "title": "chore(cli): add the satisfaction survey to OpenTUI",
+  "description": "## Description\n\nWhen the satisfaction survey opens after a turn, OpenTUI shows an unsupported dialog and the only way out is to quit the CLI (#3943). This MR lets users rate Duo, postpone the survey or opt out, then return to their prompt.\n\nLike `/feedback`, the dialog keeps unfinished answers locally. The app only receives the final decision. Each step binds its own keys, so the hints change with the step and a stray Enter can't skip the comment as the screen changes. The architecture guide clarifies that only steps users can revisit need to keep their state.\n\nIn OpenTUI, **Esc** skips the comment and sends the rating. **Ctrl+C** discards both. Ink still keeps the rating on Ctrl+C. The digit-based rating stays the same in both; #3992 tracks alternatives.\n\n![Duo CLI survey: navigate the choices, rate 4, add a comment and submit](/uploads/a515dbfc42d28225879e287fddb55814/opentui-satisfaction-survey.gif)\n\n## Related Issues\n\nCloses https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/issues/3943\n\n## How has this been tested?\n\nFrom the repository root, with surveys enabled:\n\n```shell\nDUO_WORKFLOW_TELEMETRY_ENABLED=true mise exec -- bun run cli:watch -- --tui opentui --satisfaction-survey force\n```\n\nSend `Reply with only the word pong.` When the survey appears, press **4**. You should see **Satisfied** and an optional comment field. Type a comment and press **Ctrl+C**. The prompt should return without sending the score or comment.\n\nTo check submission without sending real analytics, run the end-to-end scenario. It intercepts the outgoing request and checks the score and comment:\n\n```shell\ncd packages/cli/app && mise exec -- bun run test:e2e test/e2e/opentui/scenarios/satisfaction_survey.scenario.ts\n```\n\n### What CHANGELOG entry will this MR create?\n\n- [x] Other non-user-facing changes (development-only renderer)",
+  "createdAt": "2026-12-14T15:14:21Z",
+  "mergedAt": "2026-12-15T12:33:25Z",
+  "webUrl": "https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5204",
+  "author": {
+    "username": "mltheuser.gitlab"
+  },
+  "diffRefs": {
+    "baseSha": "930bd8524833dfa705acbb4ce2d7df41b5679c11",
+    "headSha": "cbf5d1f972ddd8f7fa8656d76c27934dca0de5c1",
+    "startSha": "930bd8524833dfa705acbb4ce2d7df41b5679c11"
+  },
+  "diffStatsSummary": {
+    "additions": 426,
+    "deletions": 182,
+    "fileCount": 21
+  },
+  "approvedBy": {
+    "nodes": [
+      {
+        "username": "viktomas"
+      }
+    ]
+  },
+  "commits": {
+    "nodes": [
+      {
+        "sha": "cbf5d1f972ddd8f7fa8656d76c27934dca0de5c1",
+        "committedDate": "2026-12-15T10:19:39+01:00",
+        "authoredDate": "2026-12-14T16:35:33+01:00"
+      },
+      {
+        "sha": "be9d184dccdd439fbe10d3ddafbc5a205d49d18e",
+        "committedDate": "2026-12-15T10:19:39+01:00",
+        "authoredDate": "2026-12-14T16:12:15+01:00"
+      },
+      {
+        "sha": "62f23da07a43e57f4efe75474aa80a419a99c156",
+        "committedDate": "2026-12-15T10:19:39+01:00",
+        "authoredDate": "2026-12-14T16:12:12+01:00"
+      }
+    ]
+  },
+  "discussions": [
+    {
+      "id": "gid://gitlab/Discussion/d8b0e5307c5bcbb8f86e2ef29ce05ae9634162d7",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4478721519",
+            "body": "assigned to @mltheuser.gitlab",
+            "createdAt": "2026-12-14T15:14:22Z",
+            "system": true,
+            "author": {
+              "username": "mltheuser.gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b21ee1e1e6d19f1a668676aac933cefc32eca090",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4478723128",
+            "body": "started session [13335700](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13335700) triggered by @mltheuser.gitlab",
+            "createdAt": "2026-12-14T15:14:28Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f9974bf5c671a6856410e8ba667366a3882e12b8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4478724988",
+            "body": "✅ Duo CLI /whatsnew commit message has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13335745\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-14T15:14:36Z",
+            "system": false,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1f3c0481e669a045161d062e06db4931dc3cd435",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4478726019",
+            "body": "completed session [13335700](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13335700)",
+            "createdAt": "2026-12-14T15:14:40Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e7ce2b7fb1d789a4e4815c5c5f71c562c143564d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4478726604",
+            "body": "started session [13335745](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13335745) triggered by @mltheuser.gitlab",
+            "createdAt": "2026-12-14T15:14:42Z",
+            "system": true,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/af7ead49c07af5828669a411b18c362407681c5a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4478734870",
+            "body": "completed session [13335745](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13335745)",
+            "createdAt": "2026-12-14T15:15:19Z",
+            "system": true,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3bc7d8cbaf9e8808053390b7cc312e7162166fb3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4478738043",
+            "body": "\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-lsp)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-lsp)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-lsp)\nin the area of the merge request.\n\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@tristan.read` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/tristan.read) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/tristan.read.png){width=12} (UTC+13, 12 hours ahead of author) | `@dbernardi` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/dbernardi) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/dbernardi.png){width=12} (UTC-8, 9 hours behind author) |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n<p align=\"right\" data-meta=\"generated_by_b66664\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+            "createdAt": "2026-12-14T15:15:33Z",
+            "system": false,
+            "author": {
+              "username": "project_46519181_bot_404a72b192875f3e63523aba0a06f408",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b716d837fd74873c627244f2576f52e515dc9276",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4478831990",
+            "body": "changed the description",
+            "createdAt": "2026-12-14T15:22:06Z",
+            "system": true,
+            "author": {
+              "username": "mltheuser.gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/795f0f76140de9898f20e4ba5d5e53910d31b45b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4479009306",
+            "body": "requested review from @elwyn-gitlab",
+            "createdAt": "2026-12-14T15:34:39Z",
+            "system": true,
+            "author": {
+              "username": "mltheuser.gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7d6068a055e683b0ce46fa8b8dee1cd568b8918b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4479014872",
+            "body": "@elwyn-gitlab Please have a look :pray:",
+            "createdAt": "2026-12-14T15:35:05Z",
+            "system": false,
+            "author": {
+              "username": "mltheuser.gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/05fbad442865d76d5a228e6562b2cb6e423159e6",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4479023089",
+            "body": "added 1 commit\n\n<ul><li>b3256e782d189849fed9901d4583fb1e216c37f3 - refactor(cli): share the live character counter between OpenTUI dialogs</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5204/diffs?diff_id=2277904331&start_sha=215f52683629bced6edad5daa29af08f3fd4d023)",
+            "createdAt": "2026-12-14T15:35:43Z",
+            "system": true,
+            "author": {
+              "username": "mltheuser.gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b360c4b01ede2a136269373fa4a179da9070fc5f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4479029268",
+            "body": "marked this merge request as **ready**",
+            "createdAt": "2026-12-14T15:36:11Z",
+            "system": true,
+            "author": {
+              "username": "mltheuser.gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0d2e9e7ae998f63117b9931a16d2da87b38a2f52",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4479029350",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-12-14T15:36:11Z",
+            "system": true,
+            "author": {
+              "username": "mltheuser.gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ce4141d0c731eac99e2d68bb4b79d391baef1cf4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4479029579",
+            "body": "✅ Architecture review flow has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13338466\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-14T15:36:12Z",
+            "system": false,
+            "author": {
+              "username": "ai-architecture-review-flow-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/520267e00dc201a6349646ac6e18805163358400",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4479030172",
+            "body": "started session [13338433](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13338433) triggered by @gitlab-bot",
+            "createdAt": "2026-12-14T15:36:15Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b35d420f204481aaa9744bab221cd1d74d3791fd",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4479036410",
+            "body": "started session [13338466](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13338466) triggered by @mltheuser.gitlab",
+            "createdAt": "2026-12-14T15:36:41Z",
+            "system": true,
+            "author": {
+              "username": "ai-architecture-review-flow-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/975fd1f1ac5c0ec7430908a1ef678e37caf43d83",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4479050242",
+            "body": "✅ Duo CLI /whatsnew commit message has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13338613\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-14T15:37:42Z",
+            "system": false,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/86c0a3e4eb8206a14776bff586af476f08b94c46",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4479054119",
+            "body": "started session [13338613](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13338613) triggered by @mltheuser.gitlab",
+            "createdAt": "2026-12-14T15:38:04Z",
+            "system": true,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0271812486eacdcc16444d7d9d4cd6e2cc7c433d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4479065006",
+            "body": "completed session [13338613](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13338613)",
+            "createdAt": "2026-12-14T15:39:04Z",
+            "system": true,
+            "author": {
+              "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/30e59cd9559bab9f6f613c4cbb8689d7943ad01b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4479078845",
+            "body": "completed session [13338433](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13338433)",
+            "createdAt": "2026-12-14T15:40:17Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/826c6ef20e405c9abe2b9e1a22287ff3bb218eb4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4479135104",
+            "body": "## Architecture review - ✅ No findings\n\nChecked against: `packages/ARCHITECTURE.md`, `packages/cli/ARCHITECTURE.md`, `packages/cli/app/ARCHITECTURE.md`, `packages/cli/model/ARCHITECTURE.md`, `packages/cli/tui_opentui/ARCHITECTURE.md`, `packages/cli/tui/ARCHITECTURE.md`\n\nReviewed: b3256e782\n\n<details><summary>Details</summary>\n\n- **`tui_opentui/src/dialogs/satisfaction_survey.tsx`** follows \"Dialogs with several steps\". It has one component per step (`RatingStep`, `CommentStep`), each binding its own keys with one `useActiveComponentKeys`. The wrapping `SatisfactionSurvey` binds no keys and holds the rating locally. The app hears about it once, through `onSubmit(rating, details)`. `CommentStep` reads `field.current.plainText`, not React state, when Enter completes the step. Ctrl+C is bound by the dialog, which fits \"Ctrl+C ends the CLI only when no handler takes it\". The dialog never closes itself. The controller closes it.\n- **`ARCHITECTURE.md` edit (`tui_opentui`)**: the bullet now says to hide only the steps the user can return to, and that a dialog with no way back can unmount completed steps. This matches the survey, whose rating step is unmounted after rating. `/feedback` still hides its revisitable steps. The edit is deliberate and consistent with the code.\n- **`keymap/keymap.ts`**: digits `1`–`5` and their keypad variants are added to the key hooks, as \"The hooks list the keys that can be bound. Add a missing one there\" asks.\n- **`components/character_counter.tsx`**: a composed building block in `src/components/`, drawn with the theme `Text` and `theme.danger`/`theme.subtle`, so the Colors and Untrusted text rules hold. `feedback.tsx` now reuses it.\n- **`model/src/inputs.ts`**: it only changes types (`SurveyCallbacks`, `SatisfactionSurveyInputState`). It adds no I/O and no imports from `app/` or a TUI, so the model's \"types and pure functions only\" rule holds. The state that only the view needs (`step`, `rating`) moves out of the model into the dialogs, as \"the dialog holds what the user enters itself\" says.\n- **`app/src/survey/satisfaction_survey_controller.ts`**: the survey controller is still the one app service responsible for this modal input, and the renderer only reports what the user did. The change adds no dependency and no new layer.\n- **`tui/` (Ink)** changes: they only add a keymap action and move the rating into view state. `tui/` stays free of domain logic and the two TUIs still do not import each other.\n- **`dialog.tsx`, `test_screen.tsx`, e2e and test files**: no architectural impact.\n\n</details>",
+            "createdAt": "2026-12-14T15:44:34Z",
+            "system": false,
+            "author": {
+              "username": "ai-architecture-review-flow-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d50de27e0a9ca8a75db4bce01383f8cf5c2f5004",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4479136178",
+            "body": "completed session [13338466](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13338466)",
+            "createdAt": "2026-12-14T15:44:39Z",
+            "system": true,
+            "author": {
+              "username": "ai-architecture-review-flow-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/cf49292e2750199c4a07e1c4fed389056e832996",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4479376905",
+            "body": "My comments are about test coverage for Ctrl+C in the Ink survey and the survey text copied between the Ink and OpenTUI versions.",
+            "createdAt": "2026-12-14T16:04:57Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f87c825f339e6209e9bd92661a508860e3450183",
+      "resolvable": true,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4479376651",
+            "body": "In Ink, Ctrl+C now keeps a rating the user already picked, but no test checks this. The rule used to live in the controller, where `keeps a score already picked and skips only the comment` covered it. This MR deletes that test and moves the rating into component state. No Ink `SatisfactionSurvey` test or `keymap.test.ts` case replaces it. If someone reorders the `survey.dismiss` binding after `app.interrupt`, or this handler stops calling `onSubmit(rating)`, Ctrl+C would quietly discard ratings. Could you add a `resolve(KEYS.ctrlC, ctx({ inputType: SATISFACTION_SURVEY }))` case and a component test that rates and then presses Ctrl+C?",
+            "createdAt": "2026-12-14T16:04:57Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 228,
+              "oldLine": null,
+              "newPath": "packages/cli/tui/src/SatisfactionSurvey.tsx",
+              "oldPath": "packages/cli/tui/src/SatisfactionSurvey.tsx",
+              "diffRefs": {
+                "baseSha": "930bd8524833dfa705acbb4ce2d7df41b5679c11",
+                "headSha": "cbf5d1f972ddd8f7fa8656d76c27934dca0de5c1",
+                "startSha": "930bd8524833dfa705acbb4ce2d7df41b5679c11"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4487075598",
+            "body": "You're right that we no longer have a permanent test for this Ink-specific behavior. I verified it with a temporary end-to-end scenario: after choosing a rating and typing a comment, Ctrl+C kept the rating and omitted the comment from the recorded event.\n\nI'd leave it at that. The keymap assertion wouldn't tell us whether the rating survives, and our Ink testing guidelines call for end-to-end coverage rather than component tests. With Ink due for removal in a few weeks, I don't think another permanent CLI scenario is worth maintaining just for this compatibility path.",
+            "createdAt": "2026-12-15T09:26:38Z",
+            "system": false,
+            "author": {
+              "username": "mltheuser.gitlab",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 228,
+              "oldLine": null,
+              "newPath": "packages/cli/tui/src/SatisfactionSurvey.tsx",
+              "oldPath": "packages/cli/tui/src/SatisfactionSurvey.tsx",
+              "diffRefs": {
+                "baseSha": "930bd8524833dfa705acbb4ce2d7df41b5679c11",
+                "headSha": "cbf5d1f972ddd8f7fa8656d76c27934dca0de5c1",
+                "startSha": "930bd8524833dfa705acbb4ce2d7df41b5679c11"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e4169f0b18f39cab5320c0ac621238717ef38c56",
+      "resolvable": true,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4479376756",
+            "body": "According to custom instructions in 'Reuse existing helpers': `RATING_LABELS` and `followUp` copy `RATING_LABELS` and `detailsPrompt` from `packages/cli/tui/src/SatisfactionSurvey.tsx` word for word. Both TUIs show the same survey, and e2e scenarios in both expect `Satisfied` for 4. A change in one copy would make the two TUIs label the scale differently. `tui_opentui` cannot import from the Ink package, but `@gitlab-org/cli-model` already holds `SatisfactionRating` and could export the labels. Could they move there?",
+            "createdAt": "2026-12-14T16:04:57Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 18,
+              "oldLine": null,
+              "newPath": "packages/cli/tui_opentui/src/dialogs/satisfaction_survey.tsx",
+              "oldPath": "packages/cli/tui_opentui/src/dialogs/satisfaction_survey.tsx",
+              "diffRefs": {
+                "baseSha": "930bd8524833dfa705acbb4ce2d7df41b5679c11",
+                "headSha": "cbf5d1f972ddd8f7fa8656d76c27934dca0de5c1",
+                "startSha": "930bd8524833dfa705acbb4ce2d7df41b5679c11"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4487075908",
+            "body": "Agreed, the labels and follow-up questions are duplicated. I'd accept that duplication for the few weeks we still ship Ink. After cutover, only the OpenTUI dialog will need this wording. Moving it into `cli-model` now would split the dialog's copy across packages just to support a temporary second renderer.\n\nI'd keep the wording with the OpenTUI dialog and limit Ink changes to what's needed to keep it working until removal.",
+            "createdAt": "2026-12-15T09:26:40Z",
+            "system": false,
+            "author": {
+              "username": "mltheuser.gitlab",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 18,
+              "oldLine": null,
+              "newPath": "packages/cli/tui_opentui/src/dialogs/satisfaction_survey.tsx",
+              "oldPath": "packages/cli/tui_opentui/src/dialogs/satisfaction_survey.tsx",
+              "diffRefs": {
+                "baseSha": "930bd8524833dfa705acbb4ce2d7df41b5679c11",
+                "headSha": "cbf5d1f972ddd8f7fa8656d76c27934dca0de5c1",
+                "startSha": "930bd8524833dfa705acbb4ce2d7df41b5679c11"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e38e86b78a40f6284b3fcbadcd0f425ddee0fb2e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4479376949",
+            "body": "requested changes",
+            "createdAt": "2026-12-14T16:04:59Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/47aa5f79e8d6829fc8f217c81799d8b12af22dcc",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4487011661",
+            "body": "requested review from @viktomas",
+            "createdAt": "2026-12-15T09:19:36Z",
+            "system": true,
+            "author": {
+              "username": "mltheuser.gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4f7cacea1d8fc7c45b88cb5d6f72f56558ecb836",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4487013877",
+            "body": "@viktomas Please have a look :pray:",
+            "createdAt": "2026-12-15T09:19:53Z",
+            "system": false,
+            "author": {
+              "username": "mltheuser.gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ad118295e522b4eaf5f84db739dbdaa5550442e7",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4487027045",
+            "body": "added 21 commits\n\n<ul><li>b3256e782d189849fed9901d4583fb1e216c37f3...930bd8524833dfa705acbb4ce2d7df41b5679c11 - 18 commits from branch <code>main</code></li><li>62f23da07a43e57f4efe75474aa80a419a99c156 - test(cli): wrap OpenTUI screen disposal in React act</li><li>be9d184dccdd439fbe10d3ddafbc5a205d49d18e - chore(cli): add the satisfaction survey to OpenTUI</li><li>cbf5d1f972ddd8f7fa8656d76c27934dca0de5c1 - refactor(cli): share the live character counter between OpenTUI dialogs</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5204/diffs?diff_id=2279943909&start_sha=b3256e782d189849fed9901d4583fb1e216c37f3)",
+            "createdAt": "2026-12-15T09:21:21Z",
+            "system": true,
+            "author": {
+              "username": "mltheuser.gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/202fcb0701e1448c2e1340c38aed4138d0e3562d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4487030891",
+            "body": "started session [13400002](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13400002) triggered by @gitlab-bot",
+            "createdAt": "2026-12-15T09:21:47Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/90fa34a934065fb5acc434f6b0cbcc5bfce88c45",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4487084196",
+            "body": "completed session [13400002](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13400002)",
+            "createdAt": "2026-12-15T09:27:33Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4d64f61c1fb90363588e4ffddbe1e8e84316b166",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4488191065",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-15T11:20:50Z",
+            "system": true,
+            "author": {
+              "username": "viktomas",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1b93c7c726004510bd2dda0df952e33cdb4da255",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4488666380",
+            "body": "bypassed reviews on this merge request",
+            "createdAt": "2026-12-15T12:16:34Z",
+            "system": true,
+            "author": {
+              "username": "mltheuser.gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8766ea9eef27140db5f306dc7430a640dc178986",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4488666801",
+            "body": "started a [merge train](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_trains)",
+            "createdAt": "2026-12-15T12:16:36Z",
+            "system": true,
+            "author": {
+              "username": "mltheuser.gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/71151acfeccb813f6d1974f6745a9e6699f8fb25",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4488815884",
+            "body": "mentioned in commit 5b08471b9aad625e4dd7a10ff7b04db6ac97538b",
+            "createdAt": "2026-12-15T12:33:25Z",
+            "system": true,
+            "author": {
+              "username": "mltheuser.gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/731cff581715e46de8a98c1600e6448d283cb1b5",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4502351364",
+            "body": "mentioned in issue #4005",
+            "createdAt": "2026-12-16T16:40:19Z",
+            "system": true,
+            "author": {
+              "username": "alexandergolubev",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/eb404ccbc59b1fc65fcefcdcb21cc1bbac9dff71",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4521430272",
+            "body": ":tada: This MR is included in version 10.11.0 :tada:\n\nThe release is available on [GitLab release](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/releases/v10.11.0).\n\nYour **[semantic-release](https://github.com/semantic-release/semantic-release)** bot :package: :rocket:",
+            "createdAt": "2026-12-18T13:58:13Z",
+            "system": false,
+            "author": {
+              "username": "project_46519181_bot_ff7bba38e0eaf05d8bda03ad4a40d049",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    }
   ]
- },
- "commits": {
-  "nodes": [
-   {
-    "sha": "cbf5d1f972ddd8f7fa8656d76c27934dca0de5c1",
-    "committedDate": "2026-12-15T10:19:39+01:00",
-    "authoredDate": "2026-12-14T16:35:33+01:00"
-   },
-   {
-    "sha": "be9d184dccdd439fbe10d3ddafbc5a205d49d18e",
-    "committedDate": "2026-12-15T10:19:39+01:00",
-    "authoredDate": "2026-12-14T16:12:15+01:00"
-   },
-   {
-    "sha": "62f23da07a43e57f4efe75474aa80a419a99c156",
-    "committedDate": "2026-12-15T10:19:39+01:00",
-    "authoredDate": "2026-12-14T16:12:12+01:00"
-   }
-  ]
- },
- "discussions": [
-  {
-   "id": "gid://gitlab/Discussion/d8b0e5307c5bcbb8f86e2ef29ce05ae9634162d7",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4478721519",
-      "body": "assigned to @mltheuser.gitlab",
-      "createdAt": "2026-12-14T15:14:22Z",
-      "system": true,
-      "author": {
-       "username": "mltheuser.gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/b21ee1e1e6d19f1a668676aac933cefc32eca090",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4478723128",
-      "body": "started session [13335700](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13335700) triggered by @mltheuser.gitlab",
-      "createdAt": "2026-12-14T15:14:28Z",
-      "system": true,
-      "author": {
-       "username": "duo-recommend-reviewers-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/f9974bf5c671a6856410e8ba667366a3882e12b8",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4478724988",
-      "body": "✅ Duo CLI /whatsnew commit message has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13335745\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
-      "createdAt": "2026-12-14T15:14:36Z",
-      "system": false,
-      "author": {
-       "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/1f3c0481e669a045161d062e06db4931dc3cd435",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4478726019",
-      "body": "completed session [13335700](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13335700)",
-      "createdAt": "2026-12-14T15:14:40Z",
-      "system": true,
-      "author": {
-       "username": "duo-recommend-reviewers-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/e7ce2b7fb1d789a4e4815c5c5f71c562c143564d",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4478726604",
-      "body": "started session [13335745](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13335745) triggered by @mltheuser.gitlab",
-      "createdAt": "2026-12-14T15:14:42Z",
-      "system": true,
-      "author": {
-       "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/af7ead49c07af5828669a411b18c362407681c5a",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4478734870",
-      "body": "completed session [13335745](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13335745)",
-      "createdAt": "2026-12-14T15:15:19Z",
-      "system": true,
-      "author": {
-       "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/3bc7d8cbaf9e8808053390b7cc312e7162166fb3",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4478738043",
-      "body": "\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-lsp)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-lsp)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-lsp)\nin the area of the merge request.\n\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@tristan.read` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/tristan.read) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/tristan.read.png){width=12} (UTC+13, 12 hours ahead of author) | `@dbernardi` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/dbernardi) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/dbernardi.png){width=12} (UTC-8, 9 hours behind author) |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n<p align=\"right\" data-meta=\"generated_by_b66664\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
-      "createdAt": "2026-12-14T15:15:33Z",
-      "system": false,
-      "author": {
-       "username": "project_46519181_bot_404a72b192875f3e63523aba0a06f408",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/b716d837fd74873c627244f2576f52e515dc9276",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4478831990",
-      "body": "changed the description",
-      "createdAt": "2026-12-14T15:22:06Z",
-      "system": true,
-      "author": {
-       "username": "mltheuser.gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/795f0f76140de9898f20e4ba5d5e53910d31b45b",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4479009306",
-      "body": "requested review from @elwyn-gitlab",
-      "createdAt": "2026-12-14T15:34:39Z",
-      "system": true,
-      "author": {
-       "username": "mltheuser.gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/7d6068a055e683b0ce46fa8b8dee1cd568b8918b",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4479014872",
-      "body": "@elwyn-gitlab Please have a look :pray:",
-      "createdAt": "2026-12-14T15:35:05Z",
-      "system": false,
-      "author": {
-       "username": "mltheuser.gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/05fbad442865d76d5a228e6562b2cb6e423159e6",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4479023089",
-      "body": "added 1 commit\n\n<ul><li>b3256e782d189849fed9901d4583fb1e216c37f3 - refactor(cli): share the live character counter between OpenTUI dialogs</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5204/diffs?diff_id=2277904331&start_sha=215f52683629bced6edad5daa29af08f3fd4d023)",
-      "createdAt": "2026-12-14T15:35:43Z",
-      "system": true,
-      "author": {
-       "username": "mltheuser.gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/b360c4b01ede2a136269373fa4a179da9070fc5f",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4479029268",
-      "body": "marked this merge request as **ready**",
-      "createdAt": "2026-12-14T15:36:11Z",
-      "system": true,
-      "author": {
-       "username": "mltheuser.gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/0d2e9e7ae998f63117b9931a16d2da87b38a2f52",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4479029350",
-      "body": "requested review from @GitLabDuo",
-      "createdAt": "2026-12-14T15:36:11Z",
-      "system": true,
-      "author": {
-       "username": "mltheuser.gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/ce4141d0c731eac99e2d68bb4b79d391baef1cf4",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4479029579",
-      "body": "✅ Architecture review flow has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13338466\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
-      "createdAt": "2026-12-14T15:36:12Z",
-      "system": false,
-      "author": {
-       "username": "ai-architecture-review-flow-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/520267e00dc201a6349646ac6e18805163358400",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4479030172",
-      "body": "started session [13338433](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13338433) triggered by @gitlab-bot",
-      "createdAt": "2026-12-14T15:36:15Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/b35d420f204481aaa9744bab221cd1d74d3791fd",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4479036410",
-      "body": "started session [13338466](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13338466) triggered by @mltheuser.gitlab",
-      "createdAt": "2026-12-14T15:36:41Z",
-      "system": true,
-      "author": {
-       "username": "ai-architecture-review-flow-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/975fd1f1ac5c0ec7430908a1ef678e37caf43d83",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4479050242",
-      "body": "✅ Duo CLI /whatsnew commit message has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13338613\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
-      "createdAt": "2026-12-14T15:37:42Z",
-      "system": false,
-      "author": {
-       "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/86c0a3e4eb8206a14776bff586af476f08b94c46",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4479054119",
-      "body": "started session [13338613](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13338613) triggered by @mltheuser.gitlab",
-      "createdAt": "2026-12-14T15:38:04Z",
-      "system": true,
-      "author": {
-       "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/0271812486eacdcc16444d7d9d4cd6e2cc7c433d",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4479065006",
-      "body": "completed session [13338613](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13338613)",
-      "createdAt": "2026-12-14T15:39:04Z",
-      "system": true,
-      "author": {
-       "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/30e59cd9559bab9f6f613c4cbb8689d7943ad01b",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4479078845",
-      "body": "completed session [13338433](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13338433)",
-      "createdAt": "2026-12-14T15:40:17Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/826c6ef20e405c9abe2b9e1a22287ff3bb218eb4",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4479135104",
-      "body": "## Architecture review - ✅ No findings\n\nChecked against: `packages/ARCHITECTURE.md`, `packages/cli/ARCHITECTURE.md`, `packages/cli/app/ARCHITECTURE.md`, `packages/cli/model/ARCHITECTURE.md`, `packages/cli/tui_opentui/ARCHITECTURE.md`, `packages/cli/tui/ARCHITECTURE.md`\n\nReviewed: b3256e782\n\n<details><summary>Details</summary>\n\n- **`tui_opentui/src/dialogs/satisfaction_survey.tsx`** follows \"Dialogs with several steps\". It has one component per step (`RatingStep`, `CommentStep`), each binding its own keys with one `useActiveComponentKeys`. The wrapping `SatisfactionSurvey` binds no keys and holds the rating locally. The app hears about it once, through `onSubmit(rating, details)`. `CommentStep` reads `field.current.plainText`, not React state, when Enter completes the step. Ctrl+C is bound by the dialog, which fits \"Ctrl+C ends the CLI only when no handler takes it\". The dialog never closes itself. The controller closes it.\n- **`ARCHITECTURE.md` edit (`tui_opentui`)**: the bullet now says to hide only the steps the user can return to, and that a dialog with no way back can unmount completed steps. This matches the survey, whose rating step is unmounted after rating. `/feedback` still hides its revisitable steps. The edit is deliberate and consistent with the code.\n- **`keymap/keymap.ts`**: digits `1`–`5` and their keypad variants are added to the key hooks, as \"The hooks list the keys that can be bound. Add a missing one there\" asks.\n- **`components/character_counter.tsx`**: a composed building block in `src/components/`, drawn with the theme `Text` and `theme.danger`/`theme.subtle`, so the Colors and Untrusted text rules hold. `feedback.tsx` now reuses it.\n- **`model/src/inputs.ts`**: it only changes types (`SurveyCallbacks`, `SatisfactionSurveyInputState`). It adds no I/O and no imports from `app/` or a TUI, so the model's \"types and pure functions only\" rule holds. The state that only the view needs (`step`, `rating`) moves out of the model into the dialogs, as \"the dialog holds what the user enters itself\" says.\n- **`app/src/survey/satisfaction_survey_controller.ts`**: the survey controller is still the one app service responsible for this modal input, and the renderer only reports what the user did. The change adds no dependency and no new layer.\n- **`tui/` (Ink)** changes: they only add a keymap action and move the rating into view state. `tui/` stays free of domain logic and the two TUIs still do not import each other.\n- **`dialog.tsx`, `test_screen.tsx`, e2e and test files**: no architectural impact.\n\n</details>",
-      "createdAt": "2026-12-14T15:44:34Z",
-      "system": false,
-      "author": {
-       "username": "ai-architecture-review-flow-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/d50de27e0a9ca8a75db4bce01383f8cf5c2f5004",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4479136178",
-      "body": "completed session [13338466](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13338466)",
-      "createdAt": "2026-12-14T15:44:39Z",
-      "system": true,
-      "author": {
-       "username": "ai-architecture-review-flow-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/cf49292e2750199c4a07e1c4fed389056e832996",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4479376905",
-      "body": "My comments are about test coverage for Ctrl+C in the Ink survey and the survey text copied between the Ink and OpenTUI versions.",
-      "createdAt": "2026-12-14T16:04:57Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/f87c825f339e6209e9bd92661a508860e3450183",
-   "resolvable": true,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/4479376651",
-      "body": "In Ink, Ctrl+C now keeps a rating the user already picked, but no test checks this. The rule used to live in the controller, where `keeps a score already picked and skips only the comment` covered it. This MR deletes that test and moves the rating into component state. No Ink `SatisfactionSurvey` test or `keymap.test.ts` case replaces it. If someone reorders the `survey.dismiss` binding after `app.interrupt`, or this handler stops calling `onSubmit(rating)`, Ctrl+C would quietly discard ratings. Could you add a `resolve(KEYS.ctrlC, ctx({ inputType: SATISFACTION_SURVEY }))` case and a component test that rates and then presses Ctrl+C?",
-      "createdAt": "2026-12-14T16:04:57Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 228,
-       "oldLine": null,
-       "newPath": "packages/cli/tui/src/SatisfactionSurvey.tsx",
-       "oldPath": "packages/cli/tui/src/SatisfactionSurvey.tsx",
-       "diffRefs": {
-        "baseSha": "930bd8524833dfa705acbb4ce2d7df41b5679c11",
-        "headSha": "cbf5d1f972ddd8f7fa8656d76c27934dca0de5c1",
-        "startSha": "930bd8524833dfa705acbb4ce2d7df41b5679c11"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4487075598",
-      "body": "You're right that we no longer have a permanent test for this Ink-specific behavior. I verified it with a temporary end-to-end scenario: after choosing a rating and typing a comment, Ctrl+C kept the rating and omitted the comment from the recorded event.\n\nI'd leave it at that. The keymap assertion wouldn't tell us whether the rating survives, and our Ink testing guidelines call for end-to-end coverage rather than component tests. With Ink due for removal in a few weeks, I don't think another permanent CLI scenario is worth maintaining just for this compatibility path.",
-      "createdAt": "2026-12-15T09:26:38Z",
-      "system": false,
-      "author": {
-       "username": "mltheuser.gitlab",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 228,
-       "oldLine": null,
-       "newPath": "packages/cli/tui/src/SatisfactionSurvey.tsx",
-       "oldPath": "packages/cli/tui/src/SatisfactionSurvey.tsx",
-       "diffRefs": {
-        "baseSha": "930bd8524833dfa705acbb4ce2d7df41b5679c11",
-        "headSha": "cbf5d1f972ddd8f7fa8656d76c27934dca0de5c1",
-        "startSha": "930bd8524833dfa705acbb4ce2d7df41b5679c11"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/e4169f0b18f39cab5320c0ac621238717ef38c56",
-   "resolvable": true,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/4479376756",
-      "body": "According to custom instructions in 'Reuse existing helpers': `RATING_LABELS` and `followUp` copy `RATING_LABELS` and `detailsPrompt` from `packages/cli/tui/src/SatisfactionSurvey.tsx` word for word. Both TUIs show the same survey, and e2e scenarios in both expect `Satisfied` for 4. A change in one copy would make the two TUIs label the scale differently. `tui_opentui` cannot import from the Ink package, but `@gitlab-org/cli-model` already holds `SatisfactionRating` and could export the labels. Could they move there?",
-      "createdAt": "2026-12-14T16:04:57Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 18,
-       "oldLine": null,
-       "newPath": "packages/cli/tui_opentui/src/dialogs/satisfaction_survey.tsx",
-       "oldPath": "packages/cli/tui_opentui/src/dialogs/satisfaction_survey.tsx",
-       "diffRefs": {
-        "baseSha": "930bd8524833dfa705acbb4ce2d7df41b5679c11",
-        "headSha": "cbf5d1f972ddd8f7fa8656d76c27934dca0de5c1",
-        "startSha": "930bd8524833dfa705acbb4ce2d7df41b5679c11"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4487075908",
-      "body": "Agreed, the labels and follow-up questions are duplicated. I'd accept that duplication for the few weeks we still ship Ink. After cutover, only the OpenTUI dialog will need this wording. Moving it into `cli-model` now would split the dialog's copy across packages just to support a temporary second renderer.\n\nI'd keep the wording with the OpenTUI dialog and limit Ink changes to what's needed to keep it working until removal.",
-      "createdAt": "2026-12-15T09:26:40Z",
-      "system": false,
-      "author": {
-       "username": "mltheuser.gitlab",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 18,
-       "oldLine": null,
-       "newPath": "packages/cli/tui_opentui/src/dialogs/satisfaction_survey.tsx",
-       "oldPath": "packages/cli/tui_opentui/src/dialogs/satisfaction_survey.tsx",
-       "diffRefs": {
-        "baseSha": "930bd8524833dfa705acbb4ce2d7df41b5679c11",
-        "headSha": "cbf5d1f972ddd8f7fa8656d76c27934dca0de5c1",
-        "startSha": "930bd8524833dfa705acbb4ce2d7df41b5679c11"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/e38e86b78a40f6284b3fcbadcd0f425ddee0fb2e",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4479376949",
-      "body": "requested changes",
-      "createdAt": "2026-12-14T16:04:59Z",
-      "system": true,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/47aa5f79e8d6829fc8f217c81799d8b12af22dcc",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4487011661",
-      "body": "requested review from @viktomas",
-      "createdAt": "2026-12-15T09:19:36Z",
-      "system": true,
-      "author": {
-       "username": "mltheuser.gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/4f7cacea1d8fc7c45b88cb5d6f72f56558ecb836",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4487013877",
-      "body": "@viktomas Please have a look :pray:",
-      "createdAt": "2026-12-15T09:19:53Z",
-      "system": false,
-      "author": {
-       "username": "mltheuser.gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/ad118295e522b4eaf5f84db739dbdaa5550442e7",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4487027045",
-      "body": "added 21 commits\n\n<ul><li>b3256e782d189849fed9901d4583fb1e216c37f3...930bd8524833dfa705acbb4ce2d7df41b5679c11 - 18 commits from branch <code>main</code></li><li>62f23da07a43e57f4efe75474aa80a419a99c156 - test(cli): wrap OpenTUI screen disposal in React act</li><li>be9d184dccdd439fbe10d3ddafbc5a205d49d18e - chore(cli): add the satisfaction survey to OpenTUI</li><li>cbf5d1f972ddd8f7fa8656d76c27934dca0de5c1 - refactor(cli): share the live character counter between OpenTUI dialogs</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/5204/diffs?diff_id=2279943909&start_sha=b3256e782d189849fed9901d4583fb1e216c37f3)",
-      "createdAt": "2026-12-15T09:21:21Z",
-      "system": true,
-      "author": {
-       "username": "mltheuser.gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/202fcb0701e1448c2e1340c38aed4138d0e3562d",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4487030891",
-      "body": "started session [13400002](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13400002) triggered by @gitlab-bot",
-      "createdAt": "2026-12-15T09:21:47Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/90fa34a934065fb5acc434f6b0cbcc5bfce88c45",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4487084196",
-      "body": "completed session [13400002](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/13400002)",
-      "createdAt": "2026-12-15T09:27:33Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/4d64f61c1fb90363588e4ffddbe1e8e84316b166",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4488191065",
-      "body": "approved this merge request",
-      "createdAt": "2026-12-15T11:20:50Z",
-      "system": true,
-      "author": {
-       "username": "viktomas",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/1b93c7c726004510bd2dda0df952e33cdb4da255",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4488666380",
-      "body": "bypassed reviews on this merge request",
-      "createdAt": "2026-12-15T12:16:34Z",
-      "system": true,
-      "author": {
-       "username": "mltheuser.gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/8766ea9eef27140db5f306dc7430a640dc178986",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4488666801",
-      "body": "started a [merge train](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_trains)",
-      "createdAt": "2026-12-15T12:16:36Z",
-      "system": true,
-      "author": {
-       "username": "mltheuser.gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/71151acfeccb813f6d1974f6745a9e6699f8fb25",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4488815884",
-      "body": "mentioned in commit 5b08471b9aad625e4dd7a10ff7b04db6ac97538b",
-      "createdAt": "2026-12-15T12:33:25Z",
-      "system": true,
-      "author": {
-       "username": "mltheuser.gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/731cff581715e46de8a98c1600e6448d283cb1b5",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4502351364",
-      "body": "mentioned in issue #4005",
-      "createdAt": "2026-12-16T16:40:19Z",
-      "system": true,
-      "author": {
-       "username": "alexandergolubev",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/eb404ccbc59b1fc65fcefcdcb21cc1bbac9dff71",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4521430272",
-      "body": ":tada: This MR is included in version 10.11.0 :tada:\n\nThe release is available on [GitLab release](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/releases/v10.11.0).\n\nYour **[semantic-release](https://github.com/semantic-release/semantic-release)** bot :package: :rocket:",
-      "createdAt": "2026-12-18T13:58:13Z",
-      "system": false,
-      "author": {
-       "username": "project_46519181_bot_ff7bba38e0eaf05d8bda03ad4a40d049",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  }
- ]
 }

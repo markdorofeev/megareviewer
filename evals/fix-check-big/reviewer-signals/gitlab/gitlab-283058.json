@@ -1,2067 +1,2067 @@
 {
- "project": "gitlab-org/gitlab",
- "iid": "283058",
- "title": "Diff per-test coverage only from a run that fully passed",
- "description": "## What does this MR do and why?\n\nPer-test coverage records which source files each spec runs. A scheduled pipeline collects it several times a day. On weekdays it saves time by running only the specs affected by code that changed since the last run. I call the commit of that last run the base. `select_tests.rb` diffs the current commit against the base to find what changed.\n\nThe script treated a run as the new base as soon as one row of its coverage data reached the database, even if most of the run failed. On December 7th, a run where almost every job failed became the base. Specs added or renamed just before that run were left out of every later diff, because each diff started after them.\n\nThis MR reads the base from the GitLab API instead. The base is now the commit of the newest scheduled pipeline where:\n\n- every job that runs specs and records coverage passed (other jobs, such as dependency scanning, don't count)\n- the jobs that send that coverage to the database passed. A suite (rspec or jest) with no specs to run has nothing to send, so its job doesn't count.\n\nThe script checks only the 12 newest pipelines. If none qualifies, or the API call fails, it goes back to the old behaviour and logs a `DEGRADED:` line. Without that limit, one job that always fails would keep the base on an old commit forever.\n\nRelated: https://gitlab.com/gitlab-org/quality/analytics/team/-/work_items/989\n\n## Verification\n\nThe change does what the issue asked. I replayed the run after the failed one (18:05 UTC on December 7th) against the real API to see which base each version of the code picks:\n\n- The current code on `master` picks the 16:05 run, where 410 of 412 jobs failed.\n- This branch skips that run and also the 14:05 run, where one rspec job that sends coverage failed. It picks the 12:05 run (`ebb1f8d4`).\n\nNothing else changed. I compared the base each version picks for 29 recent scheduled runs. Every difference came from a run that hadn't fully passed:\n\n| Result | Runs |\n|---|---|\n| Same base | 17 |\n| Different, because `master` picked a run that didn't fully pass | 12 |\n| Different for any other reason | 0 |\n\nThe replay sees each pipeline as it finished. If a run was still sending coverage when the base was chosen, this branch skips it too. So the real number of differences can only be 12 or more. The weekend runs never read the base and are unaffected. The replay script is in https://gitlab.com/gitlab-org/gitlab/-/merge_requests/283058#note_4504183869.",
- "createdAt": "2026-12-16T20:10:29Z",
- "mergedAt": "2026-12-18T17:14:08Z",
- "webUrl": "https://gitlab.com/gitlab-org/gitlab/-/merge_requests/283058",
- "author": {
-  "username": "richard.chong"
- },
- "diffRefs": {
-  "baseSha": "95f7266d4254f7b014036aa923824923c58bb026",
-  "headSha": "42b49a08b8b102e646baccf5c99d3daa9339f744",
-  "startSha": "3e5bcb707f54b761fd9d36a93455833039fe45fc"
- },
- "diffStatsSummary": {
-  "additions": 562,
-  "deletions": 30,
-  "fileCount": 2
- },
- "approvedBy": {
-  "nodes": [
-   {
-    "username": "GitLabDuo"
-   },
-   {
-    "username": "gitlab-bot"
-   },
-   {
-    "username": "arturoherrero"
-   }
+  "project": "gitlab-org/gitlab",
+  "iid": "283058",
+  "title": "Diff per-test coverage only from a run that fully passed",
+  "description": "## What does this MR do and why?\n\nPer-test coverage records which source files each spec runs. A scheduled pipeline collects it several times a day. On weekdays it saves time by running only the specs affected by code that changed since the last run. I call the commit of that last run the base. `select_tests.rb` diffs the current commit against the base to find what changed.\n\nThe script treated a run as the new base as soon as one row of its coverage data reached the database, even if most of the run failed. On December 7th, a run where almost every job failed became the base. Specs added or renamed just before that run were left out of every later diff, because each diff started after them.\n\nThis MR reads the base from the GitLab API instead. The base is now the commit of the newest scheduled pipeline where:\n\n- every job that runs specs and records coverage passed (other jobs, such as dependency scanning, don't count)\n- the jobs that send that coverage to the database passed. A suite (rspec or jest) with no specs to run has nothing to send, so its job doesn't count.\n\nThe script checks only the 12 newest pipelines. If none qualifies, or the API call fails, it goes back to the old behaviour and logs a `DEGRADED:` line. Without that limit, one job that always fails would keep the base on an old commit forever.\n\nRelated: https://gitlab.com/gitlab-org/quality/analytics/team/-/work_items/989\n\n## Verification\n\nThe change does what the issue asked. I replayed the run after the failed one (18:05 UTC on December 7th) against the real API to see which base each version of the code picks:\n\n- The current code on `master` picks the 16:05 run, where 410 of 412 jobs failed.\n- This branch skips that run and also the 14:05 run, where one rspec job that sends coverage failed. It picks the 12:05 run (`ebb1f8d4`).\n\nNothing else changed. I compared the base each version picks for 29 recent scheduled runs. Every difference came from a run that hadn't fully passed:\n\n| Result | Runs |\n|---|---|\n| Same base | 17 |\n| Different, because `master` picked a run that didn't fully pass | 12 |\n| Different for any other reason | 0 |\n\nThe replay sees each pipeline as it finished. If a run was still sending coverage when the base was chosen, this branch skips it too. So the real number of differences can only be 12 or more. The weekend runs never read the base and are unaffected. The replay script is in https://gitlab.com/gitlab-org/gitlab/-/merge_requests/283058#note_4504183869.",
+  "createdAt": "2026-12-16T20:10:29Z",
+  "mergedAt": "2026-12-18T17:14:08Z",
+  "webUrl": "https://gitlab.com/gitlab-org/gitlab/-/merge_requests/283058",
+  "author": {
+    "username": "richard.chong"
+  },
+  "diffRefs": {
+    "baseSha": "95f7266d4254f7b014036aa923824923c58bb026",
+    "headSha": "42b49a08b8b102e646baccf5c99d3daa9339f744",
+    "startSha": "3e5bcb707f54b761fd9d36a93455833039fe45fc"
+  },
+  "diffStatsSummary": {
+    "additions": 562,
+    "deletions": 30,
+    "fileCount": 2
+  },
+  "approvedBy": {
+    "nodes": [
+      {
+        "username": "GitLabDuo"
+      },
+      {
+        "username": "gitlab-bot"
+      },
+      {
+        "username": "arturoherrero"
+      }
+    ]
+  },
+  "commits": {
+    "nodes": [
+      {
+        "sha": "42b49a08b8b102e646baccf5c99d3daa9339f744",
+        "committedDate": "2026-12-17T08:31:12-07:00",
+        "authoredDate": "2026-12-17T08:30:44-07:00"
+      },
+      {
+        "sha": "c721ba1e62873fc66ee19fcf28695e7b36a5a123",
+        "committedDate": "2026-12-17T08:31:12-07:00",
+        "authoredDate": "2026-12-16T23:23:30-07:00"
+      },
+      {
+        "sha": "7ba407474b039bb8abdaf3622686fe1ce67a57d2",
+        "committedDate": "2026-12-17T08:31:12-07:00",
+        "authoredDate": "2026-12-16T22:23:43-07:00"
+      },
+      {
+        "sha": "e662c9c8bf132559c0f4813c994d4091ab89bb0b",
+        "committedDate": "2026-12-17T08:31:11-07:00",
+        "authoredDate": "2026-12-16T15:21:16-07:00"
+      },
+      {
+        "sha": "b25c0bd1f1fecd6fa7057ea41be2c757bfc032cd",
+        "committedDate": "2026-12-17T08:31:11-07:00",
+        "authoredDate": "2026-12-16T14:06:28-07:00"
+      },
+      {
+        "sha": "50722ba0851f3460c129dce8d2ddf59fdee16b0f",
+        "committedDate": "2026-12-17T08:31:11-07:00",
+        "authoredDate": "2026-12-16T12:44:40-07:00"
+      }
+    ]
+  },
+  "discussions": [
+    {
+      "id": "gid://gitlab/Discussion/1e90934a45c32d0bad5a15a211ae310b42669b54",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4504178324",
+            "body": "requested review from @GitLabDuo and @duo-security-review-gitlab-org",
+            "createdAt": "2026-12-16T20:10:29Z",
+            "system": true,
+            "author": {
+              "username": "richard.chong",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/54965fb8f2ab5138ff7721a13c302c8012e4959f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4504178340",
+            "body": "assigned to @richard.chong",
+            "createdAt": "2026-12-16T20:10:29Z",
+            "system": true,
+            "author": {
+              "username": "richard.chong",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5eb6d46c0d2eb2c4bede9997cb4b18d195d72b45",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4504178750",
+            "body": "started session [13554561](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13554561) triggered by @richard.chong",
+            "createdAt": "2026-12-16T20:10:33Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d6eabd7ad0313e603ec4fc7bb38b68b02b8f2b9b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4504179155",
+            "body": "✅ Duo Security Review has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13554566\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-16T20:10:36Z",
+            "system": false,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/cc48e424e88ac13e9bb40ebd3836da93470c5b1a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4504179291",
+            "body": "started session [13554566](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13554566) triggered by @richard.chong",
+            "createdAt": "2026-12-16T20:10:37Z",
+            "system": true,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/68b4dfc8fd331b96993249360bec6d072f1f0d90",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4504181041",
+            "body": "started session [13554573](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13554573) triggered by @gitlab-bot",
+            "createdAt": "2026-12-16T20:10:42Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b3df016605c12f9b206eb31c5de8089e995907ac",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4504181684",
+            "body": "completed session [13554561](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13554561)",
+            "createdAt": "2026-12-16T20:10:47Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1e524c6067d071f02cdc29da344552206f67e427",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4504183869",
+            "body": "<sup>🤖 Drafted with Claude, reviewed by me</sup>\n\nThe script behind the Verification table. It reads the GitLab API and a list of SHAs from `coverage_captures` (last 10 days), then compares the base `main` would pick with the base this branch picks for each recent run. Run it from the branch checkout with a `read_api` token in `PROJECT_TOKEN_FOR_CI_SCRIPTS_API_USAGE`.\n\n```shell\nclickhouse-client -q \"SELECT DISTINCT captured_sha FROM code_coverage.coverage_captures WHERE ci_project_path='gitlab-org/gitlab' AND NOT is_qa AND captured_at > now() - INTERVAL 10 DAY FORMAT TSV\" > shas.txt\nCI_PROJECT_ID=278964 bundle exec ruby replay.rb shas.txt\n```\n\n```ruby\nrequire_relative File.expand_path('scripts/per_test_coverage/select_tests', Dir.pwd)\napi = PerTestCoverage::SelectTests::GitlabApi.new(project_id: '278964')\nst = PerTestCoverage::SelectTests.new(gitlab_api: api, clickhouse_client: nil)\nch = File.readlines(ARGV[0], chomp: true).to_set\npipes = api.schedule_pipelines(schedule_id: 23503).reject { |p| %w[running pending created].include?(p['status']) }.first(31)\nclean = pipes.to_h { |p| [p['id'], st.send(:clean_capture?, p['id'])] }\nagree = differ = 0\npipes.each_cons(2).first(30).each_with_index do |(cur, _), i|\n  older = pipes[(i + 1)..]\n  new_base = older.find { |p| clean[p['id']] }\n  old_base = older.find { |p| ch.include?(p['sha']) }\n  same = new_base && old_base && new_base['id'] == old_base['id']\n  same ? agree += 1 : differ += 1\n  puts \"#{cur['created_at'][5, 11]} main=#{old_base && old_base['sha'][0, 8]} branch=#{new_base && new_base['sha'][0, 8]} #{same ? 'same' : \"DIFF (main's base clean=#{clean[old_base['id']]})\"}\"\nend\nputs \"agree=#{agree} differ=#{differ}\"\n```",
+            "createdAt": "2026-12-16T20:10:57Z",
+            "system": false,
+            "author": {
+              "username": "richard.chong",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c26796739609c73d8ba781964cb26bc23db16230",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4504243754",
+            "body": "completed session [13554573](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13554573)",
+            "createdAt": "2026-12-16T20:17:48Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c685869081d23de404ac2c32451f35815a3dd9b7",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4504255299",
+            "body": "left review comments",
+            "createdAt": "2026-12-16T20:19:12Z",
+            "system": true,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c09c12cc19614de1c91785beeb86147e72427ec0",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4504255863",
+            "body": "removed review request for @duo-security-review-gitlab-org",
+            "createdAt": "2026-12-16T20:19:15Z",
+            "system": true,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fd3edf70bc2487f5a9e788316ad3ab85a7ac3c7f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4504256668",
+            "body": "completed session [13554566](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13554566)",
+            "createdAt": "2026-12-16T20:19:21Z",
+            "system": true,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/820a12687598eb0bf646b73ee3aa39e44251d6f8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4504262802",
+            "body": "<table>\n  <thead>\n    <tr>\n      <th width=\"5%\"></th>\n      <th width=\"95%\" data-danger-table=\"true\" data-kind=\"Warning\">\n          1 Warning\n      </th>\n     </tr>\n  </thead>\n  <tbody>\n    <tr>\n      <td>:warning:</td>\n      <td data-sticky=\"false\">This merge request is quite big (592 lines changed), please consider splitting it into multiple merge requests.</td>\n    </tr>\n  </tbody>\n</table>\n<table>\n  <thead>\n    <tr>\n      <th width=\"5%\"></th>\n      <th width=\"95%\" data-danger-table=\"true\" data-kind=\"Message\">\n          1 Message\n      </th>\n     </tr>\n  </thead>\n  <tbody>\n    <tr>\n      <td>:book:</td>\n      <td data-sticky=\"false\"><strong><a href=\"https://docs.gitlab.com/development/changelog/\">CHANGELOG missing</a></strong>:</p>\n\n<p>If this merge request needs a changelog entry, add the <code>Changelog</code> trailer to the commit message you want to add to the changelog.</p>\n\n<p>If this merge request <a href=\"https://docs.gitlab.com/development/changelog/#what-warrants-a-changelog-entry\">doesn't need a CHANGELOG entry</a>, feel free to ignore this message.</td>\n    </tr>\n  </tbody>\n</table>\n\n\n\n## Reviewer roulette suggestions\n\n\n\n| Category | Maintainer |\n| -------- | ---------- |\n| ~\"backend\" | `@ngala` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/ngala) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/ngala.png){width=12} (UTC+5.5, 12.5 hours ahead of author) |\n\n\nPlease refer to [documentation page](https://docs.gitlab.com/development/code_review/#reviewer-roulette)\nfor guidance on how you can benefit from the Reviewer Roulette, or use the\n[GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/)\nto find other available reviewers.\n\n\n\n**If needed, you can retry the [🔁 `danger-review` job](https://gitlab.com/gitlab-org/gitlab/-/jobs/19126514728) that generated this comment.**\n\n<p align=\"right\" data-meta=\"generated_by_480afa\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+            "createdAt": "2026-12-16T20:19:58Z",
+            "system": false,
+            "author": {
+              "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3a64c91af6391c7ea9eb51a2bfff95c088e88f0b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4504300197",
+            "body": "<!-- test-result-summary -->\n\n## Test Result Summary\n\n<!-- section:msw -->\n### Frontend Integration Test Result Summary\n\n_Did not run for this merge request, or had nothing to report._\n<!-- /section:msw -->\n\n<!-- section:rspec -->\n### RSpec Test Result Summary\n\n**rspec:test-summary**: ✅ [job log](https://gitlab.com/gitlab-org/gitlab/-/jobs/19110874591)\n\n**+30 new examples** across 1 file | **+5s vs master**\n\n<details><summary>Per-file breakdown</summary>\n\n| File | Runtime (master -> now) | Delta Runtime |\n| --- | --- | --- |\n| `spec/scripts/per_test_coverage/select_tests_spec.rb` | 3s -> 8s | +5s |\n\n</details>\n\n<!-- /section:rspec -->",
+            "createdAt": "2026-12-16T20:24:23Z",
+            "system": false,
+            "author": {
+              "username": "project_278964_bot_8ecac3c468424b967455acc91bac2215",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/66a1a8c792b1f7fd692d74e403d2e69777a5f3d7",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4504547398",
+            "body": "My comments are about how `clean_capture?` handles a failed child pipeline with no jobs, and about the comments on the new methods in `select_tests.rb`.",
+            "createdAt": "2026-12-16T20:56:28Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ae574500e5528c9a22af5d5d0966570f35e758fa",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-16T21:36:03Z",
+      "resolvedBy": {
+        "username": "richard.chong"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4504547237",
+            "body": "A capture that ran no jobs at all passes as clean, and its SHA becomes the base. This happens when `select_tests.rb` crashes (for example, ClickHouse is down). `pipeline-generate` then uploads no artifacts, the `artifact:` include fails, and GitLab saves the child as `failed` with zero jobs. An invalid child YAML does the same; the stages comment in the child templates describes that case. `lost_jobs` is then empty. Both exports fail because the downloader finds no matching jobs. `captured_suites` is `[]`, so the intersection is empty and the method returns true. The base then skips every spec in that run's delta, which is the bug this MR fixes. The empty-queue case is different: `skip.yml` gives a child with one `no-op` job that succeeds. So a failed child with no capture jobs should not count. I'm assuming GitLab saves the failed child and links it as `downstream_pipeline`; if it doesn't, `child` is nil and the code already returns false. No spec covers a failed child with zero jobs.\n```suggestion:-0+1\n      suites = captured_suites(child['id'])\n      return false if suites.empty? && child['status'] != 'success'\n\n      unfinished_suites = exports.reject { |job| job['status'] == 'success' }.map { |job| export_suite(job['name']) }\n      (unfinished_suites & suites).empty?\n```",
+            "createdAt": "2026-12-16T20:56:28Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 563,
+              "oldLine": null,
+              "newPath": "scripts/per_test_coverage/select_tests.rb",
+              "oldPath": "scripts/per_test_coverage/select_tests.rb",
+              "diffRefs": {
+                "baseSha": "95f7266d4254f7b014036aa923824923c58bb026",
+                "headSha": "42b49a08b8b102e646baccf5c99d3daa9339f744",
+                "startSha": "3e5bcb707f54b761fd9d36a93455833039fe45fc"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4504843941",
+            "body": "<sup>🤖 Drafted with Claude, reviewed by me</sup>\n\nI made this change in https://gitlab.com/gitlab-org/gitlab/-/commit/f65199347bb0137ba505461bc2b089f351c2c934. A child with no capture jobs now counts as clean only when it passed, which is what an empty queue gives. Two new specs cover the failed child and the empty-queue child.",
+            "createdAt": "2026-12-16T21:36:02Z",
+            "system": false,
+            "author": {
+              "username": "richard.chong",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 563,
+              "oldLine": null,
+              "newPath": "scripts/per_test_coverage/select_tests.rb",
+              "oldPath": "scripts/per_test_coverage/select_tests.rb",
+              "diffRefs": {
+                "baseSha": "95f7266d4254f7b014036aa923824923c58bb026",
+                "headSha": "42b49a08b8b102e646baccf5c99d3daa9339f744",
+                "startSha": "3e5bcb707f54b761fd9d36a93455833039fe45fc"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c2dced374c050e7f8a4e23a2c7589a855b344ccd",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-16T21:36:05Z",
+      "resolvedBy": {
+        "username": "richard.chong"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4504547313",
+            "body": "According to custom instructions in 'Code Comments': This five-line comment mostly restates what `last_clean_capture_sha` and `clean_capture?` do. Only the last sentence explains a reason: the child's status also counts jobs that write no rows. The comments above `last_capture_sha` (lines 492-493) and `pipeline_jobs` (lines 187-188) also describe what the code does. Consider keeping only the reason, and relying on method names and the specs for the rest.",
+            "createdAt": "2026-12-16T20:56:28Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 498,
+              "oldLine": null,
+              "newPath": "scripts/per_test_coverage/select_tests.rb",
+              "oldPath": "scripts/per_test_coverage/select_tests.rb",
+              "diffRefs": {
+                "baseSha": "3a764ae80e1331d3b74db30881a246619fd9a59c",
+                "headSha": "cb22298b77369bae2c34751816150c8dde3ac224",
+                "startSha": "3a374376207d0dfd27c33fc6b7935d85c7bbf582"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4504843163",
+            "body": "changed this line in [version 2 of the diff](/gitlab-org/gitlab/-/merge_requests/283058/diffs?diff_id=2284890841&start_sha=cb22298b77369bae2c34751816150c8dde3ac224#b9974c1d0300f5904e94c1c0f485fab4c39a6a9f_498_498)",
+            "createdAt": "2026-12-16T21:35:53Z",
+            "system": true,
+            "author": {
+              "username": "richard.chong",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 498,
+              "oldLine": null,
+              "newPath": "scripts/per_test_coverage/select_tests.rb",
+              "oldPath": "scripts/per_test_coverage/select_tests.rb",
+              "diffRefs": {
+                "baseSha": "3a764ae80e1331d3b74db30881a246619fd9a59c",
+                "headSha": "cb22298b77369bae2c34751816150c8dde3ac224",
+                "startSha": "3a374376207d0dfd27c33fc6b7935d85c7bbf582"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4504844118",
+            "body": "<sup>🤖 Drafted with Claude, reviewed by me</sup>\n\nI trimmed the comment on `last_clean_capture_sha` to what it returns and why it checks the capture jobs, in https://gitlab.com/gitlab-org/gitlab/-/commit/f65199347bb0137ba505461bc2b089f351c2c934. I kept the comments on `last_capture_sha` and `pipeline_jobs` because they say what the names don't. They name the diff that uses the SHA, say that retried jobs are left out, and explain what `scopes` filters.",
+            "createdAt": "2026-12-16T21:36:04Z",
+            "system": false,
+            "author": {
+              "username": "richard.chong",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 498,
+              "oldLine": null,
+              "newPath": "scripts/per_test_coverage/select_tests.rb",
+              "oldPath": "scripts/per_test_coverage/select_tests.rb",
+              "diffRefs": {
+                "baseSha": "3a764ae80e1331d3b74db30881a246619fd9a59c",
+                "headSha": "cb22298b77369bae2c34751816150c8dde3ac224",
+                "startSha": "3a374376207d0dfd27c33fc6b7935d85c7bbf582"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/001766ed5db728553ca5ff09edbc0436fd5d565c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4504547439",
+            "body": "requested changes",
+            "createdAt": "2026-12-16T20:56:29Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6bb286045b6c9d2218dbafab94a49aedff898fcb",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4504843253",
+            "body": "added 88 commits\n\n<ul><li>cb22298b77369bae2c34751816150c8dde3ac224...77790e0c5f62dfaa612598b3ae8931a389e0e8cc - 86 commits from branch <code>master</code></li><li>abfd293d85eb4a500fa1a75abc70c641af0fc7c8 - Move the per-test coverage delta base only after a clean capture</li><li>f65199347bb0137ba505461bc2b089f351c2c934 - Skip a failed capture child that created no capture jobs</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/283058/diffs?diff_id=2284890841&start_sha=cb22298b77369bae2c34751816150c8dde3ac224)",
+            "createdAt": "2026-12-16T21:35:54Z",
+            "system": true,
+            "author": {
+              "username": "richard.chong",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a4e4e60d4803f484f944aa6a13f714ddf772dc29",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4504843542",
+            "body": "started session [13560889](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13560889) triggered by @gitlab-bot",
+            "createdAt": "2026-12-16T21:35:58Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/935426b420855f4b856d1b01a228a5be7c03f2dc",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4504844229",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-16T21:36:05Z",
+            "system": true,
+            "author": {
+              "username": "richard.chong",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/768970b07ddda47e219784862b4b807d02eb8b63",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4504845100",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-12-16T21:36:13Z",
+            "system": true,
+            "author": {
+              "username": "richard.chong",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fa155813d5b53e67c6b6c65a0aaac28fe84d56f9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4504896063",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-16T21:43:15Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c882f72295ed63953cf3a601cdbe37cdf63ea304",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4504896316",
+            "body": "completed session [13560889](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13560889)",
+            "createdAt": "2026-12-16T21:43:18Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/79eb1f0dba4bb967ce25bae6b007887842f54c60",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4505154941",
+            "body": "My comments are about the pipeline lookup and child job fetching in `select_tests.rb`, and about the new examples in `select_tests_spec.rb`. Since my last review, a failed child with no capture jobs is now rejected and has specs, and on the comments thread the `last_clean_capture_sha` comment was trimmed while the author explained why the comments on `last_capture_sha` and `pipeline_jobs` stay.",
+            "createdAt": "2026-12-16T22:14:15Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fcc870da38a8478a1677a3ac4edb5e79a2aa996e",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-16T22:30:05Z",
+      "resolvedBy": {
+        "username": "richard.chong"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4505154804",
+            "body": "This new call uses the `bridges` endpoint, which GitLab deprecated in 19.2. `lib/api/ci/pipelines.rb` and `doc/api/jobs.md` mark it deprecated and point to `trigger_jobs`. The replacement takes the same parameters and returns the same `Entities::Ci::Bridge` payload, `downstream_pipeline` included. This repository is on 19.8, so `trigger_jobs` already works on gitlab.com. If `bridges` is removed in a later major version, this lookup raises on every run. The base then falls back to `coverage_captures` without anyone noticing, which is the behavior this MR is meant to fix. The path assertion in the `#pipeline_bridges` spec (line 1174) needs the same change.\n```suggestion:-0+0\n        get_array(\"pipelines/#{pipeline_id}/trigger_jobs?per_page=#{PER_PAGE}\")\n```",
+            "createdAt": "2026-12-16T22:14:15Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 184,
+              "oldLine": null,
+              "newPath": "scripts/per_test_coverage/select_tests.rb",
+              "oldPath": "scripts/per_test_coverage/select_tests.rb",
+              "diffRefs": {
+                "baseSha": "77790e0c5f62dfaa612598b3ae8931a389e0e8cc",
+                "headSha": "f65199347bb0137ba505461bc2b089f351c2c934",
+                "startSha": "7ebb2c1109d4440db613582983b72cd3e8d0d40a"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4505257719",
+            "body": "changed this line in [version 3 of the diff](/gitlab-org/gitlab/-/merge_requests/283058/diffs?diff_id=2284992482&start_sha=f65199347bb0137ba505461bc2b089f351c2c934#b9974c1d0300f5904e94c1c0f485fab4c39a6a9f_184_184)",
+            "createdAt": "2026-12-16T22:29:52Z",
+            "system": true,
+            "author": {
+              "username": "richard.chong",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 184,
+              "oldLine": null,
+              "newPath": "scripts/per_test_coverage/select_tests.rb",
+              "oldPath": "scripts/per_test_coverage/select_tests.rb",
+              "diffRefs": {
+                "baseSha": "77790e0c5f62dfaa612598b3ae8931a389e0e8cc",
+                "headSha": "f65199347bb0137ba505461bc2b089f351c2c934",
+                "startSha": "7ebb2c1109d4440db613582983b72cd3e8d0d40a"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4505258580",
+            "body": "<sup>🤖 Drafted with Claude, reviewed by me</sup>\n\nI switched the lookup and its path spec to `trigger_jobs` in https://gitlab.com/gitlab-org/gitlab/-/commit/b78927c8883e9072550ff7c6f562b4cd7d4c0e98.",
+            "createdAt": "2026-12-16T22:30:00Z",
+            "system": false,
+            "author": {
+              "username": "richard.chong",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 184,
+              "oldLine": null,
+              "newPath": "scripts/per_test_coverage/select_tests.rb",
+              "oldPath": "scripts/per_test_coverage/select_tests.rb",
+              "diffRefs": {
+                "baseSha": "77790e0c5f62dfaa612598b3ae8931a389e0e8cc",
+                "headSha": "f65199347bb0137ba505461bc2b089f351c2c934",
+                "startSha": "7ebb2c1109d4440db613582983b72cd3e8d0d40a"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/65e22ce224231996f4afc8599931eef54d4c74e9",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-16T22:30:06Z",
+      "resolvedBy": {
+        "username": "richard.chong"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4505154838",
+            "body": "`captured_suites` pages through the child's full job list again when it is called a second time for the same child. That happens in a common case. The dependency-scanning job often fails the child, which triggers the call at line 533. On days with an empty jest queue, the jest export fails as designed, which triggers the call at line 545. That doubles the paginated job requests for that candidate, and up to 12 candidates are checked per run. Caching the result per child pipeline ID removes the second fetch and keeps the happy path unchanged.\n```suggestion:-0+6\n    def captured_suites(child_pipeline_id)\n      @captured_suites ||= {}\n      @captured_suites[child_pipeline_id] ||= gitlab_api.pipeline_jobs(child_pipeline_id)\n        .map { |job| job['name'] }\n        .grep(COVERAGE_CAPTURE_JOB_REGEXP)\n        .map { |name| name.start_with?('jest') ? 'jest' : 'rspec' }\n        .uniq\n    end\n```",
+            "createdAt": "2026-12-16T22:14:15Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 570,
+              "oldLine": null,
+              "newPath": "scripts/per_test_coverage/select_tests.rb",
+              "oldPath": "scripts/per_test_coverage/select_tests.rb",
+              "diffRefs": {
+                "baseSha": "95f7266d4254f7b014036aa923824923c58bb026",
+                "headSha": "42b49a08b8b102e646baccf5c99d3daa9339f744",
+                "startSha": "3e5bcb707f54b761fd9d36a93455833039fe45fc"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4505258629",
+            "body": "<sup>🤖 Drafted with Claude, reviewed by me</sup>\n\nI cached the suites per child pipeline in https://gitlab.com/gitlab-org/gitlab/-/commit/b78927c8883e9072550ff7c6f562b4cd7d4c0e98. A new spec checks that the child job list is read once when the child and an export both failed.",
+            "createdAt": "2026-12-16T22:30:00Z",
+            "system": false,
+            "author": {
+              "username": "richard.chong",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 570,
+              "oldLine": null,
+              "newPath": "scripts/per_test_coverage/select_tests.rb",
+              "oldPath": "scripts/per_test_coverage/select_tests.rb",
+              "diffRefs": {
+                "baseSha": "95f7266d4254f7b014036aa923824923c58bb026",
+                "headSha": "42b49a08b8b102e646baccf5c99d3daa9339f744",
+                "startSha": "3e5bcb707f54b761fd9d36a93455833039fe45fc"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c3e0ee4f3e9c872cd60142f6a5b61bee695a52cb",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-16T22:30:07Z",
+      "resolvedBy": {
+        "username": "richard.chong"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4505154875",
+            "body": "According to custom instructions in 'AI Distilled Principles: RSpec': This example has two expectations but no `:aggregate_failures`, so a failure in the first one hides the result of the second. Three other new examples have the same gap:\n- `'skips it without calling the API for it'` (line 350)\n- `'falls back to the newest SHA in coverage_captures'` (line 371)\n- `'falls back to the newest SHA in coverage_captures and logs it'` (line 398)\n\nOther examples in this MR, such as lines 268 and 378, already add the tag.\n```suggestion:-0+0\n          it 'diffs against the newest capture whose child jobs and exports all passed', :aggregate_failures do\n```",
+            "createdAt": "2026-12-16T22:14:15Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 255,
+              "oldLine": null,
+              "newPath": "spec/scripts/per_test_coverage/select_tests_spec.rb",
+              "oldPath": "spec/scripts/per_test_coverage/select_tests_spec.rb",
+              "diffRefs": {
+                "baseSha": "77790e0c5f62dfaa612598b3ae8931a389e0e8cc",
+                "headSha": "f65199347bb0137ba505461bc2b089f351c2c934",
+                "startSha": "7ebb2c1109d4440db613582983b72cd3e8d0d40a"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4505257744",
+            "body": "changed this line in [version 3 of the diff](/gitlab-org/gitlab/-/merge_requests/283058/diffs?diff_id=2284992482&start_sha=f65199347bb0137ba505461bc2b089f351c2c934#44a63aa07f43979a8d40d9127a7604b9bd290cf2_255_255)",
+            "createdAt": "2026-12-16T22:29:52Z",
+            "system": true,
+            "author": {
+              "username": "richard.chong",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 255,
+              "oldLine": null,
+              "newPath": "spec/scripts/per_test_coverage/select_tests_spec.rb",
+              "oldPath": "spec/scripts/per_test_coverage/select_tests_spec.rb",
+              "diffRefs": {
+                "baseSha": "77790e0c5f62dfaa612598b3ae8931a389e0e8cc",
+                "headSha": "f65199347bb0137ba505461bc2b089f351c2c934",
+                "startSha": "7ebb2c1109d4440db613582983b72cd3e8d0d40a"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4505258695",
+            "body": "<sup>🤖 Drafted with Claude, reviewed by me</sup>\n\nI added `:aggregate_failures` to all four examples in https://gitlab.com/gitlab-org/gitlab/-/commit/b78927c8883e9072550ff7c6f562b4cd7d4c0e98.",
+            "createdAt": "2026-12-16T22:30:01Z",
+            "system": false,
+            "author": {
+              "username": "richard.chong",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 255,
+              "oldLine": null,
+              "newPath": "spec/scripts/per_test_coverage/select_tests_spec.rb",
+              "oldPath": "spec/scripts/per_test_coverage/select_tests_spec.rb",
+              "diffRefs": {
+                "baseSha": "77790e0c5f62dfaa612598b3ae8931a389e0e8cc",
+                "headSha": "f65199347bb0137ba505461bc2b089f351c2c934",
+                "startSha": "7ebb2c1109d4440db613582983b72cd3e8d0d40a"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/faac92d2b30dcc6c93227e26018d6c37397e1fcd",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4505154957",
+            "body": "requested changes",
+            "createdAt": "2026-12-16T22:14:16Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/769a4d7dcf78f01fec04ac7d5c6e885e72459ee8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4505257823",
+            "body": "added 87 commits\n\n<ul><li>f65199347bb0137ba505461bc2b089f351c2c934...5443adfcfc521e0731c1919bba8e325fa39565e5 - 84 commits from branch <code>master</code></li><li>9d8e1d1631e96da4432603aa6e1e057f22e9734b - Move the per-test coverage delta base only after a clean capture</li><li>72fc0d2c129f29242819d29aad9822fc9dfa0eb2 - Skip a failed capture child that created no capture jobs</li><li>b78927c8883e9072550ff7c6f562b4cd7d4c0e98 - Read trigger jobs and cache each child&#39;s capture suites</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/283058/diffs?diff_id=2284992482&start_sha=f65199347bb0137ba505461bc2b089f351c2c934)",
+            "createdAt": "2026-12-16T22:29:53Z",
+            "system": true,
+            "author": {
+              "username": "richard.chong",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4bcac5b930bfce48183705bb7912313b847cbace",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4505258356",
+            "body": "started session [13565085](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13565085) triggered by @gitlab-bot",
+            "createdAt": "2026-12-16T22:29:58Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e8dd9ec0c0987bc398c9a8ac6c080edf24eebd18",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4505259253",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-16T22:30:07Z",
+            "system": true,
+            "author": {
+              "username": "richard.chong",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5ece0a61714aca8b22d4e7f593603cb6a0011a5e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4505259385",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-12-16T22:30:08Z",
+            "system": true,
+            "author": {
+              "username": "richard.chong",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/51b438469b2ad97215d2d8b0e96e83e89d53c64c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4505305804",
+            "body": "completed session [13565085](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13565085)",
+            "createdAt": "2026-12-16T22:36:52Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/78055c7c23c582ba4cb2aa2e4e1365c6077a9b30",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4505567979",
+            "body": "My comment is about how the clean-capture lookup in `select_tests.rb` handles API errors.\n\nSince my last review, you fixed the failed-child check, the `trigger_jobs` path, the per-child cache and the `:aggregate_failures` examples. The comment thread stays open, but you trimmed the `last_clean_capture_sha` comment and explained why you kept the other two.",
+            "createdAt": "2026-12-16T23:21:08Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/66bee7407654ed0a00e3c73443b3501970e06477",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-17T05:34:37Z",
+      "resolvedBy": {
+        "username": "richard.chong"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4505567944",
+            "body": "One failed API request sends this run back to the newest `coverage_captures` SHA, and the damage lasts beyond this run. `http_get` doesn't retry, and one lookup can make dozens of requests: each job list comes back 100 jobs per page, for up to 12 candidates. Say capture P2 lost rows at SHA B, and P3's lookup hits one 502. P3 then diffs from B, so it never re-queues the specs P2 lost. If P3's jobs pass, `clean_capture?` accepts P3, and every later run diffs from P3's SHA. The specs P2 lost then fall outside every later diff, which is the bug this MR fixes. The cause is that `clean_capture?` checks whether a capture's jobs passed, not whether that capture started from a clean base. Retrying 5xx and 429 responses in `http_get` would make this rare. Should an error on one candidate also count that candidate as not clean and move on, instead of dropping the whole lookup?",
+            "createdAt": "2026-12-16T23:21:08Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 536,
+              "oldLine": null,
+              "newPath": "scripts/per_test_coverage/select_tests.rb",
+              "oldPath": "scripts/per_test_coverage/select_tests.rb",
+              "diffRefs": {
+                "baseSha": "95f7266d4254f7b014036aa923824923c58bb026",
+                "headSha": "42b49a08b8b102e646baccf5c99d3daa9339f744",
+                "startSha": "3e5bcb707f54b761fd9d36a93455833039fe45fc"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4507242840",
+            "body": "<sup>🤖 Drafted with Claude, reviewed by me</sup>\n\n> Should an error on one candidate also count that candidate as not clean and move on, instead of dropping the whole lookup?\n\nYes. After https://gitlab.com/gitlab-org/gitlab/-/commit/d472cf4268d3b7d3e77554115e499f4cc5d5e768 a GitLab API error on one pipeline skips it and the lookup checks the next one. Picking an older clean capture only queues more specs. Any other error still drops the lookup, so a code bug doesn't hide as a skipped pipeline.\n\nI left two things out of this MR. The lookup still falls back to the newest `coverage_captures` SHA when the schedule list request fails or every pipeline errors. Retrying 5xx responses would make that rarer. A capture that passes but started from a base that lost rows still counts as clean. Fixing that means recording which base each capture used, which is a bigger change than this MR.",
+            "createdAt": "2026-12-17T05:34:37Z",
+            "system": false,
+            "author": {
+              "username": "richard.chong",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 536,
+              "oldLine": null,
+              "newPath": "scripts/per_test_coverage/select_tests.rb",
+              "oldPath": "scripts/per_test_coverage/select_tests.rb",
+              "diffRefs": {
+                "baseSha": "95f7266d4254f7b014036aa923824923c58bb026",
+                "headSha": "42b49a08b8b102e646baccf5c99d3daa9339f744",
+                "startSha": "3e5bcb707f54b761fd9d36a93455833039fe45fc"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e9bbad34680b5de517bef241bd091906385462e4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4505567988",
+            "body": "requested changes",
+            "createdAt": "2026-12-16T23:21:09Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/04ad85f89efa636f8c77b03f5a59641130be21c9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4507242317",
+            "body": "added 371 commits\n\n<ul><li>b78927c8883e9072550ff7c6f562b4cd7d4c0e98...51d72636ebf9b7fef5e7d7b2a7b188dfd3c9ee95 - 367 commits from branch <code>master</code></li><li>dfed8dde744cc6085e3b0f6d98df2acdc066c6fb - Move the per-test coverage delta base only after a clean capture</li><li>20aed9c7ba64463d3723fab01f70a019bb0ae73e - Skip a failed capture child that created no capture jobs</li><li>16cc53090da8f02dafd3265b99917698eb533f08 - Read trigger jobs and cache each child&#39;s capture suites</li><li>d472cf4268d3b7d3e77554115e499f4cc5d5e768 - Skip a capture pipeline the API cannot read</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/283058/diffs?diff_id=2285522554&start_sha=b78927c8883e9072550ff7c6f562b4cd7d4c0e98)",
+            "createdAt": "2026-12-17T05:34:29Z",
+            "system": true,
+            "author": {
+              "username": "richard.chong",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/82a4ee3fd88bdb2ea9fbd5ea133878a27f455eeb",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4507242646",
+            "body": "started session [13579738](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13579738) triggered by @gitlab-bot",
+            "createdAt": "2026-12-17T05:34:33Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/24dc3a78a84d920f35e189aaa9364cc76647181f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4507242894",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-17T05:34:37Z",
+            "system": true,
+            "author": {
+              "username": "richard.chong",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c9245701dc52b7029be71ac5273ca5cdae2ba016",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4507242952",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-12-17T05:34:38Z",
+            "system": true,
+            "author": {
+              "username": "richard.chong",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a271117d02bcab0f263319bc82144344e5009eaa",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4507243022",
+            "body": "started [review session 13579741](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13579741) and will let you know when it&#39;s finished",
+            "createdAt": "2026-12-17T05:34:40Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/29a13ba9514fb4d6bf1fa16c3dc9871fb8081587",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4507266177",
+            "body": "completed session [13579738](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13579738)",
+            "createdAt": "2026-12-17T05:41:15Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/65d6a3699696937702b50eb5c31f020e94203ed6",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4507371564",
+            "body": "My comment is about how the clean-capture lookup in `select_tests.rb` handles network errors.\n\nSince my last review, the failed-child check, the `trigger_jobs` endpoint, the per-child caching and `:aggregate_failures` have all been fixed. The comment on `last_clean_capture_sha` was trimmed, and you explained why you kept the other two comments. HTTP status errors on one candidate are now skipped, but timeouts and connection errors still drop the whole lookup.\n\n**Previous findings**\n- **Partially fixed:** `scripts/per_test_coverage/select_tests.rb`: HTTP status errors on one candidate are now skipped, but timeouts and connection errors still drop the whole lookup; the author deferred retries and base chaining.\n\n4 resolved threads are not listed.",
+            "createdAt": "2026-12-17T06:06:24Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a264a13779f22347f1b5408034ea89c73731b6dc",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-17T06:26:03Z",
+      "resolvedBy": {
+        "username": "richard.chong"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4507371513",
+            "body": "A timeout or dropped connection on one candidate still drops the whole clean-capture lookup. The per-candidate rescue at line 513 catches only `GitlabApi::Error`, and `http_get` raises that only for a non-2xx status. `Net::ReadTimeout`, `Net::OpenTimeout`, `Errno::ECONNRESET`, `SocketError`, `OpenSSL::SSL::SSLError`, and a `JSON::ParserError` from a non-JSON body all skip it and land in the method-level `rescue StandardError`. The run then falls back to the newest `coverage_captures` SHA, which is the case the earlier thread raised. One lookup can make dozens of requests, each on a new connection, so transport errors are the likelier transient failure. Wrapping transport and parse errors in `Error` here still keeps code bugs such as `NoMethodError` out of the per-candidate skip. The class comment on lines 139-140 would then need to mention network errors too.\n```suggestion:-0+6\n      def get_array(path)\n        uri = URI.parse(\"#{@api_url}/projects/#{@project_id}/#{path}\")\n        parsed = JSON.parse(http_get(uri))\n        raise Error, \"GitLab API #{uri} returned non-array: #{parsed.class}\" unless parsed.is_a?(Array)\n\n        parsed\n      rescue JSON::ParserError, Net::OpenTimeout, Net::ReadTimeout, SocketError, SystemCallError,\n        OpenSSL::SSL::SSLError, EOFError => e\n        raise Error, \"GitLab API #{uri} failed: #{e.class}: #{e.message}\"\n      end\n```",
+            "createdAt": "2026-12-17T06:06:24Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 203,
+              "oldLine": null,
+              "newPath": "scripts/per_test_coverage/select_tests.rb",
+              "oldPath": "scripts/per_test_coverage/select_tests.rb",
+              "diffRefs": {
+                "baseSha": "95f7266d4254f7b014036aa923824923c58bb026",
+                "headSha": "42b49a08b8b102e646baccf5c99d3daa9339f744",
+                "startSha": "3e5bcb707f54b761fd9d36a93455833039fe45fc"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4507476657",
+            "body": "<sup>🤖 Drafted with Claude, reviewed by me</sup>\n\n> A timeout or dropped connection on one candidate still drops the whole clean-capture lookup.\n\nAfter https://gitlab.com/gitlab-org/gitlab/-/commit/4c6e40711bf4c18c94e5d768ee8b5ff9dbec9677 a timeout, a dropped connection, or a body that isn't JSON raises the client's own error. The lookup then skips that pipeline and checks the next one. I rescued `Timeout::Error` and `IOError` instead of their subclasses, which also covers a write timeout. A code bug still drops the lookup.",
+            "createdAt": "2026-12-17T06:26:02Z",
+            "system": false,
+            "author": {
+              "username": "richard.chong",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 203,
+              "oldLine": null,
+              "newPath": "scripts/per_test_coverage/select_tests.rb",
+              "oldPath": "scripts/per_test_coverage/select_tests.rb",
+              "diffRefs": {
+                "baseSha": "95f7266d4254f7b014036aa923824923c58bb026",
+                "headSha": "42b49a08b8b102e646baccf5c99d3daa9339f744",
+                "startSha": "3e5bcb707f54b761fd9d36a93455833039fe45fc"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/dc6af810cc0dfce437c41c76111cd4f66c3fdaac",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4507371574",
+            "body": "requested changes",
+            "createdAt": "2026-12-17T06:06:25Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1ad56c0b0f49e27d00e950698ea06785b96219cf",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4507475792",
+            "body": "added 28 commits\n\n<ul><li>d472cf4268d3b7d3e77554115e499f4cc5d5e768...4d829d5481a17911a567be88d2beacf3a3d6297b - 23 commits from branch <code>master</code></li><li>8b6c1886a8a70ca65f6e5246e44caf4411366b06 - Move the per-test coverage delta base only after a clean capture</li><li>00e0982a85f865b317ae7f36eae5b2f3e126a597 - Skip a failed capture child that created no capture jobs</li><li>08731792f2f903a7ea90763b800e52067adee7ae - Read trigger jobs and cache each child&#39;s capture suites</li><li>1acb8b5d6e63969e6b24530c48b8f733e88bc834 - Skip a capture pipeline the API cannot read</li><li>4c6e40711bf4c18c94e5d768ee8b5ff9dbec9677 - Treat a network failure as an unreadable capture pipeline</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/283058/diffs?diff_id=2285580639&start_sha=d472cf4268d3b7d3e77554115e499f4cc5d5e768)",
+            "createdAt": "2026-12-17T06:25:54Z",
+            "system": true,
+            "author": {
+              "username": "richard.chong",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/bde9f7546b0dbbbc0c0fb5767e232092506fb197",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4507475883",
+            "body": "started [review session 13581559](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13581559) and will let you know when it&#39;s finished",
+            "createdAt": "2026-12-17T06:25:55Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/409e2d80a618287ced02a27be35fa99b97f15034",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4507475999",
+            "body": "started session [13581561](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13581561) triggered by @gitlab-bot",
+            "createdAt": "2026-12-17T06:25:57Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f7cff44f8709e7acdfb0399ddd6d91063d83aead",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4507477149",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-17T06:26:03Z",
+            "system": true,
+            "author": {
+              "username": "richard.chong",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fe1a27b52424f87aaf1b5a6a30171a87ec453c3f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4507477241",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-12-17T06:26:04Z",
+            "system": true,
+            "author": {
+              "username": "richard.chong",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/df825786397ab74e06e95d935f670adecb79337e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4507477396",
+            "body": "started [review session 13581564](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13581564) and will let you know when it&#39;s finished",
+            "createdAt": "2026-12-17T06:26:05Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/42a9c6d69bb0e8a5be4a28b652121d78e0d43e51",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4507509504",
+            "body": "completed session [13581561](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13581561)",
+            "createdAt": "2026-12-17T06:32:27Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fef8ce7e225e5ab9e0b5d4d4931a3b63aafca1f8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4507630509",
+            "body": "My comments are about the \"older pipelines include one clean capture\" setup in `spec/scripts/per_test_coverage/select_tests_spec.rb`.\n\nSince my last review, these are fixed: the failed-child check, the `trigger_jobs` lookup, the per-child cache in `captured_suites`, `:aggregate_failures`, and error handling in `get_array`. I accept your reason for keeping the other two comments, but retries and checking which base a capture used are still deferred.",
+            "createdAt": "2026-12-17T06:56:47Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d06b494ffeaf3435f7a701afb917f4ead94760c3",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-17T15:44:56Z",
+      "resolvedBy": {
+        "username": "richard.chong"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4507630488",
+            "body": "According to custom instructions in 'Code Comments': This comment explains a special case: a child that failed only through a job that writes no coverage rows still counts as clean. Right now that case sits inside the larger 'older pipelines include one clean capture' setup, and only this comment says why pipeline 10 is expected to win. If someone changes the stub later, the comment goes stale and the case loses its coverage without anyone noticing. A separate context such as 'when the child failed only through a job that writes no coverage rows' would make the case its own example and remove the need for the comment.\n```suggestion:-0+1\n            stub_capture(10, child_status: 'failed')\n```",
+            "createdAt": "2026-12-17T06:56:47Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 250,
+              "oldLine": null,
+              "newPath": "spec/scripts/per_test_coverage/select_tests_spec.rb",
+              "oldPath": "spec/scripts/per_test_coverage/select_tests_spec.rb",
+              "diffRefs": {
+                "baseSha": "4d829d5481a17911a567be88d2beacf3a3d6297b",
+                "headSha": "4c6e40711bf4c18c94e5d768ee8b5ff9dbec9677",
+                "startSha": "4d829d5481a17911a567be88d2beacf3a3d6297b"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4512449884",
+            "body": "changed this line in [version 6 of the diff](/gitlab-org/gitlab/-/merge_requests/283058/diffs?diff_id=2286940776&start_sha=4c6e40711bf4c18c94e5d768ee8b5ff9dbec9677#44a63aa07f43979a8d40d9127a7604b9bd290cf2_250_250)",
+            "createdAt": "2026-12-17T15:44:48Z",
+            "system": true,
+            "author": {
+              "username": "richard.chong",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 250,
+              "oldLine": null,
+              "newPath": "spec/scripts/per_test_coverage/select_tests_spec.rb",
+              "oldPath": "spec/scripts/per_test_coverage/select_tests_spec.rb",
+              "diffRefs": {
+                "baseSha": "4d829d5481a17911a567be88d2beacf3a3d6297b",
+                "headSha": "4c6e40711bf4c18c94e5d768ee8b5ff9dbec9677",
+                "startSha": "4d829d5481a17911a567be88d2beacf3a3d6297b"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4512451218",
+            "body": "<sup>🤖 Drafted with Claude, reviewed by me</sup>\n\nI moved this case into its own context, `when the child failed only through a job that writes no coverage rows`, and dropped the comment. Pipeline 10 in the larger setup is now a plain clean capture. The change is in https://gitlab.com/gitlab-org/gitlab/-/commit/42b49a08b8b1.",
+            "createdAt": "2026-12-17T15:44:55Z",
+            "system": false,
+            "author": {
+              "username": "richard.chong",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 250,
+              "oldLine": null,
+              "newPath": "spec/scripts/per_test_coverage/select_tests_spec.rb",
+              "oldPath": "spec/scripts/per_test_coverage/select_tests_spec.rb",
+              "diffRefs": {
+                "baseSha": "4d829d5481a17911a567be88d2beacf3a3d6297b",
+                "headSha": "4c6e40711bf4c18c94e5d768ee8b5ff9dbec9677",
+                "startSha": "4d829d5481a17911a567be88d2beacf3a3d6297b"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8c81e098b0c0a20d8a02c17ce6afbe3b3b0e0901",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4507630520",
+            "body": "requested changes",
+            "createdAt": "2026-12-17T06:56:48Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/bc6b051ed5bafba552bba162ea6c66cd3e9ea0b2",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4512449998",
+            "body": "added 432 commits\n\n<ul><li>4c6e40711bf4c18c94e5d768ee8b5ff9dbec9677...95f7266d4254f7b014036aa923824923c58bb026 - 426 commits from branch <code>master</code></li><li>50722ba0851f3460c129dce8d2ddf59fdee16b0f - Move the per-test coverage delta base only after a clean capture</li><li>b25c0bd1f1fecd6fa7057ea41be2c757bfc032cd - Skip a failed capture child that created no capture jobs</li><li>e662c9c8bf132559c0f4813c994d4091ab89bb0b - Read trigger jobs and cache each child&#39;s capture suites</li><li>7ba407474b039bb8abdaf3622686fe1ce67a57d2 - Skip a capture pipeline the API cannot read</li><li>c721ba1e62873fc66ee19fcf28695e7b36a5a123 - Treat a network failure as an unreadable capture pipeline</li><li>42b49a08b8b102e646baccf5c99d3daa9339f744 - Give the no-coverage-rows child failure its own spec context</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/283058/diffs?diff_id=2286940776&start_sha=4c6e40711bf4c18c94e5d768ee8b5ff9dbec9677)",
+            "createdAt": "2026-12-17T15:44:48Z",
+            "system": true,
+            "author": {
+              "username": "richard.chong",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/dc7ca636194bc6de9a069c88222144bc968f7b36",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4512450242",
+            "body": "started [review session 13623943](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13623943) and will let you know when it&#39;s finished",
+            "createdAt": "2026-12-17T15:44:50Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5df3e5824f84284294ed1cb705c48cf6289c454f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4512450814",
+            "body": "started session [13623958](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13623958) triggered by @gitlab-bot",
+            "createdAt": "2026-12-17T15:44:53Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f2ddc590aa7c96890044497b9a42b3e2b7819c97",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4512451393",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-17T15:44:56Z",
+            "system": true,
+            "author": {
+              "username": "richard.chong",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6ce08c7dc969137379bcfb909952f826c0c01534",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4512451637",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-12-17T15:44:58Z",
+            "system": true,
+            "author": {
+              "username": "richard.chong",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d0ded6e7369c91ebb14ef55e58b3c8156fef1f52",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4512452402",
+            "body": "started [review session 13623975](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13623975) and will let you know when it&#39;s finished",
+            "createdAt": "2026-12-17T15:45:02Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/383511a1c851b5f18325a6ac712a8a590b00f1ab",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4512521397",
+            "body": "completed session [13623958](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13623958)",
+            "createdAt": "2026-12-17T15:51:52Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7d237ad68f9161661dbd03988068d42c7e410af6",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4512815456",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nSince my last review, six threads are fixed, and two stay open where the author explained their choice: keeping two comments near `last_clean_capture_sha`, and leaving retries and the bad-base problem for later work.\n\n- The capture and export regexps match `JOB_PATTERN` in `coverage.gitlab-ci.yml`, so suites are detected the same way.\n- The `jobs` and `trigger_jobs` endpoints drop retried jobs and sort newest first, so the page cap keeps exports.\n- An empty queue uses `skip.yml`, which gives a passing no-op child, so that capture still counts as clean.",
+            "createdAt": "2026-12-17T16:20:27Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2d06e509b13c57e068d93094ca9066bc12b9a848",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4512819211",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-17T16:20:33Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ad75edbe594bfd91783051b8ec42bddd6c07adc3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4512817251",
+            "body": "requested review from @gitlab-bot",
+            "createdAt": "2026-12-17T16:20:39Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8f1cc6c3f3a0dc685ea615fe52b19a254d714c05",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4512818734",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-17T16:20:46Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b6d4aa42af656720718bedb4e198d65cb9cc6ad8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4513666015",
+            "body": "<p>changed title from <code class=\"idiff\"><span class=\"idiff left deletion\">Move the</span> per-test coverage <span class=\"idiff right deletion\">delta base only after a clean capture</span></code> to <code class=\"idiff\"><span class=\"idiff left addition\">Diff</span> per-test coverage <span class=\"idiff right addition\">only from a run that fully passed</span></code></p>",
+            "createdAt": "2026-12-17T17:40:24Z",
+            "system": true,
+            "author": {
+              "username": "richard.chong",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a45ed0530fe86d7dbd4e68eafb8606fe5b097cb7",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4513666020",
+            "body": "changed the description",
+            "createdAt": "2026-12-17T17:40:24Z",
+            "system": true,
+            "author": {
+              "username": "richard.chong",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f2a40b77c28aeb85b08c39a7055fb6b5d70c6169",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4513721356",
+            "body": "<sup>🤖 Drafted with Claude, reviewed by me</sup>\n\nHi @arturoherrero, when you have a moment, could you please review this one? It fixes how the per-test coverage pipeline picks which specs to run. Before this, one run that mostly failed could make it skip new specs. Thank you!",
+            "createdAt": "2026-12-17T17:46:28Z",
+            "system": false,
+            "author": {
+              "username": "richard.chong",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3ceafb2937903eb583d27ceb8668af689a4c0f20",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4513721422",
+            "body": "requested review from @arturoherrero",
+            "createdAt": "2026-12-17T17:46:28Z",
+            "system": true,
+            "author": {
+              "username": "richard.chong",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/54f0ae458af3a3e866a3d20784a8758f4112b318",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519069985",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-18T09:18:27Z",
+            "system": true,
+            "author": {
+              "username": "arturoherrero",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d1a47020f1905ee4f515a9c336fd7a985445a998",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4519078072",
+            "body": "This looks good to me. Thanks! :rocket:",
+            "createdAt": "2026-12-18T09:19:12Z",
+            "system": false,
+            "author": {
+              "username": "arturoherrero",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/952316c142799fd539626e4535156459ce668df4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4523197434",
+            "body": "mentioned in commit c2c4f77c5f101c68fe083e086450283dd0a7dde9",
+            "createdAt": "2026-12-18T17:14:16Z",
+            "system": true,
+            "author": {
+              "username": "richard.chong",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    }
   ]
- },
- "commits": {
-  "nodes": [
-   {
-    "sha": "42b49a08b8b102e646baccf5c99d3daa9339f744",
-    "committedDate": "2026-12-17T08:31:12-07:00",
-    "authoredDate": "2026-12-17T08:30:44-07:00"
-   },
-   {
-    "sha": "c721ba1e62873fc66ee19fcf28695e7b36a5a123",
-    "committedDate": "2026-12-17T08:31:12-07:00",
-    "authoredDate": "2026-12-16T23:23:30-07:00"
-   },
-   {
-    "sha": "7ba407474b039bb8abdaf3622686fe1ce67a57d2",
-    "committedDate": "2026-12-17T08:31:12-07:00",
-    "authoredDate": "2026-12-16T22:23:43-07:00"
-   },
-   {
-    "sha": "e662c9c8bf132559c0f4813c994d4091ab89bb0b",
-    "committedDate": "2026-12-17T08:31:11-07:00",
-    "authoredDate": "2026-12-16T15:21:16-07:00"
-   },
-   {
-    "sha": "b25c0bd1f1fecd6fa7057ea41be2c757bfc032cd",
-    "committedDate": "2026-12-17T08:31:11-07:00",
-    "authoredDate": "2026-12-16T14:06:28-07:00"
-   },
-   {
-    "sha": "50722ba0851f3460c129dce8d2ddf59fdee16b0f",
-    "committedDate": "2026-12-17T08:31:11-07:00",
-    "authoredDate": "2026-12-16T12:44:40-07:00"
-   }
-  ]
- },
- "discussions": [
-  {
-   "id": "gid://gitlab/Discussion/1e90934a45c32d0bad5a15a211ae310b42669b54",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4504178324",
-      "body": "requested review from @GitLabDuo and @duo-security-review-gitlab-org",
-      "createdAt": "2026-12-16T20:10:29Z",
-      "system": true,
-      "author": {
-       "username": "richard.chong",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/54965fb8f2ab5138ff7721a13c302c8012e4959f",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4504178340",
-      "body": "assigned to @richard.chong",
-      "createdAt": "2026-12-16T20:10:29Z",
-      "system": true,
-      "author": {
-       "username": "richard.chong",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/5eb6d46c0d2eb2c4bede9997cb4b18d195d72b45",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4504178750",
-      "body": "started session [13554561](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13554561) triggered by @richard.chong",
-      "createdAt": "2026-12-16T20:10:33Z",
-      "system": true,
-      "author": {
-       "username": "duo-recommend-reviewers-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/d6eabd7ad0313e603ec4fc7bb38b68b02b8f2b9b",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4504179155",
-      "body": "✅ Duo Security Review has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13554566\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
-      "createdAt": "2026-12-16T20:10:36Z",
-      "system": false,
-      "author": {
-       "username": "duo-security-review-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/cc48e424e88ac13e9bb40ebd3836da93470c5b1a",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4504179291",
-      "body": "started session [13554566](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13554566) triggered by @richard.chong",
-      "createdAt": "2026-12-16T20:10:37Z",
-      "system": true,
-      "author": {
-       "username": "duo-security-review-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/68b4dfc8fd331b96993249360bec6d072f1f0d90",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4504181041",
-      "body": "started session [13554573](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13554573) triggered by @gitlab-bot",
-      "createdAt": "2026-12-16T20:10:42Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/b3df016605c12f9b206eb31c5de8089e995907ac",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4504181684",
-      "body": "completed session [13554561](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13554561)",
-      "createdAt": "2026-12-16T20:10:47Z",
-      "system": true,
-      "author": {
-       "username": "duo-recommend-reviewers-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/1e524c6067d071f02cdc29da344552206f67e427",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4504183869",
-      "body": "<sup>🤖 Drafted with Claude, reviewed by me</sup>\n\nThe script behind the Verification table. It reads the GitLab API and a list of SHAs from `coverage_captures` (last 10 days), then compares the base `main` would pick with the base this branch picks for each recent run. Run it from the branch checkout with a `read_api` token in `PROJECT_TOKEN_FOR_CI_SCRIPTS_API_USAGE`.\n\n```shell\nclickhouse-client -q \"SELECT DISTINCT captured_sha FROM code_coverage.coverage_captures WHERE ci_project_path='gitlab-org/gitlab' AND NOT is_qa AND captured_at > now() - INTERVAL 10 DAY FORMAT TSV\" > shas.txt\nCI_PROJECT_ID=278964 bundle exec ruby replay.rb shas.txt\n```\n\n```ruby\nrequire_relative File.expand_path('scripts/per_test_coverage/select_tests', Dir.pwd)\napi = PerTestCoverage::SelectTests::GitlabApi.new(project_id: '278964')\nst = PerTestCoverage::SelectTests.new(gitlab_api: api, clickhouse_client: nil)\nch = File.readlines(ARGV[0], chomp: true).to_set\npipes = api.schedule_pipelines(schedule_id: 23503).reject { |p| %w[running pending created].include?(p['status']) }.first(31)\nclean = pipes.to_h { |p| [p['id'], st.send(:clean_capture?, p['id'])] }\nagree = differ = 0\npipes.each_cons(2).first(30).each_with_index do |(cur, _), i|\n  older = pipes[(i + 1)..]\n  new_base = older.find { |p| clean[p['id']] }\n  old_base = older.find { |p| ch.include?(p['sha']) }\n  same = new_base && old_base && new_base['id'] == old_base['id']\n  same ? agree += 1 : differ += 1\n  puts \"#{cur['created_at'][5, 11]} main=#{old_base && old_base['sha'][0, 8]} branch=#{new_base && new_base['sha'][0, 8]} #{same ? 'same' : \"DIFF (main's base clean=#{clean[old_base['id']]})\"}\"\nend\nputs \"agree=#{agree} differ=#{differ}\"\n```",
-      "createdAt": "2026-12-16T20:10:57Z",
-      "system": false,
-      "author": {
-       "username": "richard.chong",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/c26796739609c73d8ba781964cb26bc23db16230",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4504243754",
-      "body": "completed session [13554573](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13554573)",
-      "createdAt": "2026-12-16T20:17:48Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/c685869081d23de404ac2c32451f35815a3dd9b7",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4504255299",
-      "body": "left review comments",
-      "createdAt": "2026-12-16T20:19:12Z",
-      "system": true,
-      "author": {
-       "username": "duo-security-review-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/c09c12cc19614de1c91785beeb86147e72427ec0",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4504255863",
-      "body": "removed review request for @duo-security-review-gitlab-org",
-      "createdAt": "2026-12-16T20:19:15Z",
-      "system": true,
-      "author": {
-       "username": "duo-security-review-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/fd3edf70bc2487f5a9e788316ad3ab85a7ac3c7f",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4504256668",
-      "body": "completed session [13554566](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13554566)",
-      "createdAt": "2026-12-16T20:19:21Z",
-      "system": true,
-      "author": {
-       "username": "duo-security-review-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/820a12687598eb0bf646b73ee3aa39e44251d6f8",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4504262802",
-      "body": "<table>\n  <thead>\n    <tr>\n      <th width=\"5%\"></th>\n      <th width=\"95%\" data-danger-table=\"true\" data-kind=\"Warning\">\n          1 Warning\n      </th>\n     </tr>\n  </thead>\n  <tbody>\n    <tr>\n      <td>:warning:</td>\n      <td data-sticky=\"false\">This merge request is quite big (592 lines changed), please consider splitting it into multiple merge requests.</td>\n    </tr>\n  </tbody>\n</table>\n<table>\n  <thead>\n    <tr>\n      <th width=\"5%\"></th>\n      <th width=\"95%\" data-danger-table=\"true\" data-kind=\"Message\">\n          1 Message\n      </th>\n     </tr>\n  </thead>\n  <tbody>\n    <tr>\n      <td>:book:</td>\n      <td data-sticky=\"false\"><strong><a href=\"https://docs.gitlab.com/development/changelog/\">CHANGELOG missing</a></strong>:</p>\n\n<p>If this merge request needs a changelog entry, add the <code>Changelog</code> trailer to the commit message you want to add to the changelog.</p>\n\n<p>If this merge request <a href=\"https://docs.gitlab.com/development/changelog/#what-warrants-a-changelog-entry\">doesn't need a CHANGELOG entry</a>, feel free to ignore this message.</td>\n    </tr>\n  </tbody>\n</table>\n\n\n\n## Reviewer roulette suggestions\n\n\n\n| Category | Maintainer |\n| -------- | ---------- |\n| ~\"backend\" | `@ngala` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/ngala) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/ngala.png){width=12} (UTC+5.5, 12.5 hours ahead of author) |\n\n\nPlease refer to [documentation page](https://docs.gitlab.com/development/code_review/#reviewer-roulette)\nfor guidance on how you can benefit from the Reviewer Roulette, or use the\n[GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/)\nto find other available reviewers.\n\n\n\n**If needed, you can retry the [🔁 `danger-review` job](https://gitlab.com/gitlab-org/gitlab/-/jobs/19126514728) that generated this comment.**\n\n<p align=\"right\" data-meta=\"generated_by_480afa\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
-      "createdAt": "2026-12-16T20:19:58Z",
-      "system": false,
-      "author": {
-       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/3a64c91af6391c7ea9eb51a2bfff95c088e88f0b",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4504300197",
-      "body": "<!-- test-result-summary -->\n\n## Test Result Summary\n\n<!-- section:msw -->\n### Frontend Integration Test Result Summary\n\n_Did not run for this merge request, or had nothing to report._\n<!-- /section:msw -->\n\n<!-- section:rspec -->\n### RSpec Test Result Summary\n\n**rspec:test-summary**: ✅ [job log](https://gitlab.com/gitlab-org/gitlab/-/jobs/19110874591)\n\n**+30 new examples** across 1 file | **+5s vs master**\n\n<details><summary>Per-file breakdown</summary>\n\n| File | Runtime (master -> now) | Delta Runtime |\n| --- | --- | --- |\n| `spec/scripts/per_test_coverage/select_tests_spec.rb` | 3s -> 8s | +5s |\n\n</details>\n\n<!-- /section:rspec -->",
-      "createdAt": "2026-12-16T20:24:23Z",
-      "system": false,
-      "author": {
-       "username": "project_278964_bot_8ecac3c468424b967455acc91bac2215",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/66a1a8c792b1f7fd692d74e403d2e69777a5f3d7",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4504547398",
-      "body": "My comments are about how `clean_capture?` handles a failed child pipeline with no jobs, and about the comments on the new methods in `select_tests.rb`.",
-      "createdAt": "2026-12-16T20:56:28Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/ae574500e5528c9a22af5d5d0966570f35e758fa",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-12-16T21:36:03Z",
-   "resolvedBy": {
-    "username": "richard.chong"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/4504547237",
-      "body": "A capture that ran no jobs at all passes as clean, and its SHA becomes the base. This happens when `select_tests.rb` crashes (for example, ClickHouse is down). `pipeline-generate` then uploads no artifacts, the `artifact:` include fails, and GitLab saves the child as `failed` with zero jobs. An invalid child YAML does the same; the stages comment in the child templates describes that case. `lost_jobs` is then empty. Both exports fail because the downloader finds no matching jobs. `captured_suites` is `[]`, so the intersection is empty and the method returns true. The base then skips every spec in that run's delta, which is the bug this MR fixes. The empty-queue case is different: `skip.yml` gives a child with one `no-op` job that succeeds. So a failed child with no capture jobs should not count. I'm assuming GitLab saves the failed child and links it as `downstream_pipeline`; if it doesn't, `child` is nil and the code already returns false. No spec covers a failed child with zero jobs.\n```suggestion:-0+1\n      suites = captured_suites(child['id'])\n      return false if suites.empty? && child['status'] != 'success'\n\n      unfinished_suites = exports.reject { |job| job['status'] == 'success' }.map { |job| export_suite(job['name']) }\n      (unfinished_suites & suites).empty?\n```",
-      "createdAt": "2026-12-16T20:56:28Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 563,
-       "oldLine": null,
-       "newPath": "scripts/per_test_coverage/select_tests.rb",
-       "oldPath": "scripts/per_test_coverage/select_tests.rb",
-       "diffRefs": {
-        "baseSha": "95f7266d4254f7b014036aa923824923c58bb026",
-        "headSha": "42b49a08b8b102e646baccf5c99d3daa9339f744",
-        "startSha": "3e5bcb707f54b761fd9d36a93455833039fe45fc"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4504843941",
-      "body": "<sup>🤖 Drafted with Claude, reviewed by me</sup>\n\nI made this change in https://gitlab.com/gitlab-org/gitlab/-/commit/f65199347bb0137ba505461bc2b089f351c2c934. A child with no capture jobs now counts as clean only when it passed, which is what an empty queue gives. Two new specs cover the failed child and the empty-queue child.",
-      "createdAt": "2026-12-16T21:36:02Z",
-      "system": false,
-      "author": {
-       "username": "richard.chong",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 563,
-       "oldLine": null,
-       "newPath": "scripts/per_test_coverage/select_tests.rb",
-       "oldPath": "scripts/per_test_coverage/select_tests.rb",
-       "diffRefs": {
-        "baseSha": "95f7266d4254f7b014036aa923824923c58bb026",
-        "headSha": "42b49a08b8b102e646baccf5c99d3daa9339f744",
-        "startSha": "3e5bcb707f54b761fd9d36a93455833039fe45fc"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/c2dced374c050e7f8a4e23a2c7589a855b344ccd",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-12-16T21:36:05Z",
-   "resolvedBy": {
-    "username": "richard.chong"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/4504547313",
-      "body": "According to custom instructions in 'Code Comments': This five-line comment mostly restates what `last_clean_capture_sha` and `clean_capture?` do. Only the last sentence explains a reason: the child's status also counts jobs that write no rows. The comments above `last_capture_sha` (lines 492-493) and `pipeline_jobs` (lines 187-188) also describe what the code does. Consider keeping only the reason, and relying on method names and the specs for the rest.",
-      "createdAt": "2026-12-16T20:56:28Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 498,
-       "oldLine": null,
-       "newPath": "scripts/per_test_coverage/select_tests.rb",
-       "oldPath": "scripts/per_test_coverage/select_tests.rb",
-       "diffRefs": {
-        "baseSha": "3a764ae80e1331d3b74db30881a246619fd9a59c",
-        "headSha": "cb22298b77369bae2c34751816150c8dde3ac224",
-        "startSha": "3a374376207d0dfd27c33fc6b7935d85c7bbf582"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4504843163",
-      "body": "changed this line in [version 2 of the diff](/gitlab-org/gitlab/-/merge_requests/283058/diffs?diff_id=2284890841&start_sha=cb22298b77369bae2c34751816150c8dde3ac224#b9974c1d0300f5904e94c1c0f485fab4c39a6a9f_498_498)",
-      "createdAt": "2026-12-16T21:35:53Z",
-      "system": true,
-      "author": {
-       "username": "richard.chong",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 498,
-       "oldLine": null,
-       "newPath": "scripts/per_test_coverage/select_tests.rb",
-       "oldPath": "scripts/per_test_coverage/select_tests.rb",
-       "diffRefs": {
-        "baseSha": "3a764ae80e1331d3b74db30881a246619fd9a59c",
-        "headSha": "cb22298b77369bae2c34751816150c8dde3ac224",
-        "startSha": "3a374376207d0dfd27c33fc6b7935d85c7bbf582"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4504844118",
-      "body": "<sup>🤖 Drafted with Claude, reviewed by me</sup>\n\nI trimmed the comment on `last_clean_capture_sha` to what it returns and why it checks the capture jobs, in https://gitlab.com/gitlab-org/gitlab/-/commit/f65199347bb0137ba505461bc2b089f351c2c934. I kept the comments on `last_capture_sha` and `pipeline_jobs` because they say what the names don't. They name the diff that uses the SHA, say that retried jobs are left out, and explain what `scopes` filters.",
-      "createdAt": "2026-12-16T21:36:04Z",
-      "system": false,
-      "author": {
-       "username": "richard.chong",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 498,
-       "oldLine": null,
-       "newPath": "scripts/per_test_coverage/select_tests.rb",
-       "oldPath": "scripts/per_test_coverage/select_tests.rb",
-       "diffRefs": {
-        "baseSha": "3a764ae80e1331d3b74db30881a246619fd9a59c",
-        "headSha": "cb22298b77369bae2c34751816150c8dde3ac224",
-        "startSha": "3a374376207d0dfd27c33fc6b7935d85c7bbf582"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/001766ed5db728553ca5ff09edbc0436fd5d565c",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4504547439",
-      "body": "requested changes",
-      "createdAt": "2026-12-16T20:56:29Z",
-      "system": true,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/6bb286045b6c9d2218dbafab94a49aedff898fcb",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4504843253",
-      "body": "added 88 commits\n\n<ul><li>cb22298b77369bae2c34751816150c8dde3ac224...77790e0c5f62dfaa612598b3ae8931a389e0e8cc - 86 commits from branch <code>master</code></li><li>abfd293d85eb4a500fa1a75abc70c641af0fc7c8 - Move the per-test coverage delta base only after a clean capture</li><li>f65199347bb0137ba505461bc2b089f351c2c934 - Skip a failed capture child that created no capture jobs</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/283058/diffs?diff_id=2284890841&start_sha=cb22298b77369bae2c34751816150c8dde3ac224)",
-      "createdAt": "2026-12-16T21:35:54Z",
-      "system": true,
-      "author": {
-       "username": "richard.chong",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/a4e4e60d4803f484f944aa6a13f714ddf772dc29",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4504843542",
-      "body": "started session [13560889](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13560889) triggered by @gitlab-bot",
-      "createdAt": "2026-12-16T21:35:58Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/935426b420855f4b856d1b01a228a5be7c03f2dc",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4504844229",
-      "body": "resolved all threads",
-      "createdAt": "2026-12-16T21:36:05Z",
-      "system": true,
-      "author": {
-       "username": "richard.chong",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/768970b07ddda47e219784862b4b807d02eb8b63",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4504845100",
-      "body": "requested review from @GitLabDuo",
-      "createdAt": "2026-12-16T21:36:13Z",
-      "system": true,
-      "author": {
-       "username": "richard.chong",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/fa155813d5b53e67c6b6c65a0aaac28fe84d56f9",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4504896063",
-      "body": "resolved all threads",
-      "createdAt": "2026-12-16T21:43:15Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/c882f72295ed63953cf3a601cdbe37cdf63ea304",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4504896316",
-      "body": "completed session [13560889](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13560889)",
-      "createdAt": "2026-12-16T21:43:18Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/79eb1f0dba4bb967ce25bae6b007887842f54c60",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4505154941",
-      "body": "My comments are about the pipeline lookup and child job fetching in `select_tests.rb`, and about the new examples in `select_tests_spec.rb`. Since my last review, a failed child with no capture jobs is now rejected and has specs, and on the comments thread the `last_clean_capture_sha` comment was trimmed while the author explained why the comments on `last_capture_sha` and `pipeline_jobs` stay.",
-      "createdAt": "2026-12-16T22:14:15Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/fcc870da38a8478a1677a3ac4edb5e79a2aa996e",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-12-16T22:30:05Z",
-   "resolvedBy": {
-    "username": "richard.chong"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/4505154804",
-      "body": "This new call uses the `bridges` endpoint, which GitLab deprecated in 19.2. `lib/api/ci/pipelines.rb` and `doc/api/jobs.md` mark it deprecated and point to `trigger_jobs`. The replacement takes the same parameters and returns the same `Entities::Ci::Bridge` payload, `downstream_pipeline` included. This repository is on 19.8, so `trigger_jobs` already works on gitlab.com. If `bridges` is removed in a later major version, this lookup raises on every run. The base then falls back to `coverage_captures` without anyone noticing, which is the behavior this MR is meant to fix. The path assertion in the `#pipeline_bridges` spec (line 1174) needs the same change.\n```suggestion:-0+0\n        get_array(\"pipelines/#{pipeline_id}/trigger_jobs?per_page=#{PER_PAGE}\")\n```",
-      "createdAt": "2026-12-16T22:14:15Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 184,
-       "oldLine": null,
-       "newPath": "scripts/per_test_coverage/select_tests.rb",
-       "oldPath": "scripts/per_test_coverage/select_tests.rb",
-       "diffRefs": {
-        "baseSha": "77790e0c5f62dfaa612598b3ae8931a389e0e8cc",
-        "headSha": "f65199347bb0137ba505461bc2b089f351c2c934",
-        "startSha": "7ebb2c1109d4440db613582983b72cd3e8d0d40a"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4505257719",
-      "body": "changed this line in [version 3 of the diff](/gitlab-org/gitlab/-/merge_requests/283058/diffs?diff_id=2284992482&start_sha=f65199347bb0137ba505461bc2b089f351c2c934#b9974c1d0300f5904e94c1c0f485fab4c39a6a9f_184_184)",
-      "createdAt": "2026-12-16T22:29:52Z",
-      "system": true,
-      "author": {
-       "username": "richard.chong",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 184,
-       "oldLine": null,
-       "newPath": "scripts/per_test_coverage/select_tests.rb",
-       "oldPath": "scripts/per_test_coverage/select_tests.rb",
-       "diffRefs": {
-        "baseSha": "77790e0c5f62dfaa612598b3ae8931a389e0e8cc",
-        "headSha": "f65199347bb0137ba505461bc2b089f351c2c934",
-        "startSha": "7ebb2c1109d4440db613582983b72cd3e8d0d40a"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4505258580",
-      "body": "<sup>🤖 Drafted with Claude, reviewed by me</sup>\n\nI switched the lookup and its path spec to `trigger_jobs` in https://gitlab.com/gitlab-org/gitlab/-/commit/b78927c8883e9072550ff7c6f562b4cd7d4c0e98.",
-      "createdAt": "2026-12-16T22:30:00Z",
-      "system": false,
-      "author": {
-       "username": "richard.chong",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 184,
-       "oldLine": null,
-       "newPath": "scripts/per_test_coverage/select_tests.rb",
-       "oldPath": "scripts/per_test_coverage/select_tests.rb",
-       "diffRefs": {
-        "baseSha": "77790e0c5f62dfaa612598b3ae8931a389e0e8cc",
-        "headSha": "f65199347bb0137ba505461bc2b089f351c2c934",
-        "startSha": "7ebb2c1109d4440db613582983b72cd3e8d0d40a"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/65e22ce224231996f4afc8599931eef54d4c74e9",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-12-16T22:30:06Z",
-   "resolvedBy": {
-    "username": "richard.chong"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/4505154838",
-      "body": "`captured_suites` pages through the child's full job list again when it is called a second time for the same child. That happens in a common case. The dependency-scanning job often fails the child, which triggers the call at line 533. On days with an empty jest queue, the jest export fails as designed, which triggers the call at line 545. That doubles the paginated job requests for that candidate, and up to 12 candidates are checked per run. Caching the result per child pipeline ID removes the second fetch and keeps the happy path unchanged.\n```suggestion:-0+6\n    def captured_suites(child_pipeline_id)\n      @captured_suites ||= {}\n      @captured_suites[child_pipeline_id] ||= gitlab_api.pipeline_jobs(child_pipeline_id)\n        .map { |job| job['name'] }\n        .grep(COVERAGE_CAPTURE_JOB_REGEXP)\n        .map { |name| name.start_with?('jest') ? 'jest' : 'rspec' }\n        .uniq\n    end\n```",
-      "createdAt": "2026-12-16T22:14:15Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 570,
-       "oldLine": null,
-       "newPath": "scripts/per_test_coverage/select_tests.rb",
-       "oldPath": "scripts/per_test_coverage/select_tests.rb",
-       "diffRefs": {
-        "baseSha": "95f7266d4254f7b014036aa923824923c58bb026",
-        "headSha": "42b49a08b8b102e646baccf5c99d3daa9339f744",
-        "startSha": "3e5bcb707f54b761fd9d36a93455833039fe45fc"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4505258629",
-      "body": "<sup>🤖 Drafted with Claude, reviewed by me</sup>\n\nI cached the suites per child pipeline in https://gitlab.com/gitlab-org/gitlab/-/commit/b78927c8883e9072550ff7c6f562b4cd7d4c0e98. A new spec checks that the child job list is read once when the child and an export both failed.",
-      "createdAt": "2026-12-16T22:30:00Z",
-      "system": false,
-      "author": {
-       "username": "richard.chong",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 570,
-       "oldLine": null,
-       "newPath": "scripts/per_test_coverage/select_tests.rb",
-       "oldPath": "scripts/per_test_coverage/select_tests.rb",
-       "diffRefs": {
-        "baseSha": "95f7266d4254f7b014036aa923824923c58bb026",
-        "headSha": "42b49a08b8b102e646baccf5c99d3daa9339f744",
-        "startSha": "3e5bcb707f54b761fd9d36a93455833039fe45fc"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/c3e0ee4f3e9c872cd60142f6a5b61bee695a52cb",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-12-16T22:30:07Z",
-   "resolvedBy": {
-    "username": "richard.chong"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/4505154875",
-      "body": "According to custom instructions in 'AI Distilled Principles: RSpec': This example has two expectations but no `:aggregate_failures`, so a failure in the first one hides the result of the second. Three other new examples have the same gap:\n- `'skips it without calling the API for it'` (line 350)\n- `'falls back to the newest SHA in coverage_captures'` (line 371)\n- `'falls back to the newest SHA in coverage_captures and logs it'` (line 398)\n\nOther examples in this MR, such as lines 268 and 378, already add the tag.\n```suggestion:-0+0\n          it 'diffs against the newest capture whose child jobs and exports all passed', :aggregate_failures do\n```",
-      "createdAt": "2026-12-16T22:14:15Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 255,
-       "oldLine": null,
-       "newPath": "spec/scripts/per_test_coverage/select_tests_spec.rb",
-       "oldPath": "spec/scripts/per_test_coverage/select_tests_spec.rb",
-       "diffRefs": {
-        "baseSha": "77790e0c5f62dfaa612598b3ae8931a389e0e8cc",
-        "headSha": "f65199347bb0137ba505461bc2b089f351c2c934",
-        "startSha": "7ebb2c1109d4440db613582983b72cd3e8d0d40a"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4505257744",
-      "body": "changed this line in [version 3 of the diff](/gitlab-org/gitlab/-/merge_requests/283058/diffs?diff_id=2284992482&start_sha=f65199347bb0137ba505461bc2b089f351c2c934#44a63aa07f43979a8d40d9127a7604b9bd290cf2_255_255)",
-      "createdAt": "2026-12-16T22:29:52Z",
-      "system": true,
-      "author": {
-       "username": "richard.chong",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 255,
-       "oldLine": null,
-       "newPath": "spec/scripts/per_test_coverage/select_tests_spec.rb",
-       "oldPath": "spec/scripts/per_test_coverage/select_tests_spec.rb",
-       "diffRefs": {
-        "baseSha": "77790e0c5f62dfaa612598b3ae8931a389e0e8cc",
-        "headSha": "f65199347bb0137ba505461bc2b089f351c2c934",
-        "startSha": "7ebb2c1109d4440db613582983b72cd3e8d0d40a"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4505258695",
-      "body": "<sup>🤖 Drafted with Claude, reviewed by me</sup>\n\nI added `:aggregate_failures` to all four examples in https://gitlab.com/gitlab-org/gitlab/-/commit/b78927c8883e9072550ff7c6f562b4cd7d4c0e98.",
-      "createdAt": "2026-12-16T22:30:01Z",
-      "system": false,
-      "author": {
-       "username": "richard.chong",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 255,
-       "oldLine": null,
-       "newPath": "spec/scripts/per_test_coverage/select_tests_spec.rb",
-       "oldPath": "spec/scripts/per_test_coverage/select_tests_spec.rb",
-       "diffRefs": {
-        "baseSha": "77790e0c5f62dfaa612598b3ae8931a389e0e8cc",
-        "headSha": "f65199347bb0137ba505461bc2b089f351c2c934",
-        "startSha": "7ebb2c1109d4440db613582983b72cd3e8d0d40a"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/faac92d2b30dcc6c93227e26018d6c37397e1fcd",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4505154957",
-      "body": "requested changes",
-      "createdAt": "2026-12-16T22:14:16Z",
-      "system": true,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/769a4d7dcf78f01fec04ac7d5c6e885e72459ee8",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4505257823",
-      "body": "added 87 commits\n\n<ul><li>f65199347bb0137ba505461bc2b089f351c2c934...5443adfcfc521e0731c1919bba8e325fa39565e5 - 84 commits from branch <code>master</code></li><li>9d8e1d1631e96da4432603aa6e1e057f22e9734b - Move the per-test coverage delta base only after a clean capture</li><li>72fc0d2c129f29242819d29aad9822fc9dfa0eb2 - Skip a failed capture child that created no capture jobs</li><li>b78927c8883e9072550ff7c6f562b4cd7d4c0e98 - Read trigger jobs and cache each child&#39;s capture suites</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/283058/diffs?diff_id=2284992482&start_sha=f65199347bb0137ba505461bc2b089f351c2c934)",
-      "createdAt": "2026-12-16T22:29:53Z",
-      "system": true,
-      "author": {
-       "username": "richard.chong",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/4bcac5b930bfce48183705bb7912313b847cbace",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4505258356",
-      "body": "started session [13565085](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13565085) triggered by @gitlab-bot",
-      "createdAt": "2026-12-16T22:29:58Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/e8dd9ec0c0987bc398c9a8ac6c080edf24eebd18",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4505259253",
-      "body": "resolved all threads",
-      "createdAt": "2026-12-16T22:30:07Z",
-      "system": true,
-      "author": {
-       "username": "richard.chong",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/5ece0a61714aca8b22d4e7f593603cb6a0011a5e",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4505259385",
-      "body": "requested review from @GitLabDuo",
-      "createdAt": "2026-12-16T22:30:08Z",
-      "system": true,
-      "author": {
-       "username": "richard.chong",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/51b438469b2ad97215d2d8b0e96e83e89d53c64c",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4505305804",
-      "body": "completed session [13565085](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13565085)",
-      "createdAt": "2026-12-16T22:36:52Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/78055c7c23c582ba4cb2aa2e4e1365c6077a9b30",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4505567979",
-      "body": "My comment is about how the clean-capture lookup in `select_tests.rb` handles API errors.\n\nSince my last review, you fixed the failed-child check, the `trigger_jobs` path, the per-child cache and the `:aggregate_failures` examples. The comment thread stays open, but you trimmed the `last_clean_capture_sha` comment and explained why you kept the other two.",
-      "createdAt": "2026-12-16T23:21:08Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/66bee7407654ed0a00e3c73443b3501970e06477",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-12-17T05:34:37Z",
-   "resolvedBy": {
-    "username": "richard.chong"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/4505567944",
-      "body": "One failed API request sends this run back to the newest `coverage_captures` SHA, and the damage lasts beyond this run. `http_get` doesn't retry, and one lookup can make dozens of requests: each job list comes back 100 jobs per page, for up to 12 candidates. Say capture P2 lost rows at SHA B, and P3's lookup hits one 502. P3 then diffs from B, so it never re-queues the specs P2 lost. If P3's jobs pass, `clean_capture?` accepts P3, and every later run diffs from P3's SHA. The specs P2 lost then fall outside every later diff, which is the bug this MR fixes. The cause is that `clean_capture?` checks whether a capture's jobs passed, not whether that capture started from a clean base. Retrying 5xx and 429 responses in `http_get` would make this rare. Should an error on one candidate also count that candidate as not clean and move on, instead of dropping the whole lookup?",
-      "createdAt": "2026-12-16T23:21:08Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 536,
-       "oldLine": null,
-       "newPath": "scripts/per_test_coverage/select_tests.rb",
-       "oldPath": "scripts/per_test_coverage/select_tests.rb",
-       "diffRefs": {
-        "baseSha": "95f7266d4254f7b014036aa923824923c58bb026",
-        "headSha": "42b49a08b8b102e646baccf5c99d3daa9339f744",
-        "startSha": "3e5bcb707f54b761fd9d36a93455833039fe45fc"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4507242840",
-      "body": "<sup>🤖 Drafted with Claude, reviewed by me</sup>\n\n> Should an error on one candidate also count that candidate as not clean and move on, instead of dropping the whole lookup?\n\nYes. After https://gitlab.com/gitlab-org/gitlab/-/commit/d472cf4268d3b7d3e77554115e499f4cc5d5e768 a GitLab API error on one pipeline skips it and the lookup checks the next one. Picking an older clean capture only queues more specs. Any other error still drops the lookup, so a code bug doesn't hide as a skipped pipeline.\n\nI left two things out of this MR. The lookup still falls back to the newest `coverage_captures` SHA when the schedule list request fails or every pipeline errors. Retrying 5xx responses would make that rarer. A capture that passes but started from a base that lost rows still counts as clean. Fixing that means recording which base each capture used, which is a bigger change than this MR.",
-      "createdAt": "2026-12-17T05:34:37Z",
-      "system": false,
-      "author": {
-       "username": "richard.chong",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 536,
-       "oldLine": null,
-       "newPath": "scripts/per_test_coverage/select_tests.rb",
-       "oldPath": "scripts/per_test_coverage/select_tests.rb",
-       "diffRefs": {
-        "baseSha": "95f7266d4254f7b014036aa923824923c58bb026",
-        "headSha": "42b49a08b8b102e646baccf5c99d3daa9339f744",
-        "startSha": "3e5bcb707f54b761fd9d36a93455833039fe45fc"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/e9bbad34680b5de517bef241bd091906385462e4",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4505567988",
-      "body": "requested changes",
-      "createdAt": "2026-12-16T23:21:09Z",
-      "system": true,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/04ad85f89efa636f8c77b03f5a59641130be21c9",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4507242317",
-      "body": "added 371 commits\n\n<ul><li>b78927c8883e9072550ff7c6f562b4cd7d4c0e98...51d72636ebf9b7fef5e7d7b2a7b188dfd3c9ee95 - 367 commits from branch <code>master</code></li><li>dfed8dde744cc6085e3b0f6d98df2acdc066c6fb - Move the per-test coverage delta base only after a clean capture</li><li>20aed9c7ba64463d3723fab01f70a019bb0ae73e - Skip a failed capture child that created no capture jobs</li><li>16cc53090da8f02dafd3265b99917698eb533f08 - Read trigger jobs and cache each child&#39;s capture suites</li><li>d472cf4268d3b7d3e77554115e499f4cc5d5e768 - Skip a capture pipeline the API cannot read</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/283058/diffs?diff_id=2285522554&start_sha=b78927c8883e9072550ff7c6f562b4cd7d4c0e98)",
-      "createdAt": "2026-12-17T05:34:29Z",
-      "system": true,
-      "author": {
-       "username": "richard.chong",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/82a4ee3fd88bdb2ea9fbd5ea133878a27f455eeb",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4507242646",
-      "body": "started session [13579738](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13579738) triggered by @gitlab-bot",
-      "createdAt": "2026-12-17T05:34:33Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/24dc3a78a84d920f35e189aaa9364cc76647181f",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4507242894",
-      "body": "resolved all threads",
-      "createdAt": "2026-12-17T05:34:37Z",
-      "system": true,
-      "author": {
-       "username": "richard.chong",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/c9245701dc52b7029be71ac5273ca5cdae2ba016",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4507242952",
-      "body": "requested review from @GitLabDuo",
-      "createdAt": "2026-12-17T05:34:38Z",
-      "system": true,
-      "author": {
-       "username": "richard.chong",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/a271117d02bcab0f263319bc82144344e5009eaa",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4507243022",
-      "body": "started [review session 13579741](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13579741) and will let you know when it&#39;s finished",
-      "createdAt": "2026-12-17T05:34:40Z",
-      "system": true,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/29a13ba9514fb4d6bf1fa16c3dc9871fb8081587",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4507266177",
-      "body": "completed session [13579738](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13579738)",
-      "createdAt": "2026-12-17T05:41:15Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/65d6a3699696937702b50eb5c31f020e94203ed6",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4507371564",
-      "body": "My comment is about how the clean-capture lookup in `select_tests.rb` handles network errors.\n\nSince my last review, the failed-child check, the `trigger_jobs` endpoint, the per-child caching and `:aggregate_failures` have all been fixed. The comment on `last_clean_capture_sha` was trimmed, and you explained why you kept the other two comments. HTTP status errors on one candidate are now skipped, but timeouts and connection errors still drop the whole lookup.\n\n**Previous findings**\n- **Partially fixed:** `scripts/per_test_coverage/select_tests.rb`: HTTP status errors on one candidate are now skipped, but timeouts and connection errors still drop the whole lookup; the author deferred retries and base chaining.\n\n4 resolved threads are not listed.",
-      "createdAt": "2026-12-17T06:06:24Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/a264a13779f22347f1b5408034ea89c73731b6dc",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-12-17T06:26:03Z",
-   "resolvedBy": {
-    "username": "richard.chong"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/4507371513",
-      "body": "A timeout or dropped connection on one candidate still drops the whole clean-capture lookup. The per-candidate rescue at line 513 catches only `GitlabApi::Error`, and `http_get` raises that only for a non-2xx status. `Net::ReadTimeout`, `Net::OpenTimeout`, `Errno::ECONNRESET`, `SocketError`, `OpenSSL::SSL::SSLError`, and a `JSON::ParserError` from a non-JSON body all skip it and land in the method-level `rescue StandardError`. The run then falls back to the newest `coverage_captures` SHA, which is the case the earlier thread raised. One lookup can make dozens of requests, each on a new connection, so transport errors are the likelier transient failure. Wrapping transport and parse errors in `Error` here still keeps code bugs such as `NoMethodError` out of the per-candidate skip. The class comment on lines 139-140 would then need to mention network errors too.\n```suggestion:-0+6\n      def get_array(path)\n        uri = URI.parse(\"#{@api_url}/projects/#{@project_id}/#{path}\")\n        parsed = JSON.parse(http_get(uri))\n        raise Error, \"GitLab API #{uri} returned non-array: #{parsed.class}\" unless parsed.is_a?(Array)\n\n        parsed\n      rescue JSON::ParserError, Net::OpenTimeout, Net::ReadTimeout, SocketError, SystemCallError,\n        OpenSSL::SSL::SSLError, EOFError => e\n        raise Error, \"GitLab API #{uri} failed: #{e.class}: #{e.message}\"\n      end\n```",
-      "createdAt": "2026-12-17T06:06:24Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 203,
-       "oldLine": null,
-       "newPath": "scripts/per_test_coverage/select_tests.rb",
-       "oldPath": "scripts/per_test_coverage/select_tests.rb",
-       "diffRefs": {
-        "baseSha": "95f7266d4254f7b014036aa923824923c58bb026",
-        "headSha": "42b49a08b8b102e646baccf5c99d3daa9339f744",
-        "startSha": "3e5bcb707f54b761fd9d36a93455833039fe45fc"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4507476657",
-      "body": "<sup>🤖 Drafted with Claude, reviewed by me</sup>\n\n> A timeout or dropped connection on one candidate still drops the whole clean-capture lookup.\n\nAfter https://gitlab.com/gitlab-org/gitlab/-/commit/4c6e40711bf4c18c94e5d768ee8b5ff9dbec9677 a timeout, a dropped connection, or a body that isn't JSON raises the client's own error. The lookup then skips that pipeline and checks the next one. I rescued `Timeout::Error` and `IOError` instead of their subclasses, which also covers a write timeout. A code bug still drops the lookup.",
-      "createdAt": "2026-12-17T06:26:02Z",
-      "system": false,
-      "author": {
-       "username": "richard.chong",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 203,
-       "oldLine": null,
-       "newPath": "scripts/per_test_coverage/select_tests.rb",
-       "oldPath": "scripts/per_test_coverage/select_tests.rb",
-       "diffRefs": {
-        "baseSha": "95f7266d4254f7b014036aa923824923c58bb026",
-        "headSha": "42b49a08b8b102e646baccf5c99d3daa9339f744",
-        "startSha": "3e5bcb707f54b761fd9d36a93455833039fe45fc"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/dc6af810cc0dfce437c41c76111cd4f66c3fdaac",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4507371574",
-      "body": "requested changes",
-      "createdAt": "2026-12-17T06:06:25Z",
-      "system": true,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/1ad56c0b0f49e27d00e950698ea06785b96219cf",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4507475792",
-      "body": "added 28 commits\n\n<ul><li>d472cf4268d3b7d3e77554115e499f4cc5d5e768...4d829d5481a17911a567be88d2beacf3a3d6297b - 23 commits from branch <code>master</code></li><li>8b6c1886a8a70ca65f6e5246e44caf4411366b06 - Move the per-test coverage delta base only after a clean capture</li><li>00e0982a85f865b317ae7f36eae5b2f3e126a597 - Skip a failed capture child that created no capture jobs</li><li>08731792f2f903a7ea90763b800e52067adee7ae - Read trigger jobs and cache each child&#39;s capture suites</li><li>1acb8b5d6e63969e6b24530c48b8f733e88bc834 - Skip a capture pipeline the API cannot read</li><li>4c6e40711bf4c18c94e5d768ee8b5ff9dbec9677 - Treat a network failure as an unreadable capture pipeline</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/283058/diffs?diff_id=2285580639&start_sha=d472cf4268d3b7d3e77554115e499f4cc5d5e768)",
-      "createdAt": "2026-12-17T06:25:54Z",
-      "system": true,
-      "author": {
-       "username": "richard.chong",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/bde9f7546b0dbbbc0c0fb5767e232092506fb197",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4507475883",
-      "body": "started [review session 13581559](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13581559) and will let you know when it&#39;s finished",
-      "createdAt": "2026-12-17T06:25:55Z",
-      "system": true,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/409e2d80a618287ced02a27be35fa99b97f15034",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4507475999",
-      "body": "started session [13581561](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13581561) triggered by @gitlab-bot",
-      "createdAt": "2026-12-17T06:25:57Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/f7cff44f8709e7acdfb0399ddd6d91063d83aead",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4507477149",
-      "body": "resolved all threads",
-      "createdAt": "2026-12-17T06:26:03Z",
-      "system": true,
-      "author": {
-       "username": "richard.chong",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/fe1a27b52424f87aaf1b5a6a30171a87ec453c3f",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4507477241",
-      "body": "requested review from @GitLabDuo",
-      "createdAt": "2026-12-17T06:26:04Z",
-      "system": true,
-      "author": {
-       "username": "richard.chong",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/df825786397ab74e06e95d935f670adecb79337e",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4507477396",
-      "body": "started [review session 13581564](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13581564) and will let you know when it&#39;s finished",
-      "createdAt": "2026-12-17T06:26:05Z",
-      "system": true,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/42a9c6d69bb0e8a5be4a28b652121d78e0d43e51",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4507509504",
-      "body": "completed session [13581561](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13581561)",
-      "createdAt": "2026-12-17T06:32:27Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/fef8ce7e225e5ab9e0b5d4d4931a3b63aafca1f8",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4507630509",
-      "body": "My comments are about the \"older pipelines include one clean capture\" setup in `spec/scripts/per_test_coverage/select_tests_spec.rb`.\n\nSince my last review, these are fixed: the failed-child check, the `trigger_jobs` lookup, the per-child cache in `captured_suites`, `:aggregate_failures`, and error handling in `get_array`. I accept your reason for keeping the other two comments, but retries and checking which base a capture used are still deferred.",
-      "createdAt": "2026-12-17T06:56:47Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/d06b494ffeaf3435f7a701afb917f4ead94760c3",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-12-17T15:44:56Z",
-   "resolvedBy": {
-    "username": "richard.chong"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/4507630488",
-      "body": "According to custom instructions in 'Code Comments': This comment explains a special case: a child that failed only through a job that writes no coverage rows still counts as clean. Right now that case sits inside the larger 'older pipelines include one clean capture' setup, and only this comment says why pipeline 10 is expected to win. If someone changes the stub later, the comment goes stale and the case loses its coverage without anyone noticing. A separate context such as 'when the child failed only through a job that writes no coverage rows' would make the case its own example and remove the need for the comment.\n```suggestion:-0+1\n            stub_capture(10, child_status: 'failed')\n```",
-      "createdAt": "2026-12-17T06:56:47Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 250,
-       "oldLine": null,
-       "newPath": "spec/scripts/per_test_coverage/select_tests_spec.rb",
-       "oldPath": "spec/scripts/per_test_coverage/select_tests_spec.rb",
-       "diffRefs": {
-        "baseSha": "4d829d5481a17911a567be88d2beacf3a3d6297b",
-        "headSha": "4c6e40711bf4c18c94e5d768ee8b5ff9dbec9677",
-        "startSha": "4d829d5481a17911a567be88d2beacf3a3d6297b"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4512449884",
-      "body": "changed this line in [version 6 of the diff](/gitlab-org/gitlab/-/merge_requests/283058/diffs?diff_id=2286940776&start_sha=4c6e40711bf4c18c94e5d768ee8b5ff9dbec9677#44a63aa07f43979a8d40d9127a7604b9bd290cf2_250_250)",
-      "createdAt": "2026-12-17T15:44:48Z",
-      "system": true,
-      "author": {
-       "username": "richard.chong",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 250,
-       "oldLine": null,
-       "newPath": "spec/scripts/per_test_coverage/select_tests_spec.rb",
-       "oldPath": "spec/scripts/per_test_coverage/select_tests_spec.rb",
-       "diffRefs": {
-        "baseSha": "4d829d5481a17911a567be88d2beacf3a3d6297b",
-        "headSha": "4c6e40711bf4c18c94e5d768ee8b5ff9dbec9677",
-        "startSha": "4d829d5481a17911a567be88d2beacf3a3d6297b"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4512451218",
-      "body": "<sup>🤖 Drafted with Claude, reviewed by me</sup>\n\nI moved this case into its own context, `when the child failed only through a job that writes no coverage rows`, and dropped the comment. Pipeline 10 in the larger setup is now a plain clean capture. The change is in https://gitlab.com/gitlab-org/gitlab/-/commit/42b49a08b8b1.",
-      "createdAt": "2026-12-17T15:44:55Z",
-      "system": false,
-      "author": {
-       "username": "richard.chong",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 250,
-       "oldLine": null,
-       "newPath": "spec/scripts/per_test_coverage/select_tests_spec.rb",
-       "oldPath": "spec/scripts/per_test_coverage/select_tests_spec.rb",
-       "diffRefs": {
-        "baseSha": "4d829d5481a17911a567be88d2beacf3a3d6297b",
-        "headSha": "4c6e40711bf4c18c94e5d768ee8b5ff9dbec9677",
-        "startSha": "4d829d5481a17911a567be88d2beacf3a3d6297b"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/8c81e098b0c0a20d8a02c17ce6afbe3b3b0e0901",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4507630520",
-      "body": "requested changes",
-      "createdAt": "2026-12-17T06:56:48Z",
-      "system": true,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/bc6b051ed5bafba552bba162ea6c66cd3e9ea0b2",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4512449998",
-      "body": "added 432 commits\n\n<ul><li>4c6e40711bf4c18c94e5d768ee8b5ff9dbec9677...95f7266d4254f7b014036aa923824923c58bb026 - 426 commits from branch <code>master</code></li><li>50722ba0851f3460c129dce8d2ddf59fdee16b0f - Move the per-test coverage delta base only after a clean capture</li><li>b25c0bd1f1fecd6fa7057ea41be2c757bfc032cd - Skip a failed capture child that created no capture jobs</li><li>e662c9c8bf132559c0f4813c994d4091ab89bb0b - Read trigger jobs and cache each child&#39;s capture suites</li><li>7ba407474b039bb8abdaf3622686fe1ce67a57d2 - Skip a capture pipeline the API cannot read</li><li>c721ba1e62873fc66ee19fcf28695e7b36a5a123 - Treat a network failure as an unreadable capture pipeline</li><li>42b49a08b8b102e646baccf5c99d3daa9339f744 - Give the no-coverage-rows child failure its own spec context</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/283058/diffs?diff_id=2286940776&start_sha=4c6e40711bf4c18c94e5d768ee8b5ff9dbec9677)",
-      "createdAt": "2026-12-17T15:44:48Z",
-      "system": true,
-      "author": {
-       "username": "richard.chong",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/dc7ca636194bc6de9a069c88222144bc968f7b36",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4512450242",
-      "body": "started [review session 13623943](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13623943) and will let you know when it&#39;s finished",
-      "createdAt": "2026-12-17T15:44:50Z",
-      "system": true,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/5df3e5824f84284294ed1cb705c48cf6289c454f",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4512450814",
-      "body": "started session [13623958](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13623958) triggered by @gitlab-bot",
-      "createdAt": "2026-12-17T15:44:53Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/f2ddc590aa7c96890044497b9a42b3e2b7819c97",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4512451393",
-      "body": "resolved all threads",
-      "createdAt": "2026-12-17T15:44:56Z",
-      "system": true,
-      "author": {
-       "username": "richard.chong",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/6ce08c7dc969137379bcfb909952f826c0c01534",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4512451637",
-      "body": "requested review from @GitLabDuo",
-      "createdAt": "2026-12-17T15:44:58Z",
-      "system": true,
-      "author": {
-       "username": "richard.chong",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/d0ded6e7369c91ebb14ef55e58b3c8156fef1f52",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4512452402",
-      "body": "started [review session 13623975](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13623975) and will let you know when it&#39;s finished",
-      "createdAt": "2026-12-17T15:45:02Z",
-      "system": true,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/383511a1c851b5f18325a6ac712a8a590b00f1ab",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4512521397",
-      "body": "completed session [13623958](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13623958)",
-      "createdAt": "2026-12-17T15:51:52Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/7d237ad68f9161661dbd03988068d42c7e410af6",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4512815456",
-      "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nSince my last review, six threads are fixed, and two stay open where the author explained their choice: keeping two comments near `last_clean_capture_sha`, and leaving retries and the bad-base problem for later work.\n\n- The capture and export regexps match `JOB_PATTERN` in `coverage.gitlab-ci.yml`, so suites are detected the same way.\n- The `jobs` and `trigger_jobs` endpoints drop retried jobs and sort newest first, so the page cap keeps exports.\n- An empty queue uses `skip.yml`, which gives a passing no-op child, so that capture still counts as clean.",
-      "createdAt": "2026-12-17T16:20:27Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/2d06e509b13c57e068d93094ca9066bc12b9a848",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4512819211",
-      "body": "approved this merge request",
-      "createdAt": "2026-12-17T16:20:33Z",
-      "system": true,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/ad75edbe594bfd91783051b8ec42bddd6c07adc3",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4512817251",
-      "body": "requested review from @gitlab-bot",
-      "createdAt": "2026-12-17T16:20:39Z",
-      "system": true,
-      "author": {
-       "username": "gitlab-bot",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/8f1cc6c3f3a0dc685ea615fe52b19a254d714c05",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4512818734",
-      "body": "approved this merge request",
-      "createdAt": "2026-12-17T16:20:46Z",
-      "system": true,
-      "author": {
-       "username": "gitlab-bot",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/b6d4aa42af656720718bedb4e198d65cb9cc6ad8",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4513666015",
-      "body": "<p>changed title from <code class=\"idiff\"><span class=\"idiff left deletion\">Move the</span> per-test coverage <span class=\"idiff right deletion\">delta base only after a clean capture</span></code> to <code class=\"idiff\"><span class=\"idiff left addition\">Diff</span> per-test coverage <span class=\"idiff right addition\">only from a run that fully passed</span></code></p>",
-      "createdAt": "2026-12-17T17:40:24Z",
-      "system": true,
-      "author": {
-       "username": "richard.chong",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/a45ed0530fe86d7dbd4e68eafb8606fe5b097cb7",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4513666020",
-      "body": "changed the description",
-      "createdAt": "2026-12-17T17:40:24Z",
-      "system": true,
-      "author": {
-       "username": "richard.chong",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/f2a40b77c28aeb85b08c39a7055fb6b5d70c6169",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4513721356",
-      "body": "<sup>🤖 Drafted with Claude, reviewed by me</sup>\n\nHi @arturoherrero, when you have a moment, could you please review this one? It fixes how the per-test coverage pipeline picks which specs to run. Before this, one run that mostly failed could make it skip new specs. Thank you!",
-      "createdAt": "2026-12-17T17:46:28Z",
-      "system": false,
-      "author": {
-       "username": "richard.chong",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/3ceafb2937903eb583d27ceb8668af689a4c0f20",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4513721422",
-      "body": "requested review from @arturoherrero",
-      "createdAt": "2026-12-17T17:46:28Z",
-      "system": true,
-      "author": {
-       "username": "richard.chong",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/54f0ae458af3a3e866a3d20784a8758f4112b318",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4519069985",
-      "body": "approved this merge request",
-      "createdAt": "2026-12-18T09:18:27Z",
-      "system": true,
-      "author": {
-       "username": "arturoherrero",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/d1a47020f1905ee4f515a9c336fd7a985445a998",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4519078072",
-      "body": "This looks good to me. Thanks! :rocket:",
-      "createdAt": "2026-12-18T09:19:12Z",
-      "system": false,
-      "author": {
-       "username": "arturoherrero",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/952316c142799fd539626e4535156459ce668df4",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4523197434",
-      "body": "mentioned in commit c2c4f77c5f101c68fe083e086450283dd0a7dde9",
-      "createdAt": "2026-12-18T17:14:16Z",
-      "system": true,
-      "author": {
-       "username": "richard.chong",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  }
- ]
 }

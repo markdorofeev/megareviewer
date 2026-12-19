@@ -1,1062 +1,1062 @@
 {
- "project": "gitlab-org/gitlab-vscode-extension",
- "iid": "3368",
- "title": "chore: upgrade eslint to v9 with flat config",
- "description": "Upgrades ESLint 8 -> 9 and does the additional required changes to make this possible.\n\n- ESLint 9 requires the new \"flat config\" format:\n  - `.eslintrc.json` and `test/e2e/.eslintrc.json` are replaced by a single `eslint.config.js`. Flat config doesn't cascade, so the e2e overrides are now a `files: ['test/e2e/**']` block.\n  - the lint script drops `--ext`, since the file types now come from the `files` globs in the config.\n  - `/* eslint-env jquery */` comments no longer work, so a `globals` block for `test/e2e/helpers` replaces them.\n  - ESLint 8 skipped dot-directories by default and flat config doesn't, so `**/.*/` is ignored explicitly. Without it, `eslint .` lints local folders like `.vscode-test/` and `.yalc/`, and can run out of memory.\n- `@gitlab/eslint-plugin` has a separate ESLint 9 entry point, `@gitlab/eslint-plugin/eslint9`:\n  - it only exports `base` and `typescript`, with no `default`, vue or prettier config, so `eslint-config-prettier` is added to the config explicitly.\n  - the plugin still depends on `@typescript-eslint/*` v7, so an npm `overrides` block forces v8, as the plugin README says to. That makes this a major bump of the typescript-eslint parser and plugin too.\n  - its TS config is a hand-picked rule list and no longer extends `eslint:recommended`, `plugin:@typescript-eslint/strict` or `plugin:import/typescript`. To keep the rules people are used to, the missing strict rules and the `import/typescript` settings are added back in our config.\n  - upstream only sets `import/extensions` `ts: 'never'` for `.ts` files, so `.js` tests that `require` `.ts` sources failed with \"Missing file extension\". Our config sets it for all files. This is what failed the previous attempt (!3189).\n- The webviews stay on ESLint 8:\n  - their ESLint 8 finds the root `eslint.config.js` and switches to flat mode, so their lint scripts set `ESLINT_USE_FLAT_CONFIG=false`.\n  - `eslint-config-airbnb-base` (ESLint 8 only, no longer maintained) moved from root into both webviews, which are its only users. At root it made `npm ci` fail with ERESOLVE.\n- ESLint 9 / typescript-eslint 8 behave differently:\n  - unused `eslint-disable` directives are now errors, so I removed or renamed 6 (`ban-types` -> `no-unsafe-function-type`).\n  - `no-unused-vars` now flags unused `catch (e)` bindings. I changed these to `catch {`.\n  - `@typescript-eslint/no-unused-vars` now flags values that are only used as types. 4 jest mocks now use `typeof import(...)` instead.\n  - I fixed a few new errors in code: `no-empty-object-type` (2), `no-import-assign` (3, test mocks writing to a module namespace), and `consistent-return` / `import/order` in newly linted files (see below).\n\n<details>\n<summary>:robot: :speech_balloon: Click to expand</summary>\n\nRule diff from resolving the effective config (`--print-config`) old -> new, for a `.ts`, `.test.ts`, `.js`, `.mjs` and `test/e2e` `.js` file.\n- **Option differences that don't change behaviour:** 29-37 rules per file type. ESLint 9 writes out default options in full.\n- **ESLint 9 behaviour changes:**\n- `no-constant-condition` now defaults to `checkLoops: \"allExceptWhileTrue\"`, which is slightly looser.\n- `no-unused-vars` `caughtErrors` now defaults to `\"all\"`.\n- `no-use-before-define` no longer reports type-only references (3 warnings and 3 disable comments gone).\n- **typescript-eslint 8 renames:**\n- `ban-types` is split into `no-empty-object-type`, `no-unsafe-function-type` and `no-wrapper-object-types`.\n- `no-throw-literal` became `only-throw-error`.\n- `@typescript-eslint/no-loss-of-precision` became the core `no-loss-of-precision`.\n- **Upstream `@gitlab/eslint-plugin/eslint9` choices, adopted:**\n- `no-continue` is off.\n- `no-constant-condition` is `warn` on `.ts` files (it was `error`).\n- 14 core rules are now on for `.ts`. The old setup turned them off via `@typescript-eslint/eslint-recommended` because `tsc` already covers them: `constructor-super`, `getter-return`, `no-const-assign`, `no-dupe-args`, `no-dupe-class-members`, `no-dupe-keys`, `no-func-assign`, `no-import-assign`, `no-new-symbol`, `no-obj-calls`, `no-setter-return`, `no-this-before-super`, `no-unreachable`, `no-unsafe-negation`. Only `no-import-assign` found anything (3 hits).\n- **Dropped, with no effect:**\n- 97 `vue/*` / `@gitlab/vue-*` rules and `@gitlab/no-runtime-template-compiler`. The old root config set `vue-eslint-parser` globally, but there are no `.vue` files in its scope; Vue linting lives in `webviews/`.\n- `explicit-member-accessibility` now only applies to `.ts` files. It did nothing on `.js` files anyway.\n</details>\n\n**Verified**\n- All 833 previously linted files are still linted.\n  - 4 more are linted now: `src/common/utils/webviews/*`. The old `ignorePatterns: [\"webviews/\"]` also matched this nested directory by accident. Flat config `ignores` patterns are relative to the repo root, so only the top-level `webviews/` is skipped now.\n- Warnings match the old baseline, apart from the 3 `no-use-before-define` type references.\n- A fresh-clone `npm ci`, the `package-lock-integrity` check, `tsc` and all 2484 unit tests pass.\n- The pipeline is green. `test-e2e`, `test-e2e-chat` and `test-integration-web` (allowed to fail) fail the same way on `main` and on other MRs.\n\nKnown gaps / follow-ups:\n- The webviews are still on ESLint 8 + `airbnb-base`.\n- This stays on `@gitlab/eslint-plugin` 21.x to keep the MR focused. ESLint 10 needs a newer plugin (24.x supports `^9 || ^10`), so that bump belongs in the ESLint 10 follow-up.\n\nCloses #1896",
- "createdAt": "2026-09-28T06:11:59Z",
- "mergedAt": "2026-10-01T19:05:30Z",
- "webUrl": "https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_requests/3368",
- "author": {
-  "username": "elwyn-gitlab"
- },
- "diffRefs": {
-  "baseSha": "bd093e547c0d03fe0d00e27d47e9660b2c03a26a",
-  "headSha": "be2b1f12e1ee1ab3bc31ef5bfa2f7a764e2d8b93",
-  "startSha": "bf3cdd38781c5ee3328802869bd5e9733902691f"
- },
- "diffStatsSummary": {
-  "additions": 5164,
-  "deletions": 854,
-  "fileCount": 33
- },
- "approvedBy": {
-  "nodes": [
-   {
-    "username": "juhee.lee"
-   },
-   {
-    "username": "tristan.read"
-   }
+  "project": "gitlab-org/gitlab-vscode-extension",
+  "iid": "3368",
+  "title": "chore: upgrade eslint to v9 with flat config",
+  "description": "Upgrades ESLint 8 -> 9 and does the additional required changes to make this possible.\n\n- ESLint 9 requires the new \"flat config\" format:\n  - `.eslintrc.json` and `test/e2e/.eslintrc.json` are replaced by a single `eslint.config.js`. Flat config doesn't cascade, so the e2e overrides are now a `files: ['test/e2e/**']` block.\n  - the lint script drops `--ext`, since the file types now come from the `files` globs in the config.\n  - `/* eslint-env jquery */` comments no longer work, so a `globals` block for `test/e2e/helpers` replaces them.\n  - ESLint 8 skipped dot-directories by default and flat config doesn't, so `**/.*/` is ignored explicitly. Without it, `eslint .` lints local folders like `.vscode-test/` and `.yalc/`, and can run out of memory.\n- `@gitlab/eslint-plugin` has a separate ESLint 9 entry point, `@gitlab/eslint-plugin/eslint9`:\n  - it only exports `base` and `typescript`, with no `default`, vue or prettier config, so `eslint-config-prettier` is added to the config explicitly.\n  - the plugin still depends on `@typescript-eslint/*` v7, so an npm `overrides` block forces v8, as the plugin README says to. That makes this a major bump of the typescript-eslint parser and plugin too.\n  - its TS config is a hand-picked rule list and no longer extends `eslint:recommended`, `plugin:@typescript-eslint/strict` or `plugin:import/typescript`. To keep the rules people are used to, the missing strict rules and the `import/typescript` settings are added back in our config.\n  - upstream only sets `import/extensions` `ts: 'never'` for `.ts` files, so `.js` tests that `require` `.ts` sources failed with \"Missing file extension\". Our config sets it for all files. This is what failed the previous attempt (!3189).\n- The webviews stay on ESLint 8:\n  - their ESLint 8 finds the root `eslint.config.js` and switches to flat mode, so their lint scripts set `ESLINT_USE_FLAT_CONFIG=false`.\n  - `eslint-config-airbnb-base` (ESLint 8 only, no longer maintained) moved from root into both webviews, which are its only users. At root it made `npm ci` fail with ERESOLVE.\n- ESLint 9 / typescript-eslint 8 behave differently:\n  - unused `eslint-disable` directives are now errors, so I removed or renamed 6 (`ban-types` -> `no-unsafe-function-type`).\n  - `no-unused-vars` now flags unused `catch (e)` bindings. I changed these to `catch {`.\n  - `@typescript-eslint/no-unused-vars` now flags values that are only used as types. 4 jest mocks now use `typeof import(...)` instead.\n  - I fixed a few new errors in code: `no-empty-object-type` (2), `no-import-assign` (3, test mocks writing to a module namespace), and `consistent-return` / `import/order` in newly linted files (see below).\n\n<details>\n<summary>:robot: :speech_balloon: Click to expand</summary>\n\nRule diff from resolving the effective config (`--print-config`) old -> new, for a `.ts`, `.test.ts`, `.js`, `.mjs` and `test/e2e` `.js` file.\n- **Option differences that don't change behaviour:** 29-37 rules per file type. ESLint 9 writes out default options in full.\n- **ESLint 9 behaviour changes:**\n- `no-constant-condition` now defaults to `checkLoops: \"allExceptWhileTrue\"`, which is slightly looser.\n- `no-unused-vars` `caughtErrors` now defaults to `\"all\"`.\n- `no-use-before-define` no longer reports type-only references (3 warnings and 3 disable comments gone).\n- **typescript-eslint 8 renames:**\n- `ban-types` is split into `no-empty-object-type`, `no-unsafe-function-type` and `no-wrapper-object-types`.\n- `no-throw-literal` became `only-throw-error`.\n- `@typescript-eslint/no-loss-of-precision` became the core `no-loss-of-precision`.\n- **Upstream `@gitlab/eslint-plugin/eslint9` choices, adopted:**\n- `no-continue` is off.\n- `no-constant-condition` is `warn` on `.ts` files (it was `error`).\n- 14 core rules are now on for `.ts`. The old setup turned them off via `@typescript-eslint/eslint-recommended` because `tsc` already covers them: `constructor-super`, `getter-return`, `no-const-assign`, `no-dupe-args`, `no-dupe-class-members`, `no-dupe-keys`, `no-func-assign`, `no-import-assign`, `no-new-symbol`, `no-obj-calls`, `no-setter-return`, `no-this-before-super`, `no-unreachable`, `no-unsafe-negation`. Only `no-import-assign` found anything (3 hits).\n- **Dropped, with no effect:**\n- 97 `vue/*` / `@gitlab/vue-*` rules and `@gitlab/no-runtime-template-compiler`. The old root config set `vue-eslint-parser` globally, but there are no `.vue` files in its scope; Vue linting lives in `webviews/`.\n- `explicit-member-accessibility` now only applies to `.ts` files. It did nothing on `.js` files anyway.\n</details>\n\n**Verified**\n- All 833 previously linted files are still linted.\n  - 4 more are linted now: `src/common/utils/webviews/*`. The old `ignorePatterns: [\"webviews/\"]` also matched this nested directory by accident. Flat config `ignores` patterns are relative to the repo root, so only the top-level `webviews/` is skipped now.\n- Warnings match the old baseline, apart from the 3 `no-use-before-define` type references.\n- A fresh-clone `npm ci`, the `package-lock-integrity` check, `tsc` and all 2484 unit tests pass.\n- The pipeline is green. `test-e2e`, `test-e2e-chat` and `test-integration-web` (allowed to fail) fail the same way on `main` and on other MRs.\n\nKnown gaps / follow-ups:\n- The webviews are still on ESLint 8 + `airbnb-base`.\n- This stays on `@gitlab/eslint-plugin` 21.x to keep the MR focused. ESLint 10 needs a newer plugin (24.x supports `^9 || ^10`), so that bump belongs in the ESLint 10 follow-up.\n\nCloses #1896",
+  "createdAt": "2026-09-28T06:11:59Z",
+  "mergedAt": "2026-10-01T19:05:30Z",
+  "webUrl": "https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_requests/3368",
+  "author": {
+    "username": "elwyn-gitlab"
+  },
+  "diffRefs": {
+    "baseSha": "bd093e547c0d03fe0d00e27d47e9660b2c03a26a",
+    "headSha": "be2b1f12e1ee1ab3bc31ef5bfa2f7a764e2d8b93",
+    "startSha": "bf3cdd38781c5ee3328802869bd5e9733902691f"
+  },
+  "diffStatsSummary": {
+    "additions": 5164,
+    "deletions": 854,
+    "fileCount": 33
+  },
+  "approvedBy": {
+    "nodes": [
+      {
+        "username": "juhee.lee"
+      },
+      {
+        "username": "tristan.read"
+      }
+    ]
+  },
+  "commits": {
+    "nodes": [
+      {
+        "sha": "be2b1f12e1ee1ab3bc31ef5bfa2f7a764e2d8b93",
+        "committedDate": "2026-09-30T14:52:42+13:00",
+        "authoredDate": "2026-09-30T14:52:42+13:00"
+      },
+      {
+        "sha": "79260ae5ea1243482953fa7924a1134cca8eeb24",
+        "committedDate": "2026-09-30T14:51:48+13:00",
+        "authoredDate": "2026-09-30T14:51:48+13:00"
+      },
+      {
+        "sha": "70d7235bf409d8d110ecd7cbbee6a70d0fc83798",
+        "committedDate": "2026-09-28T19:29:43+13:00",
+        "authoredDate": "2026-09-28T19:29:43+13:00"
+      },
+      {
+        "sha": "e4bdc3d48c1f032c8991df6774b237bfe9dd0046",
+        "committedDate": "2026-09-28T19:00:54+13:00",
+        "authoredDate": "2026-09-28T19:00:54+13:00"
+      },
+      {
+        "sha": "4fab728797ef665f6547351319c116a08e7edb13",
+        "committedDate": "2026-09-28T19:00:28+13:00",
+        "authoredDate": "2026-09-28T19:00:28+13:00"
+      },
+      {
+        "sha": "65565e70a172773fd4dcade64e5fbcb8ad0ce0d8",
+        "committedDate": "2026-09-28T18:16:24+13:00",
+        "authoredDate": "2026-09-28T18:16:24+13:00"
+      },
+      {
+        "sha": "8fefe30082a8ad337d57a5ae51d1355691b4cdce",
+        "committedDate": "2026-09-28T18:15:10+13:00",
+        "authoredDate": "2026-09-28T18:15:10+13:00"
+      },
+      {
+        "sha": "0cd99a168541fcaf1441512611649ee0cf6ec5f3",
+        "committedDate": "2026-09-28T18:14:40+13:00",
+        "authoredDate": "2026-09-28T18:14:40+13:00"
+      },
+      {
+        "sha": "d087a9f2dfc496371f0a1cd5870911969e049628",
+        "committedDate": "2026-09-28T18:09:59+13:00",
+        "authoredDate": "2026-09-28T18:09:59+13:00"
+      },
+      {
+        "sha": "589dbc6f3133570c474bfc173bc02f8b95347b91",
+        "committedDate": "2026-09-28T18:08:48+13:00",
+        "authoredDate": "2026-09-28T18:08:48+13:00"
+      },
+      {
+        "sha": "f777816645eeac33d7b4d7c49c3b67aa13d89d54",
+        "committedDate": "2026-09-28T18:06:02+13:00",
+        "authoredDate": "2026-09-28T18:06:02+13:00"
+      },
+      {
+        "sha": "6c7af305381fb5ba0b291aabeefaa96b6da6c532",
+        "committedDate": "2026-09-28T18:01:58+13:00",
+        "authoredDate": "2026-09-28T18:01:58+13:00"
+      }
+    ]
+  },
+  "discussions": [
+    {
+      "id": "gid://gitlab/Discussion/7c51878e55046962c0da858ac7501d32e7634033",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3914553398",
+            "body": "\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-vscode-extension)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nin the area of the merge request.\n\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@mosumah` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/mosumah) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/mosumah.png){width=12} (UTC-4, 17 hours behind author) | `@jerasmus` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/jerasmus) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/jerasmus.png){width=12} (UTC+2, 11 hours behind author) |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n**If needed, you can retry the [🔁 `danger-review` job](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/jobs/16876122662) that generated this comment.**\n\n<p align=\"right\" data-meta=\"generated_by_b5b81a\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+            "createdAt": "2026-09-28T06:12:49Z",
+            "system": false,
+            "author": {
+              "username": "ghost1",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c10a493fda3700577b510082a12fd566a873510d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3914618076",
+            "body": "added 1 commit\n\n<ul><li>70d7235b - chore(deps): move airbnb-base eslint config into webviews</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3368/diffs?diff_id=2057568755&start_sha=e4bdc3d48c1f032c8991df6774b237bfe9dd0046)",
+            "createdAt": "2026-09-28T06:29:52Z",
+            "system": true,
+            "author": {
+              "username": "elwyn-gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/94b6553809d953648e38febdb99bd50ba3e700c8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3920157655",
+            "body": "assigned to @elwyn-gitlab",
+            "createdAt": "2026-09-28T23:38:12Z",
+            "system": true,
+            "author": {
+              "username": "elwyn-gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8d046c1a05339eb955a202924c8d010ba829140b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3920700948",
+            "body": "changed the description",
+            "createdAt": "2026-09-29T02:38:58Z",
+            "system": true,
+            "author": {
+              "username": "elwyn-gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/addef695b64f28c7625f2a378e42d85ac0507aa7",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3920702803",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-09-29T02:39:46Z",
+            "system": true,
+            "author": {
+              "username": "elwyn-gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/67a10b8e103cb345fc7294e1d708631abcb91da9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3920728206",
+            "body": "I do not have access to the following files due to an active context exclusion policy:\n* src/desktop/language_server/desktop_language_client_factory.ts\n[Learn more](https://gitlab.com/help/user/gitlab_duo/context.md#exclude-context-from-gitlab-duo)\nI focused on the mechanics of the ESLint 8→9 flat-config migration: the new `eslint.config.js`, the removal of `.eslintrc.json`/`test/e2e/.eslintrc.json`, the `catch (e) → catch {}` cleanups, the jest-mock rewrites (`typeof import(...)` instead of `jest.requireActual`), the `export_diagnostics_command.test.ts` mock restructuring (moving off `Object.defineProperty` on a module namespace to an explicit `jest.mock` factory), and the small type/interface tweaks (`DeepPartialArray`, `DuoWorkflowConfiguration`) driven by the new lint rules. I cross-checked several of these against their call sites and surrounding files (e.g. `log_collector.ts`, `export_diagnostics_command.ts`, the e2e helper files using WebdriverIO's global `$`) and found them to be faithful, low-risk mechanical refactors consistent with the MR's stated goals — no functional regressions found there. The two things I flagged are: the webviews' `lint`/`lint:eslint` scripts now prefix `ESLINT_USE_FLAT_CONFIG=false` directly, which is POSIX-only shell syntax and will break on native Windows `cmd.exe` (worth a `cross-env`), and a minor maintainability note about re-enabling a couple of Prettier-conflicting stylistic rules for `.ts` files in the new flat config. Overall this is a mechanical, well-documented dependency/config migration; the remaining work for the author is trivial (cross-env or equivalent) if the Windows-lint concern is judged in scope.\n\n2 findings (2 minor) across 2 files:\n\n**Minor**\n- cross-platform-script: `webviews/vue2/package.json:15`\n- cross-platform-script: `webviews/vue3/package.json:13`",
+            "createdAt": "2026-09-29T02:49:02Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/deeeb0da4834e66273b8adb7d28a72aa4bc9d6c8",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-09-29T03:15:18Z",
+      "resolvedBy": {
+        "username": "elwyn-gitlab"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/3920728236",
+            "body": "**[Minor] cross-platform-script**\n\nSetting an environment variable inline as `VAR=value command` is POSIX shell syntax and will fail on Windows `cmd.exe` (the default shell npm scripts run under on Windows). The rest of the repo's npm scripts (`scripts/*.mjs`) are written to be cross-platform (`node scripts/...`), so this introduces the first shell-syntax dependency. If any contributor lints on Windows without WSL/git-bash, `npm run lint` in this workspace will fail with `'ESLINT_USE_FLAT_CONFIG' is not recognized...`. Consider using `cross-env` (already a common devDependency pattern) or moving the flag into an `.eslintrc`/config detection mechanism instead.",
+            "createdAt": "2026-09-29T02:49:03Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 15,
+              "oldLine": null,
+              "newPath": "webviews/vue2/package.json",
+              "oldPath": "webviews/vue2/package.json",
+              "diffRefs": {
+                "baseSha": "bd093e547c0d03fe0d00e27d47e9660b2c03a26a",
+                "headSha": "be2b1f12e1ee1ab3bc31ef5bfa2f7a764e2d8b93",
+                "startSha": "bf3cdd38781c5ee3328802869bd5e9733902691f"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/3920800509",
+            "body": "Same as other comment",
+            "createdAt": "2026-09-29T03:15:17Z",
+            "system": false,
+            "author": {
+              "username": "elwyn-gitlab",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 15,
+              "oldLine": null,
+              "newPath": "webviews/vue2/package.json",
+              "oldPath": "webviews/vue2/package.json",
+              "diffRefs": {
+                "baseSha": "bd093e547c0d03fe0d00e27d47e9660b2c03a26a",
+                "headSha": "be2b1f12e1ee1ab3bc31ef5bfa2f7a764e2d8b93",
+                "startSha": "bf3cdd38781c5ee3328802869bd5e9733902691f"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9842ddd12b185177deaf08aefe3502358de51184",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-09-29T03:14:55Z",
+      "resolvedBy": {
+        "username": "elwyn-gitlab"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/3920728245",
+            "body": "**[Minor] cross-platform-script**\n\nSame cross-platform concern as `webviews/vue2/package.json`: `VAR=value command` inline env-var syntax is POSIX-only and breaks on Windows `cmd.exe`. Consider `cross-env` for portability, consistent with the rest of the repo's npm scripts.",
+            "createdAt": "2026-09-29T02:49:03Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 13,
+              "oldLine": null,
+              "newPath": "webviews/vue3/package.json",
+              "oldPath": "webviews/vue3/package.json",
+              "diffRefs": {
+                "baseSha": "bd093e547c0d03fe0d00e27d47e9660b2c03a26a",
+                "headSha": "be2b1f12e1ee1ab3bc31ef5bfa2f7a764e2d8b93",
+                "startSha": "bf3cdd38781c5ee3328802869bd5e9733902691f"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/3920799483",
+            "body": "> :robot: :speech_balloon: **Why I'm skipping it:** the syntax point is correct, but it doesn't break anything that works today.\n> - `npm run lint` already fails on native `cmd.exe` before it reaches the webviews. The root `lint:prettier` step uses single-quoted globs (`prettier --check '**/*.{js,ts,...}'`), and `cmd.exe` passes the quotes through literally.\n> - Other scripts are already POSIX-only too: `cp -R` in `prepare:test:integration`, and the single-quoted `concurrently 'npm:chat'` in both webviews' `build`/`watch`.\n> - The only Windows CI job (`test-e2e-windows`) runs `npm run package` and wdio. It never runs lint.\n> - `cross-env` isn't a dependency anywhere in the repo. Adding it to both webviews to support something that already doesn't work is extra weight.\n> - This is also temporary. The prefix goes away when the webviews move to ESLint 9.\n>\n> Duo also says the rest of the repo's scripts are cross-platform. The examples above show they aren't.",
+            "createdAt": "2026-09-29T03:14:54Z",
+            "system": false,
+            "author": {
+              "username": "elwyn-gitlab",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 13,
+              "oldLine": null,
+              "newPath": "webviews/vue3/package.json",
+              "oldPath": "webviews/vue3/package.json",
+              "diffRefs": {
+                "baseSha": "bd093e547c0d03fe0d00e27d47e9660b2c03a26a",
+                "headSha": "be2b1f12e1ee1ab3bc31ef5bfa2f7a764e2d8b93",
+                "startSha": "bf3cdd38781c5ee3328802869bd5e9733902691f"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8a02efc77920ec1a2c47f4f16b6ca0e70547b693",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3920800563",
+            "body": "resolved all threads",
+            "createdAt": "2026-09-29T03:15:18Z",
+            "system": true,
+            "author": {
+              "username": "elwyn-gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6ffc9855eaecc2d6042eb6d23692622872668253",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3920801028",
+            "body": "marked this merge request as **ready**",
+            "createdAt": "2026-09-29T03:15:29Z",
+            "system": true,
+            "author": {
+              "username": "elwyn-gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/cb96a581de4fa00bfad6481af1e2ab07bc6dcf5f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3920813353",
+            "body": "mentioned in issue #2344",
+            "createdAt": "2026-09-29T03:19:10Z",
+            "system": true,
+            "author": {
+              "username": "elwyn-gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b70328abd334ff28010005ae8b229ca784065449",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-10-01T18:19:32Z",
+      "resolvedBy": {
+        "username": "juhee.lee"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/3920857794",
+            "body": "Note: I'm considering the webviews out of scope here as MR is already larger than I'd like. Followup issue raised for the webview lint upgrade:\n\nhttps://gitlab.com/gitlab-org/gitlab-vscode-extension/-/work_items/2344+",
+            "createdAt": "2026-09-29T03:34:15Z",
+            "system": false,
+            "author": {
+              "username": "elwyn-gitlab",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 15,
+              "oldLine": null,
+              "newPath": "webviews/vue2/package.json",
+              "oldPath": "webviews/vue2/package.json",
+              "diffRefs": {
+                "baseSha": "bd093e547c0d03fe0d00e27d47e9660b2c03a26a",
+                "headSha": "be2b1f12e1ee1ab3bc31ef5bfa2f7a764e2d8b93",
+                "startSha": "bf3cdd38781c5ee3328802869bd5e9733902691f"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7e6eac8d26376e2f01870af83c51015d3e5570c9",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-10-01T18:19:35Z",
+      "resolvedBy": {
+        "username": "juhee.lee"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/3920857806",
+            "body": "This is necessary as upstream gitlab eslint plugin unfortunately still references the older versions\n\n<details>\n<summary>:robot: :speech_balloon: Click to expand</summary>\n\nThe overrides stop `@gitlab/eslint-plugin` from quietly using its own old copy of typescript-eslint.\n\nIts `eslint9` entry point loads the TS plugin and parser from inside its own package, and the plugin still depends on v7:\n\n```ts\n// node_modules/@gitlab/eslint-plugin/package.json (21.5.0)\n\"dependencies\": { \"@typescript-eslint/eslint-plugin\": \"^7.14.1\" }\n// node_modules/@gitlab/eslint-plugin/eslint9/configs/typescript.js\nconst tsEslint = require('@typescript-eslint/eslint-plugin');   // resolved from the plugin's own dir\nconst tsParser = require('@typescript-eslint/parser');\n```\n\nWith the overrides, npm keeps one copy of typescript-eslint at 8.70.0, and that's the copy the plugin loads. The plugin README says to add them, and LSP does the same.\n\nThe `parser` line isn't needed right now. With only the `eslint-plugin` override, the lockfile is identical to the current one, all 2211 entries. The nested parser only showed up because v7 of the plugin pulled it in as a peer, and the `eslint9` config itself resolves the parser through hoisting.\n\nI'd still keep both lines. That's exactly what the upstream README says to do, it costs nothing, and it keeps the setup correct if a later plugin version adds the parser as a direct dependency.\n</details>",
+            "createdAt": "2026-09-29T03:34:15Z",
+            "system": false,
+            "author": {
+              "username": "elwyn-gitlab",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 481,
+              "oldLine": null,
+              "newPath": "package.json",
+              "oldPath": "package.json",
+              "diffRefs": {
+                "baseSha": "bd093e547c0d03fe0d00e27d47e9660b2c03a26a",
+                "headSha": "be2b1f12e1ee1ab3bc31ef5bfa2f7a764e2d8b93",
+                "startSha": "bf3cdd38781c5ee3328802869bd5e9733902691f"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/579cf17742533f2f3fbf55cbd4e4cf4d0ac72cb9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3920857832",
+            "body": "left review comments",
+            "createdAt": "2026-09-29T03:34:16Z",
+            "system": true,
+            "author": {
+              "username": "elwyn-gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/967152c9740b215f3079c5382f9c47e5497b07cd",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-10-01T18:19:23Z",
+      "resolvedBy": {
+        "username": "juhee.lee"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/3920858702",
+            "body": "Hey @tristan.read / @juhee.lee, it seems you both previously looked into this eslint upgrade stuff. I had another go at it, and got this MR working with passing CI.\n\nIt's... bigger than anticipated :sweat_smile: although a lot of the lines are package-lock.json\n\nI wonder if you had any feedback? (low priority review request!)",
+            "createdAt": "2026-09-29T03:34:27Z",
+            "system": false,
+            "author": {
+              "username": "elwyn-gitlab",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/3927193241",
+            "body": "@elwyn-gitlab Thank you for picking this up :yay-frog: I left a few blocking comments to review. Please take a look and let me know.",
+            "createdAt": "2026-09-30T00:50:09Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/3927353253",
+            "body": "Thanks for the review @juhee.lee, great catches on those two issues. I pushed fixes :ping_pong:",
+            "createdAt": "2026-09-30T01:53:24Z",
+            "system": false,
+            "author": {
+              "username": "elwyn-gitlab",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/3927686575",
+            "body": "This looks good to me @elwyn-gitlab, thanks for taking this on! I'll approve :rocket:",
+            "createdAt": "2026-09-30T03:55:39Z",
+            "system": false,
+            "author": {
+              "username": "tristan.read",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/3927707931",
+            "body": "One meta note - the MR description says it closes #1896, but I'd suggest maybe we don't close until the webviews are done, OR create a new issue for upgrading the webviews to v9.",
+            "createdAt": "2026-09-30T04:05:26Z",
+            "system": false,
+            "author": {
+              "username": "tristan.read",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/3927717041",
+            "body": "Webview upgrade issue created: https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/work_items/2344+",
+            "createdAt": "2026-09-30T04:08:55Z",
+            "system": false,
+            "author": {
+              "username": "elwyn-gitlab",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/3940069864",
+            "body": "Thank you for the fixes, looks good! Let's get this merged :rocket:",
+            "createdAt": "2026-10-01T18:19:22Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/de7215afe450cc2813f30faa25629038fea56057",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3920858719",
+            "body": "requested review from @tristan.read and @juhee.lee",
+            "createdAt": "2026-09-29T03:34:27Z",
+            "system": true,
+            "author": {
+              "username": "elwyn-gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/dae3f6217523ecceff5c69bcfb05804af1330aa8",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-10-01T18:19:39Z",
+      "resolvedBy": {
+        "username": "juhee.lee"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/3927191768",
+            "body": "**blocking**: Some eslint-plugin-import rules can't see `.ts` files anymore.\n\nRules like `no-cycle`, `no-deprecated`, `named` have to open the files you import, not just the file being linted.\n\nThe old `.ts` override extended `plugin:import/typescript`, which added `.ts` to that list and set `@typescript-eslint/parser` for it (`import/parsers`). The `eslint9` entry point doesn't set either, so the effective list is now `['.js', '.mjs', '.jsx']` from upstream `base/imports.js`. Resolving `./foo` to `foo.ts` works, but the plugin then refuses to read it.\n\nI tried creating two files, `test_a.ts` and `test_b.ts` which imports from each other. As of now, it doesn't show any error but after the suggested fix below, error is visible.\n\n**Suggested fix.** This adds no new errors on the current code.\n\n```js\nconst importPlugin = require('eslint-plugin-import');\n\nconst { settings, rules } = importPlugin.flatConfigs.typescript;\n// ...\n  {\n    files: ['**/*.ts'],\n    settings,\n    rules,\n  },\n```\n\nThe `explicit-member-accessibility` rule repeats what upstream `eslint9/configs/typescript.js` already sets for `**/*.ts`, so you can replace that rule rather than keep both.",
+            "createdAt": "2026-09-30T00:49:25Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 49,
+              "oldLine": null,
+              "newPath": "eslint.config.js",
+              "oldPath": "eslint.config.js",
+              "diffRefs": {
+                "baseSha": "bd093e547c0d03fe0d00e27d47e9660b2c03a26a",
+                "headSha": "be2b1f12e1ee1ab3bc31ef5bfa2f7a764e2d8b93",
+                "startSha": "bf3cdd38781c5ee3328802869bd5e9733902691f"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6458d28f591dc59bd23dae171b54cdcac4437da2",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-10-01T18:19:47Z",
+      "resolvedBy": {
+        "username": "juhee.lee"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/3927191790",
+            "body": "**blocking:** dot-directories are linted now, so `npm run lint` may run out of memory in some local setups\n\nESLint 8 ignored dotfiles and dot-directories automatically. By default, flat config only ignores `**/node_modules/` and `.git/` ([docs](https://eslint.org/docs/latest/use/configure/ignore), pointing to v10 doc but I was hitting out of memory error locally in this branch). So `eslint .` now goes into:\n\n- `.yalc/`, used by the yalc workflow in `docs/developer/gitlab-ui.md`\n- `.vscode-test/` and `.vscode-test-web/`, the VS Code downloads that `test:integration` creates\n- `test/e2e/.wdio-vscode-service/`\n\n```suggestion:-0+0\n  { ignores: ['**/.*/', 'node_modules/', 'webviews/', 'out/', 'dist-*/', 'eslint.config.js'] },\n```",
+            "createdAt": "2026-09-30T00:49:26Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 5,
+              "oldLine": null,
+              "newPath": "eslint.config.js",
+              "oldPath": "eslint.config.js",
+              "diffRefs": {
+                "baseSha": "bd093e547c0d03fe0d00e27d47e9660b2c03a26a",
+                "headSha": "70d7235bf409d8d110ecd7cbbee6a70d0fc83798",
+                "startSha": "bd093e547c0d03fe0d00e27d47e9660b2c03a26a"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/3927351703",
+            "body": "changed this line in [version 3 of the diff](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3368/diffs?diff_id=2063892426&start_sha=70d7235bf409d8d110ecd7cbbee6a70d0fc83798#f870111cc602b3d3e10ac380e0d1de4b6d105c67_5_8)",
+            "createdAt": "2026-09-30T01:52:48Z",
+            "system": true,
+            "author": {
+              "username": "elwyn-gitlab",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 5,
+              "oldLine": null,
+              "newPath": "eslint.config.js",
+              "oldPath": "eslint.config.js",
+              "diffRefs": {
+                "baseSha": "bd093e547c0d03fe0d00e27d47e9660b2c03a26a",
+                "headSha": "70d7235bf409d8d110ecd7cbbee6a70d0fc83798",
+                "startSha": "bd093e547c0d03fe0d00e27d47e9660b2c03a26a"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8ff2dbf20b6c354044671d9e9f1f4a026302fb16",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3927191808",
+            "body": "requested changes",
+            "createdAt": "2026-09-30T00:49:27Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e0d24c7048e8cecfe61a01a48e7aa6164f2c489a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3927351726",
+            "body": "added 2 commits\n\n<ul><li>79260ae5 - fix(eslint): restore typescript settings for import plugin</li><li>be2b1f12 - fix(eslint): ignore dot-directories like eslint 8 did</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3368/diffs?diff_id=2063892426&start_sha=70d7235bf409d8d110ecd7cbbee6a70d0fc83798)",
+            "createdAt": "2026-09-30T01:52:48Z",
+            "system": true,
+            "author": {
+              "username": "elwyn-gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a911b6ccc65778642658ba54447cca58d0656b08",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3927353238",
+            "body": "requested review from @juhee.lee",
+            "createdAt": "2026-09-30T01:53:23Z",
+            "system": true,
+            "author": {
+              "username": "elwyn-gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d78f2ed47fb2eb067f6ff19f08f93ca9b6c7768f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3927357086",
+            "body": "changed the description",
+            "createdAt": "2026-09-30T01:54:54Z",
+            "system": true,
+            "author": {
+              "username": "elwyn-gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e78d64d7e07ce89c5424f84575fc878b07d9ae8e",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-10-01T18:19:41Z",
+      "resolvedBy": {
+        "username": "juhee.lee"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/3927368739",
+            "body": "I do not have access to the following files due to an active context exclusion policy:\n* src/desktop/language_server/desktop_language_client_factory.ts\n[Learn more](https://gitlab.com/help/user/gitlab_duo/context.md#exclude-context-from-gitlab-duo)\nI focused on the lines marked `since_last_review=\"true\"`, which are concentrated in `eslint.config.js`: the new `eslint-plugin-import` require, the `importPlugin.flatConfigs.typescript` destructuring used to restore `import/typescript`-equivalent settings/rules for `.ts` files, and the added `**/.*/` ignore pattern. The rest of the diff (unmarked, reviewed as context) is a mechanical, well-explained ESLint 9 migration: `catch (e)` → `catch {}` for unused bindings, `jest.requireActual` mocks switched to `typeof import(...)`, a couple of type-only rewrites (`_DeepPartialArray`, `DuoWorkflowConfiguration`), disable-comment renames (`ban-types` → `no-unsafe-function-type`), and webview package.json changes pinning ESLint 8 flat-config opt-out plus adding `eslint-config-airbnb-base`/`eslint-plugin-import` locally — all consistent with the MR description and the two dedicated follow-up \"fix\" commits visible in the branch history. I raised one moderate-confidence question about whether the `import` plugin namespace used by the newly-added `.ts`-specific `settings`/`rules` block (and the pre-existing generic `import/*` rules) is actually registered anywhere in this flat config, since the destructuring drops any `plugins` entry from the upstream preset and I could not locate a `plugins:` key elsewhere in the file or confirm the shape of `@gitlab/eslint-plugin`'s base config from this checkout. This is a config file, not app logic, so if it is an issue it would show up immediately as a hard lint failure rather than a runtime bug — worth a quick manual `npx eslint --print-config` check on a `.ts` file to settle it.\n\n1 finding (1 major) across 1 file:\n\n**Major**\n- eslint-config-correctness: `eslint.config.js:5`",
+            "createdAt": "2026-09-30T02:00:01Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/3927669920",
+            "body": "Huh, this is indeed true @elwyn-gitlab \n\n![Screenshot_2026-09-30_at_4.48.08_PM](/uploads/7bd1933819ab66b58ee9f1b117d8f4a6/Screenshot_2026-09-30_at_4.48.08_PM.png){width=900 height=153}\n\nI can't think why this would be here, except for testing purposes. I'll remove it from exclusions and make a note in the slack channel in case it was deliberate.",
+            "createdAt": "2026-09-30T03:49:04Z",
+            "system": false,
+            "author": {
+              "username": "tristan.read",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fba5939e4a791f41b8a9f7a8b60b0b04773cadc3",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-09-30T03:16:33Z",
+      "resolvedBy": {
+        "username": "elwyn-gitlab"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/3927368765",
+            "body": "**[Major] eslint-config-correctness**\n\nThis destructures only `settings` and `rules` out of `eslint-plugin-import`'s `flatConfigs.typescript` preset, discarding any `plugins` entry that preset object may carry (eslint-plugin-import's flat presets typically bundle `plugins: { import: importPlugin }` alongside `settings`/`rules`). Flat config has no implicit name-based plugin resolution like eslintrc did — if the `import` plugin isn't registered under that name by some other block in this file (I could not find a `plugins:` key anywhere in `eslint.config.js`), then applying `importTsRules` (and the pre-existing top-level `import/*` rules) to `.ts` files would fail with a \"could not find plugin 'import'\" configuration error rather than silently no-op.\n\nI wasn't able to confirm from the checked-out repo whether `@gitlab/eslint-plugin`'s `base` flat config (spread via `...gitlab.configs.typescript` at the top, used for all files including `.ts`) already registers the `import` plugin under the plain `import` namespace — if it does, this is fine, since flat config plugin registrations merge across all config objects matching a file. Given the PR states the lint pipeline is green and this destructuring was itself added in a dedicated follow-up fix commit (\"restore typescript settings for import plugin\"), it's plausible this was already verified working. Worth double-checking that `npm run lint` actually exercises `.ts` files under this exact rule set (e.g. `import/no-extraneous-dependencies` from the generic block) without a plugin-resolution error.",
+            "createdAt": "2026-09-30T02:00:01Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 5,
+              "oldLine": null,
+              "newPath": "eslint.config.js",
+              "oldPath": "eslint.config.js",
+              "diffRefs": {
+                "baseSha": "bd093e547c0d03fe0d00e27d47e9660b2c03a26a",
+                "headSha": "be2b1f12e1ee1ab3bc31ef5bfa2f7a764e2d8b93",
+                "startSha": "bf3cdd38781c5ee3328802869bd5e9733902691f"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/3927585922",
+            "body": "> :robot: :speech_balloon: **Why it's not valid:** the base config does register it.\n> - `eslint9/configs/base.js` registers `plugins: { unicorn, promise, import }`.\n> - The first object in `eslint9/configs/typescript.js` spreads `...baseConfig.plugins` and has no `files` restriction, so it applies to every file, including `.ts`.\n> - `--print-config src/desktop/extension.ts` on this branch lists `@, unicorn, promise, import, @typescript-eslint` as plugins. It also shows `import/no-cycle` on, `import/named` off, and `import/parsers` set for `.ts`, so the new block takes effect.\n> - The pipeline for `be2b1f12` (the latest commit) passed, and its `lint` job succeeded. A missing plugin would make every lint run fail outright.\n>\n> Copying the preset's `plugins` entry as well would be wrong. Flat config throws \"Cannot redefine plugin\" if two different objects register the same name. Using only `settings` and `rules` avoids that.",
+            "createdAt": "2026-09-30T03:16:31Z",
+            "system": false,
+            "author": {
+              "username": "elwyn-gitlab",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 5,
+              "oldLine": null,
+              "newPath": "eslint.config.js",
+              "oldPath": "eslint.config.js",
+              "diffRefs": {
+                "baseSha": "bd093e547c0d03fe0d00e27d47e9660b2c03a26a",
+                "headSha": "be2b1f12e1ee1ab3bc31ef5bfa2f7a764e2d8b93",
+                "startSha": "bf3cdd38781c5ee3328802869bd5e9733902691f"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2ffe1f7438eac5a582395e849a9f9d94d5246f10",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3927686589",
+            "body": "approved this merge request",
+            "createdAt": "2026-09-30T03:55:39Z",
+            "system": true,
+            "author": {
+              "username": "tristan.read",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/138ea31953bd2c537598622c809cd4365b297419",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3939128075",
+            "body": "<!-- triage-ops plan-mr-review-nudge-juhee.lee info -->\n`juhee.lee` currently has 13 active review requests — response may be delayed.\n\n---\n_[Improve this message](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/lib/mr_reviewer_response_helper.rb)_",
+            "createdAt": "2026-10-01T15:40:13Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/505ab706d336133e6f481da8fedc2ad66e329242",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3940070356",
+            "body": "approved this merge request",
+            "createdAt": "2026-10-01T18:19:29Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d31a34ff292ef6596baaeb2ade82b698464f4ccf",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3940072227",
+            "body": "resolved all threads",
+            "createdAt": "2026-10-01T18:19:47Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/135316d3e142757619f379703bcd0a12498f6167",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3940077664",
+            "body": "started a [merge train](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_trains)",
+            "createdAt": "2026-10-01T18:20:19Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5ec290738aedc97481b9630e6a5fbc6361274506",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3940322517",
+            "body": "mentioned in commit 456fd6e04c20c25c1a8332c2a31b9ac10c58dc17",
+            "createdAt": "2026-10-01T19:05:30Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1368fb6da295cc2b10c234e46d3bab2344d392c2",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3944211295",
+            "body": ":tada: This MR is included in version 6.94.1 :tada:\n\nThe release is available on [GitLab release](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/releases/v6.94.1).\n\nYour **[semantic-release](https://github.com/semantic-release/semantic-release)** bot :package: :rocket:",
+            "createdAt": "2026-10-02T10:04:39Z",
+            "system": false,
+            "author": {
+              "username": "ghost1",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3b4a9c5d4b40afaaf4ac890b9512676820776688",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4408237043",
+            "body": "mentioned in merge request !3594",
+            "createdAt": "2026-12-06T12:42:49Z",
+            "system": true,
+            "author": {
+              "username": "anudeep0306",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    }
   ]
- },
- "commits": {
-  "nodes": [
-   {
-    "sha": "be2b1f12e1ee1ab3bc31ef5bfa2f7a764e2d8b93",
-    "committedDate": "2026-09-30T14:52:42+13:00",
-    "authoredDate": "2026-09-30T14:52:42+13:00"
-   },
-   {
-    "sha": "79260ae5ea1243482953fa7924a1134cca8eeb24",
-    "committedDate": "2026-09-30T14:51:48+13:00",
-    "authoredDate": "2026-09-30T14:51:48+13:00"
-   },
-   {
-    "sha": "70d7235bf409d8d110ecd7cbbee6a70d0fc83798",
-    "committedDate": "2026-09-28T19:29:43+13:00",
-    "authoredDate": "2026-09-28T19:29:43+13:00"
-   },
-   {
-    "sha": "e4bdc3d48c1f032c8991df6774b237bfe9dd0046",
-    "committedDate": "2026-09-28T19:00:54+13:00",
-    "authoredDate": "2026-09-28T19:00:54+13:00"
-   },
-   {
-    "sha": "4fab728797ef665f6547351319c116a08e7edb13",
-    "committedDate": "2026-09-28T19:00:28+13:00",
-    "authoredDate": "2026-09-28T19:00:28+13:00"
-   },
-   {
-    "sha": "65565e70a172773fd4dcade64e5fbcb8ad0ce0d8",
-    "committedDate": "2026-09-28T18:16:24+13:00",
-    "authoredDate": "2026-09-28T18:16:24+13:00"
-   },
-   {
-    "sha": "8fefe30082a8ad337d57a5ae51d1355691b4cdce",
-    "committedDate": "2026-09-28T18:15:10+13:00",
-    "authoredDate": "2026-09-28T18:15:10+13:00"
-   },
-   {
-    "sha": "0cd99a168541fcaf1441512611649ee0cf6ec5f3",
-    "committedDate": "2026-09-28T18:14:40+13:00",
-    "authoredDate": "2026-09-28T18:14:40+13:00"
-   },
-   {
-    "sha": "d087a9f2dfc496371f0a1cd5870911969e049628",
-    "committedDate": "2026-09-28T18:09:59+13:00",
-    "authoredDate": "2026-09-28T18:09:59+13:00"
-   },
-   {
-    "sha": "589dbc6f3133570c474bfc173bc02f8b95347b91",
-    "committedDate": "2026-09-28T18:08:48+13:00",
-    "authoredDate": "2026-09-28T18:08:48+13:00"
-   },
-   {
-    "sha": "f777816645eeac33d7b4d7c49c3b67aa13d89d54",
-    "committedDate": "2026-09-28T18:06:02+13:00",
-    "authoredDate": "2026-09-28T18:06:02+13:00"
-   },
-   {
-    "sha": "6c7af305381fb5ba0b291aabeefaa96b6da6c532",
-    "committedDate": "2026-09-28T18:01:58+13:00",
-    "authoredDate": "2026-09-28T18:01:58+13:00"
-   }
-  ]
- },
- "discussions": [
-  {
-   "id": "gid://gitlab/Discussion/7c51878e55046962c0da858ac7501d32e7634033",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3914553398",
-      "body": "\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-vscode-extension)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nin the area of the merge request.\n\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@mosumah` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/mosumah) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/mosumah.png){width=12} (UTC-4, 17 hours behind author) | `@jerasmus` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/jerasmus) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/jerasmus.png){width=12} (UTC+2, 11 hours behind author) |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n**If needed, you can retry the [🔁 `danger-review` job](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/jobs/16876122662) that generated this comment.**\n\n<p align=\"right\" data-meta=\"generated_by_b5b81a\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
-      "createdAt": "2026-09-28T06:12:49Z",
-      "system": false,
-      "author": {
-       "username": "ghost1",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/c10a493fda3700577b510082a12fd566a873510d",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3914618076",
-      "body": "added 1 commit\n\n<ul><li>70d7235b - chore(deps): move airbnb-base eslint config into webviews</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3368/diffs?diff_id=2057568755&start_sha=e4bdc3d48c1f032c8991df6774b237bfe9dd0046)",
-      "createdAt": "2026-09-28T06:29:52Z",
-      "system": true,
-      "author": {
-       "username": "elwyn-gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/94b6553809d953648e38febdb99bd50ba3e700c8",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3920157655",
-      "body": "assigned to @elwyn-gitlab",
-      "createdAt": "2026-09-28T23:38:12Z",
-      "system": true,
-      "author": {
-       "username": "elwyn-gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/8d046c1a05339eb955a202924c8d010ba829140b",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3920700948",
-      "body": "changed the description",
-      "createdAt": "2026-09-29T02:38:58Z",
-      "system": true,
-      "author": {
-       "username": "elwyn-gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/addef695b64f28c7625f2a378e42d85ac0507aa7",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3920702803",
-      "body": "requested review from @GitLabDuo",
-      "createdAt": "2026-09-29T02:39:46Z",
-      "system": true,
-      "author": {
-       "username": "elwyn-gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/67a10b8e103cb345fc7294e1d708631abcb91da9",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3920728206",
-      "body": "I do not have access to the following files due to an active context exclusion policy:\n* src/desktop/language_server/desktop_language_client_factory.ts\n[Learn more](https://gitlab.com/help/user/gitlab_duo/context.md#exclude-context-from-gitlab-duo)\nI focused on the mechanics of the ESLint 8→9 flat-config migration: the new `eslint.config.js`, the removal of `.eslintrc.json`/`test/e2e/.eslintrc.json`, the `catch (e) → catch {}` cleanups, the jest-mock rewrites (`typeof import(...)` instead of `jest.requireActual`), the `export_diagnostics_command.test.ts` mock restructuring (moving off `Object.defineProperty` on a module namespace to an explicit `jest.mock` factory), and the small type/interface tweaks (`DeepPartialArray`, `DuoWorkflowConfiguration`) driven by the new lint rules. I cross-checked several of these against their call sites and surrounding files (e.g. `log_collector.ts`, `export_diagnostics_command.ts`, the e2e helper files using WebdriverIO's global `$`) and found them to be faithful, low-risk mechanical refactors consistent with the MR's stated goals — no functional regressions found there. The two things I flagged are: the webviews' `lint`/`lint:eslint` scripts now prefix `ESLINT_USE_FLAT_CONFIG=false` directly, which is POSIX-only shell syntax and will break on native Windows `cmd.exe` (worth a `cross-env`), and a minor maintainability note about re-enabling a couple of Prettier-conflicting stylistic rules for `.ts` files in the new flat config. Overall this is a mechanical, well-documented dependency/config migration; the remaining work for the author is trivial (cross-env or equivalent) if the Windows-lint concern is judged in scope.\n\n2 findings (2 minor) across 2 files:\n\n**Minor**\n- cross-platform-script: `webviews/vue2/package.json:15`\n- cross-platform-script: `webviews/vue3/package.json:13`",
-      "createdAt": "2026-09-29T02:49:02Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/deeeb0da4834e66273b8adb7d28a72aa4bc9d6c8",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-09-29T03:15:18Z",
-   "resolvedBy": {
-    "username": "elwyn-gitlab"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/3920728236",
-      "body": "**[Minor] cross-platform-script**\n\nSetting an environment variable inline as `VAR=value command` is POSIX shell syntax and will fail on Windows `cmd.exe` (the default shell npm scripts run under on Windows). The rest of the repo's npm scripts (`scripts/*.mjs`) are written to be cross-platform (`node scripts/...`), so this introduces the first shell-syntax dependency. If any contributor lints on Windows without WSL/git-bash, `npm run lint` in this workspace will fail with `'ESLINT_USE_FLAT_CONFIG' is not recognized...`. Consider using `cross-env` (already a common devDependency pattern) or moving the flag into an `.eslintrc`/config detection mechanism instead.",
-      "createdAt": "2026-09-29T02:49:03Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 15,
-       "oldLine": null,
-       "newPath": "webviews/vue2/package.json",
-       "oldPath": "webviews/vue2/package.json",
-       "diffRefs": {
-        "baseSha": "bd093e547c0d03fe0d00e27d47e9660b2c03a26a",
-        "headSha": "be2b1f12e1ee1ab3bc31ef5bfa2f7a764e2d8b93",
-        "startSha": "bf3cdd38781c5ee3328802869bd5e9733902691f"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/3920800509",
-      "body": "Same as other comment",
-      "createdAt": "2026-09-29T03:15:17Z",
-      "system": false,
-      "author": {
-       "username": "elwyn-gitlab",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 15,
-       "oldLine": null,
-       "newPath": "webviews/vue2/package.json",
-       "oldPath": "webviews/vue2/package.json",
-       "diffRefs": {
-        "baseSha": "bd093e547c0d03fe0d00e27d47e9660b2c03a26a",
-        "headSha": "be2b1f12e1ee1ab3bc31ef5bfa2f7a764e2d8b93",
-        "startSha": "bf3cdd38781c5ee3328802869bd5e9733902691f"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/9842ddd12b185177deaf08aefe3502358de51184",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-09-29T03:14:55Z",
-   "resolvedBy": {
-    "username": "elwyn-gitlab"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/3920728245",
-      "body": "**[Minor] cross-platform-script**\n\nSame cross-platform concern as `webviews/vue2/package.json`: `VAR=value command` inline env-var syntax is POSIX-only and breaks on Windows `cmd.exe`. Consider `cross-env` for portability, consistent with the rest of the repo's npm scripts.",
-      "createdAt": "2026-09-29T02:49:03Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 13,
-       "oldLine": null,
-       "newPath": "webviews/vue3/package.json",
-       "oldPath": "webviews/vue3/package.json",
-       "diffRefs": {
-        "baseSha": "bd093e547c0d03fe0d00e27d47e9660b2c03a26a",
-        "headSha": "be2b1f12e1ee1ab3bc31ef5bfa2f7a764e2d8b93",
-        "startSha": "bf3cdd38781c5ee3328802869bd5e9733902691f"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/3920799483",
-      "body": "> :robot: :speech_balloon: **Why I'm skipping it:** the syntax point is correct, but it doesn't break anything that works today.\n> - `npm run lint` already fails on native `cmd.exe` before it reaches the webviews. The root `lint:prettier` step uses single-quoted globs (`prettier --check '**/*.{js,ts,...}'`), and `cmd.exe` passes the quotes through literally.\n> - Other scripts are already POSIX-only too: `cp -R` in `prepare:test:integration`, and the single-quoted `concurrently 'npm:chat'` in both webviews' `build`/`watch`.\n> - The only Windows CI job (`test-e2e-windows`) runs `npm run package` and wdio. It never runs lint.\n> - `cross-env` isn't a dependency anywhere in the repo. Adding it to both webviews to support something that already doesn't work is extra weight.\n> - This is also temporary. The prefix goes away when the webviews move to ESLint 9.\n>\n> Duo also says the rest of the repo's scripts are cross-platform. The examples above show they aren't.",
-      "createdAt": "2026-09-29T03:14:54Z",
-      "system": false,
-      "author": {
-       "username": "elwyn-gitlab",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 13,
-       "oldLine": null,
-       "newPath": "webviews/vue3/package.json",
-       "oldPath": "webviews/vue3/package.json",
-       "diffRefs": {
-        "baseSha": "bd093e547c0d03fe0d00e27d47e9660b2c03a26a",
-        "headSha": "be2b1f12e1ee1ab3bc31ef5bfa2f7a764e2d8b93",
-        "startSha": "bf3cdd38781c5ee3328802869bd5e9733902691f"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/8a02efc77920ec1a2c47f4f16b6ca0e70547b693",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3920800563",
-      "body": "resolved all threads",
-      "createdAt": "2026-09-29T03:15:18Z",
-      "system": true,
-      "author": {
-       "username": "elwyn-gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/6ffc9855eaecc2d6042eb6d23692622872668253",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3920801028",
-      "body": "marked this merge request as **ready**",
-      "createdAt": "2026-09-29T03:15:29Z",
-      "system": true,
-      "author": {
-       "username": "elwyn-gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/cb96a581de4fa00bfad6481af1e2ab07bc6dcf5f",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3920813353",
-      "body": "mentioned in issue #2344",
-      "createdAt": "2026-09-29T03:19:10Z",
-      "system": true,
-      "author": {
-       "username": "elwyn-gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/b70328abd334ff28010005ae8b229ca784065449",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-10-01T18:19:32Z",
-   "resolvedBy": {
-    "username": "juhee.lee"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/3920857794",
-      "body": "Note: I'm considering the webviews out of scope here as MR is already larger than I'd like. Followup issue raised for the webview lint upgrade:\n\nhttps://gitlab.com/gitlab-org/gitlab-vscode-extension/-/work_items/2344+",
-      "createdAt": "2026-09-29T03:34:15Z",
-      "system": false,
-      "author": {
-       "username": "elwyn-gitlab",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 15,
-       "oldLine": null,
-       "newPath": "webviews/vue2/package.json",
-       "oldPath": "webviews/vue2/package.json",
-       "diffRefs": {
-        "baseSha": "bd093e547c0d03fe0d00e27d47e9660b2c03a26a",
-        "headSha": "be2b1f12e1ee1ab3bc31ef5bfa2f7a764e2d8b93",
-        "startSha": "bf3cdd38781c5ee3328802869bd5e9733902691f"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/7e6eac8d26376e2f01870af83c51015d3e5570c9",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-10-01T18:19:35Z",
-   "resolvedBy": {
-    "username": "juhee.lee"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/3920857806",
-      "body": "This is necessary as upstream gitlab eslint plugin unfortunately still references the older versions\n\n<details>\n<summary>:robot: :speech_balloon: Click to expand</summary>\n\nThe overrides stop `@gitlab/eslint-plugin` from quietly using its own old copy of typescript-eslint.\n\nIts `eslint9` entry point loads the TS plugin and parser from inside its own package, and the plugin still depends on v7:\n\n```ts\n// node_modules/@gitlab/eslint-plugin/package.json (21.5.0)\n\"dependencies\": { \"@typescript-eslint/eslint-plugin\": \"^7.14.1\" }\n// node_modules/@gitlab/eslint-plugin/eslint9/configs/typescript.js\nconst tsEslint = require('@typescript-eslint/eslint-plugin');   // resolved from the plugin's own dir\nconst tsParser = require('@typescript-eslint/parser');\n```\n\nWith the overrides, npm keeps one copy of typescript-eslint at 8.70.0, and that's the copy the plugin loads. The plugin README says to add them, and LSP does the same.\n\nThe `parser` line isn't needed right now. With only the `eslint-plugin` override, the lockfile is identical to the current one, all 2211 entries. The nested parser only showed up because v7 of the plugin pulled it in as a peer, and the `eslint9` config itself resolves the parser through hoisting.\n\nI'd still keep both lines. That's exactly what the upstream README says to do, it costs nothing, and it keeps the setup correct if a later plugin version adds the parser as a direct dependency.\n</details>",
-      "createdAt": "2026-09-29T03:34:15Z",
-      "system": false,
-      "author": {
-       "username": "elwyn-gitlab",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 481,
-       "oldLine": null,
-       "newPath": "package.json",
-       "oldPath": "package.json",
-       "diffRefs": {
-        "baseSha": "bd093e547c0d03fe0d00e27d47e9660b2c03a26a",
-        "headSha": "be2b1f12e1ee1ab3bc31ef5bfa2f7a764e2d8b93",
-        "startSha": "bf3cdd38781c5ee3328802869bd5e9733902691f"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/579cf17742533f2f3fbf55cbd4e4cf4d0ac72cb9",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3920857832",
-      "body": "left review comments",
-      "createdAt": "2026-09-29T03:34:16Z",
-      "system": true,
-      "author": {
-       "username": "elwyn-gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/967152c9740b215f3079c5382f9c47e5497b07cd",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-10-01T18:19:23Z",
-   "resolvedBy": {
-    "username": "juhee.lee"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiscussionNote/3920858702",
-      "body": "Hey @tristan.read / @juhee.lee, it seems you both previously looked into this eslint upgrade stuff. I had another go at it, and got this MR working with passing CI.\n\nIt's... bigger than anticipated :sweat_smile: although a lot of the lines are package-lock.json\n\nI wonder if you had any feedback? (low priority review request!)",
-      "createdAt": "2026-09-29T03:34:27Z",
-      "system": false,
-      "author": {
-       "username": "elwyn-gitlab",
-       "bot": false
-      },
-      "position": null
-     },
-     {
-      "id": "gid://gitlab/DiscussionNote/3927193241",
-      "body": "@elwyn-gitlab Thank you for picking this up :yay-frog: I left a few blocking comments to review. Please take a look and let me know.",
-      "createdAt": "2026-09-30T00:50:09Z",
-      "system": false,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
-      },
-      "position": null
-     },
-     {
-      "id": "gid://gitlab/DiscussionNote/3927353253",
-      "body": "Thanks for the review @juhee.lee, great catches on those two issues. I pushed fixes :ping_pong:",
-      "createdAt": "2026-09-30T01:53:24Z",
-      "system": false,
-      "author": {
-       "username": "elwyn-gitlab",
-       "bot": false
-      },
-      "position": null
-     },
-     {
-      "id": "gid://gitlab/DiscussionNote/3927686575",
-      "body": "This looks good to me @elwyn-gitlab, thanks for taking this on! I'll approve :rocket:",
-      "createdAt": "2026-09-30T03:55:39Z",
-      "system": false,
-      "author": {
-       "username": "tristan.read",
-       "bot": false
-      },
-      "position": null
-     },
-     {
-      "id": "gid://gitlab/DiscussionNote/3927707931",
-      "body": "One meta note - the MR description says it closes #1896, but I'd suggest maybe we don't close until the webviews are done, OR create a new issue for upgrading the webviews to v9.",
-      "createdAt": "2026-09-30T04:05:26Z",
-      "system": false,
-      "author": {
-       "username": "tristan.read",
-       "bot": false
-      },
-      "position": null
-     },
-     {
-      "id": "gid://gitlab/DiscussionNote/3927717041",
-      "body": "Webview upgrade issue created: https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/work_items/2344+",
-      "createdAt": "2026-09-30T04:08:55Z",
-      "system": false,
-      "author": {
-       "username": "elwyn-gitlab",
-       "bot": false
-      },
-      "position": null
-     },
-     {
-      "id": "gid://gitlab/DiscussionNote/3940069864",
-      "body": "Thank you for the fixes, looks good! Let's get this merged :rocket:",
-      "createdAt": "2026-10-01T18:19:22Z",
-      "system": false,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/de7215afe450cc2813f30faa25629038fea56057",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3920858719",
-      "body": "requested review from @tristan.read and @juhee.lee",
-      "createdAt": "2026-09-29T03:34:27Z",
-      "system": true,
-      "author": {
-       "username": "elwyn-gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/dae3f6217523ecceff5c69bcfb05804af1330aa8",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-10-01T18:19:39Z",
-   "resolvedBy": {
-    "username": "juhee.lee"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/3927191768",
-      "body": "**blocking**: Some eslint-plugin-import rules can't see `.ts` files anymore.\n\nRules like `no-cycle`, `no-deprecated`, `named` have to open the files you import, not just the file being linted.\n\nThe old `.ts` override extended `plugin:import/typescript`, which added `.ts` to that list and set `@typescript-eslint/parser` for it (`import/parsers`). The `eslint9` entry point doesn't set either, so the effective list is now `['.js', '.mjs', '.jsx']` from upstream `base/imports.js`. Resolving `./foo` to `foo.ts` works, but the plugin then refuses to read it.\n\nI tried creating two files, `test_a.ts` and `test_b.ts` which imports from each other. As of now, it doesn't show any error but after the suggested fix below, error is visible.\n\n**Suggested fix.** This adds no new errors on the current code.\n\n```js\nconst importPlugin = require('eslint-plugin-import');\n\nconst { settings, rules } = importPlugin.flatConfigs.typescript;\n// ...\n  {\n    files: ['**/*.ts'],\n    settings,\n    rules,\n  },\n```\n\nThe `explicit-member-accessibility` rule repeats what upstream `eslint9/configs/typescript.js` already sets for `**/*.ts`, so you can replace that rule rather than keep both.",
-      "createdAt": "2026-09-30T00:49:25Z",
-      "system": false,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 49,
-       "oldLine": null,
-       "newPath": "eslint.config.js",
-       "oldPath": "eslint.config.js",
-       "diffRefs": {
-        "baseSha": "bd093e547c0d03fe0d00e27d47e9660b2c03a26a",
-        "headSha": "be2b1f12e1ee1ab3bc31ef5bfa2f7a764e2d8b93",
-        "startSha": "bf3cdd38781c5ee3328802869bd5e9733902691f"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/6458d28f591dc59bd23dae171b54cdcac4437da2",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-10-01T18:19:47Z",
-   "resolvedBy": {
-    "username": "juhee.lee"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/3927191790",
-      "body": "**blocking:** dot-directories are linted now, so `npm run lint` may run out of memory in some local setups\n\nESLint 8 ignored dotfiles and dot-directories automatically. By default, flat config only ignores `**/node_modules/` and `.git/` ([docs](https://eslint.org/docs/latest/use/configure/ignore), pointing to v10 doc but I was hitting out of memory error locally in this branch). So `eslint .` now goes into:\n\n- `.yalc/`, used by the yalc workflow in `docs/developer/gitlab-ui.md`\n- `.vscode-test/` and `.vscode-test-web/`, the VS Code downloads that `test:integration` creates\n- `test/e2e/.wdio-vscode-service/`\n\n```suggestion:-0+0\n  { ignores: ['**/.*/', 'node_modules/', 'webviews/', 'out/', 'dist-*/', 'eslint.config.js'] },\n```",
-      "createdAt": "2026-09-30T00:49:26Z",
-      "system": false,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 5,
-       "oldLine": null,
-       "newPath": "eslint.config.js",
-       "oldPath": "eslint.config.js",
-       "diffRefs": {
-        "baseSha": "bd093e547c0d03fe0d00e27d47e9660b2c03a26a",
-        "headSha": "70d7235bf409d8d110ecd7cbbee6a70d0fc83798",
-        "startSha": "bd093e547c0d03fe0d00e27d47e9660b2c03a26a"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/3927351703",
-      "body": "changed this line in [version 3 of the diff](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3368/diffs?diff_id=2063892426&start_sha=70d7235bf409d8d110ecd7cbbee6a70d0fc83798#f870111cc602b3d3e10ac380e0d1de4b6d105c67_5_8)",
-      "createdAt": "2026-09-30T01:52:48Z",
-      "system": true,
-      "author": {
-       "username": "elwyn-gitlab",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 5,
-       "oldLine": null,
-       "newPath": "eslint.config.js",
-       "oldPath": "eslint.config.js",
-       "diffRefs": {
-        "baseSha": "bd093e547c0d03fe0d00e27d47e9660b2c03a26a",
-        "headSha": "70d7235bf409d8d110ecd7cbbee6a70d0fc83798",
-        "startSha": "bd093e547c0d03fe0d00e27d47e9660b2c03a26a"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/8ff2dbf20b6c354044671d9e9f1f4a026302fb16",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3927191808",
-      "body": "requested changes",
-      "createdAt": "2026-09-30T00:49:27Z",
-      "system": true,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/e0d24c7048e8cecfe61a01a48e7aa6164f2c489a",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3927351726",
-      "body": "added 2 commits\n\n<ul><li>79260ae5 - fix(eslint): restore typescript settings for import plugin</li><li>be2b1f12 - fix(eslint): ignore dot-directories like eslint 8 did</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3368/diffs?diff_id=2063892426&start_sha=70d7235bf409d8d110ecd7cbbee6a70d0fc83798)",
-      "createdAt": "2026-09-30T01:52:48Z",
-      "system": true,
-      "author": {
-       "username": "elwyn-gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/a911b6ccc65778642658ba54447cca58d0656b08",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3927353238",
-      "body": "requested review from @juhee.lee",
-      "createdAt": "2026-09-30T01:53:23Z",
-      "system": true,
-      "author": {
-       "username": "elwyn-gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/d78f2ed47fb2eb067f6ff19f08f93ca9b6c7768f",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3927357086",
-      "body": "changed the description",
-      "createdAt": "2026-09-30T01:54:54Z",
-      "system": true,
-      "author": {
-       "username": "elwyn-gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/e78d64d7e07ce89c5424f84575fc878b07d9ae8e",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-10-01T18:19:41Z",
-   "resolvedBy": {
-    "username": "juhee.lee"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiscussionNote/3927368739",
-      "body": "I do not have access to the following files due to an active context exclusion policy:\n* src/desktop/language_server/desktop_language_client_factory.ts\n[Learn more](https://gitlab.com/help/user/gitlab_duo/context.md#exclude-context-from-gitlab-duo)\nI focused on the lines marked `since_last_review=\"true\"`, which are concentrated in `eslint.config.js`: the new `eslint-plugin-import` require, the `importPlugin.flatConfigs.typescript` destructuring used to restore `import/typescript`-equivalent settings/rules for `.ts` files, and the added `**/.*/` ignore pattern. The rest of the diff (unmarked, reviewed as context) is a mechanical, well-explained ESLint 9 migration: `catch (e)` → `catch {}` for unused bindings, `jest.requireActual` mocks switched to `typeof import(...)`, a couple of type-only rewrites (`_DeepPartialArray`, `DuoWorkflowConfiguration`), disable-comment renames (`ban-types` → `no-unsafe-function-type`), and webview package.json changes pinning ESLint 8 flat-config opt-out plus adding `eslint-config-airbnb-base`/`eslint-plugin-import` locally — all consistent with the MR description and the two dedicated follow-up \"fix\" commits visible in the branch history. I raised one moderate-confidence question about whether the `import` plugin namespace used by the newly-added `.ts`-specific `settings`/`rules` block (and the pre-existing generic `import/*` rules) is actually registered anywhere in this flat config, since the destructuring drops any `plugins` entry from the upstream preset and I could not locate a `plugins:` key elsewhere in the file or confirm the shape of `@gitlab/eslint-plugin`'s base config from this checkout. This is a config file, not app logic, so if it is an issue it would show up immediately as a hard lint failure rather than a runtime bug — worth a quick manual `npx eslint --print-config` check on a `.ts` file to settle it.\n\n1 finding (1 major) across 1 file:\n\n**Major**\n- eslint-config-correctness: `eslint.config.js:5`",
-      "createdAt": "2026-09-30T02:00:01Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     },
-     {
-      "id": "gid://gitlab/DiscussionNote/3927669920",
-      "body": "Huh, this is indeed true @elwyn-gitlab \n\n![Screenshot_2026-09-30_at_4.48.08_PM](/uploads/7bd1933819ab66b58ee9f1b117d8f4a6/Screenshot_2026-09-30_at_4.48.08_PM.png){width=900 height=153}\n\nI can't think why this would be here, except for testing purposes. I'll remove it from exclusions and make a note in the slack channel in case it was deliberate.",
-      "createdAt": "2026-09-30T03:49:04Z",
-      "system": false,
-      "author": {
-       "username": "tristan.read",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/fba5939e4a791f41b8a9f7a8b60b0b04773cadc3",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-09-30T03:16:33Z",
-   "resolvedBy": {
-    "username": "elwyn-gitlab"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/3927368765",
-      "body": "**[Major] eslint-config-correctness**\n\nThis destructures only `settings` and `rules` out of `eslint-plugin-import`'s `flatConfigs.typescript` preset, discarding any `plugins` entry that preset object may carry (eslint-plugin-import's flat presets typically bundle `plugins: { import: importPlugin }` alongside `settings`/`rules`). Flat config has no implicit name-based plugin resolution like eslintrc did — if the `import` plugin isn't registered under that name by some other block in this file (I could not find a `plugins:` key anywhere in `eslint.config.js`), then applying `importTsRules` (and the pre-existing top-level `import/*` rules) to `.ts` files would fail with a \"could not find plugin 'import'\" configuration error rather than silently no-op.\n\nI wasn't able to confirm from the checked-out repo whether `@gitlab/eslint-plugin`'s `base` flat config (spread via `...gitlab.configs.typescript` at the top, used for all files including `.ts`) already registers the `import` plugin under the plain `import` namespace — if it does, this is fine, since flat config plugin registrations merge across all config objects matching a file. Given the PR states the lint pipeline is green and this destructuring was itself added in a dedicated follow-up fix commit (\"restore typescript settings for import plugin\"), it's plausible this was already verified working. Worth double-checking that `npm run lint` actually exercises `.ts` files under this exact rule set (e.g. `import/no-extraneous-dependencies` from the generic block) without a plugin-resolution error.",
-      "createdAt": "2026-09-30T02:00:01Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 5,
-       "oldLine": null,
-       "newPath": "eslint.config.js",
-       "oldPath": "eslint.config.js",
-       "diffRefs": {
-        "baseSha": "bd093e547c0d03fe0d00e27d47e9660b2c03a26a",
-        "headSha": "be2b1f12e1ee1ab3bc31ef5bfa2f7a764e2d8b93",
-        "startSha": "bf3cdd38781c5ee3328802869bd5e9733902691f"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/3927585922",
-      "body": "> :robot: :speech_balloon: **Why it's not valid:** the base config does register it.\n> - `eslint9/configs/base.js` registers `plugins: { unicorn, promise, import }`.\n> - The first object in `eslint9/configs/typescript.js` spreads `...baseConfig.plugins` and has no `files` restriction, so it applies to every file, including `.ts`.\n> - `--print-config src/desktop/extension.ts` on this branch lists `@, unicorn, promise, import, @typescript-eslint` as plugins. It also shows `import/no-cycle` on, `import/named` off, and `import/parsers` set for `.ts`, so the new block takes effect.\n> - The pipeline for `be2b1f12` (the latest commit) passed, and its `lint` job succeeded. A missing plugin would make every lint run fail outright.\n>\n> Copying the preset's `plugins` entry as well would be wrong. Flat config throws \"Cannot redefine plugin\" if two different objects register the same name. Using only `settings` and `rules` avoids that.",
-      "createdAt": "2026-09-30T03:16:31Z",
-      "system": false,
-      "author": {
-       "username": "elwyn-gitlab",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 5,
-       "oldLine": null,
-       "newPath": "eslint.config.js",
-       "oldPath": "eslint.config.js",
-       "diffRefs": {
-        "baseSha": "bd093e547c0d03fe0d00e27d47e9660b2c03a26a",
-        "headSha": "be2b1f12e1ee1ab3bc31ef5bfa2f7a764e2d8b93",
-        "startSha": "bf3cdd38781c5ee3328802869bd5e9733902691f"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/2ffe1f7438eac5a582395e849a9f9d94d5246f10",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3927686589",
-      "body": "approved this merge request",
-      "createdAt": "2026-09-30T03:55:39Z",
-      "system": true,
-      "author": {
-       "username": "tristan.read",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/138ea31953bd2c537598622c809cd4365b297419",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3939128075",
-      "body": "<!-- triage-ops plan-mr-review-nudge-juhee.lee info -->\n`juhee.lee` currently has 13 active review requests — response may be delayed.\n\n---\n_[Improve this message](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/lib/mr_reviewer_response_helper.rb)_",
-      "createdAt": "2026-10-01T15:40:13Z",
-      "system": false,
-      "author": {
-       "username": "gitlab-bot",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/505ab706d336133e6f481da8fedc2ad66e329242",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3940070356",
-      "body": "approved this merge request",
-      "createdAt": "2026-10-01T18:19:29Z",
-      "system": true,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/d31a34ff292ef6596baaeb2ade82b698464f4ccf",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3940072227",
-      "body": "resolved all threads",
-      "createdAt": "2026-10-01T18:19:47Z",
-      "system": true,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/135316d3e142757619f379703bcd0a12498f6167",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3940077664",
-      "body": "started a [merge train](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_trains)",
-      "createdAt": "2026-10-01T18:20:19Z",
-      "system": true,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/5ec290738aedc97481b9630e6a5fbc6361274506",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3940322517",
-      "body": "mentioned in commit 456fd6e04c20c25c1a8332c2a31b9ac10c58dc17",
-      "createdAt": "2026-10-01T19:05:30Z",
-      "system": true,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/1368fb6da295cc2b10c234e46d3bab2344d392c2",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3944211295",
-      "body": ":tada: This MR is included in version 6.94.1 :tada:\n\nThe release is available on [GitLab release](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/releases/v6.94.1).\n\nYour **[semantic-release](https://github.com/semantic-release/semantic-release)** bot :package: :rocket:",
-      "createdAt": "2026-10-02T10:04:39Z",
-      "system": false,
-      "author": {
-       "username": "ghost1",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/3b4a9c5d4b40afaaf4ac890b9512676820776688",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4408237043",
-      "body": "mentioned in merge request !3594",
-      "createdAt": "2026-12-06T12:42:49Z",
-      "system": true,
-      "author": {
-       "username": "anudeep0306",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  }
- ]
 }

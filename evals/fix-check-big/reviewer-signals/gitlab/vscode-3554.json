@@ -1,304 +1,304 @@
 {
- "project": "gitlab-org/gitlab-vscode-extension",
- "iid": "3554",
- "title": "chore(deps): update dependency semantic-release to v26",
- "description": "This MR contains the following updates:\n\n| Package | Type | Update | Change |\n|---|---|---|---|\n| [semantic-release](https://github.com/semantic-release/semantic-release) | devDependencies | major | [`^24.2.9` → `^26.0.1`](https://renovatebot.com/diffs/npm/semantic-release/24.2.9/26.0.1) |\n\nMR created with the help of [gitlab-org/frontend/renovate-gitlab-bot](https://gitlab.com/gitlab-org/frontend/renovate-gitlab-bot)\n\n---\n\n### Release Notes\n\n<details>\n<summary>semantic-release/semantic-release (semantic-release)</summary>\n\n### [`v26.0.1`](https://github.com/semantic-release/semantic-release/releases/tag/v26.0.1)\n\n[Compare Source](https://github.com/semantic-release/semantic-release/compare/v26.0.0...v26.0.1)\n\n##### Bug Fixes\n\n- **deps:** update dependency execa to v10 ([#&#8203;4258](https://github.com/semantic-release/semantic-release/issues/4258)) ([687aae5](https://github.com/semantic-release/semantic-release/commit/687aae5bc0a62f5526096a0a3e755b2e63d25fe3))\n\n### [`v26.0.0`](https://github.com/semantic-release/semantic-release/releases/tag/v26.0.0)\n\n[Compare Source](https://github.com/semantic-release/semantic-release/compare/v25.0.9...v26.0.0)\n\n##### Bug Fixes\n\n- **deprecation:** address DEP0169 ([#&#8203;4320](https://github.com/semantic-release/semantic-release/issues/4320)) ([00fa2b1](https://github.com/semantic-release/semantic-release/commit/00fa2b1f0b8dcdadf6483b668a18cc1823a6dbcd))\n- **deps:** upgrade to the new beta of the npm plugin ([6332386](https://github.com/semantic-release/semantic-release/commit/63323861a3d4abf3ff85c689fd82166531c10412))\n- **deps:** upgrade to the new beta of the npm plugin ([#&#8203;4319](https://github.com/semantic-release/semantic-release/issues/4319)) ([c46a061](https://github.com/semantic-release/semantic-release/commit/c46a061bc5f85c3a09979fdfb602cc7d0b10cf6a))\n- **release:** trigger ([76fa7c6](https://github.com/semantic-release/semantic-release/commit/76fa7c6776cf922027662d718d2b62e045526d9a))\n\n##### chore\n\n- **ci:** update Node.js engine version and test matrix ([#&#8203;4269](https://github.com/semantic-release/semantic-release/issues/4269)) ([39b1ea6](https://github.com/semantic-release/semantic-release/commit/39b1ea693b9d747c6a5ea623f78e28323237dfe8))\n\n##### Features\n\n- implement tags push in `verifyAuth` dry-run operation and isolate branch status check ([#&#8203;3447](https://github.com/semantic-release/semantic-release/issues/3447)) ([3e2a071](https://github.com/semantic-release/semantic-release/commit/3e2a07107d6818b56c7a1408382f57eca2c0b289)), closes [#&#8203;3437](https://github.com/semantic-release/semantic-release/issues/3437)\n- integrate [@&#8203;semantic-release/core](https://github.com/semantic-release/core) engine ([#&#8203;4334](https://github.com/semantic-release/semantic-release/issues/4334)) ([ff9aa0a](https://github.com/semantic-release/semantic-release/commit/ff9aa0aa68fa1c09457930dcc78adf667b418411))\n- **node-versions:** drop support for node versions before the promotion of v26 to LTS ([f20d711](https://github.com/semantic-release/semantic-release/commit/f20d711cb5d69a69139efa9598afefc2ed236919))\n\n##### BREAKING CHANGES\n\n- **node-versions:** a minimum of node v26.13.0 is required. find our configuration recommentation at\n  <https://semantic-release.org/support/node-version/#run-at-least-one-ci-job-with-a-version-of-node-that-meets-our-version-requirement>\n- **deps:** the npm cli is upgraded to v12. find details about\n  breaking changes at <https://github.com/npm/cli/releases/tag/v12.0.0>\n- `semantic-release` now checks if your local branch is\n  up-to-date with your remote repo branch after of push permission\n  verification.\n\n### [`v25.0.9`](https://github.com/semantic-release/semantic-release/releases/tag/v25.0.9)\n\n[Compare Source](https://github.com/semantic-release/semantic-release/compare/v25.0.8...v25.0.9)\n\n##### Bug Fixes\n\n- do not expose the authenticated repository URL in EGITNOPERMISSION errors ([#&#8203;4283](https://github.com/semantic-release/semantic-release/issues/4283)) ([8d905a5](https://github.com/semantic-release/semantic-release/commit/8d905a56e80030c141a71a32c0c4cb870e90470a))\n\n### [`v25.0.8`](https://github.com/semantic-release/semantic-release/releases/tag/v25.0.8)\n\n[Compare Source](https://github.com/semantic-release/semantic-release/compare/v25.0.7...v25.0.8)\n\n##### Bug Fixes\n\n- handle potential null values in commit message and gitTags trimming ([0a60004](https://github.com/semantic-release/semantic-release/commit/0a60004a6adbbb0e143397f3d7f9a6f81c48999a))\n- **hide-sensitive:** mask key/auth/webhook env vars ([973d763](https://github.com/semantic-release/semantic-release/commit/973d763c2e2527bc044540ae4d3c0f5586804824))\n- mask sensitive environment variables and improve commit handling ([#&#8203;4252](https://github.com/semantic-release/semantic-release/issues/4252)) ([1bfdc52](https://github.com/semantic-release/semantic-release/commit/1bfdc5297603270e04010a1fc0bb2e51a00c7947))\n- prevent template evaluation syntax in branch expansion and tag formatting ([f121540](https://github.com/semantic-release/semantic-release/commit/f121540e89d254e708193884fcb56fb41ea11edf))\n\n### [`v25.0.7`](https://github.com/semantic-release/semantic-release/releases/tag/v25.0.7)\n\n[Compare Source](https://github.com/semantic-release/semantic-release/compare/v25.0.6...v25.0.7)\n\n##### Bug Fixes\n\n- argument Injection via repositoryUrl in package.json ([#&#8203;4245](https://github.com/semantic-release/semantic-release/issues/4245)) ([c46dbda](https://github.com/semantic-release/semantic-release/commit/c46dbdaeda06bf14e4bfeefd79c9ae57ce31dfcf))\n\n### [`v25.0.6`](https://github.com/semantic-release/semantic-release/releases/tag/v25.0.6)\n\n[Compare Source](https://github.com/semantic-release/semantic-release/compare/v25.0.5...v25.0.6)\n\n##### Bug Fixes\n\n- ensure encoded secrets get masked ([8e28dd3](https://github.com/semantic-release/semantic-release/commit/8e28dd3d6c126d8c724027f532452d2f1e3ec9d4))\n\n### [`v25.0.5`](https://github.com/semantic-release/semantic-release/releases/tag/v25.0.5)\n\n[Compare Source](https://github.com/semantic-release/semantic-release/compare/v25.0.4...v25.0.5)\n\n##### Bug Fixes\n\n- **revert:** next ([#&#8203;4200](https://github.com/semantic-release/semantic-release/issues/4200)) ([db8ffaa](https://github.com/semantic-release/semantic-release/commit/db8ffaad90139532f30c0fcd955cf52ffdc1a267))\n\n### [`v25.0.4`](https://github.com/semantic-release/semantic-release/releases/tag/v25.0.4)\n\n[Compare Source](https://github.com/semantic-release/semantic-release/compare/v25.0.3...v25.0.4)\n\n##### Bug Fixes\n\n- **code-quality:** add missing comma in context object for consistency ([493d6cd](https://github.com/semantic-release/semantic-release/commit/493d6cdaa1ed697427acea596d0d25eb53b462a2))\n\n### [`v25.0.3`](https://github.com/semantic-release/semantic-release/releases/tag/v25.0.3)\n\n[Compare Source](https://github.com/semantic-release/semantic-release/compare/v25.0.2...v25.0.3)\n\n##### Bug Fixes\n\n- **deps:** remove deprecated semver-diff ([#&#8203;3980](https://github.com/semantic-release/semantic-release/issues/3980)) ([f404124](https://github.com/semantic-release/semantic-release/commit/f4041244addfdea14558cbb11cc7211fb797943f))\n\n### [`v25.0.2`](https://github.com/semantic-release/semantic-release/releases/tag/v25.0.2)\n\n[Compare Source](https://github.com/semantic-release/semantic-release/compare/v25.0.1...v25.0.2)\n\n##### Bug Fixes\n\n- **deps:** update dependency read-package-up to v12 ([#&#8203;3935](https://github.com/semantic-release/semantic-release/issues/3935)) ([1494cb9](https://github.com/semantic-release/semantic-release/commit/1494cb99a957c3be8cd5e02b13ebe21155c83e10))\n\n### [`v25.0.1`](https://github.com/semantic-release/semantic-release/releases/tag/v25.0.1)\n\n[Compare Source](https://github.com/semantic-release/semantic-release/compare/v25.0.0...v25.0.1)\n\n##### Bug Fixes\n\n- **deps:** update to the latest version of the npm plugin to add trusted publishing support ([fad173e](https://github.com/semantic-release/semantic-release/commit/fad173e5fc767c8193027e77bb04b1103eebdcd3)), closes [semantic-release/npm#958](https://github.com/semantic-release/npm/issues/958)\n\n### [`v25.0.0`](https://github.com/semantic-release/semantic-release/releases/tag/v25.0.0)\n\n[Compare Source](https://github.com/semantic-release/semantic-release/compare/v24.2.9...v25.0.0)\n\n##### Bug Fixes\n\n- **deps:** update dependency hosted-git-info to v9 ([9fa04f8](https://github.com/semantic-release/semantic-release/commit/9fa04f85df77cb84c9adf8a582fbf39149244f1b))\n- **deps:** update dependency yargs to v18 ([#&#8203;3745](https://github.com/semantic-release/semantic-release/issues/3745)) ([cde9a72](https://github.com/semantic-release/semantic-release/commit/cde9a720d6a005af3ce31670f950adb01f530db9))\n- **deps:** update to the stable version of the github plugin ([f12cf81](https://github.com/semantic-release/semantic-release/commit/f12cf8101a7f6576249dfafd7c6a10245ee6234c))\n- **deps:** update to the stable version of the release-notes-generator plugin ([d9def72](https://github.com/semantic-release/semantic-release/commit/d9def723917b05f1e96b91b597d5a2a3bd700444))\n- **deps:** updated to the stable version of the commit-analyzer plugin ([291533b](https://github.com/semantic-release/semantic-release/commit/291533b1a93daf2543f20b08a5d13f56ce72cf97))\n- **deps:** upgrade to the new major version of the npm plugin, which upgrades npm to v11 for publishing ([1be8290](https://github.com/semantic-release/semantic-release/commit/1be8290a6169e3855fc7c32a8e1364e187c6f30d))\n\n##### Features\n\n- **node-versions:** drop support for node versions v20, v21, and v23 ([56d16f4](https://github.com/semantic-release/semantic-release/commit/56d16f428420860cbcc0da67e5b5f370f7c23565))\n- **node-versions:** raise the minimum node version for the v24 range ([116a188](https://github.com/semantic-release/semantic-release/commit/116a1880771f8367ce7e245f8541aa10f247bd7f))\n\n##### BREAKING CHANGES\n\n- **node-versions:** the minimum node version for the v24 range is now v24.10.0\n- **node-versions:** a minimum of node v22.14 is now required\n\n</details>\n\n---\n\n### Configuration\n\n📅 **Schedule**: (UTC)\n\n- Branch creation\n  - At any time (no schedule defined)\n- Automerge\n  - At any time (no schedule defined)\n\n🚦 **Automerge**: Disabled by config. Please merge this manually once you are satisfied.\n\n♻ **Rebasing**: Whenever MR becomes conflicted, or you tick the rebase/retry checkbox.\n\n🔕 **Ignore**: Close this MR and you won't be reminded about this update again.\n\n---\n\n - [ ] <!-- rebase-check -->If you want to rebase/retry this MR, check this box\n\n---\n\nThis MR has been generated by [Mend Renovate CLI](https://github.com/renovatebot/renovate).\n<!--renovate-debug:eyJjcmVhdGVkSW5WZXIiOiI0NC4xMDEuMC1naXRsYWIiLCJ1cGRhdGVkSW5WZXIiOiI0NC4xMDEuMC1naXRsYWIiLCJ0YXJnZXRCcmFuY2giOiJtYWluIiwibGFiZWxzIjpbImF1dG9tYXRpb246Ym90LWF1dGhvcmVkIiwiZGV2b3BzOjpjcmVhdGUiLCJncm91cDo6ZWRpdG9yIGV4dGVuc2lvbnMiLCJtYWludGVuYW5jZTo6ZGVwZW5kZW5jeSIsInNlY3Rpb246OmRldiIsInR5cGU6Om1haW50ZW5hbmNlIl19-->",
- "createdAt": "2026-11-23T05:13:57Z",
- "mergedAt": "2026-11-23T13:21:57Z",
- "webUrl": "https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_requests/3554",
- "author": {
-  "username": "gitlab-dependency-update-bot"
- },
- "diffRefs": {
-  "baseSha": "5262f4ac303013859e4ed00a3176c6fabddf95fb",
-  "headSha": "39d72a8657fe2da193e62e03d16b12b6413264e2",
-  "startSha": "5262f4ac303013859e4ed00a3176c6fabddf95fb"
- },
- "diffStatsSummary": {
-  "additions": 1664,
-  "deletions": 1568,
-  "fileCount": 2
- },
- "approvedBy": {
-  "nodes": [
-   {
-    "username": "viktomas"
-   }
+  "project": "gitlab-org/gitlab-vscode-extension",
+  "iid": "3554",
+  "title": "chore(deps): update dependency semantic-release to v26",
+  "description": "This MR contains the following updates:\n\n| Package | Type | Update | Change |\n|---|---|---|---|\n| [semantic-release](https://github.com/semantic-release/semantic-release) | devDependencies | major | [`^24.2.9` → `^26.0.1`](https://renovatebot.com/diffs/npm/semantic-release/24.2.9/26.0.1) |\n\nMR created with the help of [gitlab-org/frontend/renovate-gitlab-bot](https://gitlab.com/gitlab-org/frontend/renovate-gitlab-bot)\n\n---\n\n### Release Notes\n\n<details>\n<summary>semantic-release/semantic-release (semantic-release)</summary>\n\n### [`v26.0.1`](https://github.com/semantic-release/semantic-release/releases/tag/v26.0.1)\n\n[Compare Source](https://github.com/semantic-release/semantic-release/compare/v26.0.0...v26.0.1)\n\n##### Bug Fixes\n\n- **deps:** update dependency execa to v10 ([#&#8203;4258](https://github.com/semantic-release/semantic-release/issues/4258)) ([687aae5](https://github.com/semantic-release/semantic-release/commit/687aae5bc0a62f5526096a0a3e755b2e63d25fe3))\n\n### [`v26.0.0`](https://github.com/semantic-release/semantic-release/releases/tag/v26.0.0)\n\n[Compare Source](https://github.com/semantic-release/semantic-release/compare/v25.0.9...v26.0.0)\n\n##### Bug Fixes\n\n- **deprecation:** address DEP0169 ([#&#8203;4320](https://github.com/semantic-release/semantic-release/issues/4320)) ([00fa2b1](https://github.com/semantic-release/semantic-release/commit/00fa2b1f0b8dcdadf6483b668a18cc1823a6dbcd))\n- **deps:** upgrade to the new beta of the npm plugin ([6332386](https://github.com/semantic-release/semantic-release/commit/63323861a3d4abf3ff85c689fd82166531c10412))\n- **deps:** upgrade to the new beta of the npm plugin ([#&#8203;4319](https://github.com/semantic-release/semantic-release/issues/4319)) ([c46a061](https://github.com/semantic-release/semantic-release/commit/c46a061bc5f85c3a09979fdfb602cc7d0b10cf6a))\n- **release:** trigger ([76fa7c6](https://github.com/semantic-release/semantic-release/commit/76fa7c6776cf922027662d718d2b62e045526d9a))\n\n##### chore\n\n- **ci:** update Node.js engine version and test matrix ([#&#8203;4269](https://github.com/semantic-release/semantic-release/issues/4269)) ([39b1ea6](https://github.com/semantic-release/semantic-release/commit/39b1ea693b9d747c6a5ea623f78e28323237dfe8))\n\n##### Features\n\n- implement tags push in `verifyAuth` dry-run operation and isolate branch status check ([#&#8203;3447](https://github.com/semantic-release/semantic-release/issues/3447)) ([3e2a071](https://github.com/semantic-release/semantic-release/commit/3e2a07107d6818b56c7a1408382f57eca2c0b289)), closes [#&#8203;3437](https://github.com/semantic-release/semantic-release/issues/3437)\n- integrate [@&#8203;semantic-release/core](https://github.com/semantic-release/core) engine ([#&#8203;4334](https://github.com/semantic-release/semantic-release/issues/4334)) ([ff9aa0a](https://github.com/semantic-release/semantic-release/commit/ff9aa0aa68fa1c09457930dcc78adf667b418411))\n- **node-versions:** drop support for node versions before the promotion of v26 to LTS ([f20d711](https://github.com/semantic-release/semantic-release/commit/f20d711cb5d69a69139efa9598afefc2ed236919))\n\n##### BREAKING CHANGES\n\n- **node-versions:** a minimum of node v26.13.0 is required. find our configuration recommentation at\n  <https://semantic-release.org/support/node-version/#run-at-least-one-ci-job-with-a-version-of-node-that-meets-our-version-requirement>\n- **deps:** the npm cli is upgraded to v12. find details about\n  breaking changes at <https://github.com/npm/cli/releases/tag/v12.0.0>\n- `semantic-release` now checks if your local branch is\n  up-to-date with your remote repo branch after of push permission\n  verification.\n\n### [`v25.0.9`](https://github.com/semantic-release/semantic-release/releases/tag/v25.0.9)\n\n[Compare Source](https://github.com/semantic-release/semantic-release/compare/v25.0.8...v25.0.9)\n\n##### Bug Fixes\n\n- do not expose the authenticated repository URL in EGITNOPERMISSION errors ([#&#8203;4283](https://github.com/semantic-release/semantic-release/issues/4283)) ([8d905a5](https://github.com/semantic-release/semantic-release/commit/8d905a56e80030c141a71a32c0c4cb870e90470a))\n\n### [`v25.0.8`](https://github.com/semantic-release/semantic-release/releases/tag/v25.0.8)\n\n[Compare Source](https://github.com/semantic-release/semantic-release/compare/v25.0.7...v25.0.8)\n\n##### Bug Fixes\n\n- handle potential null values in commit message and gitTags trimming ([0a60004](https://github.com/semantic-release/semantic-release/commit/0a60004a6adbbb0e143397f3d7f9a6f81c48999a))\n- **hide-sensitive:** mask key/auth/webhook env vars ([973d763](https://github.com/semantic-release/semantic-release/commit/973d763c2e2527bc044540ae4d3c0f5586804824))\n- mask sensitive environment variables and improve commit handling ([#&#8203;4252](https://github.com/semantic-release/semantic-release/issues/4252)) ([1bfdc52](https://github.com/semantic-release/semantic-release/commit/1bfdc5297603270e04010a1fc0bb2e51a00c7947))\n- prevent template evaluation syntax in branch expansion and tag formatting ([f121540](https://github.com/semantic-release/semantic-release/commit/f121540e89d254e708193884fcb56fb41ea11edf))\n\n### [`v25.0.7`](https://github.com/semantic-release/semantic-release/releases/tag/v25.0.7)\n\n[Compare Source](https://github.com/semantic-release/semantic-release/compare/v25.0.6...v25.0.7)\n\n##### Bug Fixes\n\n- argument Injection via repositoryUrl in package.json ([#&#8203;4245](https://github.com/semantic-release/semantic-release/issues/4245)) ([c46dbda](https://github.com/semantic-release/semantic-release/commit/c46dbdaeda06bf14e4bfeefd79c9ae57ce31dfcf))\n\n### [`v25.0.6`](https://github.com/semantic-release/semantic-release/releases/tag/v25.0.6)\n\n[Compare Source](https://github.com/semantic-release/semantic-release/compare/v25.0.5...v25.0.6)\n\n##### Bug Fixes\n\n- ensure encoded secrets get masked ([8e28dd3](https://github.com/semantic-release/semantic-release/commit/8e28dd3d6c126d8c724027f532452d2f1e3ec9d4))\n\n### [`v25.0.5`](https://github.com/semantic-release/semantic-release/releases/tag/v25.0.5)\n\n[Compare Source](https://github.com/semantic-release/semantic-release/compare/v25.0.4...v25.0.5)\n\n##### Bug Fixes\n\n- **revert:** next ([#&#8203;4200](https://github.com/semantic-release/semantic-release/issues/4200)) ([db8ffaa](https://github.com/semantic-release/semantic-release/commit/db8ffaad90139532f30c0fcd955cf52ffdc1a267))\n\n### [`v25.0.4`](https://github.com/semantic-release/semantic-release/releases/tag/v25.0.4)\n\n[Compare Source](https://github.com/semantic-release/semantic-release/compare/v25.0.3...v25.0.4)\n\n##### Bug Fixes\n\n- **code-quality:** add missing comma in context object for consistency ([493d6cd](https://github.com/semantic-release/semantic-release/commit/493d6cdaa1ed697427acea596d0d25eb53b462a2))\n\n### [`v25.0.3`](https://github.com/semantic-release/semantic-release/releases/tag/v25.0.3)\n\n[Compare Source](https://github.com/semantic-release/semantic-release/compare/v25.0.2...v25.0.3)\n\n##### Bug Fixes\n\n- **deps:** remove deprecated semver-diff ([#&#8203;3980](https://github.com/semantic-release/semantic-release/issues/3980)) ([f404124](https://github.com/semantic-release/semantic-release/commit/f4041244addfdea14558cbb11cc7211fb797943f))\n\n### [`v25.0.2`](https://github.com/semantic-release/semantic-release/releases/tag/v25.0.2)\n\n[Compare Source](https://github.com/semantic-release/semantic-release/compare/v25.0.1...v25.0.2)\n\n##### Bug Fixes\n\n- **deps:** update dependency read-package-up to v12 ([#&#8203;3935](https://github.com/semantic-release/semantic-release/issues/3935)) ([1494cb9](https://github.com/semantic-release/semantic-release/commit/1494cb99a957c3be8cd5e02b13ebe21155c83e10))\n\n### [`v25.0.1`](https://github.com/semantic-release/semantic-release/releases/tag/v25.0.1)\n\n[Compare Source](https://github.com/semantic-release/semantic-release/compare/v25.0.0...v25.0.1)\n\n##### Bug Fixes\n\n- **deps:** update to the latest version of the npm plugin to add trusted publishing support ([fad173e](https://github.com/semantic-release/semantic-release/commit/fad173e5fc767c8193027e77bb04b1103eebdcd3)), closes [semantic-release/npm#958](https://github.com/semantic-release/npm/issues/958)\n\n### [`v25.0.0`](https://github.com/semantic-release/semantic-release/releases/tag/v25.0.0)\n\n[Compare Source](https://github.com/semantic-release/semantic-release/compare/v24.2.9...v25.0.0)\n\n##### Bug Fixes\n\n- **deps:** update dependency hosted-git-info to v9 ([9fa04f8](https://github.com/semantic-release/semantic-release/commit/9fa04f85df77cb84c9adf8a582fbf39149244f1b))\n- **deps:** update dependency yargs to v18 ([#&#8203;3745](https://github.com/semantic-release/semantic-release/issues/3745)) ([cde9a72](https://github.com/semantic-release/semantic-release/commit/cde9a720d6a005af3ce31670f950adb01f530db9))\n- **deps:** update to the stable version of the github plugin ([f12cf81](https://github.com/semantic-release/semantic-release/commit/f12cf8101a7f6576249dfafd7c6a10245ee6234c))\n- **deps:** update to the stable version of the release-notes-generator plugin ([d9def72](https://github.com/semantic-release/semantic-release/commit/d9def723917b05f1e96b91b597d5a2a3bd700444))\n- **deps:** updated to the stable version of the commit-analyzer plugin ([291533b](https://github.com/semantic-release/semantic-release/commit/291533b1a93daf2543f20b08a5d13f56ce72cf97))\n- **deps:** upgrade to the new major version of the npm plugin, which upgrades npm to v11 for publishing ([1be8290](https://github.com/semantic-release/semantic-release/commit/1be8290a6169e3855fc7c32a8e1364e187c6f30d))\n\n##### Features\n\n- **node-versions:** drop support for node versions v20, v21, and v23 ([56d16f4](https://github.com/semantic-release/semantic-release/commit/56d16f428420860cbcc0da67e5b5f370f7c23565))\n- **node-versions:** raise the minimum node version for the v24 range ([116a188](https://github.com/semantic-release/semantic-release/commit/116a1880771f8367ce7e245f8541aa10f247bd7f))\n\n##### BREAKING CHANGES\n\n- **node-versions:** the minimum node version for the v24 range is now v24.10.0\n- **node-versions:** a minimum of node v22.14 is now required\n\n</details>\n\n---\n\n### Configuration\n\n📅 **Schedule**: (UTC)\n\n- Branch creation\n  - At any time (no schedule defined)\n- Automerge\n  - At any time (no schedule defined)\n\n🚦 **Automerge**: Disabled by config. Please merge this manually once you are satisfied.\n\n♻ **Rebasing**: Whenever MR becomes conflicted, or you tick the rebase/retry checkbox.\n\n🔕 **Ignore**: Close this MR and you won't be reminded about this update again.\n\n---\n\n - [ ] <!-- rebase-check -->If you want to rebase/retry this MR, check this box\n\n---\n\nThis MR has been generated by [Mend Renovate CLI](https://github.com/renovatebot/renovate).\n<!--renovate-debug:eyJjcmVhdGVkSW5WZXIiOiI0NC4xMDEuMC1naXRsYWIiLCJ1cGRhdGVkSW5WZXIiOiI0NC4xMDEuMC1naXRsYWIiLCJ0YXJnZXRCcmFuY2giOiJtYWluIiwibGFiZWxzIjpbImF1dG9tYXRpb246Ym90LWF1dGhvcmVkIiwiZGV2b3BzOjpjcmVhdGUiLCJncm91cDo6ZWRpdG9yIGV4dGVuc2lvbnMiLCJtYWludGVuYW5jZTo6ZGVwZW5kZW5jeSIsInNlY3Rpb246OmRldiIsInR5cGU6Om1haW50ZW5hbmNlIl19-->",
+  "createdAt": "2026-11-23T05:13:57Z",
+  "mergedAt": "2026-11-23T13:21:57Z",
+  "webUrl": "https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_requests/3554",
+  "author": {
+    "username": "gitlab-dependency-update-bot"
+  },
+  "diffRefs": {
+    "baseSha": "5262f4ac303013859e4ed00a3176c6fabddf95fb",
+    "headSha": "39d72a8657fe2da193e62e03d16b12b6413264e2",
+    "startSha": "5262f4ac303013859e4ed00a3176c6fabddf95fb"
+  },
+  "diffStatsSummary": {
+    "additions": 1664,
+    "deletions": 1568,
+    "fileCount": 2
+  },
+  "approvedBy": {
+    "nodes": [
+      {
+        "username": "viktomas"
+      }
+    ]
+  },
+  "commits": {
+    "nodes": [
+      {
+        "sha": "39d72a8657fe2da193e62e03d16b12b6413264e2",
+        "committedDate": "2026-11-23T05:13:30+00:00",
+        "authoredDate": "2026-11-23T05:13:30+00:00"
+      }
+    ]
+  },
+  "discussions": [
+    {
+      "id": "gid://gitlab/Discussion/98ed33bb79159cfce4571459fc55423aab530f73",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4297875081",
+            "body": "### Renovate Comment\n\n\n## What are the next steps?\n\nIf you have been assigned as a reviewer to this Merge Request,\nplease review this Merge Request with the same scrutiny as any community contribution:\n\n1.  Ensure that the dependencies updated meet our standards:\n    - _Security_: Dependencies do not contain malicious code\n    - _Performance_: Dependencies do not bloat the application code or prolong CI times unnecessarily\n    - _Stability_: Pipelines are passing\n\n2.  Review the changes introduced by the version upgrade. Consider using https://my.diffend.io to compare the two versions in case the updated dependency is either a Ruby Gem or a Node.js package, for example to [compare `pg_query` `2.1.0` and `2.1.4`](https://my.diffend.io/gems/pg_query/2.1.0/2.1.4).\n\n3.  Review the upstream changelog or release notes for behavior changes, such as changed status codes, changed defaults, and deprecations. Do this even on patch bumps.\n    - If a change qualifies as a [breaking change](https://docs.gitlab.com/development/api_styleguide/#what-is-a-breaking-change), mark this MR as draft and complete the [breaking-change approval process](https://docs.gitlab.com/development/deprecation_guidelines/#how-do-i-get-approval-to-move-forward-with-a-breaking-change) before merging.\n    - Once approved, or for behavior changes that are [not breaking changes](https://docs.gitlab.com/development/api_styleguide/#what-is-not-a-breaking-change), add a `Changelog: changed` trailer to the commit, consider notifying support, and have a rollback plan before merging.\n\n4.  Check if `bundle install` works locally, in the context of GDK.\n\n5.  If tests are passing and you've reviewed the updated dependencies, execute pipelines in the [context of the main project][main_context]\n\n    This MR is created from a fork, therefore not _all_ jobs (e.g. Danger) might have been executed.\n    Instead of hitting MWPS right away, you might want to wait until the pipeline you've just triggered finished.\n\n    _Note_: This might not be available in projects, in that case merging right away is an option\n\n6.  Assign the current milestone to the MR\n\n7.  Merge away!\n\n## Troubleshooting\n\nWe have assembled some [FAQs] to help reviewers of these kind of merge requests.\n\n<small>\n\n[Improve this message][message_source] – The JSON comment below is for [automation purposes][process].\n\n</small>\n\n[renovate-gitlab-bot]: https://gitlab.com/gitlab-org/frontend/renovate-gitlab-bot\n[main_context]: https://docs.gitlab.com/ee/ci/pipelines/merge_request_pipelines.html#run-pipelines-in-the-parent-project\n[message_source]: https://gitlab.com/gitlab-org/frontend/renovate-gitlab-bot/-/blob/main/renovate/comment_templates/default.md\n[process]: https://gitlab.com/gitlab-org/frontend/renovate-gitlab-bot/-/blob/main/docs/process.md\n[FAQs]: https://gitlab.com/gitlab-org/frontend/renovate-gitlab-bot/-/blob/main/docs/faq.md\n\n\n```json\n{\"labels\":[\"maintenance::dependency\",\"type::maintenance\",\"automation:bot-authored\",\"group::editor extensions\",\"devops::create\",\"section::dev\"],\"assignees\":[\"gitlab-dependency-update-bot\"],\"reviewers\":[\"andrei.zubov\",\"dbernardi\",\"erran\",\"jerasmus\",\"viktomas\"]}\n```",
+            "createdAt": "2026-11-23T05:14:08Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-dependency-update-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/daee765d44afe1097f5b96f22ae1d1630065b854",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4297876677",
+            "body": "mentioned in issue #593",
+            "createdAt": "2026-11-23T05:14:30Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-dependency-update-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/625231faad4744be35946af5abff6e64aef8eb65",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4297876999",
+            "body": "requested review from @viktomas",
+            "createdAt": "2026-11-23T05:14:34Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c53a718998e5b3fe533058d1395ad37d00d9809f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4297877010",
+            "body": "assigned to @gitlab-dependency-update-bot",
+            "createdAt": "2026-11-23T05:14:34Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/774b5e8660597bca5c51441e11f71051d6b2e687",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4301078052",
+            "body": "approved this merge request",
+            "createdAt": "2026-11-23T12:37:33Z",
+            "system": true,
+            "author": {
+              "username": "viktomas",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/87d4313170a42aee73b06be2157ebba9e3fc8d41",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4301078268",
+            "body": "added this merge request to the [merge train](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_trains) at position 2",
+            "createdAt": "2026-11-23T12:37:35Z",
+            "system": true,
+            "author": {
+              "username": "viktomas",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/50d86d7cc406229a4df551ab99f9fcffca179db8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4301086632",
+            "body": "\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-vscode-extension)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nin the area of the merge request.\n\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@kjamoralin` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/kjamoralin) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/kjamoralin.png){width=12} (UTC-7) | `@andrei.zubov` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/andrei.zubov) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/andrei.zubov.png){width=12} (UTC+1) |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n**If needed, you can retry the [🔁 `danger-review` job](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/jobs/18280428931) that generated this comment.**\n\n<p align=\"right\" data-meta=\"generated_by_2103af\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+            "createdAt": "2026-11-23T12:38:32Z",
+            "system": false,
+            "author": {
+              "username": "project_5261717_bot_59560e41cd0a4ba97938776cdeb1c38a",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7afd03785588ed1d8621c40ef05ad74e218f160a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4301369667",
+            "body": "Merge request already has \"MWPS\" set.\n\n\nAdding ~\"automation:bot-no-updates\" in order to prevent renovate from updating the MR.\n\nIf you want the MR to be updated again, please remove the label _and_ check the \"rebase checkbox\" in the description.\n\n\n<!-- STOP_RENOVATE_COMMENT -->",
+            "createdAt": "2026-11-23T13:11:10Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4c8a0d06bf821d6c6a4c0aae3ce9eb8fbadb5144",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4301474312",
+            "body": "mentioned in commit 5da65248e3f49306d29c1afbf3a28cceefb42387",
+            "createdAt": "2026-11-23T13:21:58Z",
+            "system": true,
+            "author": {
+              "username": "viktomas",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d2c2b2ca328f983f48e538102c0bf9b804623598",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4313337217",
+            "body": "mentioned in issue #2393",
+            "createdAt": "2026-11-24T16:14:42Z",
+            "system": true,
+            "author": {
+              "username": "dbernardi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d8d7cd537c1126bc81787769101dc808e77f3335",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4313377500",
+            "body": "mentioned in merge request !3559",
+            "createdAt": "2026-11-24T16:17:53Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4d04cf52824e302fc4a971f5b5df2b710329b41f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4320511499",
+            "body": ":tada: This MR is included in version 7.9.0 :tada:\n\nThe release is available on [GitLab release](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/releases/v7.9.0).\n\nYour **[semantic-release](https://github.com/semantic-release/semantic-release)** bot :package: :rocket:",
+            "createdAt": "2026-11-25T11:05:39Z",
+            "system": false,
+            "author": {
+              "username": "project_5261717_bot_f2d536c610247c20bf43799289fac78a",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    }
   ]
- },
- "commits": {
-  "nodes": [
-   {
-    "sha": "39d72a8657fe2da193e62e03d16b12b6413264e2",
-    "committedDate": "2026-11-23T05:13:30+00:00",
-    "authoredDate": "2026-11-23T05:13:30+00:00"
-   }
-  ]
- },
- "discussions": [
-  {
-   "id": "gid://gitlab/Discussion/98ed33bb79159cfce4571459fc55423aab530f73",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4297875081",
-      "body": "### Renovate Comment\n\n\n## What are the next steps?\n\nIf you have been assigned as a reviewer to this Merge Request,\nplease review this Merge Request with the same scrutiny as any community contribution:\n\n1.  Ensure that the dependencies updated meet our standards:\n    - _Security_: Dependencies do not contain malicious code\n    - _Performance_: Dependencies do not bloat the application code or prolong CI times unnecessarily\n    - _Stability_: Pipelines are passing\n\n2.  Review the changes introduced by the version upgrade. Consider using https://my.diffend.io to compare the two versions in case the updated dependency is either a Ruby Gem or a Node.js package, for example to [compare `pg_query` `2.1.0` and `2.1.4`](https://my.diffend.io/gems/pg_query/2.1.0/2.1.4).\n\n3.  Review the upstream changelog or release notes for behavior changes, such as changed status codes, changed defaults, and deprecations. Do this even on patch bumps.\n    - If a change qualifies as a [breaking change](https://docs.gitlab.com/development/api_styleguide/#what-is-a-breaking-change), mark this MR as draft and complete the [breaking-change approval process](https://docs.gitlab.com/development/deprecation_guidelines/#how-do-i-get-approval-to-move-forward-with-a-breaking-change) before merging.\n    - Once approved, or for behavior changes that are [not breaking changes](https://docs.gitlab.com/development/api_styleguide/#what-is-not-a-breaking-change), add a `Changelog: changed` trailer to the commit, consider notifying support, and have a rollback plan before merging.\n\n4.  Check if `bundle install` works locally, in the context of GDK.\n\n5.  If tests are passing and you've reviewed the updated dependencies, execute pipelines in the [context of the main project][main_context]\n\n    This MR is created from a fork, therefore not _all_ jobs (e.g. Danger) might have been executed.\n    Instead of hitting MWPS right away, you might want to wait until the pipeline you've just triggered finished.\n\n    _Note_: This might not be available in projects, in that case merging right away is an option\n\n6.  Assign the current milestone to the MR\n\n7.  Merge away!\n\n## Troubleshooting\n\nWe have assembled some [FAQs] to help reviewers of these kind of merge requests.\n\n<small>\n\n[Improve this message][message_source] – The JSON comment below is for [automation purposes][process].\n\n</small>\n\n[renovate-gitlab-bot]: https://gitlab.com/gitlab-org/frontend/renovate-gitlab-bot\n[main_context]: https://docs.gitlab.com/ee/ci/pipelines/merge_request_pipelines.html#run-pipelines-in-the-parent-project\n[message_source]: https://gitlab.com/gitlab-org/frontend/renovate-gitlab-bot/-/blob/main/renovate/comment_templates/default.md\n[process]: https://gitlab.com/gitlab-org/frontend/renovate-gitlab-bot/-/blob/main/docs/process.md\n[FAQs]: https://gitlab.com/gitlab-org/frontend/renovate-gitlab-bot/-/blob/main/docs/faq.md\n\n\n```json\n{\"labels\":[\"maintenance::dependency\",\"type::maintenance\",\"automation:bot-authored\",\"group::editor extensions\",\"devops::create\",\"section::dev\"],\"assignees\":[\"gitlab-dependency-update-bot\"],\"reviewers\":[\"andrei.zubov\",\"dbernardi\",\"erran\",\"jerasmus\",\"viktomas\"]}\n```",
-      "createdAt": "2026-11-23T05:14:08Z",
-      "system": false,
-      "author": {
-       "username": "gitlab-dependency-update-bot",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/daee765d44afe1097f5b96f22ae1d1630065b854",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4297876677",
-      "body": "mentioned in issue #593",
-      "createdAt": "2026-11-23T05:14:30Z",
-      "system": true,
-      "author": {
-       "username": "gitlab-dependency-update-bot",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/625231faad4744be35946af5abff6e64aef8eb65",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4297876999",
-      "body": "requested review from @viktomas",
-      "createdAt": "2026-11-23T05:14:34Z",
-      "system": true,
-      "author": {
-       "username": "gitlab-bot",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/c53a718998e5b3fe533058d1395ad37d00d9809f",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4297877010",
-      "body": "assigned to @gitlab-dependency-update-bot",
-      "createdAt": "2026-11-23T05:14:34Z",
-      "system": true,
-      "author": {
-       "username": "gitlab-bot",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/774b5e8660597bca5c51441e11f71051d6b2e687",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4301078052",
-      "body": "approved this merge request",
-      "createdAt": "2026-11-23T12:37:33Z",
-      "system": true,
-      "author": {
-       "username": "viktomas",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/87d4313170a42aee73b06be2157ebba9e3fc8d41",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4301078268",
-      "body": "added this merge request to the [merge train](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_trains) at position 2",
-      "createdAt": "2026-11-23T12:37:35Z",
-      "system": true,
-      "author": {
-       "username": "viktomas",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/50d86d7cc406229a4df551ab99f9fcffca179db8",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4301086632",
-      "body": "\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-vscode-extension)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nin the area of the merge request.\n\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@kjamoralin` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/kjamoralin) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/kjamoralin.png){width=12} (UTC-7) | `@andrei.zubov` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/andrei.zubov) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/andrei.zubov.png){width=12} (UTC+1) |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n**If needed, you can retry the [🔁 `danger-review` job](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/jobs/18280428931) that generated this comment.**\n\n<p align=\"right\" data-meta=\"generated_by_2103af\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
-      "createdAt": "2026-11-23T12:38:32Z",
-      "system": false,
-      "author": {
-       "username": "project_5261717_bot_59560e41cd0a4ba97938776cdeb1c38a",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/7afd03785588ed1d8621c40ef05ad74e218f160a",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4301369667",
-      "body": "Merge request already has \"MWPS\" set.\n\n\nAdding ~\"automation:bot-no-updates\" in order to prevent renovate from updating the MR.\n\nIf you want the MR to be updated again, please remove the label _and_ check the \"rebase checkbox\" in the description.\n\n\n<!-- STOP_RENOVATE_COMMENT -->",
-      "createdAt": "2026-11-23T13:11:10Z",
-      "system": false,
-      "author": {
-       "username": "gitlab-bot",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/4c8a0d06bf821d6c6a4c0aae3ce9eb8fbadb5144",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4301474312",
-      "body": "mentioned in commit 5da65248e3f49306d29c1afbf3a28cceefb42387",
-      "createdAt": "2026-11-23T13:21:58Z",
-      "system": true,
-      "author": {
-       "username": "viktomas",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/d2c2b2ca328f983f48e538102c0bf9b804623598",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4313337217",
-      "body": "mentioned in issue #2393",
-      "createdAt": "2026-11-24T16:14:42Z",
-      "system": true,
-      "author": {
-       "username": "dbernardi",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/d8d7cd537c1126bc81787769101dc808e77f3335",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4313377500",
-      "body": "mentioned in merge request !3559",
-      "createdAt": "2026-11-24T16:17:53Z",
-      "system": true,
-      "author": {
-       "username": "duo-developer-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/4d04cf52824e302fc4a971f5b5df2b710329b41f",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4320511499",
-      "body": ":tada: This MR is included in version 7.9.0 :tada:\n\nThe release is available on [GitLab release](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/releases/v7.9.0).\n\nYour **[semantic-release](https://github.com/semantic-release/semantic-release)** bot :package: :rocket:",
-      "createdAt": "2026-11-25T11:05:39Z",
-      "system": false,
-      "author": {
-       "username": "project_5261717_bot_f2d536c610247c20bf43799289fac78a",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  }
- ]
 }

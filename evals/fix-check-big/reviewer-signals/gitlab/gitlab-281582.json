@@ -1,1899 +1,1899 @@
 {
- "project": "gitlab-org/gitlab",
- "iid": "281582",
- "title": "Show an error state with retry on failed dashboard metric cells",
- "description": "## What does this MR do and why?\n\nWhen a metric query fails, its cells keep their loading skeleton forever. Only the panel's warning icon shows the failure, so the table looks stuck, not failed.\n\nThis affects two tables:\n\n- The AI impact metric table (`AiImpactTable`). The Value Streams Dashboard's Lifecycle, DORA, and Security metrics panels use it.\n- The comparison table (`DORAChart`), deprecated in 18.5. It only shows on a custom dashboard that uses the `dora_chart` visualization.\n\nFailed metrics now show:\n\n- A warning icon in each failed cell, with the tooltip \"Couldn't load this metric. Retry.\"\n- One **Retry** button next to the metric name.\n- In the AI impact table, `n/a` in the Change cell, with its own tooltip, and a blank Trend cell, so neither looks like data.\n- In the comparison table, a blank \"Past 6 Months\" cell when the sparkline failed.\n\nA failed query covers every time period, so every month cell of that row shows the error. In the comparison table, values and sparklines load separately, so a row can still show a sparkline whose values failed.\n\n**Retry** re-runs only the queries that failed. The failed cells go back to their loading state, and the panel warning is refreshed once the queries settle. The button disappears when the retry starts, so keyboard focus moves to the metric name.\n\nThis does not fix a query that succeeds but returns no value for a metric. That row still shows a skeleton, and it is tracked in https://gitlab.com/gitlab-org/gitlab/-/work_items/648933\n\n\n**Known limitations**\n\n- Retry re-runs every failed query, not only the row it sits in.\n- Screen readers may repeat the Retry label for each cell of a failed row in the AI impact table. Not tested with a screen reader.\n- Nothing announces that a retry started. Focus moves to the metric name, and the cells go back to skeletons.\n- In the comparison table, a row whose values loaded but whose sparkline failed shows a blank trend and the same Retry button next to its name.\n- Each warning icon and the `n/a` cell is a tab stop, so a fully failed row in the AI impact table adds several. This matches the existing no-change cell.\n- The new `n/a` Change cell puts `aria-label` on a `<span>`, like the existing no-change cell in the same table, and the warning icon uses `tabindex=\"0\"` on the icon. Both are tracked in https://gitlab.com/gitlab-org/gitlab/-/work_items/648934\n\n<details><summary>Details</summary>\n\nThe Retry label names one metric, but a failed query can cover several metrics, so one click reloads every failed row. The AI impact table's metric name is a row header, so assistive technology may read its contents, including the Retry label, with every cell in that row. A live-region announcement was left out to keep this change small. ARIA does not allow `aria-label` on a generic `<span>`, so a screen reader may skip the tooltip text on `n/a`. Pajamas asks to enclose a static icon in a button instead of adding `tabindex=\"0\"` to it. This change keeps `tabindex=\"0\"` so the new cells match the existing no-change cell, and the follow-up changes them together.\n\n</details>\n\n## References\n\n- Related to https://gitlab.com/gitlab-org/gitlab/-/work_items/631220\n- Follow-up, skeleton when a query succeeds without a value: https://gitlab.com/gitlab-org/gitlab/-/work_items/648933\n- Follow-up, `aria-label` and `tabindex` on non-interactive elements: https://gitlab.com/gitlab-org/gitlab/-/work_items/648934\n\n### Acceptance from https://gitlab.com/gitlab-org/gitlab/-/work_items/631220\n\n* [x] A failed metric query renders a visible error state with a retry control.\n* [x] No cell remains in a skeleton indefinitely after its query ~settles~ fails.\n* [x] Error state covers the VSD comparison table, VSD sparklines, and the AI-impact metric table.\n\n## Screenshots or screen recordings\n\n**AI impact table** (Value Streams Dashboard, Lifecycle metrics panel, Merge request throughput row)\n\n| Before | After |\n| ------ | ------ |\n| Endless skeleton| Failed row, then **Retry** while the query still fails <br>&bull;  **Retry** after the query recovers: values, Change, and Trend load, the warning clears <br>&bull;  Keyboard **Retry**: focus ring on the metric name|\n|![Screen_Recording_2026-12-17_at_14.00.49](/uploads/f02a362b9d4f1dc08877f5cfdd624a5d/Screen_Recording_2026-12-17_at_14.00.49.mov){width=900 height=79}|![Screen_Recording_2026-12-17_at_12.44.41](/uploads/c60dc1f7a67af8bf7a06267c96bc80ae/Screen_Recording_2026-12-17_at_12.44.41.mov){width=900 height=157}![Screen_Recording_2026-12-17_at_12.45.05](/uploads/e592027dc7370d10a7f5931203558363/Screen_Recording_2026-12-17_at_12.45.05.mov){width=900 height=157}|\n\n**Comparison table** (custom dashboard with a `dora_chart` panel)\n\n| Before | After |\n| ------ | ------ |\n| ![Screen_Recording_2026-12-17_at_14.01.05](/uploads/ac30a9e220c87e906965a22d1f6fcf5f/Screen_Recording_2026-12-17_at_14.01.05.mov){width=900 height=63}| ![Screen_Recording_2026-12-17_at_13.06.15](/uploads/a445d9abe3e663f7ce5f1524ffea2d61/Screen_Recording_2026-12-17_at_13.06.15.mov){width=900 height=137} ![Screen_Recording_2026-12-17_at_13.10.28](/uploads/bcc1070946e1d0e43afe3091595d2349/Screen_Recording_2026-12-17_at_13.10.28.mov){width=900 height=137}|\n\n## How to set up and validate locally\n\n*We need to make the GQL query fail*\n\n1. Add this temporary line (do not commit it) at the top of `fetchMergeRequestsMetricsQuery` in `ee/app/assets/javascripts/explore/analytics_dashboards/metrics/ai_impact/components/metric_table.vue`. For the comparison table, add it to the same method in `ee/app/assets/javascripts/explore/analytics_dashboards/metrics/components/comparison_chart.vue`.\n\n   ```javascript\n   if (localStorage.getItem('fail631220')) throw new Error('Forced failure for testing');\n   ```\n\n1. Open the Value Streams Dashboard for a group, for example `/explore/analytics_dashboards/value_streams_dashboard?scope=<group-path>`, and find the Lifecycle metrics panel.\n1. In the browser console, run `localStorage.setItem('fail631220', '1')`, then reload. In the Merge request throughput row, check that:\n   - each month cell shows the warning icon, and hovering or focusing it shows \"Couldn't load this metric. Retry.\"\n   - the Change cell shows `n/a` with its own tooltip, and the Trend cell is blank.\n   - there is one **Retry** button, next to the metric name, and the other rows load normally.\n1. Press **Retry**, with the keyboard if you can. The row goes back to skeletons, focus moves to the metric name, then the errors come back and the panel warning stays.\n1. Run `localStorage.removeItem('fail631220')`, then press **Retry** without reloading. The values, Change, and Trend load, **Retry** disappears, and the panel warning clears.\n1. Optional, the comparison table: in the group's **Settings > Analytics > Analytics Dashboards**, select a project. On that project's default branch, add `.gitlab/analytics/dashboards/value_streams/value_streams.yaml`:\n\n   ```yaml\n   version: '2'\n   title: 'Comparison table check'\n   panels:\n     - title: 'DORA chart'\n       visualization: dora_chart\n       gridAttributes:\n         yPos: 0\n         xPos: 0\n         height: 12\n         width: 12\n   ```\n\n   Open `/groups/<group-path>/-/analytics/dashboards/value_streams` and repeat steps 3 to 5. This table has no Change or Trend column: the change shows in each month cell, and the failed row's \"Past 6 Months\" cell is blank.\n1. Remove the temporary line and the `localStorage` key _cleanup_.\n\n## MR acceptance checklist\n\nEvaluate this MR against the [MR acceptance checklist](https://docs.gitlab.com/development/code_review/#acceptance-checklist).\nIt helps you analyze changes to reduce risks in quality, performance, reliability, security, and maintainability.",
- "createdAt": "2026-12-14T13:51:46Z",
- "mergedAt": "2026-12-18T22:19:45Z",
- "webUrl": "https://gitlab.com/gitlab-org/gitlab/-/merge_requests/281582",
- "author": {
-  "username": "antimatter96_gitlab"
- },
- "diffRefs": {
-  "baseSha": "602a58fee11b47f3c1a195005e0ca229b8c6282e",
-  "headSha": "d9dd395d7f4b4e3759d3bb141397aeb5f82856fb",
-  "startSha": "5d272266b128fdbf20f5011492fe3491c07a6bd7"
- },
- "diffStatsSummary": {
-  "additions": 794,
-  "deletions": 46,
-  "fileCount": 12
- },
- "approvedBy": {
-  "nodes": [
-   {
-    "username": "GitLabDuo"
-   },
-   {
-    "username": "sming-gitlab"
-   },
-   {
-    "username": "gitlab-bot"
-   }
+  "project": "gitlab-org/gitlab",
+  "iid": "281582",
+  "title": "Show an error state with retry on failed dashboard metric cells",
+  "description": "## What does this MR do and why?\n\nWhen a metric query fails, its cells keep their loading skeleton forever. Only the panel's warning icon shows the failure, so the table looks stuck, not failed.\n\nThis affects two tables:\n\n- The AI impact metric table (`AiImpactTable`). The Value Streams Dashboard's Lifecycle, DORA, and Security metrics panels use it.\n- The comparison table (`DORAChart`), deprecated in 18.5. It only shows on a custom dashboard that uses the `dora_chart` visualization.\n\nFailed metrics now show:\n\n- A warning icon in each failed cell, with the tooltip \"Couldn't load this metric. Retry.\"\n- One **Retry** button next to the metric name.\n- In the AI impact table, `n/a` in the Change cell, with its own tooltip, and a blank Trend cell, so neither looks like data.\n- In the comparison table, a blank \"Past 6 Months\" cell when the sparkline failed.\n\nA failed query covers every time period, so every month cell of that row shows the error. In the comparison table, values and sparklines load separately, so a row can still show a sparkline whose values failed.\n\n**Retry** re-runs only the queries that failed. The failed cells go back to their loading state, and the panel warning is refreshed once the queries settle. The button disappears when the retry starts, so keyboard focus moves to the metric name.\n\nThis does not fix a query that succeeds but returns no value for a metric. That row still shows a skeleton, and it is tracked in https://gitlab.com/gitlab-org/gitlab/-/work_items/648933\n\n\n**Known limitations**\n\n- Retry re-runs every failed query, not only the row it sits in.\n- Screen readers may repeat the Retry label for each cell of a failed row in the AI impact table. Not tested with a screen reader.\n- Nothing announces that a retry started. Focus moves to the metric name, and the cells go back to skeletons.\n- In the comparison table, a row whose values loaded but whose sparkline failed shows a blank trend and the same Retry button next to its name.\n- Each warning icon and the `n/a` cell is a tab stop, so a fully failed row in the AI impact table adds several. This matches the existing no-change cell.\n- The new `n/a` Change cell puts `aria-label` on a `<span>`, like the existing no-change cell in the same table, and the warning icon uses `tabindex=\"0\"` on the icon. Both are tracked in https://gitlab.com/gitlab-org/gitlab/-/work_items/648934\n\n<details><summary>Details</summary>\n\nThe Retry label names one metric, but a failed query can cover several metrics, so one click reloads every failed row. The AI impact table's metric name is a row header, so assistive technology may read its contents, including the Retry label, with every cell in that row. A live-region announcement was left out to keep this change small. ARIA does not allow `aria-label` on a generic `<span>`, so a screen reader may skip the tooltip text on `n/a`. Pajamas asks to enclose a static icon in a button instead of adding `tabindex=\"0\"` to it. This change keeps `tabindex=\"0\"` so the new cells match the existing no-change cell, and the follow-up changes them together.\n\n</details>\n\n## References\n\n- Related to https://gitlab.com/gitlab-org/gitlab/-/work_items/631220\n- Follow-up, skeleton when a query succeeds without a value: https://gitlab.com/gitlab-org/gitlab/-/work_items/648933\n- Follow-up, `aria-label` and `tabindex` on non-interactive elements: https://gitlab.com/gitlab-org/gitlab/-/work_items/648934\n\n### Acceptance from https://gitlab.com/gitlab-org/gitlab/-/work_items/631220\n\n* [x] A failed metric query renders a visible error state with a retry control.\n* [x] No cell remains in a skeleton indefinitely after its query ~settles~ fails.\n* [x] Error state covers the VSD comparison table, VSD sparklines, and the AI-impact metric table.\n\n## Screenshots or screen recordings\n\n**AI impact table** (Value Streams Dashboard, Lifecycle metrics panel, Merge request throughput row)\n\n| Before | After |\n| ------ | ------ |\n| Endless skeleton| Failed row, then **Retry** while the query still fails <br>&bull;  **Retry** after the query recovers: values, Change, and Trend load, the warning clears <br>&bull;  Keyboard **Retry**: focus ring on the metric name|\n|![Screen_Recording_2026-12-17_at_14.00.49](/uploads/f02a362b9d4f1dc08877f5cfdd624a5d/Screen_Recording_2026-12-17_at_14.00.49.mov){width=900 height=79}|![Screen_Recording_2026-12-17_at_12.44.41](/uploads/c60dc1f7a67af8bf7a06267c96bc80ae/Screen_Recording_2026-12-17_at_12.44.41.mov){width=900 height=157}![Screen_Recording_2026-12-17_at_12.45.05](/uploads/e592027dc7370d10a7f5931203558363/Screen_Recording_2026-12-17_at_12.45.05.mov){width=900 height=157}|\n\n**Comparison table** (custom dashboard with a `dora_chart` panel)\n\n| Before | After |\n| ------ | ------ |\n| ![Screen_Recording_2026-12-17_at_14.01.05](/uploads/ac30a9e220c87e906965a22d1f6fcf5f/Screen_Recording_2026-12-17_at_14.01.05.mov){width=900 height=63}| ![Screen_Recording_2026-12-17_at_13.06.15](/uploads/a445d9abe3e663f7ce5f1524ffea2d61/Screen_Recording_2026-12-17_at_13.06.15.mov){width=900 height=137} ![Screen_Recording_2026-12-17_at_13.10.28](/uploads/bcc1070946e1d0e43afe3091595d2349/Screen_Recording_2026-12-17_at_13.10.28.mov){width=900 height=137}|\n\n## How to set up and validate locally\n\n*We need to make the GQL query fail*\n\n1. Add this temporary line (do not commit it) at the top of `fetchMergeRequestsMetricsQuery` in `ee/app/assets/javascripts/explore/analytics_dashboards/metrics/ai_impact/components/metric_table.vue`. For the comparison table, add it to the same method in `ee/app/assets/javascripts/explore/analytics_dashboards/metrics/components/comparison_chart.vue`.\n\n   ```javascript\n   if (localStorage.getItem('fail631220')) throw new Error('Forced failure for testing');\n   ```\n\n1. Open the Value Streams Dashboard for a group, for example `/explore/analytics_dashboards/value_streams_dashboard?scope=<group-path>`, and find the Lifecycle metrics panel.\n1. In the browser console, run `localStorage.setItem('fail631220', '1')`, then reload. In the Merge request throughput row, check that:\n   - each month cell shows the warning icon, and hovering or focusing it shows \"Couldn't load this metric. Retry.\"\n   - the Change cell shows `n/a` with its own tooltip, and the Trend cell is blank.\n   - there is one **Retry** button, next to the metric name, and the other rows load normally.\n1. Press **Retry**, with the keyboard if you can. The row goes back to skeletons, focus moves to the metric name, then the errors come back and the panel warning stays.\n1. Run `localStorage.removeItem('fail631220')`, then press **Retry** without reloading. The values, Change, and Trend load, **Retry** disappears, and the panel warning clears.\n1. Optional, the comparison table: in the group's **Settings > Analytics > Analytics Dashboards**, select a project. On that project's default branch, add `.gitlab/analytics/dashboards/value_streams/value_streams.yaml`:\n\n   ```yaml\n   version: '2'\n   title: 'Comparison table check'\n   panels:\n     - title: 'DORA chart'\n       visualization: dora_chart\n       gridAttributes:\n         yPos: 0\n         xPos: 0\n         height: 12\n         width: 12\n   ```\n\n   Open `/groups/<group-path>/-/analytics/dashboards/value_streams` and repeat steps 3 to 5. This table has no Change or Trend column: the change shows in each month cell, and the failed row's \"Past 6 Months\" cell is blank.\n1. Remove the temporary line and the `localStorage` key _cleanup_.\n\n## MR acceptance checklist\n\nEvaluate this MR against the [MR acceptance checklist](https://docs.gitlab.com/development/code_review/#acceptance-checklist).\nIt helps you analyze changes to reduce risks in quality, performance, reliability, security, and maintainability.",
+  "createdAt": "2026-12-14T13:51:46Z",
+  "mergedAt": "2026-12-18T22:19:45Z",
+  "webUrl": "https://gitlab.com/gitlab-org/gitlab/-/merge_requests/281582",
+  "author": {
+    "username": "antimatter96_gitlab"
+  },
+  "diffRefs": {
+    "baseSha": "602a58fee11b47f3c1a195005e0ca229b8c6282e",
+    "headSha": "d9dd395d7f4b4e3759d3bb141397aeb5f82856fb",
+    "startSha": "5d272266b128fdbf20f5011492fe3491c07a6bd7"
+  },
+  "diffStatsSummary": {
+    "additions": 794,
+    "deletions": 46,
+    "fileCount": 12
+  },
+  "approvedBy": {
+    "nodes": [
+      {
+        "username": "GitLabDuo"
+      },
+      {
+        "username": "sming-gitlab"
+      },
+      {
+        "username": "gitlab-bot"
+      }
+    ]
+  },
+  "commits": {
+    "nodes": [
+      {
+        "sha": "d9dd395d7f4b4e3759d3bb141397aeb5f82856fb",
+        "committedDate": "2026-12-17T17:05:53+05:30",
+        "authoredDate": "2026-12-09T21:58:23+05:30"
+      }
+    ]
+  },
+  "discussions": [
+    {
+      "id": "gid://gitlab/Discussion/04b99c16baa2e4df3453afcdc35a27685b056582",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4477745065",
+            "body": "assigned to @antimatter96_gitlab",
+            "createdAt": "2026-12-14T13:51:47Z",
+            "system": true,
+            "author": {
+              "username": "antimatter96_gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/728285ce1b6e0e12967ba7d2e49de6cf626f216f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4477746156",
+            "body": "started session [13326295](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13326295) triggered by @antimatter96_gitlab",
+            "createdAt": "2026-12-14T13:51:53Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/100ee8ac9e12c950219296284089b4d255262eec",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4477748437",
+            "body": "completed session [13326295](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13326295)",
+            "createdAt": "2026-12-14T13:52:06Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/bd0bc905e57b4324282605437fdfe31948535774",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4477948230",
+            "body": "changed the description",
+            "createdAt": "2026-12-14T14:10:10Z",
+            "system": true,
+            "author": {
+              "username": "antimatter96_gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/363187d0bd10d768279b7d49f07af53fce62bb70",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4477950608",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-12-14T14:10:24Z",
+            "system": true,
+            "author": {
+              "username": "antimatter96_gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6380433ed2f0f561b81a0d9cd48f130d98ceb631",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4477952320",
+            "body": "requested review from @duo-security-review-gitlab-org",
+            "createdAt": "2026-12-14T14:10:33Z",
+            "system": true,
+            "author": {
+              "username": "antimatter96_gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6976aceb75ec44d7f29b26f8c76c98d6c382bd99",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4477952363",
+            "body": "✅ Duo Security Review has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13328159\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+            "createdAt": "2026-12-14T14:10:34Z",
+            "system": false,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b667df34867e1cae4f35f1d1652e8d8ab2dc230c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4477952423",
+            "body": "started session [13328159](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13328159) triggered by @antimatter96_gitlab",
+            "createdAt": "2026-12-14T14:10:34Z",
+            "system": true,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8e715ee3d0b59e954e92ff7ffa50ba8651f72349",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4478022191",
+            "body": "left review comments",
+            "createdAt": "2026-12-14T14:16:44Z",
+            "system": true,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/cd6b09a13fc1c20cb4ecfe76c7bbabdc347c48ea",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4478023367",
+            "body": "completed session [13328159](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13328159)",
+            "createdAt": "2026-12-14T14:16:49Z",
+            "system": true,
+            "author": {
+              "username": "duo-security-review-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8bd2d8c77db9e2c24bf8759051788188913da1be",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4478216991",
+            "body": "My comments are about the Merge request throughput ClickHouse query and a test comment in the comparison chart spec.",
+            "createdAt": "2026-12-14T14:33:55Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e79c32a44170e94a0c79bbf00e0d1c8889f4d082",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-14T14:44:50Z",
+      "resolvedBy": {
+        "username": "antimatter96_gitlab"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4478216894",
+            "body": "This MR commits the temporary field that forces the query to fail. If it merges, every Merge request throughput query on ClickHouse fails for every user. The API rejects the unknown field `tempForcedFailure631220`, so that row is always in the error state. The same line is also on line 19, in the `project` block, and needs removing too. The comment on the line says it was meant to be removed before commit.",
+            "createdAt": "2026-12-14T14:33:56Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 6,
+              "oldLine": null,
+              "newPath": "ee/app/assets/javascripts/explore/analytics_dashboards/metrics/graphql/merge_requests_throughput_clickhouse.query.graphql",
+              "oldPath": "ee/app/assets/javascripts/explore/analytics_dashboards/metrics/graphql/merge_requests_throughput_clickhouse.query.graphql",
+              "diffRefs": {
+                "baseSha": "f7f8b5af6892ddda3e4b8d8eb58712f2e34f250d",
+                "headSha": "2ee33c6951855bd9ac9afe3dbb3b4fc31f59b57d",
+                "startSha": "9d44c60359e3810f830fbe674682665a6d58245a"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4478334959",
+            "body": "changed this line in [version 2 of the diff](/gitlab-org/gitlab/-/merge_requests/281582/diffs?diff_id=2277750475&start_sha=2ee33c6951855bd9ac9afe3dbb3b4fc31f59b57d#dcee5485e1dcf48d876fa638fdf197d6dc691e5c_6_6)",
+            "createdAt": "2026-12-14T14:44:22Z",
+            "system": true,
+            "author": {
+              "username": "antimatter96_gitlab",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 6,
+              "oldLine": null,
+              "newPath": "ee/app/assets/javascripts/explore/analytics_dashboards/metrics/graphql/merge_requests_throughput_clickhouse.query.graphql",
+              "oldPath": "ee/app/assets/javascripts/explore/analytics_dashboards/metrics/graphql/merge_requests_throughput_clickhouse.query.graphql",
+              "diffRefs": {
+                "baseSha": "f7f8b5af6892ddda3e4b8d8eb58712f2e34f250d",
+                "headSha": "2ee33c6951855bd9ac9afe3dbb3b4fc31f59b57d",
+                "startSha": "9d44c60359e3810f830fbe674682665a6d58245a"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f116f9bce2b4951ec86619b4bc3b76a950df7eac",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-14T14:44:58Z",
+      "resolvedBy": {
+        "username": "antimatter96_gitlab"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4478216924",
+            "body": "According to custom instructions in 'Code Comments': This test comment describes what the setup does, which the guidelines say not to put in test comments. Delete it, or move the behavior into the `describe` or `beforeEach` names. A variable name like `heldSparklines` already says most of it.",
+            "createdAt": "2026-12-14T14:33:56Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 538,
+              "oldLine": null,
+              "newPath": "ee/spec/frontend/explore/analytics_dashboards/metrics/components/comparison_chart_spec.js",
+              "oldPath": "ee/spec/frontend/explore/analytics_dashboards/metrics/components/comparison_chart_spec.js",
+              "diffRefs": {
+                "baseSha": "f7f8b5af6892ddda3e4b8d8eb58712f2e34f250d",
+                "headSha": "2ee33c6951855bd9ac9afe3dbb3b4fc31f59b57d",
+                "startSha": "9d44c60359e3810f830fbe674682665a6d58245a"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4478335051",
+            "body": "changed this line in [version 2 of the diff](/gitlab-org/gitlab/-/merge_requests/281582/diffs?diff_id=2277750475&start_sha=2ee33c6951855bd9ac9afe3dbb3b4fc31f59b57d#90f6c10a687db153915a2de16ba65c3143740c79_538_538)",
+            "createdAt": "2026-12-14T14:44:22Z",
+            "system": true,
+            "author": {
+              "username": "antimatter96_gitlab",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 538,
+              "oldLine": null,
+              "newPath": "ee/spec/frontend/explore/analytics_dashboards/metrics/components/comparison_chart_spec.js",
+              "oldPath": "ee/spec/frontend/explore/analytics_dashboards/metrics/components/comparison_chart_spec.js",
+              "diffRefs": {
+                "baseSha": "f7f8b5af6892ddda3e4b8d8eb58712f2e34f250d",
+                "headSha": "2ee33c6951855bd9ac9afe3dbb3b4fc31f59b57d",
+                "startSha": "9d44c60359e3810f830fbe674682665a6d58245a"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/027878a8ac9437ecefcf115ddcf3ee328d0c3090",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4478217054",
+            "body": "requested changes",
+            "createdAt": "2026-12-14T14:33:56Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/21f88e8067e4d3b95a017407dde5a7433b67b811",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4478335108",
+            "body": "added 1 commit\n\n<ul><li>6f25d202e6631ff5228ea25e8139d3d74773de95 - Show an error state with retry on failed dashboard metric cells</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/281582/diffs?diff_id=2277750475&start_sha=2ee33c6951855bd9ac9afe3dbb3b4fc31f59b57d)",
+            "createdAt": "2026-12-14T14:44:23Z",
+            "system": true,
+            "author": {
+              "username": "antimatter96_gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/46e881b5bb8ae15f6206245eac854ca71cf3dfcf",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4478344280",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-14T14:44:58Z",
+            "system": true,
+            "author": {
+              "username": "antimatter96_gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8ab28db12816332221f1cdbdd6cb10e336cd159f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4478350332",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-12-14T14:45:30Z",
+            "system": true,
+            "author": {
+              "username": "antimatter96_gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d80fd758fae1141ad62de359e12ec42e02cdb0f4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4478876065",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nSince my last review, you removed the temporary forced-failure field from the ClickHouse throughput query and the extra setup comment from the comparison chart spec, and nothing from before still stands.\n\n- The comparison chart retry only replaces chart failures when chart queries were actually retried.\n- The forced set-alerts emit replaces old panel warnings and keeps restricted-metric alerts.\n- All new components live under `ee/`, and no CE code imports them.",
+            "createdAt": "2026-12-14T15:25:08Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f2f15661cf71ffef42f48242d385dc5165f123f1",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4478876569",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-14T15:25:09Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/455240ad03fe5775895cf037141626021dc1d236",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4485665430",
+            "body": "started session [13388418](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13388418) triggered by @antimatter96_gitlab",
+            "createdAt": "2026-12-15T05:39:01Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9197fdf2283fb3d6e29baedf12363b4f1d561917",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4485665817",
+            "body": "stopped Developer session [13388418](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13388418)",
+            "createdAt": "2026-12-15T05:39:08Z",
+            "system": true,
+            "author": {
+              "username": "duo-developer-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/089f11f36aac310d5b28d5556b13f4742363f3d7",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4507391066",
+            "body": "added 3149 commits\n\n<ul><li>6f25d202e6631ff5228ea25e8139d3d74773de95...602a58fee11b47f3c1a195005e0ca229b8c6282e - 3148 commits from branch <code>master</code></li><li>07ec18cfda1fb40da86eef4fc2274331f7df2d1e - Show an error state with retry on failed dashboard metric cells</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/281582/diffs?diff_id=2285560792&start_sha=6f25d202e6631ff5228ea25e8139d3d74773de95)",
+            "createdAt": "2026-12-17T06:10:18Z",
+            "system": true,
+            "author": {
+              "username": "antimatter96_gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/aafd7d2ec484e550c83802e7eaf50b1f30a8be65",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4507996336",
+            "body": "mentioned in issue #648933",
+            "createdAt": "2026-12-17T07:58:58Z",
+            "system": true,
+            "author": {
+              "username": "antimatter96_gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c9c0fd234e67957c8a953c43e6a3a02d3bee7f66",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4508001532",
+            "body": "mentioned in issue #648934",
+            "createdAt": "2026-12-17T07:59:40Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4c66bf8f9106c89ddea842bf113253b94282b5bd",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4508007648",
+            "body": "changed the description",
+            "createdAt": "2026-12-17T08:00:39Z",
+            "system": true,
+            "author": {
+              "username": "antimatter96_gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/184489cb2563e31a1480370996e312f8aa8a2329",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4508019474",
+            "body": "changed the description",
+            "createdAt": "2026-12-17T08:02:26Z",
+            "system": true,
+            "author": {
+              "username": "antimatter96_gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d8169b7bce6c6d0d9df7da444863d1ca23d75e3c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4508143519",
+            "body": "changed the description",
+            "createdAt": "2026-12-17T08:17:34Z",
+            "system": true,
+            "author": {
+              "username": "antimatter96_gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d0ab9b7419b228e1ec77423bbc50b49675e02499",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4508631542",
+            "body": "changed the description",
+            "createdAt": "2026-12-17T09:12:00Z",
+            "system": true,
+            "author": {
+              "username": "antimatter96_gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0ef2bcc98a4555875b91405ae34e04db2a4d2d0e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4509067736",
+            "body": "changed the description",
+            "createdAt": "2026-12-17T09:55:59Z",
+            "system": true,
+            "author": {
+              "username": "antimatter96_gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/60dbbefbba3a50128c95cab06206dfeb76cdb4a7",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4509069625",
+            "body": "requested review from @GitLabDuo and removed approval",
+            "createdAt": "2026-12-17T09:56:14Z",
+            "system": true,
+            "author": {
+              "username": "antimatter96_gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/db2ea8f3d5fa1807d74417cf0f3dd49636dc76e2",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4509477202",
+            "body": "My comment is about the AI impact metric table specs and how they test retrying failed queries.\n\nSince my last review, the forced-failure field is gone from the throughput query, and the setup comment in the comparison chart spec has been removed. Both of those earlier threads are resolved.",
+            "createdAt": "2026-12-17T10:39:13Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c01c6c080a8fceca7548c6ee2f37153c1ea483d6",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-17T11:27:05Z",
+      "resolvedBy": {
+        "username": "antimatter96_gitlab"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4509477109",
+            "body": "No test covers the AI impact table rule that Retry re-runs only the failed queries. These tests include only `DEPLOYMENT_FREQUENCY`, so every other query is skipped and `tableQueries` holds only the DORA query. The filter in `retryFailedMetrics` therefore always keeps every query. The comparison chart has a matching test ('only requests the metrics that failed'), but this table does not. Add a metric from a second query, such as a flow metric that succeeds, and assert its handler is not called again on retry.",
+            "createdAt": "2026-12-17T10:39:13Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 364,
+              "oldLine": null,
+              "newPath": "ee/spec/frontend/explore/analytics_dashboards/metrics/ai_impact/components/metric_table_spec.js",
+              "oldPath": "ee/spec/frontend/explore/analytics_dashboards/metrics/ai_impact/components/metric_table_spec.js",
+              "diffRefs": {
+                "baseSha": "602a58fee11b47f3c1a195005e0ca229b8c6282e",
+                "headSha": "d9dd395d7f4b4e3759d3bb141397aeb5f82856fb",
+                "startSha": "5d272266b128fdbf20f5011492fe3491c07a6bd7"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4509932946",
+            "body": "@GitLabDuo Added retrying beside a query that succeeded: a failing DORA query next to a succeeding flow query, asserting only the DORA handler",
+            "createdAt": "2026-12-17T11:27:05Z",
+            "system": false,
+            "author": {
+              "username": "antimatter96_gitlab",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 364,
+              "oldLine": null,
+              "newPath": "ee/spec/frontend/explore/analytics_dashboards/metrics/ai_impact/components/metric_table_spec.js",
+              "oldPath": "ee/spec/frontend/explore/analytics_dashboards/metrics/ai_impact/components/metric_table_spec.js",
+              "diffRefs": {
+                "baseSha": "602a58fee11b47f3c1a195005e0ca229b8c6282e",
+                "headSha": "d9dd395d7f4b4e3759d3bb141397aeb5f82856fb",
+                "startSha": "5d272266b128fdbf20f5011492fe3491c07a6bd7"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7742c231d66e705872638c61862f8be44f7dbe5b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4509477232",
+            "body": "requested changes",
+            "createdAt": "2026-12-17T10:39:14Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e49435ef9fc116e9ccca2b3ffd0a0b54444ceb62",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4509786793",
+            "body": "changed the description",
+            "createdAt": "2026-12-17T11:11:58Z",
+            "system": true,
+            "author": {
+              "username": "antimatter96_gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5fae72d62ba51167072fa85f11a0a59441d9e800",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4509794817",
+            "body": "<p>changed title from <code class=\"idiff\">Draft: [skip ci] <span class=\"idiff left right deletion\"> </span>Show an error state with retry on failed dashboard metric cells</code> to <code class=\"idiff\">Draft: [skip ci] Show an error state with retry on failed dashboard metric cells</code></p>",
+            "createdAt": "2026-12-17T11:12:54Z",
+            "system": true,
+            "author": {
+              "username": "antimatter96_gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8a6d8eb654ab05f874ba48aadeeb12f6580ffc06",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4509794826",
+            "body": "changed the description",
+            "createdAt": "2026-12-17T11:12:54Z",
+            "system": true,
+            "author": {
+              "username": "antimatter96_gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/cab322fb8c3a42fd847c5a08f8245d415c16be8f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4509932997",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-17T11:27:05Z",
+            "system": true,
+            "author": {
+              "username": "antimatter96_gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e46b232fb8963db70a66d5f483e9f8f9fae39cc3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4509933312",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-12-17T11:27:08Z",
+            "system": true,
+            "author": {
+              "username": "antimatter96_gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/84ce702ee873ca45705835bc0bf3bff3e003d20b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4510015563",
+            "body": "added 1 commit\n\n<ul><li>d9dd395d7f4b4e3759d3bb141397aeb5f82856fb - Show an error state with retry on failed dashboard metric cells</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/281582/diffs?diff_id=2286248216&start_sha=07ec18cfda1fb40da86eef4fc2274331f7df2d1e)",
+            "createdAt": "2026-12-17T11:36:35Z",
+            "system": true,
+            "author": {
+              "username": "antimatter96_gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/56302927861f117e2e6d3f521a5f349620463876",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4510036490",
+            "body": "removed review request for @GitLabDuo",
+            "createdAt": "2026-12-17T11:39:00Z",
+            "system": true,
+            "author": {
+              "username": "antimatter96_gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/50197b388e127e7b8cadd580350663b3a37719fb",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4510037622",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-12-17T11:39:08Z",
+            "system": true,
+            "author": {
+              "username": "antimatter96_gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ea31411b96ca36484d46e3daec88db200d1e7553",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4510174094",
+            "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nAll three threads from my last review are fixed: the forced-failure field is gone, the setup comment is removed, and the new retry spec is in place.\n\n- The new spec fails if `retryFailedMetrics` stops filtering, since cached flow data won't cover every period.\n- `mockClear` keeps the queued flow responses, so the spec counts only calls made after Retry.\n- The forced-failure field and localStorage test hooks from setup aren't in the committed code.",
+            "createdAt": "2026-12-17T11:55:14Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/275598de55e38af5735403df92f553f4d2d5921b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4510174250",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-17T11:55:14Z",
+            "system": true,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/120bd0d93eb497f39e9f9fe4076055ef64ac1365",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4510342528",
+            "body": "started session [13604195](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13604195) triggered by @antimatter96_gitlab",
+            "createdAt": "2026-12-17T12:15:28Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/906aff71e370bd3aa4e70827aef0e71525dec103",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4510344033",
+            "body": "completed session [13604195](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13604195)",
+            "createdAt": "2026-12-17T12:15:40Z",
+            "system": true,
+            "author": {
+              "username": "duo-recommend-reviewers-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5bbc96e87309796f4027289853aef60ec8f9f2f1",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4510346968",
+            "body": "requested review from @sming-gitlab",
+            "createdAt": "2026-12-17T12:16:00Z",
+            "system": true,
+            "author": {
+              "username": "antimatter96_gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b3e38244e60d4a725166a88b76865517a485dea2",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4510509337",
+            "body": "@sming-gitlab  Sorry this MR is on the long side (~840 lines)\n\nMore than half is specs, and most of the rest is two small shared components (metric_cell_error.vue, metric_retry_button.vue) that both tables use. I considered splitting it per table, but each half would need those components, so the shared parts would either be reviewed twice or land with only one caller. Keeping it together lets you review the pattern once. A suggested reading order: the two new components first, then comparison_table.vue / comparison_chart.vue, then metric_table.vue.",
+            "createdAt": "2026-12-17T12:34:34Z",
+            "system": false,
+            "author": {
+              "username": "antimatter96_gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3575d2f3cc2fd33a9b0d80a2cb385016121fe24b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4510511346",
+            "body": "marked this merge request as **ready**",
+            "createdAt": "2026-12-17T12:34:41Z",
+            "system": true,
+            "author": {
+              "username": "antimatter96_gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ae533892c6c21f09529ba0457702217708b42efc",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4510511357",
+            "body": "<p>changed title from <code class=\"idiff\"><span class=\"idiff left right deletion\">Draft: [skip ci] </span>Show an error state with retry on failed dashboard metric cells</code> to <code class=\"idiff\">Show an error state with retry on failed dashboard metric cells</code></p>",
+            "createdAt": "2026-12-17T12:34:41Z",
+            "system": true,
+            "author": {
+              "username": "antimatter96_gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2a6bcdb360b95b89d268b8cbfcadbe9a57beefd7",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4510512272",
+            "body": "started session [13605836](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13605836) triggered by @gitlab-bot",
+            "createdAt": "2026-12-17T12:34:47Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c29e01bf305b34de6c3e03d2a1e4d2178793bc35",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4510569226",
+            "body": "<table>\n  <thead>\n    <tr>\n      <th width=\"5%\"></th>\n      <th width=\"95%\" data-danger-table=\"true\" data-kind=\"Warning\">\n          3 Warnings\n      </th>\n     </tr>\n  </thead>\n  <tbody>\n    <tr>\n      <td>:warning:</td>\n      <td data-sticky=\"false\">This merge request is quite big (840 lines changed), please consider splitting it into multiple merge requests.</td>\n    </tr>\n    <tr>\n      <td>:warning:</td>\n      <td data-sticky=\"false\">This merge request changed files with deprecated design tokens. Please consider replacing them with semantic design tokens.</td>\n    </tr>\n    <tr>\n      <td>:warning:</td>\n      <td data-sticky=\"false\">This merge request contains lines with testid selectors. Please ensure <code>e2e:test-on-omnibus-ee</code> job is run.</td>\n    </tr>\n  </tbody>\n</table>\n\n\n\n## Deprecated design tokens\n\nThe following files use deprecated design tokens. Please use semantic design tokens instead:\n\n* `ee/app/assets/javascripts/explore/analytics_dashboards/metrics/ai_impact/components/metric_table.vue` contains deprecated tokens: `text`, `blue`\n* `ee/app/assets/javascripts/explore/analytics_dashboards/metrics/components/comparison_table.vue` contains deprecated tokens: `text`, `blue`\n\nSee https://design.gitlab.com/product-foundations/design-tokens#semantic-design-tokens for more information on semantic design tokens.\n\n\n### `testid` selectors\n\nThe following changed lines in this MR contain `testid` selectors:\n\n\n\n#### `ee/app/assets/javascripts/explore/analytics_dashboards/metrics/components/metric_cell_error.vue`\n\n```shell\n+    data-testid=\"metric-cell-error\"\n```\n\n\n\n#### `ee/app/assets/javascripts/explore/analytics_dashboards/metrics/components/metric_retry_button.vue`\n\n```shell\n+    data-testid=\"metric-retry-button\"\n```\n\n\n\n#### `ee/app/assets/javascripts/explore/analytics_dashboards/metrics/ai_impact/components/metric_table.vue`\n\n```shell\n-      <span v-if=\"value === undefined\" data-testid=\"metric-skeleton-loader\">\n+      <span v-else-if=\"value === undefined\" data-testid=\"metric-skeleton-loader\">\n-      <span v-if=\"value === undefined\" data-testid=\"metric-skeleton-loader\">\n+        data-testid=\"metric-change-failed\"\n+      <span v-else-if=\"value === undefined\" data-testid=\"metric-skeleton-loader\">\n-      <div v-else class=\"gl-py-4\" data-testid=\"metric-chart-skeleton\">\n+        data-testid=\"metric-chart-skeleton\"\n```\n\n\n\n#### `ee/app/assets/javascripts/explore/analytics_dashboards/metrics/components/comparison_table.vue`\n\n```shell\n-      <span v-if=\"value === undefined\" data-testid=\"metric-comparison-skeleton\">\n+      <span v-else-if=\"value === undefined\" data-testid=\"metric-comparison-skeleton\">\n-        :data-testid=\"`${identifier}-metric-cell`\"\n+          :data-testid=\"`${identifier}-metric-cell`\"\n-      <div v-else class=\"gl-py-4\" data-testid=\"metric-chart-skeleton\">\n+        data-testid=\"metric-chart-skeleton\"\n```\n\n\n\nIf the `e2e:test-on-omnibus-ee` job in the `qa` stage has run automatically, please ensure the tests are passing.\nIf the job has not run, please start the `manual:e2e-test-pipeline-generate` job in the `prepare` stage and ensure the tests in `follow-up:e2e:test-on-omnibus-ee` pipeline are passing.\n\nFor the list of known failures please refer to [the latest pipeline triage issue](https://gitlab.com/gitlab-org/quality/pipeline-triage/-/issues).\n\nIf your changes are under a feature flag, please check our [Testing with feature flags](https://docs.gitlab.com/development/testing_guide/end_to_end/feature_flags/#automatic-test-execution-when-a-feature-flag-definition-changes) documentation for instructions.\n\n\n\n## Reviewer roulette suggestions\n\n\n\n| Category | Maintainer |\n| -------- | ---------- |\n| ~\"frontend\" | `@svedova` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/svedova) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/svedova.png){width=12} (UTC+3) |\n\n\nPlease refer to [documentation page](https://docs.gitlab.com/development/code_review/#reviewer-roulette)\nfor guidance on how you can benefit from the Reviewer Roulette, or use the\n[GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/)\nto find other available reviewers.\n\n\n\n**If needed, you can retry the [🔁 `danger-review` job](https://gitlab.com/gitlab-org/gitlab/-/jobs/19134682028) that generated this comment.**\n\n<p align=\"right\" data-meta=\"generated_by_480afa\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+            "createdAt": "2026-12-17T12:41:26Z",
+            "system": false,
+            "author": {
+              "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/24f5665215b24ef7bb1849f6f50da7e49b73c45a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4510577837",
+            "body": "completed session [13605836](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13605836)",
+            "createdAt": "2026-12-17T12:42:33Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b2dcb40645dd4fd7e13e797bee1739e9ff8ee15e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4510578970",
+            "body": "requested review from @gitlab-bot",
+            "createdAt": "2026-12-17T12:42:42Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/81a93f86e39af242409933a6f6aea47609d45b92",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4510579254",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-17T12:42:44Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6f07e5d8765e8cb59a03b75b1eca3656ccc33b83",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4510914063",
+            "body": "<!-- test-result-summary -->\n\n## Test Result Summary\n\n<!-- section:msw -->\n### Frontend Integration Test Result Summary\n\n**jest-integration**: ✅ [job log](https://gitlab.com/gitlab-org/gitlab/-/jobs/19134682092)\n\nNo changed integration spec files detected in this MR.\n\n<details><summary>Full suite stats</summary>\n\n|  | Tests | Passed | Failed | Skipped | Suites | Test duration | CI job duration |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| ✅ | 101 | 94 | 0 | 7 | 8 | 1m 29s | 1m 14s |\n\n</details>\n\n<!-- /section:msw -->\n\n<!-- section:rspec -->\n### RSpec Test Result Summary\n\n**rspec:test-summary**: ✅ [job log](https://gitlab.com/gitlab-org/gitlab/-/jobs/19134682155)\n\nNo changed RSpec spec files detected in this MR.\n\n<!-- /section:rspec -->",
+            "createdAt": "2026-12-17T13:17:44Z",
+            "system": false,
+            "author": {
+              "username": "project_278964_bot_8ecac3c468424b967455acc91bac2215",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f7238adbf4ba1cf1938509d617c3ef21cf106e92",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-18T21:25:04Z",
+      "resolvedBy": {
+        "username": "antimatter96_gitlab"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4520673249",
+            "body": "🤖 suggestion (non-blocking):\n\nThis metric name cell is the same as the one in `metric_table.vue:506-526`: the wrapper, its ref, the nowrap class, `tabindex=\"-1\"`, the Retry button, and the method that moves focus before the button goes away. If one changes, the other can drift. Could it be a third shared component, next to `metric_retry_button.vue`? It could focus its own root, so neither table needs the `metric-name-${identifier}` refs, and the specs wouldn't need `parentElement` to find it. Fine as a follow-up.\n\n```vue\n<!-- metric_name_cell.vue -->\n<script>\nexport default {\n  components: { MetricLabel, MetricRetryButton },\n  props: {\n    identifier: { type: String, required: true },\n    label: { type: String, required: true },\n    link: { type: String, required: false, default: '' },\n    trackingProperty: { type: String, required: false, default: '' },\n    failed: { type: Boolean, required: false, default: false },\n  },\n  emits: ['retry'],\n  methods: {\n    onRetry() {\n      // The Retry button unmounts once the retry starts, which would drop keyboard focus to the page\n      this.$el.focus();\n      this.$emit('retry');\n    },\n  },\n};\n</script>\n<template>\n  <div\n    class=\"focus-visible:gl-focus\"\n    :class=\"{ 'gl-flex gl-items-center gl-gap-x-3': failed }\"\n    tabindex=\"-1\"\n  >\n    <metric-label :identifier=\"identifier\" :link=\"link\" :tracking-property=\"trackingProperty\" />\n    <metric-retry-button v-if=\"failed\" :metric-label=\"label\" @retry=\"onRetry\" />\n  </div>\n</template>\n```",
+            "createdAt": "2026-12-18T12:28:35Z",
+            "system": false,
+            "author": {
+              "username": "sming-gitlab",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 170,
+              "oldLine": null,
+              "newPath": "ee/app/assets/javascripts/explore/analytics_dashboards/metrics/components/comparison_table.vue",
+              "oldPath": "ee/app/assets/javascripts/explore/analytics_dashboards/metrics/components/comparison_table.vue",
+              "diffRefs": {
+                "baseSha": "602a58fee11b47f3c1a195005e0ca229b8c6282e",
+                "headSha": "d9dd395d7f4b4e3759d3bb141397aeb5f82856fb",
+                "startSha": "5d272266b128fdbf20f5011492fe3491c07a6bd7"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4525249680",
+            "body": "Agreed, thanks. I opened a follow-up for it: https://gitlab.com/gitlab-org/gitlab/-/work_items/650035",
+            "createdAt": "2026-12-18T21:25:04Z",
+            "system": false,
+            "author": {
+              "username": "antimatter96_gitlab",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 170,
+              "oldLine": null,
+              "newPath": "ee/app/assets/javascripts/explore/analytics_dashboards/metrics/components/comparison_table.vue",
+              "oldPath": "ee/app/assets/javascripts/explore/analytics_dashboards/metrics/components/comparison_table.vue",
+              "diffRefs": {
+                "baseSha": "602a58fee11b47f3c1a195005e0ca229b8c6282e",
+                "headSha": "d9dd395d7f4b4e3759d3bb141397aeb5f82856fb",
+                "startSha": "5d272266b128fdbf20f5011492fe3491c07a6bd7"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1ddd9be7e78d07b62ba9371c3983654fa99d88b1",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-18T21:34:13Z",
+      "resolvedBy": {
+        "username": "antimatter96_gitlab"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4520673281",
+            "body": "🤖 nit (non-blocking):\n\n`failedTableMetrics.includes(identifier)` appears 5 times in this template, while `comparison_table.vue` already has an `isFailed()` helper. The same helper here would make the two tables read the same way. Could we add it, and use it in the template and in the `retryFailedMetrics` filter?\n\n```js\nisFailed(identifier) {\n  return this.failedTableMetrics.includes(identifier);\n},\n```",
+            "createdAt": "2026-12-18T12:28:35Z",
+            "system": false,
+            "author": {
+              "username": "sming-gitlab",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 512,
+              "oldLine": null,
+              "newPath": "ee/app/assets/javascripts/explore/analytics_dashboards/metrics/ai_impact/components/metric_table.vue",
+              "oldPath": "ee/app/assets/javascripts/explore/analytics_dashboards/metrics/ai_impact/components/metric_table.vue",
+              "diffRefs": {
+                "baseSha": "602a58fee11b47f3c1a195005e0ca229b8c6282e",
+                "headSha": "d9dd395d7f4b4e3759d3bb141397aeb5f82856fb",
+                "startSha": "5d272266b128fdbf20f5011492fe3491c07a6bd7"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4525249774",
+            "body": "Done in https://gitlab.com/gitlab-org/gitlab/-/merge_requests/284665: `metric_table.vue` now has `isFailed()`, used in the template and in the `retryFailedMetrics` filter. I kept it out of this MR so your approval stands.",
+            "createdAt": "2026-12-18T21:25:04Z",
+            "system": false,
+            "author": {
+              "username": "antimatter96_gitlab",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 512,
+              "oldLine": null,
+              "newPath": "ee/app/assets/javascripts/explore/analytics_dashboards/metrics/ai_impact/components/metric_table.vue",
+              "oldPath": "ee/app/assets/javascripts/explore/analytics_dashboards/metrics/ai_impact/components/metric_table.vue",
+              "diffRefs": {
+                "baseSha": "602a58fee11b47f3c1a195005e0ca229b8c6282e",
+                "headSha": "d9dd395d7f4b4e3759d3bb141397aeb5f82856fb",
+                "startSha": "5d272266b128fdbf20f5011492fe3491c07a6bd7"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1906f57fb6b79ae62d7dac0b9820a963de339df5",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-18T21:34:19Z",
+      "resolvedBy": {
+        "username": "antimatter96_gitlab"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4520673309",
+            "body": "🤖 question (non-blocking):\n\nOn a failed row, the name and Retry stay on one line, but this table is `gl-table-fixed`, with the metric column at a quarter of its width. By my measurement, below about 1200px Retry runs into the first month column, on top of its warning icon: for \"Critical vulnerabilities over time\" first, and for every metric below about 960px. A full-width panel on a laptop is about 1100px. Could you check it at a narrower width, and ask design how it should look?",
+            "createdAt": "2026-12-18T12:28:35Z",
+            "system": false,
+            "author": {
+              "username": "sming-gitlab",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 173,
+              "oldLine": null,
+              "newPath": "ee/app/assets/javascripts/explore/analytics_dashboards/metrics/components/comparison_table.vue",
+              "oldPath": "ee/app/assets/javascripts/explore/analytics_dashboards/metrics/components/comparison_table.vue",
+              "diffRefs": {
+                "baseSha": "602a58fee11b47f3c1a195005e0ca229b8c6282e",
+                "headSha": "d9dd395d7f4b4e3759d3bb141397aeb5f82856fb",
+                "startSha": "5d272266b128fdbf20f5011492fe3491c07a6bd7"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4525249797",
+            "body": "You're right: \n\nThings start overlapping at ~1237 px\n\n![Screenshot_2026-12-19_at_02.47.20](/uploads/990c3aeb33684e7e3f77db1d600437c5/Screenshot_2026-12-19_at_02.47.20.png){width=900 height=253}\n\nThings are worse when the side bar is open (thankfully it closes at 1200 px)\n\n![Screenshot_2026-12-19_at_02.46.55](/uploads/b5c083a20e24134c89c8d273e522c971/Screenshot_2026-12-19_at_02.46.55.png){width=900 height=219}\n\nopened https://gitlab.com/gitlab-org/gitlab/-/work_items/650034 for design to decide how a failed metric name and its Retry button should behave in a narrow column.      \n\n<details><summary>Cause and Options</summary>\n\n\nThe cause is the table's `gl-table-fixed` layout, which keeps the metric column at a fixed share of the width, together with `gl-whitespace-nowrap` on failed rows, which keeps the name and Retry on one line.\n\nOptions I can see:\n\n1. Let failed rows wrap, so Retry moves under the name.\n2. Show an icon-only Retry button, with the label in a tooltip, when space is short.\n3. Give the metric column more width.\n\n</details>",
+            "createdAt": "2026-12-18T21:25:05Z",
+            "system": false,
+            "author": {
+              "username": "antimatter96_gitlab",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 173,
+              "oldLine": null,
+              "newPath": "ee/app/assets/javascripts/explore/analytics_dashboards/metrics/components/comparison_table.vue",
+              "oldPath": "ee/app/assets/javascripts/explore/analytics_dashboards/metrics/components/comparison_table.vue",
+              "diffRefs": {
+                "baseSha": "602a58fee11b47f3c1a195005e0ca229b8c6282e",
+                "headSha": "d9dd395d7f4b4e3759d3bb141397aeb5f82856fb",
+                "startSha": "5d272266b128fdbf20f5011492fe3491c07a6bd7"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/af529fb29eb721185790fec73021244738c50105",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-18T21:34:10Z",
+      "resolvedBy": {
+        "username": "antimatter96_gitlab"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/4520673340",
+            "body": "🤖 nit (non-blocking):\n\nThis test, and the ones at lines 125, 134, and 144, call `createWrapper` again after the `beforeEach` at line 76 already mounted the failed state. So each one mounts twice, and the setup reads as if they share that state. Could each case get its own `describe` and `beforeEach`, as the Jest guide suggests? For example:\n\n```js\ndescribe('when a metric that did not fail is shown', () => {\n  beforeEach(() => {\n    createWrapper({ tableData: [{ metric: mockMetric }] });\n  });\n\n  it('lets its name wrap', () => {\n    expect(findMetricNameWrapper(mockMetric.identifier).className).not.toContain(\n      'gl-whitespace-nowrap',\n    );\n  });\n});\n```",
+            "createdAt": "2026-12-18T12:28:35Z",
+            "system": false,
+            "author": {
+              "username": "sming-gitlab",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 98,
+              "oldLine": null,
+              "newPath": "ee/spec/frontend/explore/analytics_dashboards/metrics/components/comparison_table_spec.js",
+              "oldPath": "ee/spec/frontend/explore/analytics_dashboards/metrics/components/comparison_table_spec.js",
+              "diffRefs": {
+                "baseSha": "602a58fee11b47f3c1a195005e0ca229b8c6282e",
+                "headSha": "d9dd395d7f4b4e3759d3bb141397aeb5f82856fb",
+                "startSha": "5d272266b128fdbf20f5011492fe3491c07a6bd7"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/4525249719",
+            "body": "Done in https://gitlab.com/gitlab-org/gitlab/-/merge_requests/284665: each of the 4 cases now has its own `describe` and `beforeEach`.",
+            "createdAt": "2026-12-18T21:25:04Z",
+            "system": false,
+            "author": {
+              "username": "antimatter96_gitlab",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 98,
+              "oldLine": null,
+              "newPath": "ee/spec/frontend/explore/analytics_dashboards/metrics/components/comparison_table_spec.js",
+              "oldPath": "ee/spec/frontend/explore/analytics_dashboards/metrics/components/comparison_table_spec.js",
+              "diffRefs": {
+                "baseSha": "602a58fee11b47f3c1a195005e0ca229b8c6282e",
+                "headSha": "d9dd395d7f4b4e3759d3bb141397aeb5f82856fb",
+                "startSha": "5d272266b128fdbf20f5011492fe3491c07a6bd7"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/862559508830f177afc8bf10938cd54894957a38",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-18T21:34:07Z",
+      "resolvedBy": {
+        "username": "antimatter96_gitlab"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4520673371",
+            "body": "@antimatter96_gitlab LGTM. I left a few non-blocking comments. Feel free to handle them in a follow-up if preferred. Approving :white_check_mark:",
+            "createdAt": "2026-12-18T12:28:36Z",
+            "system": false,
+            "author": {
+              "username": "sming-gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/491f578943fca5d05b5c14cccb2f10347e4c487b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4520673510",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-18T12:28:37Z",
+            "system": true,
+            "author": {
+              "username": "sming-gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a8657fd50e885b55bed4f7867b239c16af36e24b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4524910884",
+            "body": "mentioned in issue #650034",
+            "createdAt": "2026-12-18T20:41:11Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/dc4650a1ab06b158ecee0b4e5d73ba633a66f7cb",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4524941133",
+            "body": "mentioned in issue #650035",
+            "createdAt": "2026-12-18T20:44:02Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5271d0c796441d3b281db3e6ff3ee5301b513cfc",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4525032527",
+            "body": "marked this merge request as blocking !284665",
+            "createdAt": "2026-12-18T20:53:03Z",
+            "system": true,
+            "author": {
+              "username": "antimatter96_gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/859f126b1ea9a0ef1b95aff96e6d1e24b28886c9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4525032969",
+            "body": "mentioned in merge request !284665",
+            "createdAt": "2026-12-18T20:53:07Z",
+            "system": true,
+            "author": {
+              "username": "antimatter96_gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c0b578f389ab219d45da4cb72da97cd9ca9b8dde",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4525249813",
+            "body": "left review comments",
+            "createdAt": "2026-12-18T21:25:05Z",
+            "system": true,
+            "author": {
+              "username": "antimatter96_gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/746d8b4f56022db84f16d117144df604fdb76df3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4525257656",
+            "body": "enabled automatic add to merge train when checks pass",
+            "createdAt": "2026-12-18T21:26:25Z",
+            "system": true,
+            "author": {
+              "username": "antimatter96_gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f65185e8908fa043f0395b915248ad7b90a61b18",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4525313790",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-18T21:34:19Z",
+            "system": true,
+            "author": {
+              "username": "antimatter96_gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b44ac2389003adfdea0f21848cbd96842bd6a97b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4525313914",
+            "body": "added this merge request to the [merge train](https://gitlab.com/gitlab-org/gitlab/-/merge_trains) at position 2",
+            "createdAt": "2026-12-18T21:34:21Z",
+            "system": true,
+            "author": {
+              "username": "antimatter96_gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4974173b6421e5252ac54947018812d6a5650249",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4525320366",
+            "body": "removed this merge request from the merge train because the pipeline did not succeed. [Learn more](https://gitlab.com/help/ci/pipelines/merge_trains.md#merge-request-dropped-from-the-merge-train).",
+            "createdAt": "2026-12-18T21:35:03Z",
+            "system": true,
+            "author": {
+              "username": "antimatter96_gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0cddde5ce7a10dfc00be76df3d8aad7f7d73caca",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4525329387",
+            "body": "enabled automatic add to merge train when checks pass",
+            "createdAt": "2026-12-18T21:36:15Z",
+            "system": true,
+            "author": {
+              "username": "antimatter96_gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6459d06041c4a079c567fa3701793d6243a4a8d3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4525593965",
+            "body": "added this merge request to the [merge train](https://gitlab.com/gitlab-org/gitlab/-/merge_trains) at position 4",
+            "createdAt": "2026-12-18T22:16:12Z",
+            "system": true,
+            "author": {
+              "username": "antimatter96_gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e6fa0135bb29ee108fd633befd71ceebb31a7b27",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4525615206",
+            "body": "mentioned in commit 5ccf137f18cec410098bc87fa02b1af85f6746bd",
+            "createdAt": "2026-12-18T22:19:53Z",
+            "system": true,
+            "author": {
+              "username": "antimatter96_gitlab",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    }
   ]
- },
- "commits": {
-  "nodes": [
-   {
-    "sha": "d9dd395d7f4b4e3759d3bb141397aeb5f82856fb",
-    "committedDate": "2026-12-17T17:05:53+05:30",
-    "authoredDate": "2026-12-09T21:58:23+05:30"
-   }
-  ]
- },
- "discussions": [
-  {
-   "id": "gid://gitlab/Discussion/04b99c16baa2e4df3453afcdc35a27685b056582",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4477745065",
-      "body": "assigned to @antimatter96_gitlab",
-      "createdAt": "2026-12-14T13:51:47Z",
-      "system": true,
-      "author": {
-       "username": "antimatter96_gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/728285ce1b6e0e12967ba7d2e49de6cf626f216f",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4477746156",
-      "body": "started session [13326295](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13326295) triggered by @antimatter96_gitlab",
-      "createdAt": "2026-12-14T13:51:53Z",
-      "system": true,
-      "author": {
-       "username": "duo-recommend-reviewers-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/100ee8ac9e12c950219296284089b4d255262eec",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4477748437",
-      "body": "completed session [13326295](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13326295)",
-      "createdAt": "2026-12-14T13:52:06Z",
-      "system": true,
-      "author": {
-       "username": "duo-recommend-reviewers-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/bd0bc905e57b4324282605437fdfe31948535774",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4477948230",
-      "body": "changed the description",
-      "createdAt": "2026-12-14T14:10:10Z",
-      "system": true,
-      "author": {
-       "username": "antimatter96_gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/363187d0bd10d768279b7d49f07af53fce62bb70",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4477950608",
-      "body": "requested review from @GitLabDuo",
-      "createdAt": "2026-12-14T14:10:24Z",
-      "system": true,
-      "author": {
-       "username": "antimatter96_gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/6380433ed2f0f561b81a0d9cd48f130d98ceb631",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4477952320",
-      "body": "requested review from @duo-security-review-gitlab-org",
-      "createdAt": "2026-12-14T14:10:33Z",
-      "system": true,
-      "author": {
-       "username": "antimatter96_gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/6976aceb75ec44d7f29b26f8c76c98d6c382bd99",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4477952363",
-      "body": "✅ Duo Security Review has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13328159\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
-      "createdAt": "2026-12-14T14:10:34Z",
-      "system": false,
-      "author": {
-       "username": "duo-security-review-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/b667df34867e1cae4f35f1d1652e8d8ab2dc230c",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4477952423",
-      "body": "started session [13328159](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13328159) triggered by @antimatter96_gitlab",
-      "createdAt": "2026-12-14T14:10:34Z",
-      "system": true,
-      "author": {
-       "username": "duo-security-review-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/8e715ee3d0b59e954e92ff7ffa50ba8651f72349",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4478022191",
-      "body": "left review comments",
-      "createdAt": "2026-12-14T14:16:44Z",
-      "system": true,
-      "author": {
-       "username": "duo-security-review-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/cd6b09a13fc1c20cb4ecfe76c7bbabdc347c48ea",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4478023367",
-      "body": "completed session [13328159](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13328159)",
-      "createdAt": "2026-12-14T14:16:49Z",
-      "system": true,
-      "author": {
-       "username": "duo-security-review-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/8bd2d8c77db9e2c24bf8759051788188913da1be",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4478216991",
-      "body": "My comments are about the Merge request throughput ClickHouse query and a test comment in the comparison chart spec.",
-      "createdAt": "2026-12-14T14:33:55Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/e79c32a44170e94a0c79bbf00e0d1c8889f4d082",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-12-14T14:44:50Z",
-   "resolvedBy": {
-    "username": "antimatter96_gitlab"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/4478216894",
-      "body": "This MR commits the temporary field that forces the query to fail. If it merges, every Merge request throughput query on ClickHouse fails for every user. The API rejects the unknown field `tempForcedFailure631220`, so that row is always in the error state. The same line is also on line 19, in the `project` block, and needs removing too. The comment on the line says it was meant to be removed before commit.",
-      "createdAt": "2026-12-14T14:33:56Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 6,
-       "oldLine": null,
-       "newPath": "ee/app/assets/javascripts/explore/analytics_dashboards/metrics/graphql/merge_requests_throughput_clickhouse.query.graphql",
-       "oldPath": "ee/app/assets/javascripts/explore/analytics_dashboards/metrics/graphql/merge_requests_throughput_clickhouse.query.graphql",
-       "diffRefs": {
-        "baseSha": "f7f8b5af6892ddda3e4b8d8eb58712f2e34f250d",
-        "headSha": "2ee33c6951855bd9ac9afe3dbb3b4fc31f59b57d",
-        "startSha": "9d44c60359e3810f830fbe674682665a6d58245a"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4478334959",
-      "body": "changed this line in [version 2 of the diff](/gitlab-org/gitlab/-/merge_requests/281582/diffs?diff_id=2277750475&start_sha=2ee33c6951855bd9ac9afe3dbb3b4fc31f59b57d#dcee5485e1dcf48d876fa638fdf197d6dc691e5c_6_6)",
-      "createdAt": "2026-12-14T14:44:22Z",
-      "system": true,
-      "author": {
-       "username": "antimatter96_gitlab",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 6,
-       "oldLine": null,
-       "newPath": "ee/app/assets/javascripts/explore/analytics_dashboards/metrics/graphql/merge_requests_throughput_clickhouse.query.graphql",
-       "oldPath": "ee/app/assets/javascripts/explore/analytics_dashboards/metrics/graphql/merge_requests_throughput_clickhouse.query.graphql",
-       "diffRefs": {
-        "baseSha": "f7f8b5af6892ddda3e4b8d8eb58712f2e34f250d",
-        "headSha": "2ee33c6951855bd9ac9afe3dbb3b4fc31f59b57d",
-        "startSha": "9d44c60359e3810f830fbe674682665a6d58245a"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/f116f9bce2b4951ec86619b4bc3b76a950df7eac",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-12-14T14:44:58Z",
-   "resolvedBy": {
-    "username": "antimatter96_gitlab"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/4478216924",
-      "body": "According to custom instructions in 'Code Comments': This test comment describes what the setup does, which the guidelines say not to put in test comments. Delete it, or move the behavior into the `describe` or `beforeEach` names. A variable name like `heldSparklines` already says most of it.",
-      "createdAt": "2026-12-14T14:33:56Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 538,
-       "oldLine": null,
-       "newPath": "ee/spec/frontend/explore/analytics_dashboards/metrics/components/comparison_chart_spec.js",
-       "oldPath": "ee/spec/frontend/explore/analytics_dashboards/metrics/components/comparison_chart_spec.js",
-       "diffRefs": {
-        "baseSha": "f7f8b5af6892ddda3e4b8d8eb58712f2e34f250d",
-        "headSha": "2ee33c6951855bd9ac9afe3dbb3b4fc31f59b57d",
-        "startSha": "9d44c60359e3810f830fbe674682665a6d58245a"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4478335051",
-      "body": "changed this line in [version 2 of the diff](/gitlab-org/gitlab/-/merge_requests/281582/diffs?diff_id=2277750475&start_sha=2ee33c6951855bd9ac9afe3dbb3b4fc31f59b57d#90f6c10a687db153915a2de16ba65c3143740c79_538_538)",
-      "createdAt": "2026-12-14T14:44:22Z",
-      "system": true,
-      "author": {
-       "username": "antimatter96_gitlab",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 538,
-       "oldLine": null,
-       "newPath": "ee/spec/frontend/explore/analytics_dashboards/metrics/components/comparison_chart_spec.js",
-       "oldPath": "ee/spec/frontend/explore/analytics_dashboards/metrics/components/comparison_chart_spec.js",
-       "diffRefs": {
-        "baseSha": "f7f8b5af6892ddda3e4b8d8eb58712f2e34f250d",
-        "headSha": "2ee33c6951855bd9ac9afe3dbb3b4fc31f59b57d",
-        "startSha": "9d44c60359e3810f830fbe674682665a6d58245a"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/027878a8ac9437ecefcf115ddcf3ee328d0c3090",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4478217054",
-      "body": "requested changes",
-      "createdAt": "2026-12-14T14:33:56Z",
-      "system": true,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/21f88e8067e4d3b95a017407dde5a7433b67b811",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4478335108",
-      "body": "added 1 commit\n\n<ul><li>6f25d202e6631ff5228ea25e8139d3d74773de95 - Show an error state with retry on failed dashboard metric cells</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/281582/diffs?diff_id=2277750475&start_sha=2ee33c6951855bd9ac9afe3dbb3b4fc31f59b57d)",
-      "createdAt": "2026-12-14T14:44:23Z",
-      "system": true,
-      "author": {
-       "username": "antimatter96_gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/46e881b5bb8ae15f6206245eac854ca71cf3dfcf",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4478344280",
-      "body": "resolved all threads",
-      "createdAt": "2026-12-14T14:44:58Z",
-      "system": true,
-      "author": {
-       "username": "antimatter96_gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/8ab28db12816332221f1cdbdd6cb10e336cd159f",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4478350332",
-      "body": "requested review from @GitLabDuo",
-      "createdAt": "2026-12-14T14:45:30Z",
-      "system": true,
-      "author": {
-       "username": "antimatter96_gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/d80fd758fae1141ad62de359e12ec42e02cdb0f4",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4478876065",
-      "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nSince my last review, you removed the temporary forced-failure field from the ClickHouse throughput query and the extra setup comment from the comparison chart spec, and nothing from before still stands.\n\n- The comparison chart retry only replaces chart failures when chart queries were actually retried.\n- The forced set-alerts emit replaces old panel warnings and keeps restricted-metric alerts.\n- All new components live under `ee/`, and no CE code imports them.",
-      "createdAt": "2026-12-14T15:25:08Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/f2f15661cf71ffef42f48242d385dc5165f123f1",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4478876569",
-      "body": "approved this merge request",
-      "createdAt": "2026-12-14T15:25:09Z",
-      "system": true,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/455240ad03fe5775895cf037141626021dc1d236",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4485665430",
-      "body": "started session [13388418](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13388418) triggered by @antimatter96_gitlab",
-      "createdAt": "2026-12-15T05:39:01Z",
-      "system": true,
-      "author": {
-       "username": "duo-developer-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/9197fdf2283fb3d6e29baedf12363b4f1d561917",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4485665817",
-      "body": "stopped Developer session [13388418](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13388418)",
-      "createdAt": "2026-12-15T05:39:08Z",
-      "system": true,
-      "author": {
-       "username": "duo-developer-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/089f11f36aac310d5b28d5556b13f4742363f3d7",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4507391066",
-      "body": "added 3149 commits\n\n<ul><li>6f25d202e6631ff5228ea25e8139d3d74773de95...602a58fee11b47f3c1a195005e0ca229b8c6282e - 3148 commits from branch <code>master</code></li><li>07ec18cfda1fb40da86eef4fc2274331f7df2d1e - Show an error state with retry on failed dashboard metric cells</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/281582/diffs?diff_id=2285560792&start_sha=6f25d202e6631ff5228ea25e8139d3d74773de95)",
-      "createdAt": "2026-12-17T06:10:18Z",
-      "system": true,
-      "author": {
-       "username": "antimatter96_gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/aafd7d2ec484e550c83802e7eaf50b1f30a8be65",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4507996336",
-      "body": "mentioned in issue #648933",
-      "createdAt": "2026-12-17T07:58:58Z",
-      "system": true,
-      "author": {
-       "username": "antimatter96_gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/c9c0fd234e67957c8a953c43e6a3a02d3bee7f66",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4508001532",
-      "body": "mentioned in issue #648934",
-      "createdAt": "2026-12-17T07:59:40Z",
-      "system": true,
-      "author": {
-       "username": "gitlab-bot",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/4c66bf8f9106c89ddea842bf113253b94282b5bd",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4508007648",
-      "body": "changed the description",
-      "createdAt": "2026-12-17T08:00:39Z",
-      "system": true,
-      "author": {
-       "username": "antimatter96_gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/184489cb2563e31a1480370996e312f8aa8a2329",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4508019474",
-      "body": "changed the description",
-      "createdAt": "2026-12-17T08:02:26Z",
-      "system": true,
-      "author": {
-       "username": "antimatter96_gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/d8169b7bce6c6d0d9df7da444863d1ca23d75e3c",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4508143519",
-      "body": "changed the description",
-      "createdAt": "2026-12-17T08:17:34Z",
-      "system": true,
-      "author": {
-       "username": "antimatter96_gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/d0ab9b7419b228e1ec77423bbc50b49675e02499",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4508631542",
-      "body": "changed the description",
-      "createdAt": "2026-12-17T09:12:00Z",
-      "system": true,
-      "author": {
-       "username": "antimatter96_gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/0ef2bcc98a4555875b91405ae34e04db2a4d2d0e",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4509067736",
-      "body": "changed the description",
-      "createdAt": "2026-12-17T09:55:59Z",
-      "system": true,
-      "author": {
-       "username": "antimatter96_gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/60dbbefbba3a50128c95cab06206dfeb76cdb4a7",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4509069625",
-      "body": "requested review from @GitLabDuo and removed approval",
-      "createdAt": "2026-12-17T09:56:14Z",
-      "system": true,
-      "author": {
-       "username": "antimatter96_gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/db2ea8f3d5fa1807d74417cf0f3dd49636dc76e2",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4509477202",
-      "body": "My comment is about the AI impact metric table specs and how they test retrying failed queries.\n\nSince my last review, the forced-failure field is gone from the throughput query, and the setup comment in the comparison chart spec has been removed. Both of those earlier threads are resolved.",
-      "createdAt": "2026-12-17T10:39:13Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/c01c6c080a8fceca7548c6ee2f37153c1ea483d6",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-12-17T11:27:05Z",
-   "resolvedBy": {
-    "username": "antimatter96_gitlab"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/4509477109",
-      "body": "No test covers the AI impact table rule that Retry re-runs only the failed queries. These tests include only `DEPLOYMENT_FREQUENCY`, so every other query is skipped and `tableQueries` holds only the DORA query. The filter in `retryFailedMetrics` therefore always keeps every query. The comparison chart has a matching test ('only requests the metrics that failed'), but this table does not. Add a metric from a second query, such as a flow metric that succeeds, and assert its handler is not called again on retry.",
-      "createdAt": "2026-12-17T10:39:13Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 364,
-       "oldLine": null,
-       "newPath": "ee/spec/frontend/explore/analytics_dashboards/metrics/ai_impact/components/metric_table_spec.js",
-       "oldPath": "ee/spec/frontend/explore/analytics_dashboards/metrics/ai_impact/components/metric_table_spec.js",
-       "diffRefs": {
-        "baseSha": "602a58fee11b47f3c1a195005e0ca229b8c6282e",
-        "headSha": "d9dd395d7f4b4e3759d3bb141397aeb5f82856fb",
-        "startSha": "5d272266b128fdbf20f5011492fe3491c07a6bd7"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4509932946",
-      "body": "@GitLabDuo Added retrying beside a query that succeeded: a failing DORA query next to a succeeding flow query, asserting only the DORA handler",
-      "createdAt": "2026-12-17T11:27:05Z",
-      "system": false,
-      "author": {
-       "username": "antimatter96_gitlab",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 364,
-       "oldLine": null,
-       "newPath": "ee/spec/frontend/explore/analytics_dashboards/metrics/ai_impact/components/metric_table_spec.js",
-       "oldPath": "ee/spec/frontend/explore/analytics_dashboards/metrics/ai_impact/components/metric_table_spec.js",
-       "diffRefs": {
-        "baseSha": "602a58fee11b47f3c1a195005e0ca229b8c6282e",
-        "headSha": "d9dd395d7f4b4e3759d3bb141397aeb5f82856fb",
-        "startSha": "5d272266b128fdbf20f5011492fe3491c07a6bd7"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/7742c231d66e705872638c61862f8be44f7dbe5b",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4509477232",
-      "body": "requested changes",
-      "createdAt": "2026-12-17T10:39:14Z",
-      "system": true,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/e49435ef9fc116e9ccca2b3ffd0a0b54444ceb62",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4509786793",
-      "body": "changed the description",
-      "createdAt": "2026-12-17T11:11:58Z",
-      "system": true,
-      "author": {
-       "username": "antimatter96_gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/5fae72d62ba51167072fa85f11a0a59441d9e800",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4509794817",
-      "body": "<p>changed title from <code class=\"idiff\">Draft: [skip ci] <span class=\"idiff left right deletion\"> </span>Show an error state with retry on failed dashboard metric cells</code> to <code class=\"idiff\">Draft: [skip ci] Show an error state with retry on failed dashboard metric cells</code></p>",
-      "createdAt": "2026-12-17T11:12:54Z",
-      "system": true,
-      "author": {
-       "username": "antimatter96_gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/8a6d8eb654ab05f874ba48aadeeb12f6580ffc06",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4509794826",
-      "body": "changed the description",
-      "createdAt": "2026-12-17T11:12:54Z",
-      "system": true,
-      "author": {
-       "username": "antimatter96_gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/cab322fb8c3a42fd847c5a08f8245d415c16be8f",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4509932997",
-      "body": "resolved all threads",
-      "createdAt": "2026-12-17T11:27:05Z",
-      "system": true,
-      "author": {
-       "username": "antimatter96_gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/e46b232fb8963db70a66d5f483e9f8f9fae39cc3",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4509933312",
-      "body": "requested review from @GitLabDuo",
-      "createdAt": "2026-12-17T11:27:08Z",
-      "system": true,
-      "author": {
-       "username": "antimatter96_gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/84ce702ee873ca45705835bc0bf3bff3e003d20b",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4510015563",
-      "body": "added 1 commit\n\n<ul><li>d9dd395d7f4b4e3759d3bb141397aeb5f82856fb - Show an error state with retry on failed dashboard metric cells</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab/-/merge_requests/281582/diffs?diff_id=2286248216&start_sha=07ec18cfda1fb40da86eef4fc2274331f7df2d1e)",
-      "createdAt": "2026-12-17T11:36:35Z",
-      "system": true,
-      "author": {
-       "username": "antimatter96_gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/56302927861f117e2e6d3f521a5f349620463876",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4510036490",
-      "body": "removed review request for @GitLabDuo",
-      "createdAt": "2026-12-17T11:39:00Z",
-      "system": true,
-      "author": {
-       "username": "antimatter96_gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/50197b388e127e7b8cadd580350663b3a37719fb",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4510037622",
-      "body": "requested review from @GitLabDuo",
-      "createdAt": "2026-12-17T11:39:08Z",
-      "system": true,
-      "author": {
-       "username": "antimatter96_gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/ea31411b96ca36484d46e3daec88db200d1e7553",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4510174094",
-      "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\nAll three threads from my last review are fixed: the forced-failure field is gone, the setup comment is removed, and the new retry spec is in place.\n\n- The new spec fails if `retryFailedMetrics` stops filtering, since cached flow data won't cover every period.\n- `mockClear` keeps the queued flow responses, so the spec counts only calls made after Retry.\n- The forced-failure field and localStorage test hooks from setup aren't in the committed code.",
-      "createdAt": "2026-12-17T11:55:14Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/275598de55e38af5735403df92f553f4d2d5921b",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4510174250",
-      "body": "approved this merge request",
-      "createdAt": "2026-12-17T11:55:14Z",
-      "system": true,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/120bd0d93eb497f39e9f9fe4076055ef64ac1365",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4510342528",
-      "body": "started session [13604195](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13604195) triggered by @antimatter96_gitlab",
-      "createdAt": "2026-12-17T12:15:28Z",
-      "system": true,
-      "author": {
-       "username": "duo-recommend-reviewers-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/906aff71e370bd3aa4e70827aef0e71525dec103",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4510344033",
-      "body": "completed session [13604195](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13604195)",
-      "createdAt": "2026-12-17T12:15:40Z",
-      "system": true,
-      "author": {
-       "username": "duo-recommend-reviewers-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/5bbc96e87309796f4027289853aef60ec8f9f2f1",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4510346968",
-      "body": "requested review from @sming-gitlab",
-      "createdAt": "2026-12-17T12:16:00Z",
-      "system": true,
-      "author": {
-       "username": "antimatter96_gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/b3e38244e60d4a725166a88b76865517a485dea2",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4510509337",
-      "body": "@sming-gitlab  Sorry this MR is on the long side (~840 lines)\n\nMore than half is specs, and most of the rest is two small shared components (metric_cell_error.vue, metric_retry_button.vue) that both tables use. I considered splitting it per table, but each half would need those components, so the shared parts would either be reviewed twice or land with only one caller. Keeping it together lets you review the pattern once. A suggested reading order: the two new components first, then comparison_table.vue / comparison_chart.vue, then metric_table.vue.",
-      "createdAt": "2026-12-17T12:34:34Z",
-      "system": false,
-      "author": {
-       "username": "antimatter96_gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/3575d2f3cc2fd33a9b0d80a2cb385016121fe24b",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4510511346",
-      "body": "marked this merge request as **ready**",
-      "createdAt": "2026-12-17T12:34:41Z",
-      "system": true,
-      "author": {
-       "username": "antimatter96_gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/ae533892c6c21f09529ba0457702217708b42efc",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4510511357",
-      "body": "<p>changed title from <code class=\"idiff\"><span class=\"idiff left right deletion\">Draft: [skip ci] </span>Show an error state with retry on failed dashboard metric cells</code> to <code class=\"idiff\">Show an error state with retry on failed dashboard metric cells</code></p>",
-      "createdAt": "2026-12-17T12:34:41Z",
-      "system": true,
-      "author": {
-       "username": "antimatter96_gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/2a6bcdb360b95b89d268b8cbfcadbe9a57beefd7",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4510512272",
-      "body": "started session [13605836](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13605836) triggered by @gitlab-bot",
-      "createdAt": "2026-12-17T12:34:47Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/c29e01bf305b34de6c3e03d2a1e4d2178793bc35",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4510569226",
-      "body": "<table>\n  <thead>\n    <tr>\n      <th width=\"5%\"></th>\n      <th width=\"95%\" data-danger-table=\"true\" data-kind=\"Warning\">\n          3 Warnings\n      </th>\n     </tr>\n  </thead>\n  <tbody>\n    <tr>\n      <td>:warning:</td>\n      <td data-sticky=\"false\">This merge request is quite big (840 lines changed), please consider splitting it into multiple merge requests.</td>\n    </tr>\n    <tr>\n      <td>:warning:</td>\n      <td data-sticky=\"false\">This merge request changed files with deprecated design tokens. Please consider replacing them with semantic design tokens.</td>\n    </tr>\n    <tr>\n      <td>:warning:</td>\n      <td data-sticky=\"false\">This merge request contains lines with testid selectors. Please ensure <code>e2e:test-on-omnibus-ee</code> job is run.</td>\n    </tr>\n  </tbody>\n</table>\n\n\n\n## Deprecated design tokens\n\nThe following files use deprecated design tokens. Please use semantic design tokens instead:\n\n* `ee/app/assets/javascripts/explore/analytics_dashboards/metrics/ai_impact/components/metric_table.vue` contains deprecated tokens: `text`, `blue`\n* `ee/app/assets/javascripts/explore/analytics_dashboards/metrics/components/comparison_table.vue` contains deprecated tokens: `text`, `blue`\n\nSee https://design.gitlab.com/product-foundations/design-tokens#semantic-design-tokens for more information on semantic design tokens.\n\n\n### `testid` selectors\n\nThe following changed lines in this MR contain `testid` selectors:\n\n\n\n#### `ee/app/assets/javascripts/explore/analytics_dashboards/metrics/components/metric_cell_error.vue`\n\n```shell\n+    data-testid=\"metric-cell-error\"\n```\n\n\n\n#### `ee/app/assets/javascripts/explore/analytics_dashboards/metrics/components/metric_retry_button.vue`\n\n```shell\n+    data-testid=\"metric-retry-button\"\n```\n\n\n\n#### `ee/app/assets/javascripts/explore/analytics_dashboards/metrics/ai_impact/components/metric_table.vue`\n\n```shell\n-      <span v-if=\"value === undefined\" data-testid=\"metric-skeleton-loader\">\n+      <span v-else-if=\"value === undefined\" data-testid=\"metric-skeleton-loader\">\n-      <span v-if=\"value === undefined\" data-testid=\"metric-skeleton-loader\">\n+        data-testid=\"metric-change-failed\"\n+      <span v-else-if=\"value === undefined\" data-testid=\"metric-skeleton-loader\">\n-      <div v-else class=\"gl-py-4\" data-testid=\"metric-chart-skeleton\">\n+        data-testid=\"metric-chart-skeleton\"\n```\n\n\n\n#### `ee/app/assets/javascripts/explore/analytics_dashboards/metrics/components/comparison_table.vue`\n\n```shell\n-      <span v-if=\"value === undefined\" data-testid=\"metric-comparison-skeleton\">\n+      <span v-else-if=\"value === undefined\" data-testid=\"metric-comparison-skeleton\">\n-        :data-testid=\"`${identifier}-metric-cell`\"\n+          :data-testid=\"`${identifier}-metric-cell`\"\n-      <div v-else class=\"gl-py-4\" data-testid=\"metric-chart-skeleton\">\n+        data-testid=\"metric-chart-skeleton\"\n```\n\n\n\nIf the `e2e:test-on-omnibus-ee` job in the `qa` stage has run automatically, please ensure the tests are passing.\nIf the job has not run, please start the `manual:e2e-test-pipeline-generate` job in the `prepare` stage and ensure the tests in `follow-up:e2e:test-on-omnibus-ee` pipeline are passing.\n\nFor the list of known failures please refer to [the latest pipeline triage issue](https://gitlab.com/gitlab-org/quality/pipeline-triage/-/issues).\n\nIf your changes are under a feature flag, please check our [Testing with feature flags](https://docs.gitlab.com/development/testing_guide/end_to_end/feature_flags/#automatic-test-execution-when-a-feature-flag-definition-changes) documentation for instructions.\n\n\n\n## Reviewer roulette suggestions\n\n\n\n| Category | Maintainer |\n| -------- | ---------- |\n| ~\"frontend\" | `@svedova` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/svedova) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/svedova.png){width=12} (UTC+3) |\n\n\nPlease refer to [documentation page](https://docs.gitlab.com/development/code_review/#reviewer-roulette)\nfor guidance on how you can benefit from the Reviewer Roulette, or use the\n[GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/)\nto find other available reviewers.\n\n\n\n**If needed, you can retry the [🔁 `danger-review` job](https://gitlab.com/gitlab-org/gitlab/-/jobs/19134682028) that generated this comment.**\n\n<p align=\"right\" data-meta=\"generated_by_480afa\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
-      "createdAt": "2026-12-17T12:41:26Z",
-      "system": false,
-      "author": {
-       "username": "project_278964_bot_a44a6004d54561964ed6be5d8622be4b",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/24f5665215b24ef7bb1849f6f50da7e49b73c45a",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4510577837",
-      "body": "completed session [13605836](https://gitlab.com/gitlab-org/gitlab/-/automate/agent-sessions/13605836)",
-      "createdAt": "2026-12-17T12:42:33Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/b2dcb40645dd4fd7e13e797bee1739e9ff8ee15e",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4510578970",
-      "body": "requested review from @gitlab-bot",
-      "createdAt": "2026-12-17T12:42:42Z",
-      "system": true,
-      "author": {
-       "username": "gitlab-bot",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/81a93f86e39af242409933a6f6aea47609d45b92",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4510579254",
-      "body": "approved this merge request",
-      "createdAt": "2026-12-17T12:42:44Z",
-      "system": true,
-      "author": {
-       "username": "gitlab-bot",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/6f07e5d8765e8cb59a03b75b1eca3656ccc33b83",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4510914063",
-      "body": "<!-- test-result-summary -->\n\n## Test Result Summary\n\n<!-- section:msw -->\n### Frontend Integration Test Result Summary\n\n**jest-integration**: ✅ [job log](https://gitlab.com/gitlab-org/gitlab/-/jobs/19134682092)\n\nNo changed integration spec files detected in this MR.\n\n<details><summary>Full suite stats</summary>\n\n|  | Tests | Passed | Failed | Skipped | Suites | Test duration | CI job duration |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| ✅ | 101 | 94 | 0 | 7 | 8 | 1m 29s | 1m 14s |\n\n</details>\n\n<!-- /section:msw -->\n\n<!-- section:rspec -->\n### RSpec Test Result Summary\n\n**rspec:test-summary**: ✅ [job log](https://gitlab.com/gitlab-org/gitlab/-/jobs/19134682155)\n\nNo changed RSpec spec files detected in this MR.\n\n<!-- /section:rspec -->",
-      "createdAt": "2026-12-17T13:17:44Z",
-      "system": false,
-      "author": {
-       "username": "project_278964_bot_8ecac3c468424b967455acc91bac2215",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/f7238adbf4ba1cf1938509d617c3ef21cf106e92",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-12-18T21:25:04Z",
-   "resolvedBy": {
-    "username": "antimatter96_gitlab"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/4520673249",
-      "body": "🤖 suggestion (non-blocking):\n\nThis metric name cell is the same as the one in `metric_table.vue:506-526`: the wrapper, its ref, the nowrap class, `tabindex=\"-1\"`, the Retry button, and the method that moves focus before the button goes away. If one changes, the other can drift. Could it be a third shared component, next to `metric_retry_button.vue`? It could focus its own root, so neither table needs the `metric-name-${identifier}` refs, and the specs wouldn't need `parentElement` to find it. Fine as a follow-up.\n\n```vue\n<!-- metric_name_cell.vue -->\n<script>\nexport default {\n  components: { MetricLabel, MetricRetryButton },\n  props: {\n    identifier: { type: String, required: true },\n    label: { type: String, required: true },\n    link: { type: String, required: false, default: '' },\n    trackingProperty: { type: String, required: false, default: '' },\n    failed: { type: Boolean, required: false, default: false },\n  },\n  emits: ['retry'],\n  methods: {\n    onRetry() {\n      // The Retry button unmounts once the retry starts, which would drop keyboard focus to the page\n      this.$el.focus();\n      this.$emit('retry');\n    },\n  },\n};\n</script>\n<template>\n  <div\n    class=\"focus-visible:gl-focus\"\n    :class=\"{ 'gl-flex gl-items-center gl-gap-x-3': failed }\"\n    tabindex=\"-1\"\n  >\n    <metric-label :identifier=\"identifier\" :link=\"link\" :tracking-property=\"trackingProperty\" />\n    <metric-retry-button v-if=\"failed\" :metric-label=\"label\" @retry=\"onRetry\" />\n  </div>\n</template>\n```",
-      "createdAt": "2026-12-18T12:28:35Z",
-      "system": false,
-      "author": {
-       "username": "sming-gitlab",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 170,
-       "oldLine": null,
-       "newPath": "ee/app/assets/javascripts/explore/analytics_dashboards/metrics/components/comparison_table.vue",
-       "oldPath": "ee/app/assets/javascripts/explore/analytics_dashboards/metrics/components/comparison_table.vue",
-       "diffRefs": {
-        "baseSha": "602a58fee11b47f3c1a195005e0ca229b8c6282e",
-        "headSha": "d9dd395d7f4b4e3759d3bb141397aeb5f82856fb",
-        "startSha": "5d272266b128fdbf20f5011492fe3491c07a6bd7"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4525249680",
-      "body": "Agreed, thanks. I opened a follow-up for it: https://gitlab.com/gitlab-org/gitlab/-/work_items/650035",
-      "createdAt": "2026-12-18T21:25:04Z",
-      "system": false,
-      "author": {
-       "username": "antimatter96_gitlab",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 170,
-       "oldLine": null,
-       "newPath": "ee/app/assets/javascripts/explore/analytics_dashboards/metrics/components/comparison_table.vue",
-       "oldPath": "ee/app/assets/javascripts/explore/analytics_dashboards/metrics/components/comparison_table.vue",
-       "diffRefs": {
-        "baseSha": "602a58fee11b47f3c1a195005e0ca229b8c6282e",
-        "headSha": "d9dd395d7f4b4e3759d3bb141397aeb5f82856fb",
-        "startSha": "5d272266b128fdbf20f5011492fe3491c07a6bd7"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/1ddd9be7e78d07b62ba9371c3983654fa99d88b1",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-12-18T21:34:13Z",
-   "resolvedBy": {
-    "username": "antimatter96_gitlab"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/4520673281",
-      "body": "🤖 nit (non-blocking):\n\n`failedTableMetrics.includes(identifier)` appears 5 times in this template, while `comparison_table.vue` already has an `isFailed()` helper. The same helper here would make the two tables read the same way. Could we add it, and use it in the template and in the `retryFailedMetrics` filter?\n\n```js\nisFailed(identifier) {\n  return this.failedTableMetrics.includes(identifier);\n},\n```",
-      "createdAt": "2026-12-18T12:28:35Z",
-      "system": false,
-      "author": {
-       "username": "sming-gitlab",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 512,
-       "oldLine": null,
-       "newPath": "ee/app/assets/javascripts/explore/analytics_dashboards/metrics/ai_impact/components/metric_table.vue",
-       "oldPath": "ee/app/assets/javascripts/explore/analytics_dashboards/metrics/ai_impact/components/metric_table.vue",
-       "diffRefs": {
-        "baseSha": "602a58fee11b47f3c1a195005e0ca229b8c6282e",
-        "headSha": "d9dd395d7f4b4e3759d3bb141397aeb5f82856fb",
-        "startSha": "5d272266b128fdbf20f5011492fe3491c07a6bd7"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4525249774",
-      "body": "Done in https://gitlab.com/gitlab-org/gitlab/-/merge_requests/284665: `metric_table.vue` now has `isFailed()`, used in the template and in the `retryFailedMetrics` filter. I kept it out of this MR so your approval stands.",
-      "createdAt": "2026-12-18T21:25:04Z",
-      "system": false,
-      "author": {
-       "username": "antimatter96_gitlab",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 512,
-       "oldLine": null,
-       "newPath": "ee/app/assets/javascripts/explore/analytics_dashboards/metrics/ai_impact/components/metric_table.vue",
-       "oldPath": "ee/app/assets/javascripts/explore/analytics_dashboards/metrics/ai_impact/components/metric_table.vue",
-       "diffRefs": {
-        "baseSha": "602a58fee11b47f3c1a195005e0ca229b8c6282e",
-        "headSha": "d9dd395d7f4b4e3759d3bb141397aeb5f82856fb",
-        "startSha": "5d272266b128fdbf20f5011492fe3491c07a6bd7"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/1906f57fb6b79ae62d7dac0b9820a963de339df5",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-12-18T21:34:19Z",
-   "resolvedBy": {
-    "username": "antimatter96_gitlab"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/4520673309",
-      "body": "🤖 question (non-blocking):\n\nOn a failed row, the name and Retry stay on one line, but this table is `gl-table-fixed`, with the metric column at a quarter of its width. By my measurement, below about 1200px Retry runs into the first month column, on top of its warning icon: for \"Critical vulnerabilities over time\" first, and for every metric below about 960px. A full-width panel on a laptop is about 1100px. Could you check it at a narrower width, and ask design how it should look?",
-      "createdAt": "2026-12-18T12:28:35Z",
-      "system": false,
-      "author": {
-       "username": "sming-gitlab",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 173,
-       "oldLine": null,
-       "newPath": "ee/app/assets/javascripts/explore/analytics_dashboards/metrics/components/comparison_table.vue",
-       "oldPath": "ee/app/assets/javascripts/explore/analytics_dashboards/metrics/components/comparison_table.vue",
-       "diffRefs": {
-        "baseSha": "602a58fee11b47f3c1a195005e0ca229b8c6282e",
-        "headSha": "d9dd395d7f4b4e3759d3bb141397aeb5f82856fb",
-        "startSha": "5d272266b128fdbf20f5011492fe3491c07a6bd7"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4525249797",
-      "body": "You're right: \n\nThings start overlapping at ~1237 px\n\n![Screenshot_2026-12-19_at_02.47.20](/uploads/990c3aeb33684e7e3f77db1d600437c5/Screenshot_2026-12-19_at_02.47.20.png){width=900 height=253}\n\nThings are worse when the side bar is open (thankfully it closes at 1200 px)\n\n![Screenshot_2026-12-19_at_02.46.55](/uploads/b5c083a20e24134c89c8d273e522c971/Screenshot_2026-12-19_at_02.46.55.png){width=900 height=219}\n\nopened https://gitlab.com/gitlab-org/gitlab/-/work_items/650034 for design to decide how a failed metric name and its Retry button should behave in a narrow column.      \n\n<details><summary>Cause and Options</summary>\n\n\nThe cause is the table's `gl-table-fixed` layout, which keeps the metric column at a fixed share of the width, together with `gl-whitespace-nowrap` on failed rows, which keeps the name and Retry on one line.\n\nOptions I can see:\n\n1. Let failed rows wrap, so Retry moves under the name.\n2. Show an icon-only Retry button, with the label in a tooltip, when space is short.\n3. Give the metric column more width.\n\n</details>",
-      "createdAt": "2026-12-18T21:25:05Z",
-      "system": false,
-      "author": {
-       "username": "antimatter96_gitlab",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 173,
-       "oldLine": null,
-       "newPath": "ee/app/assets/javascripts/explore/analytics_dashboards/metrics/components/comparison_table.vue",
-       "oldPath": "ee/app/assets/javascripts/explore/analytics_dashboards/metrics/components/comparison_table.vue",
-       "diffRefs": {
-        "baseSha": "602a58fee11b47f3c1a195005e0ca229b8c6282e",
-        "headSha": "d9dd395d7f4b4e3759d3bb141397aeb5f82856fb",
-        "startSha": "5d272266b128fdbf20f5011492fe3491c07a6bd7"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/af529fb29eb721185790fec73021244738c50105",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-12-18T21:34:10Z",
-   "resolvedBy": {
-    "username": "antimatter96_gitlab"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/4520673340",
-      "body": "🤖 nit (non-blocking):\n\nThis test, and the ones at lines 125, 134, and 144, call `createWrapper` again after the `beforeEach` at line 76 already mounted the failed state. So each one mounts twice, and the setup reads as if they share that state. Could each case get its own `describe` and `beforeEach`, as the Jest guide suggests? For example:\n\n```js\ndescribe('when a metric that did not fail is shown', () => {\n  beforeEach(() => {\n    createWrapper({ tableData: [{ metric: mockMetric }] });\n  });\n\n  it('lets its name wrap', () => {\n    expect(findMetricNameWrapper(mockMetric.identifier).className).not.toContain(\n      'gl-whitespace-nowrap',\n    );\n  });\n});\n```",
-      "createdAt": "2026-12-18T12:28:35Z",
-      "system": false,
-      "author": {
-       "username": "sming-gitlab",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 98,
-       "oldLine": null,
-       "newPath": "ee/spec/frontend/explore/analytics_dashboards/metrics/components/comparison_table_spec.js",
-       "oldPath": "ee/spec/frontend/explore/analytics_dashboards/metrics/components/comparison_table_spec.js",
-       "diffRefs": {
-        "baseSha": "602a58fee11b47f3c1a195005e0ca229b8c6282e",
-        "headSha": "d9dd395d7f4b4e3759d3bb141397aeb5f82856fb",
-        "startSha": "5d272266b128fdbf20f5011492fe3491c07a6bd7"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/4525249719",
-      "body": "Done in https://gitlab.com/gitlab-org/gitlab/-/merge_requests/284665: each of the 4 cases now has its own `describe` and `beforeEach`.",
-      "createdAt": "2026-12-18T21:25:04Z",
-      "system": false,
-      "author": {
-       "username": "antimatter96_gitlab",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 98,
-       "oldLine": null,
-       "newPath": "ee/spec/frontend/explore/analytics_dashboards/metrics/components/comparison_table_spec.js",
-       "oldPath": "ee/spec/frontend/explore/analytics_dashboards/metrics/components/comparison_table_spec.js",
-       "diffRefs": {
-        "baseSha": "602a58fee11b47f3c1a195005e0ca229b8c6282e",
-        "headSha": "d9dd395d7f4b4e3759d3bb141397aeb5f82856fb",
-        "startSha": "5d272266b128fdbf20f5011492fe3491c07a6bd7"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/862559508830f177afc8bf10938cd54894957a38",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-12-18T21:34:07Z",
-   "resolvedBy": {
-    "username": "antimatter96_gitlab"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiscussionNote/4520673371",
-      "body": "@antimatter96_gitlab LGTM. I left a few non-blocking comments. Feel free to handle them in a follow-up if preferred. Approving :white_check_mark:",
-      "createdAt": "2026-12-18T12:28:36Z",
-      "system": false,
-      "author": {
-       "username": "sming-gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/491f578943fca5d05b5c14cccb2f10347e4c487b",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4520673510",
-      "body": "approved this merge request",
-      "createdAt": "2026-12-18T12:28:37Z",
-      "system": true,
-      "author": {
-       "username": "sming-gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/a8657fd50e885b55bed4f7867b239c16af36e24b",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4524910884",
-      "body": "mentioned in issue #650034",
-      "createdAt": "2026-12-18T20:41:11Z",
-      "system": true,
-      "author": {
-       "username": "gitlab-bot",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/dc4650a1ab06b158ecee0b4e5d73ba633a66f7cb",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4524941133",
-      "body": "mentioned in issue #650035",
-      "createdAt": "2026-12-18T20:44:02Z",
-      "system": true,
-      "author": {
-       "username": "gitlab-bot",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/5271d0c796441d3b281db3e6ff3ee5301b513cfc",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4525032527",
-      "body": "marked this merge request as blocking !284665",
-      "createdAt": "2026-12-18T20:53:03Z",
-      "system": true,
-      "author": {
-       "username": "antimatter96_gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/859f126b1ea9a0ef1b95aff96e6d1e24b28886c9",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4525032969",
-      "body": "mentioned in merge request !284665",
-      "createdAt": "2026-12-18T20:53:07Z",
-      "system": true,
-      "author": {
-       "username": "antimatter96_gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/c0b578f389ab219d45da4cb72da97cd9ca9b8dde",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4525249813",
-      "body": "left review comments",
-      "createdAt": "2026-12-18T21:25:05Z",
-      "system": true,
-      "author": {
-       "username": "antimatter96_gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/746d8b4f56022db84f16d117144df604fdb76df3",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4525257656",
-      "body": "enabled automatic add to merge train when checks pass",
-      "createdAt": "2026-12-18T21:26:25Z",
-      "system": true,
-      "author": {
-       "username": "antimatter96_gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/f65185e8908fa043f0395b915248ad7b90a61b18",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4525313790",
-      "body": "resolved all threads",
-      "createdAt": "2026-12-18T21:34:19Z",
-      "system": true,
-      "author": {
-       "username": "antimatter96_gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/b44ac2389003adfdea0f21848cbd96842bd6a97b",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4525313914",
-      "body": "added this merge request to the [merge train](https://gitlab.com/gitlab-org/gitlab/-/merge_trains) at position 2",
-      "createdAt": "2026-12-18T21:34:21Z",
-      "system": true,
-      "author": {
-       "username": "antimatter96_gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/4974173b6421e5252ac54947018812d6a5650249",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4525320366",
-      "body": "removed this merge request from the merge train because the pipeline did not succeed. [Learn more](https://gitlab.com/help/ci/pipelines/merge_trains.md#merge-request-dropped-from-the-merge-train).",
-      "createdAt": "2026-12-18T21:35:03Z",
-      "system": true,
-      "author": {
-       "username": "antimatter96_gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/0cddde5ce7a10dfc00be76df3d8aad7f7d73caca",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4525329387",
-      "body": "enabled automatic add to merge train when checks pass",
-      "createdAt": "2026-12-18T21:36:15Z",
-      "system": true,
-      "author": {
-       "username": "antimatter96_gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/6459d06041c4a079c567fa3701793d6243a4a8d3",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4525593965",
-      "body": "added this merge request to the [merge train](https://gitlab.com/gitlab-org/gitlab/-/merge_trains) at position 4",
-      "createdAt": "2026-12-18T22:16:12Z",
-      "system": true,
-      "author": {
-       "username": "antimatter96_gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/e6fa0135bb29ee108fd633befd71ceebb31a7b27",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4525615206",
-      "body": "mentioned in commit 5ccf137f18cec410098bc87fa02b1af85f6746bd",
-      "createdAt": "2026-12-18T22:19:53Z",
-      "system": true,
-      "author": {
-       "username": "antimatter96_gitlab",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  }
- ]
 }

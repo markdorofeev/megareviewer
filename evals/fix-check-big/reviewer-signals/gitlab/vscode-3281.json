@@ -1,1842 +1,1842 @@
 {
- "project": "gitlab-org/gitlab-vscode-extension",
- "iid": "3281",
- "title": "feat(code-suggestions): support all languages",
- "description": "## What does this merge request do and why?\n\nEnables GitLab Duo Code Suggestions for every language except plain text, and replaces the per-language checkbox settings with a single list of disabled languages.\n\nPart of [enable support for every programming language for code suggestions](https://gitlab.com/gitlab-org/gitlab/-/work_items/571515). Pairs with the gitlab-lsp change ([gitlab-lsp!3710](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/3710)) and the merged AI Gateway change ([ai-assist!6097](https://gitlab.com/gitlab-org/modelops/applied-ml/code-suggestions/ai-assist/-/merge_requests/6097)).\n\n## Changes\n\n- Add `gitlab.duoCodeSuggestions.disabledLanguages`, a list of language identifiers for which Code Suggestions are turned off. It replaces `enabledSupportedLanguages` (24 fixed checkboxes) and `additionalLanguages` (allow list). The extension sends it to the language server unchanged as `codeCompletion.disabledSupportedLanguages`.\n- Keep the per-language toggle. The `gl.toggleCodeSuggestionsForLanguage` command and the Duo quick-pick item add or remove the active file's language in that list, and a client-side `LanguagePolicy` shows \"Code suggestions are disabled for this language\" in the status bar.\n- Add a configuration migration that converts every unchecked language in `enabledSupportedLanguages` into an entry in `disabledLanguages` for the same configuration target, then removes the old key. `additionalLanguages` is deleted. Both the `duoCodeSuggestions` and the legacy `aiAssistedCodeSuggestions` namespaces are covered.\n- Remove the `UNSUPPORTED_LANGUAGE` visible state and its status-bar entry. gitlab-lsp!3710 removes the language-server check that emitted it, so the language server skips only plain text.\n- Remove the dead legacy `CodeSuggestions`/`CodeSuggestionsProvider` path (unused since the language-server feature flag was removed), its `LegacyApiFallbackConfig` and token-manager helpers, the legacy non-language-server branch in the state manager, and the duplicated `DUO_CODE_SUGGESTIONS_LANGUAGES` list. Language support has a single source of truth in the language server.\n- Delete the `update_supported_languages` build step that synced the checkbox schema with the language server, its helper, the developer doc, and the integration settings test.\n\n## Dependency\n\nDepends on a gitlab-lsp release that removes the language allow list ([gitlab-lsp!3710](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/3710)). This MR should merge together with, or after, that release: the `@gitlab-org/gitlab-lsp` bump lands then. Until then the pinned `^9.22.0` still gates on its fixed language list. The `disabledLanguages` setting already works against it, because the language server honours `disabledSupportedLanguages` today. Locally this was validated via a `yalc` link to the paired gitlab-lsp branch.\n\n## Follow-ups\n\n- gitlab-lsp still exports the `UNSUPPORTED_LANGUAGE` and `DISABLED_LANGUAGE` check IDs. Only one test here still imports `UNSUPPORTED_LANGUAGE`; both exports can go once this MR merges.\n- JetBrains and Visual Studio need their own cleanup for `additionalLanguages`.\n\n## How to validate\n\n1. Open a file in a newly supported language (for example `.lua`, `.dart`, `.yaml`, or `.md`) and confirm inline completions appear.\n2. Run **GitLab: Toggle Code Suggestions for current language**. The language appears in `gitlab.duoCodeSuggestions.disabledLanguages`, the status bar reads \"Code suggestions are disabled for this language\", and no completions arrive. Run it again to re-enable.\n3. Open the Duo status-bar quick pick and confirm the \"Disable Code Suggestions for <language>\" item toggles the same setting.\n4. Add `\"gitlab.duoCodeSuggestions.enabledSupportedLanguages\": { \"python\": false }` to `settings.json` and reload the window. It is replaced by `\"gitlab.duoCodeSuggestions.disabledLanguages\": [\"python\"]`.\n5. Confirm a plain-text buffer does not trigger suggestions.",
- "createdAt": "2026-07-13T11:02:47Z",
- "mergedAt": "2026-09-25T10:43:40Z",
- "webUrl": "https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_requests/3281",
- "author": {
-  "username": "mikewronski"
- },
- "diffRefs": {
-  "baseSha": "c95eadf0b3d41db1f9ebf6f5d688cd4f2923c497",
-  "headSha": "3fc901732b86a2358854c6f973030321f63ddf79",
-  "startSha": "c95eadf0b3d41db1f9ebf6f5d688cd4f2923c497"
- },
- "diffStatsSummary": {
-  "additions": 677,
-  "deletions": 2979,
-  "fileCount": 46
- },
- "approvedBy": {
-  "nodes": [
-   {
-    "username": "ohoral"
-   }
+  "project": "gitlab-org/gitlab-vscode-extension",
+  "iid": "3281",
+  "title": "feat(code-suggestions): support all languages",
+  "description": "## What does this merge request do and why?\n\nEnables GitLab Duo Code Suggestions for every language except plain text, and replaces the per-language checkbox settings with a single list of disabled languages.\n\nPart of [enable support for every programming language for code suggestions](https://gitlab.com/gitlab-org/gitlab/-/work_items/571515). Pairs with the gitlab-lsp change ([gitlab-lsp!3710](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/3710)) and the merged AI Gateway change ([ai-assist!6097](https://gitlab.com/gitlab-org/modelops/applied-ml/code-suggestions/ai-assist/-/merge_requests/6097)).\n\n## Changes\n\n- Add `gitlab.duoCodeSuggestions.disabledLanguages`, a list of language identifiers for which Code Suggestions are turned off. It replaces `enabledSupportedLanguages` (24 fixed checkboxes) and `additionalLanguages` (allow list). The extension sends it to the language server unchanged as `codeCompletion.disabledSupportedLanguages`.\n- Keep the per-language toggle. The `gl.toggleCodeSuggestionsForLanguage` command and the Duo quick-pick item add or remove the active file's language in that list, and a client-side `LanguagePolicy` shows \"Code suggestions are disabled for this language\" in the status bar.\n- Add a configuration migration that converts every unchecked language in `enabledSupportedLanguages` into an entry in `disabledLanguages` for the same configuration target, then removes the old key. `additionalLanguages` is deleted. Both the `duoCodeSuggestions` and the legacy `aiAssistedCodeSuggestions` namespaces are covered.\n- Remove the `UNSUPPORTED_LANGUAGE` visible state and its status-bar entry. gitlab-lsp!3710 removes the language-server check that emitted it, so the language server skips only plain text.\n- Remove the dead legacy `CodeSuggestions`/`CodeSuggestionsProvider` path (unused since the language-server feature flag was removed), its `LegacyApiFallbackConfig` and token-manager helpers, the legacy non-language-server branch in the state manager, and the duplicated `DUO_CODE_SUGGESTIONS_LANGUAGES` list. Language support has a single source of truth in the language server.\n- Delete the `update_supported_languages` build step that synced the checkbox schema with the language server, its helper, the developer doc, and the integration settings test.\n\n## Dependency\n\nDepends on a gitlab-lsp release that removes the language allow list ([gitlab-lsp!3710](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/3710)). This MR should merge together with, or after, that release: the `@gitlab-org/gitlab-lsp` bump lands then. Until then the pinned `^9.22.0` still gates on its fixed language list. The `disabledLanguages` setting already works against it, because the language server honours `disabledSupportedLanguages` today. Locally this was validated via a `yalc` link to the paired gitlab-lsp branch.\n\n## Follow-ups\n\n- gitlab-lsp still exports the `UNSUPPORTED_LANGUAGE` and `DISABLED_LANGUAGE` check IDs. Only one test here still imports `UNSUPPORTED_LANGUAGE`; both exports can go once this MR merges.\n- JetBrains and Visual Studio need their own cleanup for `additionalLanguages`.\n\n## How to validate\n\n1. Open a file in a newly supported language (for example `.lua`, `.dart`, `.yaml`, or `.md`) and confirm inline completions appear.\n2. Run **GitLab: Toggle Code Suggestions for current language**. The language appears in `gitlab.duoCodeSuggestions.disabledLanguages`, the status bar reads \"Code suggestions are disabled for this language\", and no completions arrive. Run it again to re-enable.\n3. Open the Duo status-bar quick pick and confirm the \"Disable Code Suggestions for <language>\" item toggles the same setting.\n4. Add `\"gitlab.duoCodeSuggestions.enabledSupportedLanguages\": { \"python\": false }` to `settings.json` and reload the window. It is replaced by `\"gitlab.duoCodeSuggestions.disabledLanguages\": [\"python\"]`.\n5. Confirm a plain-text buffer does not trigger suggestions.",
+  "createdAt": "2026-07-13T11:02:47Z",
+  "mergedAt": "2026-09-25T10:43:40Z",
+  "webUrl": "https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_requests/3281",
+  "author": {
+    "username": "mikewronski"
+  },
+  "diffRefs": {
+    "baseSha": "c95eadf0b3d41db1f9ebf6f5d688cd4f2923c497",
+    "headSha": "3fc901732b86a2358854c6f973030321f63ddf79",
+    "startSha": "c95eadf0b3d41db1f9ebf6f5d688cd4f2923c497"
+  },
+  "diffStatsSummary": {
+    "additions": 677,
+    "deletions": 2979,
+    "fileCount": 46
+  },
+  "approvedBy": {
+    "nodes": [
+      {
+        "username": "ohoral"
+      }
+    ]
+  },
+  "commits": {
+    "nodes": [
+      {
+        "sha": "3fc901732b86a2358854c6f973030321f63ddf79",
+        "committedDate": "2026-09-24T22:05:53+02:00",
+        "authoredDate": "2026-09-24T22:05:53+02:00"
+      },
+      {
+        "sha": "8596320e953d374c2b04bd29d68820e5e987e486",
+        "committedDate": "2026-09-24T22:05:07+02:00",
+        "authoredDate": "2026-07-13T12:34:06+02:00"
+      }
+    ]
+  },
+  "discussions": [
+    {
+      "id": "gid://gitlab/Discussion/d3af400201037bbb95db291266830b09fd3c6832",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3551536986",
+            "body": "\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-vscode-extension)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nin the area of the merge request.\n\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@peterhegman` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/peterhegman) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/peterhegman.png){width=12} (UTC-7) | `@erran` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/erran) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/erran.png){width=12} (UTC+1) |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n**If needed, you can retry the [🔁 `danger-review` job](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/jobs/16731575449) that generated this comment.**\n\n<p align=\"right\" data-meta=\"generated_by_b5b81a\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+            "createdAt": "2026-07-13T11:04:01Z",
+            "system": false,
+            "author": {
+              "username": "ghost1",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/58dadeda135dad499543ac90b40e0398b32212df",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3551599453",
+            "body": "assigned to @mikewronski",
+            "createdAt": "2026-07-13T11:18:09Z",
+            "system": true,
+            "author": {
+              "username": "mikewronski",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ffecf719530fe96442b469c6d8544436abf7d731",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3551604249",
+            "body": "changed the description",
+            "createdAt": "2026-07-13T11:19:32Z",
+            "system": true,
+            "author": {
+              "username": "mikewronski",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/417faa36cd2c09cd63381f45cf81645999e6ab06",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3724747026",
+            "body": "<!-- policy_violation_comment -->\n<!-- violated_reports: scan_finding -->\n<!-- optional_approvals: scan_finding -->\n\nMike Wronski, this merge request has policy violations and errors.\n\n\nConsider including optional reviewers based on the policy rules in the MR widget.\n\n**Note:** The following policies are in warn mode and can be bypassed to make approvals optional: \n- Block new high/critical SCA on production apps\n\nThe following policies enforced on your project were skipped because they are configured to fail open: Block new high/critical SCA on production apps.\n\n- Confirm that all security scan jobs complete successfully. Canceled or failed scan jobs may produce incomplete results.\n\n\n### :construction: **Violations from warn mode policies that users can bypass**\n\n\n\n---\n\n\n:exclamation: **Errors**\n\n- Policy `Block new high/critical SCA on production apps` could not be evaluated because the following security scans did not complete successfully: Dependency scanning. Ensure security scan jobs are not canceled or failing.\n\n:information_source: **Comparison pipelines**\n\n- Target branch (`main`): [#2784892950](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/pipelines/2784892950)\n- Source branch (`code-suggestions-support-all-languages`): [#2672402205](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/pipelines/2672402205)\n\n",
+            "createdAt": "2026-08-24T10:48:52Z",
+            "system": false,
+            "author": {
+              "username": "GitLab-Security-Bot",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/75e1bf25203504b267d7fe5ccdca989dbc7ac211",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3802662820",
+            "body": "added 104 commits\n\n<ul><li>1036fec7...17bfee29 - 103 commits from branch <code>main</code></li><li>3fb06f91 - feat(code-suggestions): support all languages</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3281/diffs?diff_id=2011369158&start_sha=1036fec76746b01170ac6fc5cce2de98a51cf77b)",
+            "createdAt": "2026-09-08T12:30:56Z",
+            "system": true,
+            "author": {
+              "username": "mikewronski",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4cdce088403d20a732a1aaba41d2c57230bcc008",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3802664189",
+            "body": "changed the description",
+            "createdAt": "2026-09-08T12:31:11Z",
+            "system": true,
+            "author": {
+              "username": "mikewronski",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/07fabb9ef8fa139ef73d23f02843bda340faaec4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3802681499",
+            "body": "marked this merge request as **ready**",
+            "createdAt": "2026-09-08T12:34:31Z",
+            "system": true,
+            "author": {
+              "username": "mikewronski",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/feac7cc4e876cbd53fe677c893a4ccb98b98d52a",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3802681524",
+            "body": "requested review from @GitLabDuo",
+            "createdAt": "2026-09-08T12:34:31Z",
+            "system": true,
+            "author": {
+              "username": "mikewronski",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/72cbb8e64c34c7f9042c0cc695f5e475bdee1eb2",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3802699597",
+            "body": "requested review from @ohoral and @mosumah and removed review request for @GitLabDuo",
+            "createdAt": "2026-09-08T12:37:46Z",
+            "system": true,
+            "author": {
+              "username": "mikewronski",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b6e410540714372f324d42717549dc3f1dba8a3c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3802710827",
+            "body": "mentioned in merge request gitlab-org/editor-extensions/gitlab-lsp!3710",
+            "createdAt": "2026-09-08T12:39:32Z",
+            "system": true,
+            "author": {
+              "username": "mikewronski",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7c45e724140c9f58dd1dbdab4017704762bf4f17",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3802719333",
+            "body": "I left two comments on this refactor: one flagging that removing `LanguagePolicy` from the legacy (non-language-server) code path in `code_suggestions_state_manager.ts` means users without the language server will no longer see an \"unsupported language\" status even though completions are still silently blocked, which could be confusing; and one minor note that the migration script for the old `aiAssistedCodeSuggestions` namespace will now leave orphaned `enabledSupportedLanguages`/`additionalLanguages` settings uncleaned for legacy users. Otherwise the removal of the per-language settings, commands, and related tests/docs appears thorough and internally consistent across the diff. I estimate this is a small amount of work to address (mostly a design confirmation and an optional cleanup).",
+            "createdAt": "2026-09-08T12:40:40Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/517f44e15e7ff04cc1819a749db89e3ec5161cb9",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-09-08T12:45:55Z",
+      "resolvedBy": {
+        "username": "mikewronski"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/3802719367",
+            "body": "Removing `LanguagePolicy` from the legacy (non-language-server) branch drops the only mechanism that surfaced an \"unsupported language\" status for users who aren't on the language server yet (per the comment above this block, \"There are still some users who don't have the language server enabled\"). Completions for those users are still correctly blocked by the `DUO_CODE_SUGGESTIONS_LANGUAGES` check in `code_suggestions_provider.ts`, but with no policy engaging, `getVisibleState()` will now report `READY` even while editing a file in an unsupported language, so the status bar/quick pick will silently show \"enabled\" with no completions ever appearing. Was this intentional, or should a lightweight language check remain in this legacy branch (or fall back to the same `LanguageServerPolicy`/static-list check) so the UI stays accurate for these users?\n",
+            "createdAt": "2026-09-08T12:40:41Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": null,
+              "oldLine": 138,
+              "newPath": "src/common/code_suggestions/code_suggestions_state_manager.ts",
+              "oldPath": "src/common/code_suggestions/code_suggestions_state_manager.ts",
+              "diffRefs": {
+                "baseSha": "c95eadf0b3d41db1f9ebf6f5d688cd4f2923c497",
+                "headSha": "3fc901732b86a2358854c6f973030321f63ddf79",
+                "startSha": "c95eadf0b3d41db1f9ebf6f5d688cd4f2923c497"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/43db528f542bed28a8be4b4229da7524040a8e68",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-09-08T12:45:56Z",
+      "resolvedBy": {
+        "username": "mikewronski"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/3802719492",
+            "body": "Dropping `enabledSupportedLanguages`/`additionalLanguages` from `configMigrationMap` means this migration will no longer inspect or remove those keys under the old `gitlab.aiAssistedCodeSuggestions` namespace. Since these settings no longer exist in the new namespace, that's functionally fine, but any user who still had these old keys set will now have them linger indefinitely (they're simply never visited by `renameAiAssistToDuo` anymore) instead of being cleaned up. Consider whether a one-time cleanup for these two deprecated keys is worth keeping, even without migrating their values.\n",
+            "createdAt": "2026-09-08T12:40:42Z",
+            "system": false,
+            "author": {
+              "username": "GitLabDuo",
+              "bot": true
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": null,
+              "oldLine": 11,
+              "newPath": "src/common/utils/extension_configuration_migrations/rename_ai_assist_to_duo.ts",
+              "oldPath": "src/common/utils/extension_configuration_migrations/rename_ai_assist_to_duo.ts",
+              "diffRefs": {
+                "baseSha": "c95eadf0b3d41db1f9ebf6f5d688cd4f2923c497",
+                "headSha": "3fc901732b86a2358854c6f973030321f63ddf79",
+                "startSha": "c95eadf0b3d41db1f9ebf6f5d688cd4f2923c497"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d719855303f26e3942f0a30ddc6cc22cc5a415f4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3802752266",
+            "body": "resolved all threads",
+            "createdAt": "2026-09-08T12:45:56Z",
+            "system": true,
+            "author": {
+              "username": "mikewronski",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/bdac9d2263b2bb8418b4ef3ba557a2822106f9ff",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3809114816",
+            "body": "<!-- triage-ops plan-mr-review-nudge-ohoral -->\n<!-- triage-ops plan-mr-review-nudge-mosumah -->\n⏳ @ohoral, @mosumah: this merge request was assigned to you for review more than 1 business day ago. Please prioritize it or unassign yourself if you're not the right reviewer.\n\n---\n_[Improve this message](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/lib/mr_reviewer_response_helper.rb)_",
+            "createdAt": "2026-09-09T13:36:23Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8c50f2eaf4adb773593576502a01101c03b9777a",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-09-25T09:59:37Z",
+      "resolvedBy": {
+        "username": "ohoral"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/3810107289",
+            "body": "**issue:** I think we should keep this and allow users to toggle CS for the specific language if they want to. CS can be very noisy",
+            "createdAt": "2026-09-09T15:58:21Z",
+            "system": false,
+            "author": {
+              "username": "ohoral",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": null,
+              "oldLine": 56,
+              "newPath": "src/common/duo_quick_pick/commands/show_quick_pick_menu.ts",
+              "oldPath": "src/common/duo_quick_pick/commands/show_quick_pick_menu.ts",
+              "diffRefs": {
+                "baseSha": "1b5f59d30a20924978f8a0a4686125dbc44592f3",
+                "headSha": "4294efebfdcc46c2099bb3355914ee7b4b965240",
+                "startSha": "8fcfcdfe4b0ee294fae34949afa35e462f6679df"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/3836959302",
+            "body": "I agree here, although it wasn't initially scoped in this MR this would be a net positive. \n\nWould you recommend reusing `disabledSupportedLanguages` in the LSP for this, or to have the configuration only in the extensions?",
+            "createdAt": "2026-09-15T14:36:14Z",
+            "system": false,
+            "author": {
+              "username": "mikewronski",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": null,
+              "oldLine": 56,
+              "newPath": "src/common/duo_quick_pick/commands/show_quick_pick_menu.ts",
+              "oldPath": "src/common/duo_quick_pick/commands/show_quick_pick_menu.ts",
+              "diffRefs": {
+                "baseSha": "1b5f59d30a20924978f8a0a4686125dbc44592f3",
+                "headSha": "4294efebfdcc46c2099bb3355914ee7b4b965240",
+                "startSha": "8fcfcdfe4b0ee294fae34949afa35e462f6679df"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/3837105971",
+            "body": "Tagging @jordanjanes here, as this is also a product decision that wasn’t initially scoped but could potentially be added to the current work.\n\nJordan, would you be comfortable with having a per-language Code Suggestions disable list in the IDE settings? This would change the previously agreed-upon scope: [work item](https://gitlab.com/gitlab-org/gitlab/-/work_items/419553#note_3344792608).",
+            "createdAt": "2026-09-15T15:01:10Z",
+            "system": false,
+            "author": {
+              "username": "mikewronski",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": null,
+              "oldLine": 56,
+              "newPath": "src/common/duo_quick_pick/commands/show_quick_pick_menu.ts",
+              "oldPath": "src/common/duo_quick_pick/commands/show_quick_pick_menu.ts",
+              "diffRefs": {
+                "baseSha": "1b5f59d30a20924978f8a0a4686125dbc44592f3",
+                "headSha": "4294efebfdcc46c2099bb3355914ee7b4b965240",
+                "startSha": "8fcfcdfe4b0ee294fae34949afa35e462f6679df"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/3837859942",
+            "body": "@mikewronski yes, I'm comfortable with that - thanks for checking in!",
+            "createdAt": "2026-09-15T17:10:33Z",
+            "system": false,
+            "author": {
+              "username": "jordanjanes",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": null,
+              "oldLine": 56,
+              "newPath": "src/common/duo_quick_pick/commands/show_quick_pick_menu.ts",
+              "oldPath": "src/common/duo_quick_pick/commands/show_quick_pick_menu.ts",
+              "diffRefs": {
+                "baseSha": "1b5f59d30a20924978f8a0a4686125dbc44592f3",
+                "headSha": "4294efebfdcc46c2099bb3355914ee7b4b965240",
+                "startSha": "8fcfcdfe4b0ee294fae34949afa35e462f6679df"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/3843847388",
+            "body": "@ohoral just following up on the architecture of using disabledSupportedLanguages in LSP versus an IDE-only setting that isn't shared with the LSP, if you could provide some recommendation here",
+            "createdAt": "2026-09-16T16:13:08Z",
+            "system": false,
+            "author": {
+              "username": "mikewronski",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": null,
+              "oldLine": 56,
+              "newPath": "src/common/duo_quick_pick/commands/show_quick_pick_menu.ts",
+              "oldPath": "src/common/duo_quick_pick/commands/show_quick_pick_menu.ts",
+              "diffRefs": {
+                "baseSha": "1b5f59d30a20924978f8a0a4686125dbc44592f3",
+                "headSha": "4294efebfdcc46c2099bb3355914ee7b4b965240",
+                "startSha": "8fcfcdfe4b0ee294fae34949afa35e462f6679df"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/3850347235",
+            "body": "@mikewronski I'd keep the per-language disable in the LS and bring back the toggle, backed by a plain `disabledLanguages` list instead of the checkbox object:\n\n\n- gitlab-lsp!3710 keeps `codeCompletion.disabledSupportedLanguages` and the deny branch in `SupportedLanguagesService` (it currently deletes both). `additionalLanguages` can go on both sides. This matters beyond VS Code: JetBrains (`ToggleCodeSuggestionsPerLanguage`, `LanguageServerConfigurationService`) sends `disabledSupportedLanguages` today, so with !3710 as written their per-language disable would silently stop working. Visual Studio only sends `additionalLanguages`, which is fine to drop, but each client will need its own cleanup MR.\n- Replace `enabledSupportedLanguages` (24 fixed boolean keys, `additionalProperties: false`) with `gitlab.duoCodeSuggestions.disabledLanguages`, a `string[]` of language IDs. In the Settings UI that renders as a list of just the disabled languages, which is what users care about now. Its value is sent to the LS as `disabledSupportedLanguages` unchanged, so `parseDisabledSupportedLanguages` and the `update_supported_languages` script can stay deleted.\n- Restore `gl.toggleCodeSuggestionsForLanguage`, the quick-pick item, `DISABLED_LANGUAGE_VIA_SETTINGS` and the `LanguagePolicy` disabled branch, all reading that array. The command adds or removes the current `languageId`. Drop the unsupported-language branch in the policy.\n- The migration converts rather than deletes: every `false` key in the old `enabledSupportedLanguages` becomes an entry in `disabledLanguages` for the same target, then the old key is removed. `additionalLanguages` is still just deleted. Both namespaces.\n\nLet me know if it makes sense",
+            "createdAt": "2026-09-17T12:54:26Z",
+            "system": false,
+            "author": {
+              "username": "ohoral",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": null,
+              "oldLine": 56,
+              "newPath": "src/common/duo_quick_pick/commands/show_quick_pick_menu.ts",
+              "oldPath": "src/common/duo_quick_pick/commands/show_quick_pick_menu.ts",
+              "diffRefs": {
+                "baseSha": "1b5f59d30a20924978f8a0a4686125dbc44592f3",
+                "headSha": "4294efebfdcc46c2099bb3355914ee7b4b965240",
+                "startSha": "8fcfcdfe4b0ee294fae34949afa35e462f6679df"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/3859988769",
+            "body": "changed this line in [version 5 of the diff](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3281/diffs?diff_id=2037685473&start_sha=4294efebfdcc46c2099bb3355914ee7b4b965240#d29c4d07da9db6b79b1fb7cd91de4b7aa6752a63_53_56)",
+            "createdAt": "2026-09-18T15:00:54Z",
+            "system": true,
+            "author": {
+              "username": "mikewronski",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": null,
+              "oldLine": 56,
+              "newPath": "src/common/duo_quick_pick/commands/show_quick_pick_menu.ts",
+              "oldPath": "src/common/duo_quick_pick/commands/show_quick_pick_menu.ts",
+              "diffRefs": {
+                "baseSha": "1b5f59d30a20924978f8a0a4686125dbc44592f3",
+                "headSha": "4294efebfdcc46c2099bb3355914ee7b4b965240",
+                "startSha": "8fcfcdfe4b0ee294fae34949afa35e462f6679df"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/3877322156",
+            "body": "@ohoral all points have been implemented as per our discussion and your recommendations. If you could re-review when you have some time and let me know if there are any other changes?\n\n* `enabledSupportedLanguages` and `additionalLanguages` are replaced by one list, `gitlab.duoCodeSuggestions.disabledLanguages`. It goes to the LS unchanged as `disabledSupportedLanguages`. The old parse helper and the sync script are gone.\n* The `gl.toggleCodeSuggestionsForLanguage` command, the quick-pick item and the \"disabled for this language\" status are back. LanguagePolicy only has the disabled branch. UNSUPPORTED_LANGUAGE stays removed.\n* Unchecked languages from the old setting move into `disabledLanguages` for the same target. Old keys and additionalLanguages are then removed.\n* LS side - [!3710](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/3710) keeps `codeCompletion.disabledSupportedLanguages` and stops suggestions for listed languages. `additionalLanguages` is dropped there too.",
+            "createdAt": "2026-09-21T14:04:05Z",
+            "system": false,
+            "author": {
+              "username": "mikewronski",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": null,
+              "oldLine": 56,
+              "newPath": "src/common/duo_quick_pick/commands/show_quick_pick_menu.ts",
+              "oldPath": "src/common/duo_quick_pick/commands/show_quick_pick_menu.ts",
+              "diffRefs": {
+                "baseSha": "1b5f59d30a20924978f8a0a4686125dbc44592f3",
+                "headSha": "4294efebfdcc46c2099bb3355914ee7b4b965240",
+                "startSha": "8fcfcdfe4b0ee294fae34949afa35e462f6679df"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/3885766445",
+            "body": "Thank you @mikewronski. Tested it and it works as expected. I've added a couple nitpicks that :robot: picked and they all make sense but are not blocking. MR is approved on my side but as agreed we're waiting for the LS bump",
+            "createdAt": "2026-09-22T15:31:50Z",
+            "system": false,
+            "author": {
+              "username": "ohoral",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": null,
+              "oldLine": 56,
+              "newPath": "src/common/duo_quick_pick/commands/show_quick_pick_menu.ts",
+              "oldPath": "src/common/duo_quick_pick/commands/show_quick_pick_menu.ts",
+              "diffRefs": {
+                "baseSha": "1b5f59d30a20924978f8a0a4686125dbc44592f3",
+                "headSha": "4294efebfdcc46c2099bb3355914ee7b4b965240",
+                "startSha": "8fcfcdfe4b0ee294fae34949afa35e462f6679df"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fbfd8db66018f817f3ae8afe04c402efb2440238",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-09-25T09:59:35Z",
+      "resolvedBy": {
+        "username": "ohoral"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/3810107339",
+            "body": "**issue:** This must land together (or after) the LSP bump, otherwise it regresses existing users.\n\n---\n\n🤖 `package.json` still pins `@gitlab-org/gitlab-lsp` at `^9.16.0` and the lockfile is unchanged. LS 9.16.0's `SupportedLanguagesService` still gates on its fixed 24-language base list plus the two keys removed here, and gitlab-lsp!3710 is still open.\n\nMerged as-is:\n\n- a user with `additionalLanguages: [\"lua\"]` who gets `.lua` completions today loses them, because the allow list is no longer sent and the LS falls back to its default;\n- a user with `enabledSupportedLanguages: { python: false }` silently gets Python suggestions re-enabled;\n- no new language from the MR's own validation steps (`.lua`, `.dart`, `.ps1`) is actually enabled.\n\nSuggest bumping the LS in this MR once !3710 releases, or marking the MR blocked on it.",
+            "createdAt": "2026-09-09T15:58:22Z",
+            "system": false,
+            "author": {
+              "username": "ohoral",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": null,
+              "oldLine": 354,
+              "newPath": "src/common/language_server/language_client_wrapper.ts",
+              "oldPath": "src/common/language_server/language_client_wrapper.ts",
+              "diffRefs": {
+                "baseSha": "c95eadf0b3d41db1f9ebf6f5d688cd4f2923c497",
+                "headSha": "3fc901732b86a2358854c6f973030321f63ddf79",
+                "startSha": "c95eadf0b3d41db1f9ebf6f5d688cd4f2923c497"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/3836957986",
+            "body": "Agreed, will wait on !3710 to merge and then will update and ping you.",
+            "createdAt": "2026-09-15T14:36:00Z",
+            "system": false,
+            "author": {
+              "username": "mikewronski",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": null,
+              "oldLine": 354,
+              "newPath": "src/common/language_server/language_client_wrapper.ts",
+              "oldPath": "src/common/language_server/language_client_wrapper.ts",
+              "diffRefs": {
+                "baseSha": "c95eadf0b3d41db1f9ebf6f5d688cd4f2923c497",
+                "headSha": "3fc901732b86a2358854c6f973030321f63ddf79",
+                "startSha": "c95eadf0b3d41db1f9ebf6f5d688cd4f2923c497"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ea4a51156a6adcf9ae201746d14fe425ebc21dc8",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-09-25T09:59:40Z",
+      "resolvedBy": {
+        "username": "ohoral"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/3810107394",
+            "body": "**suggestion:** Add a delete-only migration for the two removed settings instead of leaving them behind.\n\n---\n\n🤖 Two contributed settings (`gitlab.duoCodeSuggestions.enabledSupportedLanguages`, `gitlab.duoCodeSuggestions.additionalLanguages`) are removed from `package.json` with no cleanup, and dropping them from `configMigrationMap` also means the pre-v6 `gitlab.aiAssistedCodeSuggestions.*` variants are no longer visited, so those linger too.\n\nAnyone who ever toggled a language keeps the key in user/workspace `settings.json`, flagged forever by VS Code as \"Unknown Configuration Setting\", and their explicit per-language disable is silently ignored.\n\nA small `removeLanguageSettings` entry in `MIGRATIONS` that runs `config.update(key, undefined, target)` for both keys in both namespaces across Global/Workspace/WorkspaceFolder would cover it. `getConfigTargets` in this file can be reused for the target enumeration.",
+            "createdAt": "2026-09-09T15:58:22Z",
+            "system": false,
+            "author": {
+              "username": "ohoral",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": null,
+              "oldLine": 11,
+              "newPath": "src/common/utils/extension_configuration_migrations/rename_ai_assist_to_duo.ts",
+              "oldPath": "src/common/utils/extension_configuration_migrations/rename_ai_assist_to_duo.ts",
+              "diffRefs": {
+                "baseSha": "c95eadf0b3d41db1f9ebf6f5d688cd4f2923c497",
+                "headSha": "3fc901732b86a2358854c6f973030321f63ddf79",
+                "startSha": "c95eadf0b3d41db1f9ebf6f5d688cd4f2923c497"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/74447a5372805c9b4a58ec17f6d1f439a2e6212d",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-09-15T14:36:24Z",
+      "resolvedBy": {
+        "username": "mikewronski"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/3810107419",
+            "body": "**issue:** Once the LS change lands, `UNSUPPORTED_LANGUAGE` becomes unreachable, so the \"keep the unsupported language status\" claim in the description is not true\n\n---\n\n🤖 gitlab-lsp!3710 removes the `code-suggestions-document-unsupported-language` feature-state check entirely (see its \"Changes\" list). With that LS, opening a plaintext buffer means the LS silently returns `[]` and no state check engages, so `getVisibleState()` reports `READY` and the status bar says \"Code suggestions are enabled\" while nothing is ever suggested.\n\nAt that point `CODE_SUGGESTIONS_STATUSES[UNSUPPORTED_LANGUAGE]` in `duo_status_bar_item.ts` and the state-manager test for this state are dead.\n\nTwo options: drop `UNSUPPORTED_LANGUAGE` from `VisibleCodeSuggestionsState` and the status map here, or, if the LS keeps emitting it, import the constant from `@gitlab-org/gitlab-lsp` the way `feature_state_diagnostics_renderer.ts` already does rather than the hand-copied string in `language_server_policy.ts:17`.",
+            "createdAt": "2026-09-09T15:58:22Z",
+            "system": false,
+            "author": {
+              "username": "ohoral",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 28,
+              "oldLine": null,
+              "newPath": "src/common/code_suggestions/code_suggestions_state_manager.ts",
+              "oldPath": "src/common/code_suggestions/code_suggestions_state_manager.ts",
+              "diffRefs": {
+                "baseSha": "17bfee29619eabb89e073ae2a0d686ef62bd6265",
+                "headSha": "3fb06f9112c818a6cc5a09c7b5a5bcab690364a5",
+                "startSha": "17bfee29619eabb89e073ae2a0d686ef62bd6265"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/3836764039",
+            "body": "changed this line in [version 3 of the diff](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3281/diffs?diff_id=2027254312&start_sha=3fb06f9112c818a6cc5a09c7b5a5bcab690364a5#62137da22e8261e43993f6b5effcdcc95995a560_28_28)",
+            "createdAt": "2026-09-15T14:05:56Z",
+            "system": true,
+            "author": {
+              "username": "mikewronski",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 28,
+              "oldLine": null,
+              "newPath": "src/common/code_suggestions/code_suggestions_state_manager.ts",
+              "oldPath": "src/common/code_suggestions/code_suggestions_state_manager.ts",
+              "diffRefs": {
+                "baseSha": "17bfee29619eabb89e073ae2a0d686ef62bd6265",
+                "headSha": "3fb06f9112c818a6cc5a09c7b5a5bcab690364a5",
+                "startSha": "17bfee29619eabb89e073ae2a0d686ef62bd6265"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/fe9c9efbb0afa1d99eb20356b3f9f84a1fcf6e47",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-09-17T12:54:26Z",
+      "resolvedBy": {
+        "username": "ohoral"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/3810107439",
+            "body": "**suggestion:** This gate lives in code that never runs; consider deleting the legacy path instead of re-pointing it at a constant (though the follow-up is preferable)\n\n---\n\n🤖 `CodeSuggestionsProvider` is only constructed by the `CodeSuggestions` class, and no production file imports that class any more (the last caller went in 7e37fe28). The only live language gate is inside the language server. So the \"Gate inline completions on the language server's `supportedLanguages` list\" bullet in the description, and the two rewritten tests for it, describe code that does not execute.\n\nKeeping it also preserves a second source of truth for language support: exact-match `includes` here versus the LS's case-insensitive matching in !3710.\n\nI'd rather remove the unused `CodeSuggestions`/`CodeSuggestionsProvider` path and the legacy `else` branch in `code_suggestions_state_manager.ts` (whose \"users who don't have the language server\" comment is stale) in this MR or a follow-up. If it stays, the comment above `DUO_CODE_SUGGESTIONS_LANGUAGES` in `constants.ts` still points at the model gateway's `prompt.py` as the source of the list and should reference the LS `supportedLanguages` export instead.",
+            "createdAt": "2026-09-09T15:58:23Z",
+            "system": false,
+            "author": {
+              "username": "ohoral",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 359,
+              "oldLine": null,
+              "newPath": "src/common/code_suggestions/code_suggestions_provider.ts",
+              "oldPath": "src/common/code_suggestions/code_suggestions_provider.ts",
+              "diffRefs": {
+                "baseSha": "1b5f59d30a20924978f8a0a4686125dbc44592f3",
+                "headSha": "4517ecd384fe4421b630295ed0767c867148e799",
+                "startSha": "1b5f59d30a20924978f8a0a4686125dbc44592f3"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/3837059202",
+            "body": "changed this line in [version 4 of the diff](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3281/diffs?diff_id=2027416156&start_sha=4517ecd384fe4421b630295ed0767c867148e799#75fe875660eee43b093e847229e19d518b4ad941_359_0)",
+            "createdAt": "2026-09-15T14:53:17Z",
+            "system": true,
+            "author": {
+              "username": "mikewronski",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 359,
+              "oldLine": null,
+              "newPath": "src/common/code_suggestions/code_suggestions_provider.ts",
+              "oldPath": "src/common/code_suggestions/code_suggestions_provider.ts",
+              "diffRefs": {
+                "baseSha": "1b5f59d30a20924978f8a0a4686125dbc44592f3",
+                "headSha": "4517ecd384fe4421b630295ed0767c867148e799",
+                "startSha": "1b5f59d30a20924978f8a0a4686125dbc44592f3"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/3837079301",
+            "body": "I've removed the unused paths in this MR which blew up the diff size, but since its all based on line removals perhaps its OK. Let me know if this should rather be split.",
+            "createdAt": "2026-09-15T14:56:44Z",
+            "system": false,
+            "author": {
+              "username": "mikewronski",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 359,
+              "oldLine": null,
+              "newPath": "src/common/code_suggestions/code_suggestions_provider.ts",
+              "oldPath": "src/common/code_suggestions/code_suggestions_provider.ts",
+              "diffRefs": {
+                "baseSha": "1b5f59d30a20924978f8a0a4686125dbc44592f3",
+                "headSha": "4517ecd384fe4421b630295ed0767c867148e799",
+                "startSha": "1b5f59d30a20924978f8a0a4686125dbc44592f3"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/3850347206",
+            "body": "Thanks, keeping it in this MR is fine. It is almost all deletions and the pipeline is green.",
+            "createdAt": "2026-09-17T12:54:26Z",
+            "system": false,
+            "author": {
+              "username": "ohoral",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 359,
+              "oldLine": null,
+              "newPath": "src/common/code_suggestions/code_suggestions_provider.ts",
+              "oldPath": "src/common/code_suggestions/code_suggestions_provider.ts",
+              "diffRefs": {
+                "baseSha": "1b5f59d30a20924978f8a0a4686125dbc44592f3",
+                "headSha": "4517ecd384fe4421b630295ed0767c867148e799",
+                "startSha": "1b5f59d30a20924978f8a0a4686125dbc44592f3"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1d9e8b68371599129d612436f07133dfa7ed4979",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-09-15T14:36:39Z",
+      "resolvedBy": {
+        "username": "mikewronski"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/3810107458",
+            "body": "**nitpick:** `createFakePartial` is already imported in this file and keeps excess-property checking, so a typo like `languageID` would fail to compile instead of silently testing the wrong language.\n\n```suggestion:-3+0\n      const plainTextDocument = createFakePartial<vscode.TextDocument>({\n        ...mockDocumentPartial,\n        languageId: 'plaintext',\n      });\n```",
+            "createdAt": "2026-09-09T15:58:23Z",
+            "system": false,
+            "author": {
+              "username": "ohoral",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 510,
+              "oldLine": null,
+              "newPath": "src/common/code_suggestions/code_suggestions_provider.test.ts",
+              "oldPath": "src/common/code_suggestions/code_suggestions_provider.test.ts",
+              "diffRefs": {
+                "baseSha": "17bfee29619eabb89e073ae2a0d686ef62bd6265",
+                "headSha": "3fb06f9112c818a6cc5a09c7b5a5bcab690364a5",
+                "startSha": "17bfee29619eabb89e073ae2a0d686ef62bd6265"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/3836764065",
+            "body": "changed this line in [version 3 of the diff](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3281/diffs?diff_id=2027254312&start_sha=3fb06f9112c818a6cc5a09c7b5a5bcab690364a5#ca8d065976ab64ac89c2c462b88825ff13fc2a4d_510_510)",
+            "createdAt": "2026-09-15T14:05:56Z",
+            "system": true,
+            "author": {
+              "username": "mikewronski",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 510,
+              "oldLine": null,
+              "newPath": "src/common/code_suggestions/code_suggestions_provider.test.ts",
+              "oldPath": "src/common/code_suggestions/code_suggestions_provider.test.ts",
+              "diffRefs": {
+                "baseSha": "17bfee29619eabb89e073ae2a0d686ef62bd6265",
+                "headSha": "3fb06f9112c818a6cc5a09c7b5a5bcab690364a5",
+                "startSha": "17bfee29619eabb89e073ae2a0d686ef62bd6265"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b12349057ce85928c4b863815b6a9bcf17c30b9f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3810107498",
+            "body": "left review comments",
+            "createdAt": "2026-09-09T15:58:23Z",
+            "system": true,
+            "author": {
+              "username": "ohoral",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5c515c090aaa0d1392b3b3c0f43f1860aeadfcbc",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3810114183",
+            "body": "Thanks @mikewronski, I've left some suggestions. Please, take a look and let me know if you have any questions",
+            "createdAt": "2026-09-09T15:59:43Z",
+            "system": false,
+            "author": {
+              "username": "ohoral",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/903261e23d424d1bbaaf16feea186ce3c3a9be4e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3815674001",
+            "body": "<!-- triage-ops plan-mr-review-nudge-mosumah -->\n⏳ @mosumah: this merge request was assigned to you for review more than 1 business day ago. Please prioritize it or unassign yourself if you're not the right reviewer.\n\ncc @mikewronski\n\n---\n_[Improve this message](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/lib/mr_reviewer_response_helper.rb)_",
+            "createdAt": "2026-09-10T13:47:32Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/da62a99b11d7d217733616a2bc5918406b285d90",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3817318053",
+            "body": "removed review request for @mosumah",
+            "createdAt": "2026-09-10T18:06:30Z",
+            "system": true,
+            "author": {
+              "username": "mosumah",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/70c2ee7c3e749303ac9454b41470f7ab4a96af23",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3836764109",
+            "body": "added 11 commits\n\n<ul><li>3fb06f91...1b5f59d3 - 10 commits from branch <code>main</code></li><li>4517ecd3 - feat(code-suggestions): support all languages</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3281/diffs?diff_id=2027254312&start_sha=3fb06f9112c818a6cc5a09c7b5a5bcab690364a5)",
+            "createdAt": "2026-09-15T14:05:56Z",
+            "system": true,
+            "author": {
+              "username": "mikewronski",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/969decbf52f0beb42e1c4b97965195f51703b330",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3836766570",
+            "body": "changed the description",
+            "createdAt": "2026-09-15T14:06:22Z",
+            "system": true,
+            "author": {
+              "username": "mikewronski",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4d08c734098db3b34e6488bf0012e087bc90c01d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3837059261",
+            "body": "added 1 commit\n\n<ul><li>4294efeb - feat(code-suggestions): support all languages</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3281/diffs?diff_id=2027416156&start_sha=4517ecd384fe4421b630295ed0767c867148e799)",
+            "createdAt": "2026-09-15T14:53:17Z",
+            "system": true,
+            "author": {
+              "username": "mikewronski",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/75b2145f27c59fa878e4602669021a68fb1d1273",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3837061360",
+            "body": "changed the description",
+            "createdAt": "2026-09-15T14:53:42Z",
+            "system": true,
+            "author": {
+              "username": "mikewronski",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8e6e0452dc0b3ea157ab76fcad56906c92adbc25",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3850347277",
+            "body": "left review comments",
+            "createdAt": "2026-09-17T12:54:27Z",
+            "system": true,
+            "author": {
+              "username": "ohoral",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/193ea751734d9e539c454bf6bb63e6eca276d6bd",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3859988808",
+            "body": "added 12 commits\n\n<ul><li>4294efeb...aea4af85 - 11 commits from branch <code>main</code></li><li>e58637fe - feat(code-suggestions): support all languages</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3281/diffs?diff_id=2037685473&start_sha=4294efebfdcc46c2099bb3355914ee7b4b965240)",
+            "createdAt": "2026-09-18T15:00:54Z",
+            "system": true,
+            "author": {
+              "username": "mikewronski",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d3cc5ba66bbe8602561bb2811231b5277460cd51",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3860636416",
+            "body": "changed the description",
+            "createdAt": "2026-09-18T16:28:12Z",
+            "system": true,
+            "author": {
+              "username": "mikewronski",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/01eddc080bafa3d27d3498557498f1b3932f3c0f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3876577807",
+            "body": "added 3 commits\n\n<ul><li>e58637fe...2e5bfc65 - 2 commits from branch <code>main</code></li><li>de8b0c6b - feat(code-suggestions): support all languages</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3281/diffs?diff_id=2041303308&start_sha=e58637fe5392bca300550cf18a27d5774c054105)",
+            "createdAt": "2026-09-21T12:24:30Z",
+            "system": true,
+            "author": {
+              "username": "mikewronski",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8c9aca8bc5e96074c9e9444549d6da56f4c68aea",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3877322413",
+            "body": "requested review from @ohoral",
+            "createdAt": "2026-09-21T14:04:06Z",
+            "system": true,
+            "author": {
+              "username": "mikewronski",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/8c2091ca545c0d1dd289ecdf83c0089273fb5ad5",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3884611036",
+            "body": "changed the description",
+            "createdAt": "2026-09-22T13:24:49Z",
+            "system": true,
+            "author": {
+              "username": "mikewronski",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7eed057fa6a2d6c3b03752ca1f1eadc6b1d4b261",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3885248039",
+            "body": "<!-- triage-ops plan-mr-review-nudge-ohoral -->\n⏳ @ohoral: this merge request was assigned to you for review more than 1 business day ago. Please prioritize it or unassign yourself if you're not the right reviewer.\n\n---\n_[Improve this message](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/lib/mr_reviewer_response_helper.rb)_",
+            "createdAt": "2026-09-22T14:33:18Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6c9d2b4a8fe74587aa0b8560ea72f18f475d4bd4",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-09-25T10:00:00Z",
+      "resolvedBy": {
+        "username": "ohoral"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/3885735385",
+            "body": "**nitpick:** The LS side in !3710 trims and lowercases both the document language and every `disabledSupportedLanguages` entry before comparing, but this `includes` (and `isLanguageEnabled` in `duo_quick_pick/utils.ts`) is an exact match. A hand-typed `\"Python\"` in `settings.json` disables suggestions in the LS while the status bar and quick pick keep saying enabled. The toggle command always writes the exact `languageId`, so it only bites on manual edits. A shared helper that normalises the same way would keep the two in step.",
+            "createdAt": "2026-09-22T15:27:34Z",
+            "system": false,
+            "author": {
+              "username": "ohoral",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 44,
+              "oldLine": null,
+              "newPath": "src/common/code_suggestions/state_policy/language_policy.ts",
+              "oldPath": "src/common/code_suggestions/state_policy/language_policy.ts",
+              "diffRefs": {
+                "baseSha": "2e5bfc65e54fcbe6ec113ff775d275297697f51b",
+                "headSha": "de8b0c6b2ba436712011eecbd3b1120b736b93fc",
+                "startSha": "2e5bfc65e54fcbe6ec113ff775d275297697f51b"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/3889630426",
+            "body": "changed this line in [version 7 of the diff](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3281/diffs?diff_id=2046742725&start_sha=de8b0c6b2ba436712011eecbd3b1120b736b93fc#747b6bf09ff18b8a042bd4773b4b01aa13ddb8e6_44_45)",
+            "createdAt": "2026-09-23T07:31:10Z",
+            "system": true,
+            "author": {
+              "username": "mikewronski",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 44,
+              "oldLine": null,
+              "newPath": "src/common/code_suggestions/state_policy/language_policy.ts",
+              "oldPath": "src/common/code_suggestions/state_policy/language_policy.ts",
+              "diffRefs": {
+                "baseSha": "2e5bfc65e54fcbe6ec113ff775d275297697f51b",
+                "headSha": "de8b0c6b2ba436712011eecbd3b1120b736b93fc",
+                "startSha": "2e5bfc65e54fcbe6ec113ff775d275297697f51b"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/dd8e190f7177316d761a41eeefef20e669ac7003",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-09-25T09:59:56Z",
+      "resolvedBy": {
+        "username": "ohoral"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/3885735487",
+            "body": "**nitpick:** With this gone and !3710 no longer emitting the check, `feature_state_diagnostics_renderer.ts:33` still filters on the LS `UNSUPPORTED_LANGUAGE` constant, which becomes a filter for a state that no longer exists",
+            "createdAt": "2026-09-22T15:27:35Z",
+            "system": false,
+            "author": {
+              "username": "ohoral",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": null,
+              "oldLine": 17,
+              "newPath": "src/common/code_suggestions/state_policy/language_server_policy.ts",
+              "oldPath": "src/common/code_suggestions/state_policy/language_server_policy.ts",
+              "diffRefs": {
+                "baseSha": "c95eadf0b3d41db1f9ebf6f5d688cd4f2923c497",
+                "headSha": "3fc901732b86a2358854c6f973030321f63ddf79",
+                "startSha": "c95eadf0b3d41db1f9ebf6f5d688cd4f2923c497"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/242efe8ea358844f3fefaa83a13cda35f067bb7d",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-09-25T09:59:46Z",
+      "resolvedBy": {
+        "username": "ohoral"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiffNote/3885735529",
+            "body": "**nitpick:** The two `gl.toggleCodeSuggestions*` command entries swapped places. Nothing depends on the order, so keeping the original one would drop this churn from the diff.",
+            "createdAt": "2026-09-22T15:27:35Z",
+            "system": false,
+            "author": {
+              "username": "ohoral",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 193,
+              "oldLine": null,
+              "newPath": "package.json",
+              "oldPath": "package.json",
+              "diffRefs": {
+                "baseSha": "2e5bfc65e54fcbe6ec113ff775d275297697f51b",
+                "headSha": "de8b0c6b2ba436712011eecbd3b1120b736b93fc",
+                "startSha": "2e5bfc65e54fcbe6ec113ff775d275297697f51b"
+              }
+            }
+          },
+          {
+            "id": "gid://gitlab/DiffNote/3889630440",
+            "body": "changed this line in [version 7 of the diff](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3281/diffs?diff_id=2046742725&start_sha=de8b0c6b2ba436712011eecbd3b1120b736b93fc#7030d0b2f71b999ff89a343de08c414af32fc93a_193_193)",
+            "createdAt": "2026-09-23T07:31:10Z",
+            "system": true,
+            "author": {
+              "username": "mikewronski",
+              "bot": false
+            },
+            "position": {
+              "positionType": "text",
+              "newLine": 193,
+              "oldLine": null,
+              "newPath": "package.json",
+              "oldPath": "package.json",
+              "diffRefs": {
+                "baseSha": "2e5bfc65e54fcbe6ec113ff775d275297697f51b",
+                "headSha": "de8b0c6b2ba436712011eecbd3b1120b736b93fc",
+                "startSha": "2e5bfc65e54fcbe6ec113ff775d275297697f51b"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9458d0de4f7bc6dc78cf15aacba9d5728772b2a1",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3885735618",
+            "body": "left review comments",
+            "createdAt": "2026-09-22T15:27:36Z",
+            "system": true,
+            "author": {
+              "username": "ohoral",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b7b087bf6e92e499588acc52825f49b88aaa27c3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3885767283",
+            "body": "approved this merge request",
+            "createdAt": "2026-09-22T15:31:56Z",
+            "system": true,
+            "author": {
+              "username": "ohoral",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7a57c90af341c47b2f723e5f86a3045d3d6fadd6",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3889630480",
+            "body": "added 8 commits\n\n<ul><li>de8b0c6b...fd355983 - 7 commits from branch <code>main</code></li><li>46fbf3d4 - feat(code-suggestions): support all languages</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3281/diffs?diff_id=2046742725&start_sha=de8b0c6b2ba436712011eecbd3b1120b736b93fc)",
+            "createdAt": "2026-09-23T07:31:10Z",
+            "system": true,
+            "author": {
+              "username": "mikewronski",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6e3ec8390f7e0b4132883408b72941f08864d3a9",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3889630516",
+            "body": "changed the description",
+            "createdAt": "2026-09-23T07:31:11Z",
+            "system": true,
+            "author": {
+              "username": "mikewronski",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/82c7cc00f5761f689ed6389512bc90ad22d6ad01",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3900213889",
+            "body": "mentioned in merge request !3359",
+            "createdAt": "2026-09-24T18:38:00Z",
+            "system": true,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/83b4cd774559d4077506efbac86fcab2034384f1",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-09-25T09:59:51Z",
+      "resolvedBy": {
+        "username": "ohoral"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/3900226374",
+            "body": "@ohoral I just noticed this is a blocker to updating `gitlab-lsp` version. If we decide to update the version as part of this MR, all good. If not, please review and merge [this dependency MR](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_requests/3359) followed by this one :bow:",
+            "createdAt": "2026-09-24T18:41:04Z",
+            "system": false,
+            "author": {
+              "username": "juhee.lee",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/3900631829",
+            "body": "thanks for the ping @juhee.lee. We were waiting with this MR specifically to bump the LSP version. I've done it and will close renovate MR",
+            "createdAt": "2026-09-24T20:07:53Z",
+            "system": false,
+            "author": {
+              "username": "ohoral",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/82d0064d68ad10bf7b6c04b52a8f50fdc13d685d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3900558978",
+            "body": "mentioned in merge request gitlab-org/editor-extensions/gitlab-jetbrains-plugin!2680",
+            "createdAt": "2026-09-24T19:51:12Z",
+            "system": true,
+            "author": {
+              "username": "dbernardi",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4cb015056684c6d49ab200aa211482c33ebf2f0f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3900624868",
+            "body": "added 3 commits\n\n<ul><li>c95eadf0 - 1 commit from branch <code>main</code></li><li>8596320e - feat(code-suggestions): support all languages</li><li>3fc90173 - chore(deps): update dependency @gitlab-org/gitlab-lsp to ^9.24.0</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3281/diffs?diff_id=2052187380&start_sha=46fbf3d4f83b641bedf47910a1fdec493e2ff1ef)",
+            "createdAt": "2026-09-24T20:06:12Z",
+            "system": true,
+            "author": {
+              "username": "ohoral",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/71232043f4d2e8d516d7ff86c5a70aa24458eaa4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3900632687",
+            "body": "enabled automatic add to merge train when checks pass",
+            "createdAt": "2026-09-24T20:08:05Z",
+            "system": true,
+            "author": {
+              "username": "ohoral",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/227609fa87fb31cbb2f53b835747da9290f0975d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3900866775",
+            "body": "mentioned in issue gitlab-org/editor-extensions/gitlab-jetbrains-plugin#1600",
+            "createdAt": "2026-09-24T21:01:21Z",
+            "system": true,
+            "author": {
+              "username": "kjamoralin",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7a86b02aed263b431a3977fa346cadc002bc5e05",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3900866809",
+            "body": "mentioned in issue gitlab-org/editor-extensions/gitlab-jetbrains-plugin#1601",
+            "createdAt": "2026-09-24T21:01:22Z",
+            "system": true,
+            "author": {
+              "username": "kjamoralin",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/16a9ce264f809fcf0fbc8b878b6e118fb1432f56",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3903215237",
+            "body": "resolved all threads",
+            "createdAt": "2026-09-25T10:00:00Z",
+            "system": true,
+            "author": {
+              "username": "ohoral",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/56d7a809ff2d82159aee21084456ba5e08f83ed5",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3903215357",
+            "body": "started a [merge train](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_trains)",
+            "createdAt": "2026-09-25T10:00:02Z",
+            "system": true,
+            "author": {
+              "username": "ohoral",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ac69ba4099a6625236f3946d3cbbcf507d74d770",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-09-28T07:18:07Z",
+      "resolvedBy": {
+        "username": "mikewronski"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/3903218261",
+            "body": "@mikewronski I've bumped LS, retested and will merge this MR. Nice work and thanks for the patience.",
+            "createdAt": "2026-09-25T10:00:34Z",
+            "system": false,
+            "author": {
+              "username": "ohoral",
+              "bot": false
+            },
+            "position": null
+          },
+          {
+            "id": "gid://gitlab/DiscussionNote/3914806404",
+            "body": "Thanks for your detailed review and helpful comments!",
+            "createdAt": "2026-09-28T07:18:00Z",
+            "system": false,
+            "author": {
+              "username": "mikewronski",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/c08098fed7010bfef379ec47fee19d8d2e21ed33",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3903427526",
+            "body": "mentioned in commit d30ff002256fb7fc6ba0f45878e4630a0889c790",
+            "createdAt": "2026-09-25T10:43:40Z",
+            "system": true,
+            "author": {
+              "username": "ohoral",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ba26ed63af1ac7d3ab30c98292cf6332cc872a3f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3906338232",
+            "body": ":tada: This MR is included in version 6.92.0 :tada:\n\nThe release is available on [GitLab release](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/releases/v6.92.0).\n\nYour **[semantic-release](https://github.com/semantic-release/semantic-release)** bot :package: :rocket:",
+            "createdAt": "2026-09-25T17:16:07Z",
+            "system": false,
+            "author": {
+              "username": "ghost1",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a08658f9567a9662377f392b700e456cef719eea",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3914807024",
+            "body": "resolved all threads",
+            "createdAt": "2026-09-28T07:18:07Z",
+            "system": true,
+            "author": {
+              "username": "mikewronski",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/2ba3ecd6332e0dae8ce6a749a2d764d5ccf09c29",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3914941136",
+            "body": "mentioned in merge request gitlab!258080",
+            "createdAt": "2026-09-28T07:46:12Z",
+            "system": true,
+            "author": {
+              "username": "mikewronski",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9bec7f0ce808d3c750ac587b62262cc71559300b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/3926941204",
+            "body": "mentioned in merge request gitlab-org/editor-extensions/gitlab-jetbrains-plugin!2688",
+            "createdAt": "2026-09-29T23:14:04Z",
+            "system": true,
+            "author": {
+              "username": "kjamoralin",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    }
   ]
- },
- "commits": {
-  "nodes": [
-   {
-    "sha": "3fc901732b86a2358854c6f973030321f63ddf79",
-    "committedDate": "2026-09-24T22:05:53+02:00",
-    "authoredDate": "2026-09-24T22:05:53+02:00"
-   },
-   {
-    "sha": "8596320e953d374c2b04bd29d68820e5e987e486",
-    "committedDate": "2026-09-24T22:05:07+02:00",
-    "authoredDate": "2026-07-13T12:34:06+02:00"
-   }
-  ]
- },
- "discussions": [
-  {
-   "id": "gid://gitlab/Discussion/d3af400201037bbb95db291266830b09fd3c6832",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3551536986",
-      "body": "\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-vscode-extension)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nin the area of the merge request.\n\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@peterhegman` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/peterhegman) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/peterhegman.png){width=12} (UTC-7) | `@erran` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/erran) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/erran.png){width=12} (UTC+1) |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n**If needed, you can retry the [🔁 `danger-review` job](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/jobs/16731575449) that generated this comment.**\n\n<p align=\"right\" data-meta=\"generated_by_b5b81a\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
-      "createdAt": "2026-07-13T11:04:01Z",
-      "system": false,
-      "author": {
-       "username": "ghost1",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/58dadeda135dad499543ac90b40e0398b32212df",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3551599453",
-      "body": "assigned to @mikewronski",
-      "createdAt": "2026-07-13T11:18:09Z",
-      "system": true,
-      "author": {
-       "username": "mikewronski",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/ffecf719530fe96442b469c6d8544436abf7d731",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3551604249",
-      "body": "changed the description",
-      "createdAt": "2026-07-13T11:19:32Z",
-      "system": true,
-      "author": {
-       "username": "mikewronski",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/417faa36cd2c09cd63381f45cf81645999e6ab06",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3724747026",
-      "body": "<!-- policy_violation_comment -->\n<!-- violated_reports: scan_finding -->\n<!-- optional_approvals: scan_finding -->\n\nMike Wronski, this merge request has policy violations and errors.\n\n\nConsider including optional reviewers based on the policy rules in the MR widget.\n\n**Note:** The following policies are in warn mode and can be bypassed to make approvals optional: \n- Block new high/critical SCA on production apps\n\nThe following policies enforced on your project were skipped because they are configured to fail open: Block new high/critical SCA on production apps.\n\n- Confirm that all security scan jobs complete successfully. Canceled or failed scan jobs may produce incomplete results.\n\n\n### :construction: **Violations from warn mode policies that users can bypass**\n\n\n\n---\n\n\n:exclamation: **Errors**\n\n- Policy `Block new high/critical SCA on production apps` could not be evaluated because the following security scans did not complete successfully: Dependency scanning. Ensure security scan jobs are not canceled or failing.\n\n:information_source: **Comparison pipelines**\n\n- Target branch (`main`): [#2784892950](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/pipelines/2784892950)\n- Source branch (`code-suggestions-support-all-languages`): [#2672402205](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/pipelines/2672402205)\n\n",
-      "createdAt": "2026-08-24T10:48:52Z",
-      "system": false,
-      "author": {
-       "username": "GitLab-Security-Bot",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/75e1bf25203504b267d7fe5ccdca989dbc7ac211",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3802662820",
-      "body": "added 104 commits\n\n<ul><li>1036fec7...17bfee29 - 103 commits from branch <code>main</code></li><li>3fb06f91 - feat(code-suggestions): support all languages</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3281/diffs?diff_id=2011369158&start_sha=1036fec76746b01170ac6fc5cce2de98a51cf77b)",
-      "createdAt": "2026-09-08T12:30:56Z",
-      "system": true,
-      "author": {
-       "username": "mikewronski",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/4cdce088403d20a732a1aaba41d2c57230bcc008",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3802664189",
-      "body": "changed the description",
-      "createdAt": "2026-09-08T12:31:11Z",
-      "system": true,
-      "author": {
-       "username": "mikewronski",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/07fabb9ef8fa139ef73d23f02843bda340faaec4",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3802681499",
-      "body": "marked this merge request as **ready**",
-      "createdAt": "2026-09-08T12:34:31Z",
-      "system": true,
-      "author": {
-       "username": "mikewronski",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/feac7cc4e876cbd53fe677c893a4ccb98b98d52a",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3802681524",
-      "body": "requested review from @GitLabDuo",
-      "createdAt": "2026-09-08T12:34:31Z",
-      "system": true,
-      "author": {
-       "username": "mikewronski",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/72cbb8e64c34c7f9042c0cc695f5e475bdee1eb2",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3802699597",
-      "body": "requested review from @ohoral and @mosumah and removed review request for @GitLabDuo",
-      "createdAt": "2026-09-08T12:37:46Z",
-      "system": true,
-      "author": {
-       "username": "mikewronski",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/b6e410540714372f324d42717549dc3f1dba8a3c",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3802710827",
-      "body": "mentioned in merge request gitlab-org/editor-extensions/gitlab-lsp!3710",
-      "createdAt": "2026-09-08T12:39:32Z",
-      "system": true,
-      "author": {
-       "username": "mikewronski",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/7c45e724140c9f58dd1dbdab4017704762bf4f17",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3802719333",
-      "body": "I left two comments on this refactor: one flagging that removing `LanguagePolicy` from the legacy (non-language-server) code path in `code_suggestions_state_manager.ts` means users without the language server will no longer see an \"unsupported language\" status even though completions are still silently blocked, which could be confusing; and one minor note that the migration script for the old `aiAssistedCodeSuggestions` namespace will now leave orphaned `enabledSupportedLanguages`/`additionalLanguages` settings uncleaned for legacy users. Otherwise the removal of the per-language settings, commands, and related tests/docs appears thorough and internally consistent across the diff. I estimate this is a small amount of work to address (mostly a design confirmation and an optional cleanup).",
-      "createdAt": "2026-09-08T12:40:40Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/517f44e15e7ff04cc1819a749db89e3ec5161cb9",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-09-08T12:45:55Z",
-   "resolvedBy": {
-    "username": "mikewronski"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/3802719367",
-      "body": "Removing `LanguagePolicy` from the legacy (non-language-server) branch drops the only mechanism that surfaced an \"unsupported language\" status for users who aren't on the language server yet (per the comment above this block, \"There are still some users who don't have the language server enabled\"). Completions for those users are still correctly blocked by the `DUO_CODE_SUGGESTIONS_LANGUAGES` check in `code_suggestions_provider.ts`, but with no policy engaging, `getVisibleState()` will now report `READY` even while editing a file in an unsupported language, so the status bar/quick pick will silently show \"enabled\" with no completions ever appearing. Was this intentional, or should a lightweight language check remain in this legacy branch (or fall back to the same `LanguageServerPolicy`/static-list check) so the UI stays accurate for these users?\n",
-      "createdAt": "2026-09-08T12:40:41Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": null,
-       "oldLine": 138,
-       "newPath": "src/common/code_suggestions/code_suggestions_state_manager.ts",
-       "oldPath": "src/common/code_suggestions/code_suggestions_state_manager.ts",
-       "diffRefs": {
-        "baseSha": "c95eadf0b3d41db1f9ebf6f5d688cd4f2923c497",
-        "headSha": "3fc901732b86a2358854c6f973030321f63ddf79",
-        "startSha": "c95eadf0b3d41db1f9ebf6f5d688cd4f2923c497"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/43db528f542bed28a8be4b4229da7524040a8e68",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-09-08T12:45:56Z",
-   "resolvedBy": {
-    "username": "mikewronski"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/3802719492",
-      "body": "Dropping `enabledSupportedLanguages`/`additionalLanguages` from `configMigrationMap` means this migration will no longer inspect or remove those keys under the old `gitlab.aiAssistedCodeSuggestions` namespace. Since these settings no longer exist in the new namespace, that's functionally fine, but any user who still had these old keys set will now have them linger indefinitely (they're simply never visited by `renameAiAssistToDuo` anymore) instead of being cleaned up. Consider whether a one-time cleanup for these two deprecated keys is worth keeping, even without migrating their values.\n",
-      "createdAt": "2026-09-08T12:40:42Z",
-      "system": false,
-      "author": {
-       "username": "GitLabDuo",
-       "bot": true
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": null,
-       "oldLine": 11,
-       "newPath": "src/common/utils/extension_configuration_migrations/rename_ai_assist_to_duo.ts",
-       "oldPath": "src/common/utils/extension_configuration_migrations/rename_ai_assist_to_duo.ts",
-       "diffRefs": {
-        "baseSha": "c95eadf0b3d41db1f9ebf6f5d688cd4f2923c497",
-        "headSha": "3fc901732b86a2358854c6f973030321f63ddf79",
-        "startSha": "c95eadf0b3d41db1f9ebf6f5d688cd4f2923c497"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/d719855303f26e3942f0a30ddc6cc22cc5a415f4",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3802752266",
-      "body": "resolved all threads",
-      "createdAt": "2026-09-08T12:45:56Z",
-      "system": true,
-      "author": {
-       "username": "mikewronski",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/bdac9d2263b2bb8418b4ef3ba557a2822106f9ff",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3809114816",
-      "body": "<!-- triage-ops plan-mr-review-nudge-ohoral -->\n<!-- triage-ops plan-mr-review-nudge-mosumah -->\n⏳ @ohoral, @mosumah: this merge request was assigned to you for review more than 1 business day ago. Please prioritize it or unassign yourself if you're not the right reviewer.\n\n---\n_[Improve this message](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/lib/mr_reviewer_response_helper.rb)_",
-      "createdAt": "2026-09-09T13:36:23Z",
-      "system": false,
-      "author": {
-       "username": "gitlab-bot",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/8c50f2eaf4adb773593576502a01101c03b9777a",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-09-25T09:59:37Z",
-   "resolvedBy": {
-    "username": "ohoral"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/3810107289",
-      "body": "**issue:** I think we should keep this and allow users to toggle CS for the specific language if they want to. CS can be very noisy",
-      "createdAt": "2026-09-09T15:58:21Z",
-      "system": false,
-      "author": {
-       "username": "ohoral",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": null,
-       "oldLine": 56,
-       "newPath": "src/common/duo_quick_pick/commands/show_quick_pick_menu.ts",
-       "oldPath": "src/common/duo_quick_pick/commands/show_quick_pick_menu.ts",
-       "diffRefs": {
-        "baseSha": "1b5f59d30a20924978f8a0a4686125dbc44592f3",
-        "headSha": "4294efebfdcc46c2099bb3355914ee7b4b965240",
-        "startSha": "8fcfcdfe4b0ee294fae34949afa35e462f6679df"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/3836959302",
-      "body": "I agree here, although it wasn't initially scoped in this MR this would be a net positive. \n\nWould you recommend reusing `disabledSupportedLanguages` in the LSP for this, or to have the configuration only in the extensions?",
-      "createdAt": "2026-09-15T14:36:14Z",
-      "system": false,
-      "author": {
-       "username": "mikewronski",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": null,
-       "oldLine": 56,
-       "newPath": "src/common/duo_quick_pick/commands/show_quick_pick_menu.ts",
-       "oldPath": "src/common/duo_quick_pick/commands/show_quick_pick_menu.ts",
-       "diffRefs": {
-        "baseSha": "1b5f59d30a20924978f8a0a4686125dbc44592f3",
-        "headSha": "4294efebfdcc46c2099bb3355914ee7b4b965240",
-        "startSha": "8fcfcdfe4b0ee294fae34949afa35e462f6679df"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/3837105971",
-      "body": "Tagging @jordanjanes here, as this is also a product decision that wasn’t initially scoped but could potentially be added to the current work.\n\nJordan, would you be comfortable with having a per-language Code Suggestions disable list in the IDE settings? This would change the previously agreed-upon scope: [work item](https://gitlab.com/gitlab-org/gitlab/-/work_items/419553#note_3344792608).",
-      "createdAt": "2026-09-15T15:01:10Z",
-      "system": false,
-      "author": {
-       "username": "mikewronski",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": null,
-       "oldLine": 56,
-       "newPath": "src/common/duo_quick_pick/commands/show_quick_pick_menu.ts",
-       "oldPath": "src/common/duo_quick_pick/commands/show_quick_pick_menu.ts",
-       "diffRefs": {
-        "baseSha": "1b5f59d30a20924978f8a0a4686125dbc44592f3",
-        "headSha": "4294efebfdcc46c2099bb3355914ee7b4b965240",
-        "startSha": "8fcfcdfe4b0ee294fae34949afa35e462f6679df"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/3837859942",
-      "body": "@mikewronski yes, I'm comfortable with that - thanks for checking in!",
-      "createdAt": "2026-09-15T17:10:33Z",
-      "system": false,
-      "author": {
-       "username": "jordanjanes",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": null,
-       "oldLine": 56,
-       "newPath": "src/common/duo_quick_pick/commands/show_quick_pick_menu.ts",
-       "oldPath": "src/common/duo_quick_pick/commands/show_quick_pick_menu.ts",
-       "diffRefs": {
-        "baseSha": "1b5f59d30a20924978f8a0a4686125dbc44592f3",
-        "headSha": "4294efebfdcc46c2099bb3355914ee7b4b965240",
-        "startSha": "8fcfcdfe4b0ee294fae34949afa35e462f6679df"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/3843847388",
-      "body": "@ohoral just following up on the architecture of using disabledSupportedLanguages in LSP versus an IDE-only setting that isn't shared with the LSP, if you could provide some recommendation here",
-      "createdAt": "2026-09-16T16:13:08Z",
-      "system": false,
-      "author": {
-       "username": "mikewronski",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": null,
-       "oldLine": 56,
-       "newPath": "src/common/duo_quick_pick/commands/show_quick_pick_menu.ts",
-       "oldPath": "src/common/duo_quick_pick/commands/show_quick_pick_menu.ts",
-       "diffRefs": {
-        "baseSha": "1b5f59d30a20924978f8a0a4686125dbc44592f3",
-        "headSha": "4294efebfdcc46c2099bb3355914ee7b4b965240",
-        "startSha": "8fcfcdfe4b0ee294fae34949afa35e462f6679df"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/3850347235",
-      "body": "@mikewronski I'd keep the per-language disable in the LS and bring back the toggle, backed by a plain `disabledLanguages` list instead of the checkbox object:\n\n\n- gitlab-lsp!3710 keeps `codeCompletion.disabledSupportedLanguages` and the deny branch in `SupportedLanguagesService` (it currently deletes both). `additionalLanguages` can go on both sides. This matters beyond VS Code: JetBrains (`ToggleCodeSuggestionsPerLanguage`, `LanguageServerConfigurationService`) sends `disabledSupportedLanguages` today, so with !3710 as written their per-language disable would silently stop working. Visual Studio only sends `additionalLanguages`, which is fine to drop, but each client will need its own cleanup MR.\n- Replace `enabledSupportedLanguages` (24 fixed boolean keys, `additionalProperties: false`) with `gitlab.duoCodeSuggestions.disabledLanguages`, a `string[]` of language IDs. In the Settings UI that renders as a list of just the disabled languages, which is what users care about now. Its value is sent to the LS as `disabledSupportedLanguages` unchanged, so `parseDisabledSupportedLanguages` and the `update_supported_languages` script can stay deleted.\n- Restore `gl.toggleCodeSuggestionsForLanguage`, the quick-pick item, `DISABLED_LANGUAGE_VIA_SETTINGS` and the `LanguagePolicy` disabled branch, all reading that array. The command adds or removes the current `languageId`. Drop the unsupported-language branch in the policy.\n- The migration converts rather than deletes: every `false` key in the old `enabledSupportedLanguages` becomes an entry in `disabledLanguages` for the same target, then the old key is removed. `additionalLanguages` is still just deleted. Both namespaces.\n\nLet me know if it makes sense",
-      "createdAt": "2026-09-17T12:54:26Z",
-      "system": false,
-      "author": {
-       "username": "ohoral",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": null,
-       "oldLine": 56,
-       "newPath": "src/common/duo_quick_pick/commands/show_quick_pick_menu.ts",
-       "oldPath": "src/common/duo_quick_pick/commands/show_quick_pick_menu.ts",
-       "diffRefs": {
-        "baseSha": "1b5f59d30a20924978f8a0a4686125dbc44592f3",
-        "headSha": "4294efebfdcc46c2099bb3355914ee7b4b965240",
-        "startSha": "8fcfcdfe4b0ee294fae34949afa35e462f6679df"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/3859988769",
-      "body": "changed this line in [version 5 of the diff](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3281/diffs?diff_id=2037685473&start_sha=4294efebfdcc46c2099bb3355914ee7b4b965240#d29c4d07da9db6b79b1fb7cd91de4b7aa6752a63_53_56)",
-      "createdAt": "2026-09-18T15:00:54Z",
-      "system": true,
-      "author": {
-       "username": "mikewronski",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": null,
-       "oldLine": 56,
-       "newPath": "src/common/duo_quick_pick/commands/show_quick_pick_menu.ts",
-       "oldPath": "src/common/duo_quick_pick/commands/show_quick_pick_menu.ts",
-       "diffRefs": {
-        "baseSha": "1b5f59d30a20924978f8a0a4686125dbc44592f3",
-        "headSha": "4294efebfdcc46c2099bb3355914ee7b4b965240",
-        "startSha": "8fcfcdfe4b0ee294fae34949afa35e462f6679df"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/3877322156",
-      "body": "@ohoral all points have been implemented as per our discussion and your recommendations. If you could re-review when you have some time and let me know if there are any other changes?\n\n* `enabledSupportedLanguages` and `additionalLanguages` are replaced by one list, `gitlab.duoCodeSuggestions.disabledLanguages`. It goes to the LS unchanged as `disabledSupportedLanguages`. The old parse helper and the sync script are gone.\n* The `gl.toggleCodeSuggestionsForLanguage` command, the quick-pick item and the \"disabled for this language\" status are back. LanguagePolicy only has the disabled branch. UNSUPPORTED_LANGUAGE stays removed.\n* Unchecked languages from the old setting move into `disabledLanguages` for the same target. Old keys and additionalLanguages are then removed.\n* LS side - [!3710](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/3710) keeps `codeCompletion.disabledSupportedLanguages` and stops suggestions for listed languages. `additionalLanguages` is dropped there too.",
-      "createdAt": "2026-09-21T14:04:05Z",
-      "system": false,
-      "author": {
-       "username": "mikewronski",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": null,
-       "oldLine": 56,
-       "newPath": "src/common/duo_quick_pick/commands/show_quick_pick_menu.ts",
-       "oldPath": "src/common/duo_quick_pick/commands/show_quick_pick_menu.ts",
-       "diffRefs": {
-        "baseSha": "1b5f59d30a20924978f8a0a4686125dbc44592f3",
-        "headSha": "4294efebfdcc46c2099bb3355914ee7b4b965240",
-        "startSha": "8fcfcdfe4b0ee294fae34949afa35e462f6679df"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/3885766445",
-      "body": "Thank you @mikewronski. Tested it and it works as expected. I've added a couple nitpicks that :robot: picked and they all make sense but are not blocking. MR is approved on my side but as agreed we're waiting for the LS bump",
-      "createdAt": "2026-09-22T15:31:50Z",
-      "system": false,
-      "author": {
-       "username": "ohoral",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": null,
-       "oldLine": 56,
-       "newPath": "src/common/duo_quick_pick/commands/show_quick_pick_menu.ts",
-       "oldPath": "src/common/duo_quick_pick/commands/show_quick_pick_menu.ts",
-       "diffRefs": {
-        "baseSha": "1b5f59d30a20924978f8a0a4686125dbc44592f3",
-        "headSha": "4294efebfdcc46c2099bb3355914ee7b4b965240",
-        "startSha": "8fcfcdfe4b0ee294fae34949afa35e462f6679df"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/fbfd8db66018f817f3ae8afe04c402efb2440238",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-09-25T09:59:35Z",
-   "resolvedBy": {
-    "username": "ohoral"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/3810107339",
-      "body": "**issue:** This must land together (or after) the LSP bump, otherwise it regresses existing users.\n\n---\n\n🤖 `package.json` still pins `@gitlab-org/gitlab-lsp` at `^9.16.0` and the lockfile is unchanged. LS 9.16.0's `SupportedLanguagesService` still gates on its fixed 24-language base list plus the two keys removed here, and gitlab-lsp!3710 is still open.\n\nMerged as-is:\n\n- a user with `additionalLanguages: [\"lua\"]` who gets `.lua` completions today loses them, because the allow list is no longer sent and the LS falls back to its default;\n- a user with `enabledSupportedLanguages: { python: false }` silently gets Python suggestions re-enabled;\n- no new language from the MR's own validation steps (`.lua`, `.dart`, `.ps1`) is actually enabled.\n\nSuggest bumping the LS in this MR once !3710 releases, or marking the MR blocked on it.",
-      "createdAt": "2026-09-09T15:58:22Z",
-      "system": false,
-      "author": {
-       "username": "ohoral",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": null,
-       "oldLine": 354,
-       "newPath": "src/common/language_server/language_client_wrapper.ts",
-       "oldPath": "src/common/language_server/language_client_wrapper.ts",
-       "diffRefs": {
-        "baseSha": "c95eadf0b3d41db1f9ebf6f5d688cd4f2923c497",
-        "headSha": "3fc901732b86a2358854c6f973030321f63ddf79",
-        "startSha": "c95eadf0b3d41db1f9ebf6f5d688cd4f2923c497"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/3836957986",
-      "body": "Agreed, will wait on !3710 to merge and then will update and ping you.",
-      "createdAt": "2026-09-15T14:36:00Z",
-      "system": false,
-      "author": {
-       "username": "mikewronski",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": null,
-       "oldLine": 354,
-       "newPath": "src/common/language_server/language_client_wrapper.ts",
-       "oldPath": "src/common/language_server/language_client_wrapper.ts",
-       "diffRefs": {
-        "baseSha": "c95eadf0b3d41db1f9ebf6f5d688cd4f2923c497",
-        "headSha": "3fc901732b86a2358854c6f973030321f63ddf79",
-        "startSha": "c95eadf0b3d41db1f9ebf6f5d688cd4f2923c497"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/ea4a51156a6adcf9ae201746d14fe425ebc21dc8",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-09-25T09:59:40Z",
-   "resolvedBy": {
-    "username": "ohoral"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/3810107394",
-      "body": "**suggestion:** Add a delete-only migration for the two removed settings instead of leaving them behind.\n\n---\n\n🤖 Two contributed settings (`gitlab.duoCodeSuggestions.enabledSupportedLanguages`, `gitlab.duoCodeSuggestions.additionalLanguages`) are removed from `package.json` with no cleanup, and dropping them from `configMigrationMap` also means the pre-v6 `gitlab.aiAssistedCodeSuggestions.*` variants are no longer visited, so those linger too.\n\nAnyone who ever toggled a language keeps the key in user/workspace `settings.json`, flagged forever by VS Code as \"Unknown Configuration Setting\", and their explicit per-language disable is silently ignored.\n\nA small `removeLanguageSettings` entry in `MIGRATIONS` that runs `config.update(key, undefined, target)` for both keys in both namespaces across Global/Workspace/WorkspaceFolder would cover it. `getConfigTargets` in this file can be reused for the target enumeration.",
-      "createdAt": "2026-09-09T15:58:22Z",
-      "system": false,
-      "author": {
-       "username": "ohoral",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": null,
-       "oldLine": 11,
-       "newPath": "src/common/utils/extension_configuration_migrations/rename_ai_assist_to_duo.ts",
-       "oldPath": "src/common/utils/extension_configuration_migrations/rename_ai_assist_to_duo.ts",
-       "diffRefs": {
-        "baseSha": "c95eadf0b3d41db1f9ebf6f5d688cd4f2923c497",
-        "headSha": "3fc901732b86a2358854c6f973030321f63ddf79",
-        "startSha": "c95eadf0b3d41db1f9ebf6f5d688cd4f2923c497"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/74447a5372805c9b4a58ec17f6d1f439a2e6212d",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-09-15T14:36:24Z",
-   "resolvedBy": {
-    "username": "mikewronski"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/3810107419",
-      "body": "**issue:** Once the LS change lands, `UNSUPPORTED_LANGUAGE` becomes unreachable, so the \"keep the unsupported language status\" claim in the description is not true\n\n---\n\n🤖 gitlab-lsp!3710 removes the `code-suggestions-document-unsupported-language` feature-state check entirely (see its \"Changes\" list). With that LS, opening a plaintext buffer means the LS silently returns `[]` and no state check engages, so `getVisibleState()` reports `READY` and the status bar says \"Code suggestions are enabled\" while nothing is ever suggested.\n\nAt that point `CODE_SUGGESTIONS_STATUSES[UNSUPPORTED_LANGUAGE]` in `duo_status_bar_item.ts` and the state-manager test for this state are dead.\n\nTwo options: drop `UNSUPPORTED_LANGUAGE` from `VisibleCodeSuggestionsState` and the status map here, or, if the LS keeps emitting it, import the constant from `@gitlab-org/gitlab-lsp` the way `feature_state_diagnostics_renderer.ts` already does rather than the hand-copied string in `language_server_policy.ts:17`.",
-      "createdAt": "2026-09-09T15:58:22Z",
-      "system": false,
-      "author": {
-       "username": "ohoral",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 28,
-       "oldLine": null,
-       "newPath": "src/common/code_suggestions/code_suggestions_state_manager.ts",
-       "oldPath": "src/common/code_suggestions/code_suggestions_state_manager.ts",
-       "diffRefs": {
-        "baseSha": "17bfee29619eabb89e073ae2a0d686ef62bd6265",
-        "headSha": "3fb06f9112c818a6cc5a09c7b5a5bcab690364a5",
-        "startSha": "17bfee29619eabb89e073ae2a0d686ef62bd6265"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/3836764039",
-      "body": "changed this line in [version 3 of the diff](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3281/diffs?diff_id=2027254312&start_sha=3fb06f9112c818a6cc5a09c7b5a5bcab690364a5#62137da22e8261e43993f6b5effcdcc95995a560_28_28)",
-      "createdAt": "2026-09-15T14:05:56Z",
-      "system": true,
-      "author": {
-       "username": "mikewronski",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 28,
-       "oldLine": null,
-       "newPath": "src/common/code_suggestions/code_suggestions_state_manager.ts",
-       "oldPath": "src/common/code_suggestions/code_suggestions_state_manager.ts",
-       "diffRefs": {
-        "baseSha": "17bfee29619eabb89e073ae2a0d686ef62bd6265",
-        "headSha": "3fb06f9112c818a6cc5a09c7b5a5bcab690364a5",
-        "startSha": "17bfee29619eabb89e073ae2a0d686ef62bd6265"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/fe9c9efbb0afa1d99eb20356b3f9f84a1fcf6e47",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-09-17T12:54:26Z",
-   "resolvedBy": {
-    "username": "ohoral"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/3810107439",
-      "body": "**suggestion:** This gate lives in code that never runs; consider deleting the legacy path instead of re-pointing it at a constant (though the follow-up is preferable)\n\n---\n\n🤖 `CodeSuggestionsProvider` is only constructed by the `CodeSuggestions` class, and no production file imports that class any more (the last caller went in 7e37fe28). The only live language gate is inside the language server. So the \"Gate inline completions on the language server's `supportedLanguages` list\" bullet in the description, and the two rewritten tests for it, describe code that does not execute.\n\nKeeping it also preserves a second source of truth for language support: exact-match `includes` here versus the LS's case-insensitive matching in !3710.\n\nI'd rather remove the unused `CodeSuggestions`/`CodeSuggestionsProvider` path and the legacy `else` branch in `code_suggestions_state_manager.ts` (whose \"users who don't have the language server\" comment is stale) in this MR or a follow-up. If it stays, the comment above `DUO_CODE_SUGGESTIONS_LANGUAGES` in `constants.ts` still points at the model gateway's `prompt.py` as the source of the list and should reference the LS `supportedLanguages` export instead.",
-      "createdAt": "2026-09-09T15:58:23Z",
-      "system": false,
-      "author": {
-       "username": "ohoral",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 359,
-       "oldLine": null,
-       "newPath": "src/common/code_suggestions/code_suggestions_provider.ts",
-       "oldPath": "src/common/code_suggestions/code_suggestions_provider.ts",
-       "diffRefs": {
-        "baseSha": "1b5f59d30a20924978f8a0a4686125dbc44592f3",
-        "headSha": "4517ecd384fe4421b630295ed0767c867148e799",
-        "startSha": "1b5f59d30a20924978f8a0a4686125dbc44592f3"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/3837059202",
-      "body": "changed this line in [version 4 of the diff](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3281/diffs?diff_id=2027416156&start_sha=4517ecd384fe4421b630295ed0767c867148e799#75fe875660eee43b093e847229e19d518b4ad941_359_0)",
-      "createdAt": "2026-09-15T14:53:17Z",
-      "system": true,
-      "author": {
-       "username": "mikewronski",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 359,
-       "oldLine": null,
-       "newPath": "src/common/code_suggestions/code_suggestions_provider.ts",
-       "oldPath": "src/common/code_suggestions/code_suggestions_provider.ts",
-       "diffRefs": {
-        "baseSha": "1b5f59d30a20924978f8a0a4686125dbc44592f3",
-        "headSha": "4517ecd384fe4421b630295ed0767c867148e799",
-        "startSha": "1b5f59d30a20924978f8a0a4686125dbc44592f3"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/3837079301",
-      "body": "I've removed the unused paths in this MR which blew up the diff size, but since its all based on line removals perhaps its OK. Let me know if this should rather be split.",
-      "createdAt": "2026-09-15T14:56:44Z",
-      "system": false,
-      "author": {
-       "username": "mikewronski",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 359,
-       "oldLine": null,
-       "newPath": "src/common/code_suggestions/code_suggestions_provider.ts",
-       "oldPath": "src/common/code_suggestions/code_suggestions_provider.ts",
-       "diffRefs": {
-        "baseSha": "1b5f59d30a20924978f8a0a4686125dbc44592f3",
-        "headSha": "4517ecd384fe4421b630295ed0767c867148e799",
-        "startSha": "1b5f59d30a20924978f8a0a4686125dbc44592f3"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/3850347206",
-      "body": "Thanks, keeping it in this MR is fine. It is almost all deletions and the pipeline is green.",
-      "createdAt": "2026-09-17T12:54:26Z",
-      "system": false,
-      "author": {
-       "username": "ohoral",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 359,
-       "oldLine": null,
-       "newPath": "src/common/code_suggestions/code_suggestions_provider.ts",
-       "oldPath": "src/common/code_suggestions/code_suggestions_provider.ts",
-       "diffRefs": {
-        "baseSha": "1b5f59d30a20924978f8a0a4686125dbc44592f3",
-        "headSha": "4517ecd384fe4421b630295ed0767c867148e799",
-        "startSha": "1b5f59d30a20924978f8a0a4686125dbc44592f3"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/1d9e8b68371599129d612436f07133dfa7ed4979",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-09-15T14:36:39Z",
-   "resolvedBy": {
-    "username": "mikewronski"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/3810107458",
-      "body": "**nitpick:** `createFakePartial` is already imported in this file and keeps excess-property checking, so a typo like `languageID` would fail to compile instead of silently testing the wrong language.\n\n```suggestion:-3+0\n      const plainTextDocument = createFakePartial<vscode.TextDocument>({\n        ...mockDocumentPartial,\n        languageId: 'plaintext',\n      });\n```",
-      "createdAt": "2026-09-09T15:58:23Z",
-      "system": false,
-      "author": {
-       "username": "ohoral",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 510,
-       "oldLine": null,
-       "newPath": "src/common/code_suggestions/code_suggestions_provider.test.ts",
-       "oldPath": "src/common/code_suggestions/code_suggestions_provider.test.ts",
-       "diffRefs": {
-        "baseSha": "17bfee29619eabb89e073ae2a0d686ef62bd6265",
-        "headSha": "3fb06f9112c818a6cc5a09c7b5a5bcab690364a5",
-        "startSha": "17bfee29619eabb89e073ae2a0d686ef62bd6265"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/3836764065",
-      "body": "changed this line in [version 3 of the diff](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3281/diffs?diff_id=2027254312&start_sha=3fb06f9112c818a6cc5a09c7b5a5bcab690364a5#ca8d065976ab64ac89c2c462b88825ff13fc2a4d_510_510)",
-      "createdAt": "2026-09-15T14:05:56Z",
-      "system": true,
-      "author": {
-       "username": "mikewronski",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 510,
-       "oldLine": null,
-       "newPath": "src/common/code_suggestions/code_suggestions_provider.test.ts",
-       "oldPath": "src/common/code_suggestions/code_suggestions_provider.test.ts",
-       "diffRefs": {
-        "baseSha": "17bfee29619eabb89e073ae2a0d686ef62bd6265",
-        "headSha": "3fb06f9112c818a6cc5a09c7b5a5bcab690364a5",
-        "startSha": "17bfee29619eabb89e073ae2a0d686ef62bd6265"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/b12349057ce85928c4b863815b6a9bcf17c30b9f",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3810107498",
-      "body": "left review comments",
-      "createdAt": "2026-09-09T15:58:23Z",
-      "system": true,
-      "author": {
-       "username": "ohoral",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/5c515c090aaa0d1392b3b3c0f43f1860aeadfcbc",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3810114183",
-      "body": "Thanks @mikewronski, I've left some suggestions. Please, take a look and let me know if you have any questions",
-      "createdAt": "2026-09-09T15:59:43Z",
-      "system": false,
-      "author": {
-       "username": "ohoral",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/903261e23d424d1bbaaf16feea186ce3c3a9be4e",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3815674001",
-      "body": "<!-- triage-ops plan-mr-review-nudge-mosumah -->\n⏳ @mosumah: this merge request was assigned to you for review more than 1 business day ago. Please prioritize it or unassign yourself if you're not the right reviewer.\n\ncc @mikewronski\n\n---\n_[Improve this message](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/lib/mr_reviewer_response_helper.rb)_",
-      "createdAt": "2026-09-10T13:47:32Z",
-      "system": false,
-      "author": {
-       "username": "gitlab-bot",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/da62a99b11d7d217733616a2bc5918406b285d90",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3817318053",
-      "body": "removed review request for @mosumah",
-      "createdAt": "2026-09-10T18:06:30Z",
-      "system": true,
-      "author": {
-       "username": "mosumah",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/70c2ee7c3e749303ac9454b41470f7ab4a96af23",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3836764109",
-      "body": "added 11 commits\n\n<ul><li>3fb06f91...1b5f59d3 - 10 commits from branch <code>main</code></li><li>4517ecd3 - feat(code-suggestions): support all languages</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3281/diffs?diff_id=2027254312&start_sha=3fb06f9112c818a6cc5a09c7b5a5bcab690364a5)",
-      "createdAt": "2026-09-15T14:05:56Z",
-      "system": true,
-      "author": {
-       "username": "mikewronski",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/969decbf52f0beb42e1c4b97965195f51703b330",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3836766570",
-      "body": "changed the description",
-      "createdAt": "2026-09-15T14:06:22Z",
-      "system": true,
-      "author": {
-       "username": "mikewronski",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/4d08c734098db3b34e6488bf0012e087bc90c01d",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3837059261",
-      "body": "added 1 commit\n\n<ul><li>4294efeb - feat(code-suggestions): support all languages</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3281/diffs?diff_id=2027416156&start_sha=4517ecd384fe4421b630295ed0767c867148e799)",
-      "createdAt": "2026-09-15T14:53:17Z",
-      "system": true,
-      "author": {
-       "username": "mikewronski",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/75b2145f27c59fa878e4602669021a68fb1d1273",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3837061360",
-      "body": "changed the description",
-      "createdAt": "2026-09-15T14:53:42Z",
-      "system": true,
-      "author": {
-       "username": "mikewronski",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/8e6e0452dc0b3ea157ab76fcad56906c92adbc25",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3850347277",
-      "body": "left review comments",
-      "createdAt": "2026-09-17T12:54:27Z",
-      "system": true,
-      "author": {
-       "username": "ohoral",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/193ea751734d9e539c454bf6bb63e6eca276d6bd",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3859988808",
-      "body": "added 12 commits\n\n<ul><li>4294efeb...aea4af85 - 11 commits from branch <code>main</code></li><li>e58637fe - feat(code-suggestions): support all languages</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3281/diffs?diff_id=2037685473&start_sha=4294efebfdcc46c2099bb3355914ee7b4b965240)",
-      "createdAt": "2026-09-18T15:00:54Z",
-      "system": true,
-      "author": {
-       "username": "mikewronski",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/d3cc5ba66bbe8602561bb2811231b5277460cd51",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3860636416",
-      "body": "changed the description",
-      "createdAt": "2026-09-18T16:28:12Z",
-      "system": true,
-      "author": {
-       "username": "mikewronski",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/01eddc080bafa3d27d3498557498f1b3932f3c0f",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3876577807",
-      "body": "added 3 commits\n\n<ul><li>e58637fe...2e5bfc65 - 2 commits from branch <code>main</code></li><li>de8b0c6b - feat(code-suggestions): support all languages</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3281/diffs?diff_id=2041303308&start_sha=e58637fe5392bca300550cf18a27d5774c054105)",
-      "createdAt": "2026-09-21T12:24:30Z",
-      "system": true,
-      "author": {
-       "username": "mikewronski",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/8c9aca8bc5e96074c9e9444549d6da56f4c68aea",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3877322413",
-      "body": "requested review from @ohoral",
-      "createdAt": "2026-09-21T14:04:06Z",
-      "system": true,
-      "author": {
-       "username": "mikewronski",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/8c2091ca545c0d1dd289ecdf83c0089273fb5ad5",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3884611036",
-      "body": "changed the description",
-      "createdAt": "2026-09-22T13:24:49Z",
-      "system": true,
-      "author": {
-       "username": "mikewronski",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/7eed057fa6a2d6c3b03752ca1f1eadc6b1d4b261",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3885248039",
-      "body": "<!-- triage-ops plan-mr-review-nudge-ohoral -->\n⏳ @ohoral: this merge request was assigned to you for review more than 1 business day ago. Please prioritize it or unassign yourself if you're not the right reviewer.\n\n---\n_[Improve this message](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/lib/mr_reviewer_response_helper.rb)_",
-      "createdAt": "2026-09-22T14:33:18Z",
-      "system": false,
-      "author": {
-       "username": "gitlab-bot",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/6c9d2b4a8fe74587aa0b8560ea72f18f475d4bd4",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-09-25T10:00:00Z",
-   "resolvedBy": {
-    "username": "ohoral"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/3885735385",
-      "body": "**nitpick:** The LS side in !3710 trims and lowercases both the document language and every `disabledSupportedLanguages` entry before comparing, but this `includes` (and `isLanguageEnabled` in `duo_quick_pick/utils.ts`) is an exact match. A hand-typed `\"Python\"` in `settings.json` disables suggestions in the LS while the status bar and quick pick keep saying enabled. The toggle command always writes the exact `languageId`, so it only bites on manual edits. A shared helper that normalises the same way would keep the two in step.",
-      "createdAt": "2026-09-22T15:27:34Z",
-      "system": false,
-      "author": {
-       "username": "ohoral",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 44,
-       "oldLine": null,
-       "newPath": "src/common/code_suggestions/state_policy/language_policy.ts",
-       "oldPath": "src/common/code_suggestions/state_policy/language_policy.ts",
-       "diffRefs": {
-        "baseSha": "2e5bfc65e54fcbe6ec113ff775d275297697f51b",
-        "headSha": "de8b0c6b2ba436712011eecbd3b1120b736b93fc",
-        "startSha": "2e5bfc65e54fcbe6ec113ff775d275297697f51b"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/3889630426",
-      "body": "changed this line in [version 7 of the diff](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3281/diffs?diff_id=2046742725&start_sha=de8b0c6b2ba436712011eecbd3b1120b736b93fc#747b6bf09ff18b8a042bd4773b4b01aa13ddb8e6_44_45)",
-      "createdAt": "2026-09-23T07:31:10Z",
-      "system": true,
-      "author": {
-       "username": "mikewronski",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 44,
-       "oldLine": null,
-       "newPath": "src/common/code_suggestions/state_policy/language_policy.ts",
-       "oldPath": "src/common/code_suggestions/state_policy/language_policy.ts",
-       "diffRefs": {
-        "baseSha": "2e5bfc65e54fcbe6ec113ff775d275297697f51b",
-        "headSha": "de8b0c6b2ba436712011eecbd3b1120b736b93fc",
-        "startSha": "2e5bfc65e54fcbe6ec113ff775d275297697f51b"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/dd8e190f7177316d761a41eeefef20e669ac7003",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-09-25T09:59:56Z",
-   "resolvedBy": {
-    "username": "ohoral"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/3885735487",
-      "body": "**nitpick:** With this gone and !3710 no longer emitting the check, `feature_state_diagnostics_renderer.ts:33` still filters on the LS `UNSUPPORTED_LANGUAGE` constant, which becomes a filter for a state that no longer exists",
-      "createdAt": "2026-09-22T15:27:35Z",
-      "system": false,
-      "author": {
-       "username": "ohoral",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": null,
-       "oldLine": 17,
-       "newPath": "src/common/code_suggestions/state_policy/language_server_policy.ts",
-       "oldPath": "src/common/code_suggestions/state_policy/language_server_policy.ts",
-       "diffRefs": {
-        "baseSha": "c95eadf0b3d41db1f9ebf6f5d688cd4f2923c497",
-        "headSha": "3fc901732b86a2358854c6f973030321f63ddf79",
-        "startSha": "c95eadf0b3d41db1f9ebf6f5d688cd4f2923c497"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/242efe8ea358844f3fefaa83a13cda35f067bb7d",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-09-25T09:59:46Z",
-   "resolvedBy": {
-    "username": "ohoral"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiffNote/3885735529",
-      "body": "**nitpick:** The two `gl.toggleCodeSuggestions*` command entries swapped places. Nothing depends on the order, so keeping the original one would drop this churn from the diff.",
-      "createdAt": "2026-09-22T15:27:35Z",
-      "system": false,
-      "author": {
-       "username": "ohoral",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 193,
-       "oldLine": null,
-       "newPath": "package.json",
-       "oldPath": "package.json",
-       "diffRefs": {
-        "baseSha": "2e5bfc65e54fcbe6ec113ff775d275297697f51b",
-        "headSha": "de8b0c6b2ba436712011eecbd3b1120b736b93fc",
-        "startSha": "2e5bfc65e54fcbe6ec113ff775d275297697f51b"
-       }
-      }
-     },
-     {
-      "id": "gid://gitlab/DiffNote/3889630440",
-      "body": "changed this line in [version 7 of the diff](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3281/diffs?diff_id=2046742725&start_sha=de8b0c6b2ba436712011eecbd3b1120b736b93fc#7030d0b2f71b999ff89a343de08c414af32fc93a_193_193)",
-      "createdAt": "2026-09-23T07:31:10Z",
-      "system": true,
-      "author": {
-       "username": "mikewronski",
-       "bot": false
-      },
-      "position": {
-       "positionType": "text",
-       "newLine": 193,
-       "oldLine": null,
-       "newPath": "package.json",
-       "oldPath": "package.json",
-       "diffRefs": {
-        "baseSha": "2e5bfc65e54fcbe6ec113ff775d275297697f51b",
-        "headSha": "de8b0c6b2ba436712011eecbd3b1120b736b93fc",
-        "startSha": "2e5bfc65e54fcbe6ec113ff775d275297697f51b"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/9458d0de4f7bc6dc78cf15aacba9d5728772b2a1",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3885735618",
-      "body": "left review comments",
-      "createdAt": "2026-09-22T15:27:36Z",
-      "system": true,
-      "author": {
-       "username": "ohoral",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/b7b087bf6e92e499588acc52825f49b88aaa27c3",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3885767283",
-      "body": "approved this merge request",
-      "createdAt": "2026-09-22T15:31:56Z",
-      "system": true,
-      "author": {
-       "username": "ohoral",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/7a57c90af341c47b2f723e5f86a3045d3d6fadd6",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3889630480",
-      "body": "added 8 commits\n\n<ul><li>de8b0c6b...fd355983 - 7 commits from branch <code>main</code></li><li>46fbf3d4 - feat(code-suggestions): support all languages</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3281/diffs?diff_id=2046742725&start_sha=de8b0c6b2ba436712011eecbd3b1120b736b93fc)",
-      "createdAt": "2026-09-23T07:31:10Z",
-      "system": true,
-      "author": {
-       "username": "mikewronski",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/6e3ec8390f7e0b4132883408b72941f08864d3a9",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3889630516",
-      "body": "changed the description",
-      "createdAt": "2026-09-23T07:31:11Z",
-      "system": true,
-      "author": {
-       "username": "mikewronski",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/82c7cc00f5761f689ed6389512bc90ad22d6ad01",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3900213889",
-      "body": "mentioned in merge request !3359",
-      "createdAt": "2026-09-24T18:38:00Z",
-      "system": true,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/83b4cd774559d4077506efbac86fcab2034384f1",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-09-25T09:59:51Z",
-   "resolvedBy": {
-    "username": "ohoral"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiscussionNote/3900226374",
-      "body": "@ohoral I just noticed this is a blocker to updating `gitlab-lsp` version. If we decide to update the version as part of this MR, all good. If not, please review and merge [this dependency MR](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_requests/3359) followed by this one :bow:",
-      "createdAt": "2026-09-24T18:41:04Z",
-      "system": false,
-      "author": {
-       "username": "juhee.lee",
-       "bot": false
-      },
-      "position": null
-     },
-     {
-      "id": "gid://gitlab/DiscussionNote/3900631829",
-      "body": "thanks for the ping @juhee.lee. We were waiting with this MR specifically to bump the LSP version. I've done it and will close renovate MR",
-      "createdAt": "2026-09-24T20:07:53Z",
-      "system": false,
-      "author": {
-       "username": "ohoral",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/82d0064d68ad10bf7b6c04b52a8f50fdc13d685d",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3900558978",
-      "body": "mentioned in merge request gitlab-org/editor-extensions/gitlab-jetbrains-plugin!2680",
-      "createdAt": "2026-09-24T19:51:12Z",
-      "system": true,
-      "author": {
-       "username": "dbernardi",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/4cb015056684c6d49ab200aa211482c33ebf2f0f",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3900624868",
-      "body": "added 3 commits\n\n<ul><li>c95eadf0 - 1 commit from branch <code>main</code></li><li>8596320e - feat(code-suggestions): support all languages</li><li>3fc90173 - chore(deps): update dependency @gitlab-org/gitlab-lsp to ^9.24.0</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3281/diffs?diff_id=2052187380&start_sha=46fbf3d4f83b641bedf47910a1fdec493e2ff1ef)",
-      "createdAt": "2026-09-24T20:06:12Z",
-      "system": true,
-      "author": {
-       "username": "ohoral",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/71232043f4d2e8d516d7ff86c5a70aa24458eaa4",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3900632687",
-      "body": "enabled automatic add to merge train when checks pass",
-      "createdAt": "2026-09-24T20:08:05Z",
-      "system": true,
-      "author": {
-       "username": "ohoral",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/227609fa87fb31cbb2f53b835747da9290f0975d",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3900866775",
-      "body": "mentioned in issue gitlab-org/editor-extensions/gitlab-jetbrains-plugin#1600",
-      "createdAt": "2026-09-24T21:01:21Z",
-      "system": true,
-      "author": {
-       "username": "kjamoralin",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/7a86b02aed263b431a3977fa346cadc002bc5e05",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3900866809",
-      "body": "mentioned in issue gitlab-org/editor-extensions/gitlab-jetbrains-plugin#1601",
-      "createdAt": "2026-09-24T21:01:22Z",
-      "system": true,
-      "author": {
-       "username": "kjamoralin",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/16a9ce264f809fcf0fbc8b878b6e118fb1432f56",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3903215237",
-      "body": "resolved all threads",
-      "createdAt": "2026-09-25T10:00:00Z",
-      "system": true,
-      "author": {
-       "username": "ohoral",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/56d7a809ff2d82159aee21084456ba5e08f83ed5",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3903215357",
-      "body": "started a [merge train](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_trains)",
-      "createdAt": "2026-09-25T10:00:02Z",
-      "system": true,
-      "author": {
-       "username": "ohoral",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/ac69ba4099a6625236f3946d3cbbcf507d74d770",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-09-28T07:18:07Z",
-   "resolvedBy": {
-    "username": "mikewronski"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiscussionNote/3903218261",
-      "body": "@mikewronski I've bumped LS, retested and will merge this MR. Nice work and thanks for the patience.",
-      "createdAt": "2026-09-25T10:00:34Z",
-      "system": false,
-      "author": {
-       "username": "ohoral",
-       "bot": false
-      },
-      "position": null
-     },
-     {
-      "id": "gid://gitlab/DiscussionNote/3914806404",
-      "body": "Thanks for your detailed review and helpful comments!",
-      "createdAt": "2026-09-28T07:18:00Z",
-      "system": false,
-      "author": {
-       "username": "mikewronski",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/c08098fed7010bfef379ec47fee19d8d2e21ed33",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3903427526",
-      "body": "mentioned in commit d30ff002256fb7fc6ba0f45878e4630a0889c790",
-      "createdAt": "2026-09-25T10:43:40Z",
-      "system": true,
-      "author": {
-       "username": "ohoral",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/ba26ed63af1ac7d3ab30c98292cf6332cc872a3f",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3906338232",
-      "body": ":tada: This MR is included in version 6.92.0 :tada:\n\nThe release is available on [GitLab release](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/releases/v6.92.0).\n\nYour **[semantic-release](https://github.com/semantic-release/semantic-release)** bot :package: :rocket:",
-      "createdAt": "2026-09-25T17:16:07Z",
-      "system": false,
-      "author": {
-       "username": "ghost1",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/a08658f9567a9662377f392b700e456cef719eea",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3914807024",
-      "body": "resolved all threads",
-      "createdAt": "2026-09-28T07:18:07Z",
-      "system": true,
-      "author": {
-       "username": "mikewronski",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/2ba3ecd6332e0dae8ce6a749a2d764d5ccf09c29",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3914941136",
-      "body": "mentioned in merge request gitlab!258080",
-      "createdAt": "2026-09-28T07:46:12Z",
-      "system": true,
-      "author": {
-       "username": "mikewronski",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/9bec7f0ce808d3c750ac587b62262cc71559300b",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/3926941204",
-      "body": "mentioned in merge request gitlab-org/editor-extensions/gitlab-jetbrains-plugin!2688",
-      "createdAt": "2026-09-29T23:14:04Z",
-      "system": true,
-      "author": {
-       "username": "kjamoralin",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  }
- ]
 }

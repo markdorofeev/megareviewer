@@ -1,787 +1,787 @@
 {
- "project": "gitlab-org/gitlab-vscode-extension",
- "iid": "3620",
- "title": "chore(deps): [security] update vite from 3.2.11 to 8.4.2",
- "description": "## Description\n\nUpdates `vite` in `webviews/vue2` from 3.2.11 to 8.4.2 to remediate [vulnerability #308711039](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/security/vulnerabilities/308711039) (CVE-2024-52011 in the bundled `launch-editor`). The MR was opened by GitLab Dependency Management; the dependency-scanning comparer on the MR shows 25 fixed findings (old vite / postcss / launch-editor / esbuild advisories) and none added.\n\n**Follow-up fix for the pipeline:** Vite 8 switched its default CSS minifier from esbuild to lightningcss, and lightningcss can't parse the `::before::selection` selector that `@gitlab/ui`'s toggle styles emit (`SyntaxError: [lightningcss minify] Invalid state`). That broke the `gitlab_duo_chat` webview build and with it `test-browser-build`, `test-integration` and `package-test`. The latest lightningcss (1.33.0) fails on that selector even without minification, so it isn't fixable with a lightningcss option.\n\nThe fix keeps CSS minification on esbuild (`build.cssMinify: 'esbuild'` in `webviews/vue2/vite.config.shared.js`), as Vite 3 did. Vite 8 no longer ships esbuild; it resolves from the repository root's `node_modules`, where esbuild is already a dev dependency of the extension bundle, so `webviews/vue2` doesn't need its own copy.\n\nOnly `webviews/vue2` is affected. It builds the **GitLab Duo Non-Agentic Chat** sidebar (`gl.chatView`) and the **security finding details** panel (`gl.viewSecurityFinding`).\n\n## Related Issues\n\nRemediates [vulnerability #308711039](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/security/vulnerabilities/308711039).\n\n## How has this been tested?\n\n- Reproduced the build failure locally on Vite 8.4.2, then confirmed `npm run --prefix webviews/vue2 build`, `npm run build:desktop` and `npm run build:browser` pass with the fix.\n- Compared the Vite 8 output against the Vite 3 build from `main`: `index.html` is byte-identical, and `app.js` contains no ESM `import`/`export`, so the classic-script loading in `SyncLoadScriptsPlugin` keeps working. The `schedule-md.svg` illustration is now inlined as base64 by `InlineSvgPlugin` instead of being emitted as a separate file, which the extension couldn't resolve anyway.\n- Manually opened both webviews in the Extension Development Host: the Non-Agentic Chat sidebar and the security finding panel (via this MR's own **Security findings → Fixed** tree items). Both render and work.\n- `webviews/vue2` Jest tests, `npx tsc --noEmit`-independent config lint (ESLint + Prettier) pass.\n- CI: `package-test`, `test-browser-build` and `test-integration` are green. `test-e2e`, `test-e2e-chat` and `test-integration-web` are red but `allow_failure`, and fail identically on the last several `main` pipelines (`test-e2e-chat` times out on `Gitlab: Authenticate` before the webview opens; `test-integration-web` fails the same 6 Web IDE code-suggestions tests).\n\n- [x] If `src/browser` or `src/common` has been modified, please consider interoperability with the Web IDE. See [Running the Extension in WebIDE.](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/blob/main/CONTRIBUTING.md?ref_type=heads#step---5--running-the-extension-in-webide) — no `src/` changes; the Web IDE build (`npm run build:browser` / `test-browser-build`) passes.\n- [ ] Consider an [end-to-end test](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/blob/main/test/e2e/README.md) for significant new features that aren't covered by integration tests.\n\n## Screenshots (if appropriate)\n\n### What CHANGELOG entry will this MR create?\n\n- [ ] `fix: ` Bug fix fixes - a user-facing issue in production - included in changelog\n- [ ] `feat: ` New feature - a user-facing change which adds functionality - included in changelog\n- [ ] `BREAKING CHANGE:` (fix or feature that would cause existing functionality to change) - should bump major version, mentioned in the changelog\n- [x] None - other non-user-facing changes (`vite` is a dev dependency; the shipped webviews are functionally unchanged)\n\n> Original description by the GitLab Dependency Management service account: see the MR activity for the automated summary (`webviews/vue2/package.json`, `webviews/vue2/package-lock.json`).",
- "createdAt": "2026-12-12T04:34:33Z",
- "mergedAt": "2026-12-16T20:35:55Z",
- "webUrl": "https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_requests/3620",
- "author": {
-  "username": "service_account_project_5261717_e780b4047503f2e4a5ef4be5bbbf43f9"
- },
- "diffRefs": {
-  "baseSha": "01f6ab0f65ee7998f31856b64d71695af86c6e0d",
-  "headSha": "acaef1748054f80beb714522924a8a534769b320",
-  "startSha": "8ca30ce581d9e5ae532d25eeb0ed47a152b4c403"
- },
- "diffStatsSummary": {
-  "additions": 1185,
-  "deletions": 596,
-  "fileCount": 3
- },
- "approvedBy": {
-  "nodes": [
-   {
-    "username": "ohoral"
-   }
+  "project": "gitlab-org/gitlab-vscode-extension",
+  "iid": "3620",
+  "title": "chore(deps): [security] update vite from 3.2.11 to 8.4.2",
+  "description": "## Description\n\nUpdates `vite` in `webviews/vue2` from 3.2.11 to 8.4.2 to remediate [vulnerability #308711039](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/security/vulnerabilities/308711039) (CVE-2024-52011 in the bundled `launch-editor`). The MR was opened by GitLab Dependency Management; the dependency-scanning comparer on the MR shows 25 fixed findings (old vite / postcss / launch-editor / esbuild advisories) and none added.\n\n**Follow-up fix for the pipeline:** Vite 8 switched its default CSS minifier from esbuild to lightningcss, and lightningcss can't parse the `::before::selection` selector that `@gitlab/ui`'s toggle styles emit (`SyntaxError: [lightningcss minify] Invalid state`). That broke the `gitlab_duo_chat` webview build and with it `test-browser-build`, `test-integration` and `package-test`. The latest lightningcss (1.33.0) fails on that selector even without minification, so it isn't fixable with a lightningcss option.\n\nThe fix keeps CSS minification on esbuild (`build.cssMinify: 'esbuild'` in `webviews/vue2/vite.config.shared.js`), as Vite 3 did. Vite 8 no longer ships esbuild; it resolves from the repository root's `node_modules`, where esbuild is already a dev dependency of the extension bundle, so `webviews/vue2` doesn't need its own copy.\n\nOnly `webviews/vue2` is affected. It builds the **GitLab Duo Non-Agentic Chat** sidebar (`gl.chatView`) and the **security finding details** panel (`gl.viewSecurityFinding`).\n\n## Related Issues\n\nRemediates [vulnerability #308711039](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/security/vulnerabilities/308711039).\n\n## How has this been tested?\n\n- Reproduced the build failure locally on Vite 8.4.2, then confirmed `npm run --prefix webviews/vue2 build`, `npm run build:desktop` and `npm run build:browser` pass with the fix.\n- Compared the Vite 8 output against the Vite 3 build from `main`: `index.html` is byte-identical, and `app.js` contains no ESM `import`/`export`, so the classic-script loading in `SyncLoadScriptsPlugin` keeps working. The `schedule-md.svg` illustration is now inlined as base64 by `InlineSvgPlugin` instead of being emitted as a separate file, which the extension couldn't resolve anyway.\n- Manually opened both webviews in the Extension Development Host: the Non-Agentic Chat sidebar and the security finding panel (via this MR's own **Security findings → Fixed** tree items). Both render and work.\n- `webviews/vue2` Jest tests, `npx tsc --noEmit`-independent config lint (ESLint + Prettier) pass.\n- CI: `package-test`, `test-browser-build` and `test-integration` are green. `test-e2e`, `test-e2e-chat` and `test-integration-web` are red but `allow_failure`, and fail identically on the last several `main` pipelines (`test-e2e-chat` times out on `Gitlab: Authenticate` before the webview opens; `test-integration-web` fails the same 6 Web IDE code-suggestions tests).\n\n- [x] If `src/browser` or `src/common` has been modified, please consider interoperability with the Web IDE. See [Running the Extension in WebIDE.](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/blob/main/CONTRIBUTING.md?ref_type=heads#step---5--running-the-extension-in-webide) — no `src/` changes; the Web IDE build (`npm run build:browser` / `test-browser-build`) passes.\n- [ ] Consider an [end-to-end test](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/blob/main/test/e2e/README.md) for significant new features that aren't covered by integration tests.\n\n## Screenshots (if appropriate)\n\n### What CHANGELOG entry will this MR create?\n\n- [ ] `fix: ` Bug fix fixes - a user-facing issue in production - included in changelog\n- [ ] `feat: ` New feature - a user-facing change which adds functionality - included in changelog\n- [ ] `BREAKING CHANGE:` (fix or feature that would cause existing functionality to change) - should bump major version, mentioned in the changelog\n- [x] None - other non-user-facing changes (`vite` is a dev dependency; the shipped webviews are functionally unchanged)\n\n> Original description by the GitLab Dependency Management service account: see the MR activity for the automated summary (`webviews/vue2/package.json`, `webviews/vue2/package-lock.json`).",
+  "createdAt": "2026-12-12T04:34:33Z",
+  "mergedAt": "2026-12-16T20:35:55Z",
+  "webUrl": "https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_requests/3620",
+  "author": {
+    "username": "service_account_project_5261717_e780b4047503f2e4a5ef4be5bbbf43f9"
+  },
+  "diffRefs": {
+    "baseSha": "01f6ab0f65ee7998f31856b64d71695af86c6e0d",
+    "headSha": "acaef1748054f80beb714522924a8a534769b320",
+    "startSha": "8ca30ce581d9e5ae532d25eeb0ed47a152b4c403"
+  },
+  "diffStatsSummary": {
+    "additions": 1185,
+    "deletions": 596,
+    "fileCount": 3
+  },
+  "approvedBy": {
+    "nodes": [
+      {
+        "username": "ohoral"
+      }
+    ]
+  },
+  "commits": {
+    "nodes": [
+      {
+        "sha": "acaef1748054f80beb714522924a8a534769b320",
+        "committedDate": "2026-12-16T19:29:24+01:00",
+        "authoredDate": "2026-12-16T19:29:24+01:00"
+      },
+      {
+        "sha": "1f22b9a2a4f4ae2bc8ab63761b9bddc025637870",
+        "committedDate": "2026-12-16T19:20:49+01:00",
+        "authoredDate": "2026-12-16T19:20:49+01:00"
+      },
+      {
+        "sha": "1ce72c10734d95208f44453d321ec80ae1056ecf",
+        "committedDate": "2026-12-16T18:34:42+01:00",
+        "authoredDate": "2026-12-16T18:34:42+01:00"
+      },
+      {
+        "sha": "c4d55a629be5f2fd72ef4643509078ba7b2e8351",
+        "committedDate": "2026-12-15T08:17:28+00:00",
+        "authoredDate": "2026-12-15T08:17:28+00:00"
+      }
+    ]
+  },
+  "discussions": [
+    {
+      "id": "gid://gitlab/Discussion/fccc829d978e8704044a06dd8d05f7e466330d0d",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4464703137",
+            "body": "started session [13257055](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/13257055) triggered by @gitlab-bot",
+            "createdAt": "2026-12-12T04:34:37Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/d33f5a4b990dbd6757a179011a3117edc5f9cb64",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4464708492",
+            "body": "completed session [13257055](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/13257055)",
+            "createdAt": "2026-12-12T04:36:47Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/46bca8b7035e81cb768872e30d2502c05ed30657",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-14T05:27:34Z",
+      "resolvedBy": {
+        "username": "gitlab-bot"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4464714983",
+            "body": "<details>\n<summary markdown=\"span\">Proper labels assigned to this merge request. Please ignore me.</summary>\n\n<!-- triage-serverless TypeLabelNudger -->\n:wave: `@service_account_project_5261717_e780b4047503f2e4a5ef4be5bbbf43f9` - please see the [following guidance](https://handbook.gitlab.com/handbook/product/groups/product-analysis/engineering/metrics/#work-type-classification)\nor try [using AI](https://contributors.gitlab.com/manage-merge-request?action=label&projectId=5261717&mergeRequestIid=3620)\nto update this merge request.\n| | 1 Error |\n| -------- | -------- |\n| :x: | Please add ~\"type::bug\" ~\"type::feature\", or ~\"type::maintenance\" label to this merge request. |\n</details>",
+            "createdAt": "2026-12-12T04:39:38Z",
+            "system": false,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/6d9c03c5de8de95b7d9a9894cf868fc377717464",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4473465888",
+            "body": "requested review from @erran",
+            "createdAt": "2026-12-14T05:27:32Z",
+            "system": true,
+            "author": {
+              "username": "service-security-sca-remediation",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5b7d8ba369eea877d8ac559b5ab448c4b9d87f99",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4473465984",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-14T05:27:34Z",
+            "system": true,
+            "author": {
+              "username": "gitlab-bot",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1122f7444c294af4fad5377f7bcd4c609ab38c2e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4486524764",
+            "body": "<p>changed title from <code class=\"idiff\">chore(deps): [security] update vite from 3.2.11 to 8.4.<span class=\"idiff left right deletion\">1</span></code> to <code class=\"idiff\">chore(deps): [security] update vite from 3.2.11 to 8.4.<span class=\"idiff left right addition\">2</span></code></p>",
+            "createdAt": "2026-12-15T08:17:30Z",
+            "system": true,
+            "author": {
+              "username": "service_account_project_5261717_e780b4047503f2e4a5ef4be5bbbf43f9",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/1d94620bfca5ca6681b183e97cf456d04739132e",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4486524766",
+            "body": "changed the description",
+            "createdAt": "2026-12-15T08:17:30Z",
+            "system": true,
+            "author": {
+              "username": "service_account_project_5261717_e780b4047503f2e4a5ef4be5bbbf43f9",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/caafccfe375f97155ee1ea9cb24233c28f9d3c91",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4486524779",
+            "body": "added 8 commits\n\n<ul><li>d53956aa6db1842e84e5eb824545cd2a948b4733...01f6ab0f65ee7998f31856b64d71695af86c6e0d - 7 commits from branch <code>main</code></li><li>c4d55a629be5f2fd72ef4643509078ba7b2e8351 - chore(deps): [security] update vite from 3.2.11 to 8.4.2</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3620/diffs?diff_id=2279791640&start_sha=d53956aa6db1842e84e5eb824545cd2a948b4733)",
+            "createdAt": "2026-12-15T08:17:30Z",
+            "system": true,
+            "author": {
+              "username": "service_account_project_5261717_e780b4047503f2e4a5ef4be5bbbf43f9",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a3b533d2a57b815a7ea77124ed92aa5e77a5a4f8",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4486525203",
+            "body": "started session [13395466](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/13395466) triggered by @gitlab-bot",
+            "createdAt": "2026-12-15T08:17:33Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/a4fabdde6237de50e83419a629751bb4d39d3aaf",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4486540300",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-15T08:19:46Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/56427f7564a6feadc97d5df37a4e91e01ac88e79",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4486540443",
+            "body": "completed session [13395466](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/13395466)",
+            "createdAt": "2026-12-15T08:19:47Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/4239e3821bad340fdabc131d5e8b34c759219d17",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4493262141",
+            "body": "🤖 Unassigning myself as a reviewer to avoid blocking milestone commitments.",
+            "createdAt": "2026-12-15T19:47:37Z",
+            "system": false,
+            "author": {
+              "username": "erran",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f5034673d036c58f4a81b2c562aba27be7f6f245",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4493262203",
+            "body": "removed review request for @erran",
+            "createdAt": "2026-12-15T19:47:37Z",
+            "system": true,
+            "author": {
+              "username": "erran",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/7b9f0c3dca81a2090722d843ad1f3f39702677a6",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4496427709",
+            "body": "requested review from @ohoral",
+            "createdAt": "2026-12-16T05:43:23Z",
+            "system": true,
+            "author": {
+              "username": "service-security-sca-remediation",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/3f2cabee6bdfc6cbb50c773a524866e148d98c46",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4502885598",
+            "body": "added 1 commit\n\n<ul><li>1ce72c10734d95208f44453d321ec80ae1056ecf - chore(deps): minify Vue 2 webview CSS with esbuild on Vite 8</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3620/diffs?diff_id=2284341044&start_sha=c4d55a629be5f2fd72ef4643509078ba7b2e8351)",
+            "createdAt": "2026-12-16T17:34:46Z",
+            "system": true,
+            "author": {
+              "username": "ohoral",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/811da164ca1f696eb2118ce2a93a300d34772859",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4502885779",
+            "body": "started session [13542961](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/13542961) triggered by @gitlab-bot",
+            "createdAt": "2026-12-16T17:34:48Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f0b8afed3ba05bfc6920ceb50126a5e3505d9fe3",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-16T19:54:32Z",
+      "resolvedBy": {
+        "username": "ohoral"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4502887239",
+            "body": "Pushed 1ce72c10 to fix the pipeline.\n\n**Root cause:** Vite 8 switched the default CSS minifier from esbuild to lightningcss, and lightningcss can't parse the `::before::selection` selector that `@gitlab/ui`'s toggle styles emit (`SyntaxError: [lightningcss minify] Invalid state`). That broke the `gitlab_duo_chat` webview build, which is why `test-browser-build`, `test-integration` and `package-test` all failed. I confirmed the latest lightningcss (1.33.0) fails on that selector even without minification, so this isn't fixable with a lightningcss option.\n\n**Fix:** set `build.cssMinify: 'esbuild'` in `webviews/vue2/vite.config.shared.js`, which is what Vite 3 used, and add `esbuild` as an explicit dev dependency since Vite 8 no longer bundles it.\n\nVerified locally: `npm run --prefix webviews/vue2 build`, `npm run build:desktop`, `npm run build:browser` and the vue2 Jest tests pass. The generated `index.html` is byte-identical to the Vite 3 build and `app.js` still has no ESM `import`/`export`, so the classic-script loading in `SyncLoadScriptsPlugin` keeps working.\n\nThe `danger-review` failure is unrelated (404 pulling `ruby:3.3` through the dependency proxy); it should pass on retry.\n\nFollow-up worth noting (not in this MR): Vite 8 warns that `vite.config.js` / `vite.config.shared.js` use ESM syntax in a CommonJS-loaded file and that this becomes an error when `configLoader: 'native'` becomes the default. Renaming them to `.mjs` would address it.",
+            "createdAt": "2026-12-16T17:34:58Z",
+            "system": false,
+            "author": {
+              "username": "ohoral",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/017afe70e637808f96673900bc140382d08cf767",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4502891212",
+            "body": "\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-vscode-extension)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nin the area of the merge request.\n\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@peterhegman` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/peterhegman) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/peterhegman.png){width=12} (UTC-8) | `@juhee.lee` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/juhee.lee) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/juhee.lee.png){width=12} (UTC-7) |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n**If needed, you can retry the [🔁 `danger-review` job](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/jobs/19053404994) that generated this comment.**\n\n<p align=\"right\" data-meta=\"generated_by_2103af\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+            "createdAt": "2026-12-16T17:35:26Z",
+            "system": false,
+            "author": {
+              "username": "project_5261717_bot_59560e41cd0a4ba97938776cdeb1c38a",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e736772769ec3df3d57a50896636d1fe8e675c55",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4502906800",
+            "body": "completed session [13542961](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/13542961)",
+            "createdAt": "2026-12-16T17:37:21Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/f002de3a8007d40facc16cf364ec2bd64c6e3195",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4503300732",
+            "body": "added 1 commit\n\n<ul><li>1f22b9a2a4f4ae2bc8ab63761b9bddc025637870 - chore(deps): drop explicit esbuild from Vue 2 webviews</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3620/diffs?diff_id=2284452942&start_sha=1ce72c10734d95208f44453d321ec80ae1056ecf)",
+            "createdAt": "2026-12-16T18:20:53Z",
+            "system": true,
+            "author": {
+              "username": "ohoral",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e83fc12a379fd61d03724607f0616fb300c2dd78",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4503300911",
+            "body": "started session [13546819](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/13546819) triggered by @gitlab-bot",
+            "createdAt": "2026-12-16T18:20:55Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/234881bc131559b65f1e71860715b6782ffcb55b",
+      "resolvable": true,
+      "resolved": true,
+      "resolvedAt": "2026-12-16T19:55:12Z",
+      "resolvedBy": {
+        "username": "ohoral"
+      },
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/DiscussionNote/4503301490",
+            "body": "Follow-up in 1f22b9a2: dropped the explicit `esbuild` dev dependency from `webviews/vue2` again. Vite resolves `esbuild` from the repository root's `node_modules` (it's a root dev dependency for the extension bundle), so the webviews don't need their own copy. The net change on top of the Vite bump is now just `build.cssMinify: 'esbuild'` in `vite.config.shared.js`.\n\nVerified locally on Vite 8.4.2: clean `npm ci` in `webviews/vue2`, `npm run --prefix webviews/vue2 build` and `npm run build:desktop` pass.",
+            "createdAt": "2026-12-16T18:20:59Z",
+            "system": false,
+            "author": {
+              "username": "ohoral",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/08b6d0c1f27e94aee0f250dc1892592a7afc00e3",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4503318983",
+            "body": "completed session [13546819](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/13546819)",
+            "createdAt": "2026-12-16T18:23:14Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/e66389f63aaf609003b7b85196f2663f4a942f34",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4503374483",
+            "body": "added 1 commit\n\n<ul><li>acaef1748054f80beb714522924a8a534769b320 - chore: clarify why Vue 2 webviews minify CSS with esbuild</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3620/diffs?diff_id=2284472985&start_sha=1f22b9a2a4f4ae2bc8ab63761b9bddc025637870)",
+            "createdAt": "2026-12-16T18:29:28Z",
+            "system": true,
+            "author": {
+              "username": "ohoral",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/beada62b86798b8e098cf4644a7a3bb2e73202d4",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4503374634",
+            "body": "started session [13547451](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/13547451) triggered by @gitlab-bot",
+            "createdAt": "2026-12-16T18:29:30Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/0018a16e3b6925d84a3f9df0f71d37a6fc503417",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4503394473",
+            "body": "completed session [13547451](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/13547451)",
+            "createdAt": "2026-12-16T18:31:52Z",
+            "system": true,
+            "author": {
+              "username": "ai-mr-risk-labeler-gitlab-org",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/5e75323bec90e33eceedb78b997a7c0499fd1212",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4503579565",
+            "body": "<!-- dependency_management_refresh_paused:human_owned -->\n\nGitLab stopped updating this merge request because it can no longer confirm that the branch holds only its own changes. To let GitLab update it again, merge it, or revert the commits GitLab did not write.",
+            "createdAt": "2026-12-16T18:56:17Z",
+            "system": false,
+            "author": {
+              "username": "service_account_project_5261717_e780b4047503f2e4a5ef4be5bbbf43f9",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/84ff77e491bae9cf1d96a90381eab580073253f5",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4504052175",
+            "body": "changed the description",
+            "createdAt": "2026-12-16T19:54:29Z",
+            "system": true,
+            "author": {
+              "username": "ohoral",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/32bd82773a0f299b558cad78e9b66d969d31fe0b",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4504057319",
+            "body": "resolved all threads",
+            "createdAt": "2026-12-16T19:55:12Z",
+            "system": true,
+            "author": {
+              "username": "ohoral",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/bd39d7cd0a4431f1db552de99da9513c82404afa",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4504059823",
+            "body": "approved this merge request",
+            "createdAt": "2026-12-16T19:55:33Z",
+            "system": true,
+            "author": {
+              "username": "ohoral",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/b54c173deaee2ecf3388bef0151d8473a6147a9f",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4504061159",
+            "body": "started a [merge train](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_trains)",
+            "createdAt": "2026-12-16T19:55:44Z",
+            "system": true,
+            "author": {
+              "username": "ohoral",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/9162928f9faaf7511142bba2cc4f60a913ff0d7c",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4504386277",
+            "body": "mentioned in commit 43b83daa724bd1c01e90e2fcde0e018e691effac",
+            "createdAt": "2026-12-16T20:35:56Z",
+            "system": true,
+            "author": {
+              "username": "ohoral",
+              "bot": false
+            },
+            "position": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gid://gitlab/Discussion/ea8cda4f13f81698ab5b6f81e12ed5c53974abfc",
+      "resolvable": false,
+      "resolved": false,
+      "resolvedAt": null,
+      "resolvedBy": null,
+      "notes": {
+        "nodes": [
+          {
+            "id": "gid://gitlab/Note/4509933773",
+            "body": ":tada: This MR is included in version 7.13.2 :tada:\n\nThe release is available on [GitLab release](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/releases/v7.13.2).\n\nYour **[semantic-release](https://github.com/semantic-release/semantic-release)** bot :package: :rocket:",
+            "createdAt": "2026-12-17T11:27:11Z",
+            "system": false,
+            "author": {
+              "username": "project_5261717_bot_f2d536c610247c20bf43799289fac78a",
+              "bot": true
+            },
+            "position": null
+          }
+        ]
+      }
+    }
   ]
- },
- "commits": {
-  "nodes": [
-   {
-    "sha": "acaef1748054f80beb714522924a8a534769b320",
-    "committedDate": "2026-12-16T19:29:24+01:00",
-    "authoredDate": "2026-12-16T19:29:24+01:00"
-   },
-   {
-    "sha": "1f22b9a2a4f4ae2bc8ab63761b9bddc025637870",
-    "committedDate": "2026-12-16T19:20:49+01:00",
-    "authoredDate": "2026-12-16T19:20:49+01:00"
-   },
-   {
-    "sha": "1ce72c10734d95208f44453d321ec80ae1056ecf",
-    "committedDate": "2026-12-16T18:34:42+01:00",
-    "authoredDate": "2026-12-16T18:34:42+01:00"
-   },
-   {
-    "sha": "c4d55a629be5f2fd72ef4643509078ba7b2e8351",
-    "committedDate": "2026-12-15T08:17:28+00:00",
-    "authoredDate": "2026-12-15T08:17:28+00:00"
-   }
-  ]
- },
- "discussions": [
-  {
-   "id": "gid://gitlab/Discussion/fccc829d978e8704044a06dd8d05f7e466330d0d",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4464703137",
-      "body": "started session [13257055](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/13257055) triggered by @gitlab-bot",
-      "createdAt": "2026-12-12T04:34:37Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/d33f5a4b990dbd6757a179011a3117edc5f9cb64",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4464708492",
-      "body": "completed session [13257055](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/13257055)",
-      "createdAt": "2026-12-12T04:36:47Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/46bca8b7035e81cb768872e30d2502c05ed30657",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-12-14T05:27:34Z",
-   "resolvedBy": {
-    "username": "gitlab-bot"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiscussionNote/4464714983",
-      "body": "<details>\n<summary markdown=\"span\">Proper labels assigned to this merge request. Please ignore me.</summary>\n\n<!-- triage-serverless TypeLabelNudger -->\n:wave: `@service_account_project_5261717_e780b4047503f2e4a5ef4be5bbbf43f9` - please see the [following guidance](https://handbook.gitlab.com/handbook/product/groups/product-analysis/engineering/metrics/#work-type-classification)\nor try [using AI](https://contributors.gitlab.com/manage-merge-request?action=label&projectId=5261717&mergeRequestIid=3620)\nto update this merge request.\n| | 1 Error |\n| -------- | -------- |\n| :x: | Please add ~\"type::bug\" ~\"type::feature\", or ~\"type::maintenance\" label to this merge request. |\n</details>",
-      "createdAt": "2026-12-12T04:39:38Z",
-      "system": false,
-      "author": {
-       "username": "gitlab-bot",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/6d9c03c5de8de95b7d9a9894cf868fc377717464",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4473465888",
-      "body": "requested review from @erran",
-      "createdAt": "2026-12-14T05:27:32Z",
-      "system": true,
-      "author": {
-       "username": "service-security-sca-remediation",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/5b7d8ba369eea877d8ac559b5ab448c4b9d87f99",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4473465984",
-      "body": "resolved all threads",
-      "createdAt": "2026-12-14T05:27:34Z",
-      "system": true,
-      "author": {
-       "username": "gitlab-bot",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/1122f7444c294af4fad5377f7bcd4c609ab38c2e",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4486524764",
-      "body": "<p>changed title from <code class=\"idiff\">chore(deps): [security] update vite from 3.2.11 to 8.4.<span class=\"idiff left right deletion\">1</span></code> to <code class=\"idiff\">chore(deps): [security] update vite from 3.2.11 to 8.4.<span class=\"idiff left right addition\">2</span></code></p>",
-      "createdAt": "2026-12-15T08:17:30Z",
-      "system": true,
-      "author": {
-       "username": "service_account_project_5261717_e780b4047503f2e4a5ef4be5bbbf43f9",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/1d94620bfca5ca6681b183e97cf456d04739132e",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4486524766",
-      "body": "changed the description",
-      "createdAt": "2026-12-15T08:17:30Z",
-      "system": true,
-      "author": {
-       "username": "service_account_project_5261717_e780b4047503f2e4a5ef4be5bbbf43f9",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/caafccfe375f97155ee1ea9cb24233c28f9d3c91",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4486524779",
-      "body": "added 8 commits\n\n<ul><li>d53956aa6db1842e84e5eb824545cd2a948b4733...01f6ab0f65ee7998f31856b64d71695af86c6e0d - 7 commits from branch <code>main</code></li><li>c4d55a629be5f2fd72ef4643509078ba7b2e8351 - chore(deps): [security] update vite from 3.2.11 to 8.4.2</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3620/diffs?diff_id=2279791640&start_sha=d53956aa6db1842e84e5eb824545cd2a948b4733)",
-      "createdAt": "2026-12-15T08:17:30Z",
-      "system": true,
-      "author": {
-       "username": "service_account_project_5261717_e780b4047503f2e4a5ef4be5bbbf43f9",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/a3b533d2a57b815a7ea77124ed92aa5e77a5a4f8",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4486525203",
-      "body": "started session [13395466](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/13395466) triggered by @gitlab-bot",
-      "createdAt": "2026-12-15T08:17:33Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/a4fabdde6237de50e83419a629751bb4d39d3aaf",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4486540300",
-      "body": "resolved all threads",
-      "createdAt": "2026-12-15T08:19:46Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/56427f7564a6feadc97d5df37a4e91e01ac88e79",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4486540443",
-      "body": "completed session [13395466](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/13395466)",
-      "createdAt": "2026-12-15T08:19:47Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/4239e3821bad340fdabc131d5e8b34c759219d17",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4493262141",
-      "body": "🤖 Unassigning myself as a reviewer to avoid blocking milestone commitments.",
-      "createdAt": "2026-12-15T19:47:37Z",
-      "system": false,
-      "author": {
-       "username": "erran",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/f5034673d036c58f4a81b2c562aba27be7f6f245",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4493262203",
-      "body": "removed review request for @erran",
-      "createdAt": "2026-12-15T19:47:37Z",
-      "system": true,
-      "author": {
-       "username": "erran",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/7b9f0c3dca81a2090722d843ad1f3f39702677a6",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4496427709",
-      "body": "requested review from @ohoral",
-      "createdAt": "2026-12-16T05:43:23Z",
-      "system": true,
-      "author": {
-       "username": "service-security-sca-remediation",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/3f2cabee6bdfc6cbb50c773a524866e148d98c46",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4502885598",
-      "body": "added 1 commit\n\n<ul><li>1ce72c10734d95208f44453d321ec80ae1056ecf - chore(deps): minify Vue 2 webview CSS with esbuild on Vite 8</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3620/diffs?diff_id=2284341044&start_sha=c4d55a629be5f2fd72ef4643509078ba7b2e8351)",
-      "createdAt": "2026-12-16T17:34:46Z",
-      "system": true,
-      "author": {
-       "username": "ohoral",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/811da164ca1f696eb2118ce2a93a300d34772859",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4502885779",
-      "body": "started session [13542961](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/13542961) triggered by @gitlab-bot",
-      "createdAt": "2026-12-16T17:34:48Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/f0b8afed3ba05bfc6920ceb50126a5e3505d9fe3",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-12-16T19:54:32Z",
-   "resolvedBy": {
-    "username": "ohoral"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiscussionNote/4502887239",
-      "body": "Pushed 1ce72c10 to fix the pipeline.\n\n**Root cause:** Vite 8 switched the default CSS minifier from esbuild to lightningcss, and lightningcss can't parse the `::before::selection` selector that `@gitlab/ui`'s toggle styles emit (`SyntaxError: [lightningcss minify] Invalid state`). That broke the `gitlab_duo_chat` webview build, which is why `test-browser-build`, `test-integration` and `package-test` all failed. I confirmed the latest lightningcss (1.33.0) fails on that selector even without minification, so this isn't fixable with a lightningcss option.\n\n**Fix:** set `build.cssMinify: 'esbuild'` in `webviews/vue2/vite.config.shared.js`, which is what Vite 3 used, and add `esbuild` as an explicit dev dependency since Vite 8 no longer bundles it.\n\nVerified locally: `npm run --prefix webviews/vue2 build`, `npm run build:desktop`, `npm run build:browser` and the vue2 Jest tests pass. The generated `index.html` is byte-identical to the Vite 3 build and `app.js` still has no ESM `import`/`export`, so the classic-script loading in `SyncLoadScriptsPlugin` keeps working.\n\nThe `danger-review` failure is unrelated (404 pulling `ruby:3.3` through the dependency proxy); it should pass on retry.\n\nFollow-up worth noting (not in this MR): Vite 8 warns that `vite.config.js` / `vite.config.shared.js` use ESM syntax in a CommonJS-loaded file and that this becomes an error when `configLoader: 'native'` becomes the default. Renaming them to `.mjs` would address it.",
-      "createdAt": "2026-12-16T17:34:58Z",
-      "system": false,
-      "author": {
-       "username": "ohoral",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/017afe70e637808f96673900bc140382d08cf767",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4502891212",
-      "body": "\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-vscode-extension)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nin the area of the merge request.\n\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@peterhegman` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/peterhegman) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/peterhegman.png){width=12} (UTC-8) | `@juhee.lee` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/juhee.lee) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/juhee.lee.png){width=12} (UTC-7) |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n**If needed, you can retry the [🔁 `danger-review` job](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/jobs/19053404994) that generated this comment.**\n\n<p align=\"right\" data-meta=\"generated_by_2103af\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
-      "createdAt": "2026-12-16T17:35:26Z",
-      "system": false,
-      "author": {
-       "username": "project_5261717_bot_59560e41cd0a4ba97938776cdeb1c38a",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/e736772769ec3df3d57a50896636d1fe8e675c55",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4502906800",
-      "body": "completed session [13542961](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/13542961)",
-      "createdAt": "2026-12-16T17:37:21Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/f002de3a8007d40facc16cf364ec2bd64c6e3195",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4503300732",
-      "body": "added 1 commit\n\n<ul><li>1f22b9a2a4f4ae2bc8ab63761b9bddc025637870 - chore(deps): drop explicit esbuild from Vue 2 webviews</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3620/diffs?diff_id=2284452942&start_sha=1ce72c10734d95208f44453d321ec80ae1056ecf)",
-      "createdAt": "2026-12-16T18:20:53Z",
-      "system": true,
-      "author": {
-       "username": "ohoral",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/e83fc12a379fd61d03724607f0616fb300c2dd78",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4503300911",
-      "body": "started session [13546819](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/13546819) triggered by @gitlab-bot",
-      "createdAt": "2026-12-16T18:20:55Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/234881bc131559b65f1e71860715b6782ffcb55b",
-   "resolvable": true,
-   "resolved": true,
-   "resolvedAt": "2026-12-16T19:55:12Z",
-   "resolvedBy": {
-    "username": "ohoral"
-   },
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/DiscussionNote/4503301490",
-      "body": "Follow-up in 1f22b9a2: dropped the explicit `esbuild` dev dependency from `webviews/vue2` again. Vite resolves `esbuild` from the repository root's `node_modules` (it's a root dev dependency for the extension bundle), so the webviews don't need their own copy. The net change on top of the Vite bump is now just `build.cssMinify: 'esbuild'` in `vite.config.shared.js`.\n\nVerified locally on Vite 8.4.2: clean `npm ci` in `webviews/vue2`, `npm run --prefix webviews/vue2 build` and `npm run build:desktop` pass.",
-      "createdAt": "2026-12-16T18:20:59Z",
-      "system": false,
-      "author": {
-       "username": "ohoral",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/08b6d0c1f27e94aee0f250dc1892592a7afc00e3",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4503318983",
-      "body": "completed session [13546819](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/13546819)",
-      "createdAt": "2026-12-16T18:23:14Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/e66389f63aaf609003b7b85196f2663f4a942f34",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4503374483",
-      "body": "added 1 commit\n\n<ul><li>acaef1748054f80beb714522924a8a534769b320 - chore: clarify why Vue 2 webviews minify CSS with esbuild</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3620/diffs?diff_id=2284472985&start_sha=1f22b9a2a4f4ae2bc8ab63761b9bddc025637870)",
-      "createdAt": "2026-12-16T18:29:28Z",
-      "system": true,
-      "author": {
-       "username": "ohoral",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/beada62b86798b8e098cf4644a7a3bb2e73202d4",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4503374634",
-      "body": "started session [13547451](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/13547451) triggered by @gitlab-bot",
-      "createdAt": "2026-12-16T18:29:30Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/0018a16e3b6925d84a3f9df0f71d37a6fc503417",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4503394473",
-      "body": "completed session [13547451](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/13547451)",
-      "createdAt": "2026-12-16T18:31:52Z",
-      "system": true,
-      "author": {
-       "username": "ai-mr-risk-labeler-gitlab-org",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/5e75323bec90e33eceedb78b997a7c0499fd1212",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4503579565",
-      "body": "<!-- dependency_management_refresh_paused:human_owned -->\n\nGitLab stopped updating this merge request because it can no longer confirm that the branch holds only its own changes. To let GitLab update it again, merge it, or revert the commits GitLab did not write.",
-      "createdAt": "2026-12-16T18:56:17Z",
-      "system": false,
-      "author": {
-       "username": "service_account_project_5261717_e780b4047503f2e4a5ef4be5bbbf43f9",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/84ff77e491bae9cf1d96a90381eab580073253f5",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4504052175",
-      "body": "changed the description",
-      "createdAt": "2026-12-16T19:54:29Z",
-      "system": true,
-      "author": {
-       "username": "ohoral",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/32bd82773a0f299b558cad78e9b66d969d31fe0b",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4504057319",
-      "body": "resolved all threads",
-      "createdAt": "2026-12-16T19:55:12Z",
-      "system": true,
-      "author": {
-       "username": "ohoral",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/bd39d7cd0a4431f1db552de99da9513c82404afa",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4504059823",
-      "body": "approved this merge request",
-      "createdAt": "2026-12-16T19:55:33Z",
-      "system": true,
-      "author": {
-       "username": "ohoral",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/b54c173deaee2ecf3388bef0151d8473a6147a9f",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4504061159",
-      "body": "started a [merge train](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_trains)",
-      "createdAt": "2026-12-16T19:55:44Z",
-      "system": true,
-      "author": {
-       "username": "ohoral",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/9162928f9faaf7511142bba2cc4f60a913ff0d7c",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4504386277",
-      "body": "mentioned in commit 43b83daa724bd1c01e90e2fcde0e018e691effac",
-      "createdAt": "2026-12-16T20:35:56Z",
-      "system": true,
-      "author": {
-       "username": "ohoral",
-       "bot": false
-      },
-      "position": null
-     }
-    ]
-   }
-  },
-  {
-   "id": "gid://gitlab/Discussion/ea8cda4f13f81698ab5b6f81e12ed5c53974abfc",
-   "resolvable": false,
-   "resolved": false,
-   "resolvedAt": null,
-   "resolvedBy": null,
-   "notes": {
-    "nodes": [
-     {
-      "id": "gid://gitlab/Note/4509933773",
-      "body": ":tada: This MR is included in version 7.13.2 :tada:\n\nThe release is available on [GitLab release](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/releases/v7.13.2).\n\nYour **[semantic-release](https://github.com/semantic-release/semantic-release)** bot :package: :rocket:",
-      "createdAt": "2026-12-17T11:27:11Z",
-      "system": false,
-      "author": {
-       "username": "project_5261717_bot_f2d536c610247c20bf43799289fac78a",
-       "bot": true
-      },
-      "position": null
-     }
-    ]
-   }
-  }
- ]
 }
