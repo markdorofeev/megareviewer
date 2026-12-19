@@ -1,0 +1,131 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Avery Author <avery@example.com>
+Date: Sat, 19 Dec 2026 10:02:52 +0000
+Subject: [PATCH 7/8] fix(rate-limit): skip before generating a key, validate
+ durations, send Retry-After
+
+---
+ src/middleware/rate-limit/headers.test.ts |  6 ++++++
+ src/middleware/rate-limit/headers.ts      |  3 +++
+ src/middleware/rate-limit/index.test.ts   | 10 ++++++++++
+ src/middleware/rate-limit/index.ts        |  2 +-
+ src/utils/duration.test.ts                | 12 ++++++++++++
+ src/utils/duration.ts                     |  6 +++++-
+ 6 files changed, 37 insertions(+), 2 deletions(-)
+
+diff --git a/src/middleware/rate-limit/headers.test.ts b/src/middleware/rate-limit/headers.test.ts
+index 0144570..e76bb51 100644
+--- a/src/middleware/rate-limit/headers.test.ts
++++ b/src/middleware/rate-limit/headers.test.ts
+@@ -26,6 +26,12 @@ describe('setRateLimitHeaders', () => {
+     expect(headers.get('RateLimit-Policy')).toBe('10;w=60')
+   })
+ 
++  it('Should set Retry-After on a limited request with draft-7', () => {
++    const c = new Context(new Request('http://localhost/'))
++    setRateLimitHeaders(c, 'draft-7', { ...result, allowed: false, remaining: 0 }, 60_000, now)
++    expect(c.res.headers.get('Retry-After')).toBe('30')
++  })
++
+   it('Should set legacy headers', () => {
+     const headers = headersFor('legacy')
+     expect(headers.get('X-RateLimit-Limit')).toBe('10')
+diff --git a/src/middleware/rate-limit/headers.ts b/src/middleware/rate-limit/headers.ts
+index d6db77f..9c4466f 100644
+--- a/src/middleware/rate-limit/headers.ts
++++ b/src/middleware/rate-limit/headers.ts
+@@ -50,6 +50,9 @@ export const setRateLimitHeaders = (
+       const reset = toSeconds(result.resetAt - now)
+       c.header('RateLimit', `limit=${result.limit}, remaining=${result.remaining}, reset=${reset}`)
+       c.header('RateLimit-Policy', policyOf(result, windowMs))
++      if (!result.allowed) {
++        c.header('Retry-After', String(reset))
++      }
+       break
+     }
+     case 'legacy':
+diff --git a/src/middleware/rate-limit/index.test.ts b/src/middleware/rate-limit/index.test.ts
+index c0d59a4..48ae72f 100644
+--- a/src/middleware/rate-limit/index.test.ts
++++ b/src/middleware/rate-limit/index.test.ts
+@@ -185,6 +185,16 @@ describe('Rate Limit Middleware', () => {
+       expect((await request(app)).status).toBe(429)
+     })
+ 
++    it('Should not generate a key for skipped requests', async () => {
++      const keyGenerator = vi.fn(() => 'k')
++      const app = new Hono()
++      app.use(rateLimiter({ limit: 1, windowMs: '1m', keyGenerator, skip: () => true }))
++      app.get('/', (c) => c.text('ok'))
++
++      await request(app)
++      expect(keyGenerator).not.toHaveBeenCalled()
++    })
++
+     it('Should use a custom key generator', async () => {
+       const app = new Hono()
+       app.use(rateLimiter({ limit: 1, windowMs: '1m', keyGenerator: keyByHeader('X-API-Key') }))
+diff --git a/src/middleware/rate-limit/index.ts b/src/middleware/rate-limit/index.ts
+index b82361f..90e0384 100644
+--- a/src/middleware/rate-limit/index.ts
++++ b/src/middleware/rate-limit/index.ts
+@@ -129,10 +129,10 @@ export const rateLimiter = <E extends Env = Env>(
+   const format = options.headers ?? 'draft-6'
+ 
+   return async function rateLimiter(c, next) {
+-    const key = await keyGenerator(c)
+     if (options.skip && (await options.skip(c))) {
+       return next()
+     }
++    const key = await keyGenerator(c)
+ 
+     const limit = await resolveLimit(c, options.limit)
+     const now = Date.now()
+diff --git a/src/utils/duration.test.ts b/src/utils/duration.test.ts
+index 671c126..abe0968 100644
+--- a/src/utils/duration.test.ts
++++ b/src/utils/duration.test.ts
+@@ -24,6 +24,18 @@ describe('parseDuration', () => {
+   })
+ })
+ 
++describe('parseDuration with invalid input', () => {
++  it('Should throw on an unknown unit', () => {
++    expect(() => parseDuration('10x')).toThrow(TypeError)
++    expect(() => parseDuration('5 minutes')).toThrow(TypeError)
++  })
++
++  it('Should throw on text that is not a duration', () => {
++    expect(() => parseDuration('ten seconds')).toThrow('Invalid duration: ten seconds')
++    expect(() => parseDuration('')).toThrow(TypeError)
++  })
++})
++
+ describe('toSeconds', () => {
+   it('Should round up', () => {
+     expect(toSeconds(1)).toBe(1)
+diff --git a/src/utils/duration.ts b/src/utils/duration.ts
+index 9a9711c..18c2c81 100644
+--- a/src/utils/duration.ts
++++ b/src/utils/duration.ts
+@@ -23,6 +23,7 @@ export type Duration = number | `${number}${'ms' | 's' | 'm' | 'h' | 'd'}`
+  *
+  * @param {Duration | string} duration - The duration to parse. A number is taken as milliseconds.
+  * @returns {number} The duration in milliseconds.
++ * @throws {TypeError} If `duration` is a string that isn't a number with a known unit.
+  *
+  * @example
+  * ```ts
+@@ -36,8 +37,11 @@ export const parseDuration = (duration: Duration | string): number => {
+     return duration
+   }
+   const match = DURATION_REGEX.exec(duration.trim())
+-  const value = Number(match?.[1])
+   const unit = (match?.[2] || 'ms').toLowerCase()
++  if (!match || !(unit in UNITS)) {
++    throw new TypeError(`Invalid duration: ${duration}`)
++  }
++  const value = Number(match[1])
+   return value * UNITS[unit]
+ }
+ 

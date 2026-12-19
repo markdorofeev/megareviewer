@@ -1,0 +1,234 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Avery Author <avery@example.com>
+Date: Sat, 19 Dec 2026 10:00:58 +0000
+Subject: [PATCH 1/2] feat(utils): add parseDuration and getClientIp
+
+---
+ src/utils/client-ip.test.ts | 46 ++++++++++++++++++++++++++
+ src/utils/client-ip.ts      | 64 +++++++++++++++++++++++++++++++++++++
+ src/utils/duration.test.ts  | 37 +++++++++++++++++++++
+ src/utils/duration.ts       | 47 +++++++++++++++++++++++++++
+ 4 files changed, 194 insertions(+)
+ create mode 100644 src/utils/client-ip.test.ts
+ create mode 100644 src/utils/client-ip.ts
+ create mode 100644 src/utils/duration.test.ts
+ create mode 100644 src/utils/duration.ts
+
+diff --git a/src/utils/client-ip.test.ts b/src/utils/client-ip.test.ts
+new file mode 100644
+index 0000000..85a09da
+--- /dev/null
++++ b/src/utils/client-ip.test.ts
+@@ -0,0 +1,46 @@
++import { Hono } from '../hono'
++import { getClientIp } from './client-ip'
++import type { ClientIpOptions } from './client-ip'
++
++const ipOf = async (headers: Record<string, string>, options?: ClientIpOptions) => {
++  const app = new Hono()
++  app.get('/', (c) => c.text(getClientIp(c, options) ?? 'none'))
++  const res = await app.request('/', { headers })
++  return res.text()
++}
++
++describe('getClientIp', () => {
++  it('Should read platform headers', async () => {
++    expect(await ipOf({ 'CF-Connecting-IP': '203.0.113.7' })).toBe('203.0.113.7')
++    expect(await ipOf({ 'Fly-Client-IP': '2001:db8::1' })).toBe('2001:db8::1')
++  })
++
++  it('Should check platform headers in order', async () => {
++    expect(
++      await ipOf({ 'True-Client-IP': '198.51.100.1', 'CF-Connecting-IP': '203.0.113.7' })
++    ).toBe('203.0.113.7')
++  })
++
++  it('Should use custom platform headers', async () => {
++    expect(
++      await ipOf({ 'X-Client-Addr': '198.51.100.2' }, { platformHeaders: ['X-Client-Addr'] })
++    ).toBe('198.51.100.2')
++  })
++
++  it('Should ignore proxy headers unless trusted', async () => {
++    expect(await ipOf({ 'X-Forwarded-For': '203.0.113.7' })).toBe('none')
++    expect(await ipOf({ 'X-Real-IP': '203.0.113.7' })).toBe('none')
++  })
++
++  it('Should read proxy headers when trusted', async () => {
++    expect(await ipOf({ 'X-Forwarded-For': '203.0.113.7' }, { trustProxy: true })).toBe(
++      '203.0.113.7'
++    )
++    expect(await ipOf({ 'X-Real-IP': '203.0.113.8' }, { trustProxy: true })).toBe('203.0.113.8')
++  })
++
++  it('Should ignore values that are not addresses', async () => {
++    expect(await ipOf({ 'CF-Connecting-IP': 'not-an-ip' })).toBe('none')
++    expect(await ipOf({ 'X-Forwarded-For': 'unknown' }, { trustProxy: true })).toBe('none')
++  })
++})
+diff --git a/src/utils/client-ip.ts b/src/utils/client-ip.ts
+new file mode 100644
+index 0000000..a3b9946
+--- /dev/null
++++ b/src/utils/client-ip.ts
+@@ -0,0 +1,64 @@
++/**
++ * @module
++ * Client IP utility.
++ */
++
++import type { Context } from '../context'
++import { distinctRemoteAddr } from './ipaddr'
++
++export type ClientIpOptions = {
++  /**
++   * Read the client's address from `X-Forwarded-For` and `X-Real-IP`.
++   * Only enable this behind a reverse proxy you control: clients can send these headers themselves.
++   * @default false
++   */
++  trustProxy?: boolean
++  /**
++   * Headers set by the platform that hold the client's address, checked in order.
++   * @default ['CF-Connecting-IP', 'Fly-Client-IP', 'True-Client-IP']
++   */
++  platformHeaders?: string[]
++}
++
++const DEFAULT_PLATFORM_HEADERS = ['CF-Connecting-IP', 'Fly-Client-IP', 'True-Client-IP']
++
++const valid = (value: string | undefined): string | undefined => {
++  if (!value) {
++    return undefined
++  }
++  const trimmed = value.trim()
++  return distinctRemoteAddr(trimmed) ? trimmed : undefined
++}
++
++/**
++ * Get the client's IP address from the request's headers.
++ *
++ * Runtimes that know the socket's address expose it through `getConnInfo` instead; prefer that
++ * when your adapter has one.
++ *
++ * @param {Context} c - The context of the request.
++ * @param {ClientIpOptions} [options] - Which headers to trust.
++ * @returns {string | undefined} The address, or `undefined` if no header holds a valid one.
++ */
++export const getClientIp = (c: Context, options: ClientIpOptions = {}): string | undefined => {
++  for (const name of options.platformHeaders ?? DEFAULT_PLATFORM_HEADERS) {
++    const ip = valid(c.req.header(name))
++    if (ip) {
++      return ip
++    }
++  }
++
++  if (!options.trustProxy) {
++    return undefined
++  }
++
++  const forwarded = c.req.header('X-Forwarded-For')
++  if (forwarded) {
++    const ip = valid(forwarded.split(',')[0])
++    if (ip) {
++      return ip
++    }
++  }
++
++  return valid(c.req.header('X-Real-IP'))
++}
+diff --git a/src/utils/duration.test.ts b/src/utils/duration.test.ts
+new file mode 100644
+index 0000000..671c126
+--- /dev/null
++++ b/src/utils/duration.test.ts
+@@ -0,0 +1,37 @@
++import { parseDuration, toSeconds } from './duration'
++
++describe('parseDuration', () => {
++  it('Should return numbers as milliseconds', () => {
++    expect(parseDuration(0)).toBe(0)
++    expect(parseDuration(250)).toBe(250)
++  })
++
++  it('Should parse each unit', () => {
++    expect(parseDuration('500ms')).toBe(500)
++    expect(parseDuration('10s')).toBe(10_000)
++    expect(parseDuration('2m')).toBe(120_000)
++    expect(parseDuration('1h')).toBe(3_600_000)
++    expect(parseDuration('1d')).toBe(86_400_000)
++  })
++
++  it('Should accept decimals, spaces and upper case', () => {
++    expect(parseDuration('1.5s')).toBe(1500)
++    expect(parseDuration(' 30 S ')).toBe(30_000)
++  })
++
++  it('Should treat a bare number string as milliseconds', () => {
++    expect(parseDuration('750')).toBe(750)
++  })
++})
++
++describe('toSeconds', () => {
++  it('Should round up', () => {
++    expect(toSeconds(1)).toBe(1)
++    expect(toSeconds(1000)).toBe(1)
++    expect(toSeconds(1001)).toBe(2)
++  })
++
++  it('Should never be negative', () => {
++    expect(toSeconds(-5000)).toBe(0)
++  })
++})
+diff --git a/src/utils/duration.ts b/src/utils/duration.ts
+new file mode 100644
+index 0000000..9a9711c
+--- /dev/null
++++ b/src/utils/duration.ts
+@@ -0,0 +1,47 @@
++/**
++ * @module
++ * Duration utility.
++ */
++
++const UNITS: Record<string, number> = {
++  ms: 1,
++  s: 1000,
++  m: 60 * 1000,
++  h: 60 * 60 * 1000,
++  d: 24 * 60 * 60 * 1000,
++}
++
++const DURATION_REGEX = /^(\d+(?:\.\d+)?)\s*([a-z]*)$/i
++
++/**
++ * A duration in milliseconds, or a string with a unit: `'500ms'`, `'10s'`, `'1m'`, `'1h'`, `'1d'`.
++ */
++export type Duration = number | `${number}${'ms' | 's' | 'm' | 'h' | 'd'}`
++
++/**
++ * Parse a duration such as `'10s'`, `'1m'` or `500` into milliseconds.
++ *
++ * @param {Duration | string} duration - The duration to parse. A number is taken as milliseconds.
++ * @returns {number} The duration in milliseconds.
++ *
++ * @example
++ * ```ts
++ * parseDuration('1m') // 60000
++ * parseDuration('1.5s') // 1500
++ * parseDuration(250) // 250
++ * ```
++ */
++export const parseDuration = (duration: Duration | string): number => {
++  if (typeof duration === 'number') {
++    return duration
++  }
++  const match = DURATION_REGEX.exec(duration.trim())
++  const value = Number(match?.[1])
++  const unit = (match?.[2] || 'ms').toLowerCase()
++  return value * UNITS[unit]
++}
++
++/**
++ * Format milliseconds as whole seconds, rounding up, never below zero.
++ */
++export const toSeconds = (ms: number): number => Math.max(0, Math.ceil(ms / 1000))

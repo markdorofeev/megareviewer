@@ -1,0 +1,38 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Avery Author <avery@example.com>
+Date: Sat, 19 Dec 2026 10:03:00 +0000
+Subject: [PATCH 8/8] Revert "fix(rate-limit): send draft-6 RateLimit-Reset as
+ seconds left"
+
+Our gateway clients parse RateLimit-Reset as a timestamp; keep it until they move.
+---
+ src/middleware/rate-limit/headers.test.ts | 2 +-
+ src/middleware/rate-limit/headers.ts      | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/src/middleware/rate-limit/headers.test.ts b/src/middleware/rate-limit/headers.test.ts
+index e76bb51..9a017fc 100644
+--- a/src/middleware/rate-limit/headers.test.ts
++++ b/src/middleware/rate-limit/headers.test.ts
+@@ -16,7 +16,7 @@ describe('setRateLimitHeaders', () => {
+     const headers = headersFor('draft-6')
+     expect(headers.get('RateLimit-Limit')).toBe('10')
+     expect(headers.get('RateLimit-Remaining')).toBe('7')
+-    expect(headers.get('RateLimit-Reset')).toBe('30')
++    expect(headers.get('RateLimit-Reset')).toBe(String((now + 30_000) / 1000))
+     expect(headers.get('RateLimit-Policy')).toBe('10;w=60')
+   })
+ 
+diff --git a/src/middleware/rate-limit/headers.ts b/src/middleware/rate-limit/headers.ts
+index 9c4466f..b6990a1 100644
+--- a/src/middleware/rate-limit/headers.ts
++++ b/src/middleware/rate-limit/headers.ts
+@@ -43,7 +43,7 @@ export const setRateLimitHeaders = (
+     case 'draft-6':
+       c.header('RateLimit-Limit', String(result.limit))
+       c.header('RateLimit-Remaining', String(result.remaining))
+-      c.header('RateLimit-Reset', String(toSeconds(result.resetAt - now)))
++      c.header('RateLimit-Reset', String(resetSeconds))
+       c.header('RateLimit-Policy', policyOf(result, windowMs))
+       break
+     case 'draft-7': {
