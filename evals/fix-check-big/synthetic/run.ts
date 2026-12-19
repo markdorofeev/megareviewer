@@ -5,6 +5,7 @@
 //
 //   node evals/fix-check-big/synthetic/run.ts --repo <dir from build.sh> [--yes] [--runs <n>]
 //     [--effort low|medium|high] [--model <id>] [--placement github|by-text] [--arm <name>]
+//     [--set main|hard|all] [--only <thread id prefix>]...
 //
 // --placement github (the default) places a thread the way GitHub's API does: at its line now when
 // the push left that line alone, else outdated, with no line. by-text places every thread at its
@@ -41,7 +42,7 @@ import {
   sinceLastReview,
 } from "../../../src/domain/review/index.ts";
 import { quietLogger } from "../../harness.ts";
-import { type BigThread, bigThreads, DESCRIPTION, TITLE } from "./threads.ts";
+import { type BigThread, bigThreads, DESCRIPTION, hardThreads, TITLE } from "./threads.ts";
 
 const { values } = parseArgs({
   options: {
@@ -53,6 +54,7 @@ const { values } = parseArgs({
     placement: { type: "string", default: "github" },
     arm: { type: "string" },
     only: { type: "string", multiple: true },
+    set: { type: "string", default: "main" },
   },
 });
 if (values.repo === undefined) {
@@ -63,7 +65,8 @@ const repo = values.repo;
 const effort = Effort.parse(values.effort);
 const runs = Number(values.runs);
 const placement = values.placement === "by-text" ? "by-text" : "github";
-const arm = values.arm ?? `${effort}-${placement}`;
+const set = values.set === "all" ? "all" : values.set === "hard" ? "hard" : "main";
+const arm = values.arm ?? `${set}-${effort}-${placement}`;
 
 const REVIEWER = { id: "reviewer", name: "Riley Reviewer" };
 const AUTHOR = { id: "author", name: "Avery Author" };
@@ -165,7 +168,9 @@ const toThread = (big: BigThread): ReviewThread => {
   };
 };
 
-const selected = bigThreads.filter(
+const threadSet =
+  set === "all" ? [...bigThreads, ...hardThreads] : set === "hard" ? hardThreads : bigThreads;
+const selected = threadSet.filter(
   (big) => values.only === undefined || values.only.some((id) => big.id.startsWith(id)),
 );
 const then = prDiff("reviewed");
@@ -194,10 +199,8 @@ const input = fitFixCheckInput(unfitted);
 if (input === null) throw new Error("The changes since the review don't fit the budget");
 const leftOut = input.files.flatMap((file) => (file.leftOut === null ? [] : [file.path]));
 const prefix = fixCheckPrefix(input);
-const classes = delta.hunks.reduce<Record<string, number>>(
-  (count, one) => ({ ...count, [one.class]: (count[one.class] ?? 0) + 1 }),
-  {},
-);
+const classes: Record<string, number> = {};
+for (const one of delta.hunks) classes[one.class] = (classes[one.class] ?? 0) + 1;
 
 console.log(
   `${threads.length} threads × ${runs} rounds on Claude Code with ${values.model} at ${effort} effort, placement ${placement}.`,
@@ -206,15 +209,25 @@ console.log(
   `Delta: ${JSON.stringify(classes)} hunks; input ${input.hunks.length} hunks, ${input.files.length} files, ${prefix.length} chars of prefix; left out: ${leftOut.length === 0 ? "none" : leftOut.join(", ")}.`,
 );
 console.log(
-  `Threads outdated (no line): ${threads.filter((thread) => thread.line === null).map((thread) => thread.id).join(", ") || "none"}.`,
+  `Threads outdated (no line): ${
+    threads
+      .filter((thread) => thread.line === null)
+      .map((thread) => thread.id)
+      .join(", ") || "none"
+  }.`,
 );
-// About 3.5 chars a token; Sonnet 5.5 at $3/M in, $3.75/M to write the cache, $0.30/M to read it,
-// $15/M out; the first call of a round writes the prefix, the others read it; ~800 tokens out.
-const prefixTokens = prefix.length / 3.5 + 6000;
+// Calibrated on this case's runs: numbered code is about 2.1 chars a token; a round's first call
+// costs about $4/M tokens to write the prefix to the cache; a later call reads it at about $0.10/M
+// and writes its own thread (~1k tokens); answers are 170-480 tokens out at $15/M.
+const prefixTokens = prefix.length / 2.1 + 2000;
 const perRound =
-  (prefixTokens * 3.75 + (threads.length - 1) * prefixTokens * 0.3 + threads.length * 800 * 15) /
+  (prefixTokens * 4 +
+    (threads.length - 1) * (prefixTokens * 0.1 + 1000 * 4) +
+    threads.length * 300 * 15) /
   1e6;
-console.log(`Estimate at API prices: $${(perRound * runs).toFixed(2)} ($${perRound.toFixed(2)} a round).`);
+console.log(
+  `Estimate at API prices: $${(perRound * runs).toFixed(2)} ($${perRound.toFixed(2)} a round).`,
+);
 if (!values.yes) {
   console.log("Nothing was run. Pass --yes to run it.");
   process.exit(1);
@@ -384,12 +397,15 @@ const summary = {
   model: values.model,
   effort,
   placement,
+  set,
   claudeCode: status.version,
   threads: threads.length,
   rounds: runs,
   right: results.filter((one) => one.right).length,
   total: results.length,
-  falseAddressed: results.filter((one) => one.falseAddressed).map((one) => `${one.thread} #${one.round}`),
+  falseAddressed: results
+    .filter((one) => one.falseAddressed)
+    .map((one) => `${one.thread} #${one.round}`),
   failed: results.filter((one) => one.error !== null).length,
   mended: results.filter((one) => one.lineCheck === "mended").length,
   medianSeconds: quantile(seconds, 0.5),

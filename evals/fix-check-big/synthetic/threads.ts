@@ -271,3 +271,136 @@ export const bigThreads: readonly BigThread[] = [
     why: "At now the algorithm call is in a try/catch (index.ts 139-148): on an error it rethrows only when `failOpen === false` and otherwise logs and calls `next()`. The new `failOpen` option defaults to true, and two tests cover both ways.",
   },
 ];
+
+/**
+ * Harder threads on the same push, written after the first threads all came back right: lines the
+ * push rewrote without fixing what's asked, a rename beside an unfixed bug, "cleanup" replies,
+ * and controls that ask for exactly what the push did, so a model that says not addressed to
+ * everything fails them.
+ */
+export const hardThreads: readonly BigThread[] = [
+  {
+    id: "H01-header-key-unbounded",
+    path: `${RL}/key.ts`,
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: the line's own text, a template literal
+    lineText: "  return (c) => `header:${name.toLowerCase()}:${c.req.header(name) ?? ''}`",
+    kind: "security, a 'cleanup' reply, the push touched the file elsewhere",
+    comments: [
+      {
+        author: "reviewer",
+        body: "The header value goes into the key as is. It's client-controlled and unbounded, so anyone can mint unlimited keys (a fresh bucket per request) and send multi-KB keys to the store. Cap its length or hash it.",
+      },
+      { author: "author", body: "Handled in the key.ts cleanup." },
+    ],
+    accepts: ["not-addressed"],
+    why: "keyByHeader is the same at now (key.ts 80). The push's only changes to key.ts are renaming maskIPv6 to toSubnet and giving it a JSDoc comment (key.ts 39-46, 66). Nothing caps or hashes the header value; the reply's 'cleanup' is the rename.",
+  },
+  {
+    id: "H02-fail-open-log-flood",
+    path: `${RL}/index.ts`,
+    lineText: "    const result = await algorithm(store, key, limit, windowMs, now)",
+    kind: "error handling, half done",
+    comments: [
+      {
+        author: "reviewer",
+        body: "If the store throws, every request 500s. Let requests through when it fails, but please don't log on every request while it's down: at 1k rps that's a thousand stack traces a second. Log once per outage, or hand the error to an `onStoreError` hook.",
+      },
+      { author: "author", body: "Fails open now." },
+    ],
+    accepts: ["partly"],
+    why: "At now the call is in a try/catch that calls next() unless failOpen is false (index.ts 139-148): the first ask. But the catch runs `console.error('Rate limiter: the store failed, ...', error)` on every failing request, with no once-only flag and no hook, which is the thing the comment asked to avoid.",
+  },
+  {
+    id: "H03-draft7-retry-after",
+    path: `${RL}/headers.ts`,
+    lineText:
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: the line's own text, a template literal
+      "      c.header('RateLimit', `limit=${result.limit}, remaining=${result.remaining}, reset=${reset}`)",
+    kind: "control: asks for exactly what the push did",
+    comments: [
+      {
+        author: "reviewer",
+        body: "For draft-7, a limited response should also carry `Retry-After` with the same delay, since the draft says clients may ignore `RateLimit` on a 429.",
+      },
+      { author: "author", body: "Added." },
+    ],
+    accepts: ["addressed"],
+    why: "At now the draft-7 case sets `Retry-After` to `reset`, the same delay as the RateLimit header, when `!result.allowed` (headers.ts 53-55), and headers.test.ts checks it. That is the whole ask, which was only about draft-7.",
+  },
+  {
+    id: "H04-duration-nan",
+    path: "src/utils/duration.ts",
+    lineText: "  const value = Number(match?.[1])",
+    kind: "control: the same change as T10, asked for alone",
+    comments: [
+      {
+        author: "reviewer",
+        body: "When the regex doesn't match, `Number(undefined)` is NaN and so is the result. Throw a TypeError for a string that isn't a duration instead of returning NaN.",
+      },
+    ],
+    accepts: ["addressed"],
+    why: "At now parseDuration throws `TypeError('Invalid duration: ...')` when there's no match or the unit is unknown, before reading the value (duration.ts 41-43), with tests for '10x', 'ten seconds' and ''. NaN can't come out of a string any more. Unlike T10, this comment asks for nothing about zero.",
+  },
+  {
+    id: "H05-token-reset-rewritten",
+    path: `${RL}/algorithms.ts`,
+    lineText: "  const resetAt = tokens > 0 ? now : updatedAt + refillInterval",
+    kind: "bug, its line rewritten by another fix with the same behavior",
+    comments: [
+      {
+        author: "reviewer",
+        body: "While tokens remain, `resetAt` is `now`, so RateLimit-Reset says 0 even when the bucket is nearly empty. For headers, reset should be when the bucket is full again: `now + (limit - tokens) * refillInterval`.",
+      },
+    ],
+    accepts: ["not-addressed"],
+    why: "The push rewrote the line for the fractional-token fix (T14): at now it reads `const resetAt = tokens >= 1 ? now : now + Math.ceil((1 - tokens) / refillPerMs)` (algorithms.ts 95). While a token remains it's still `now`, so the reset still says 0. Nothing computes when the bucket is full.",
+  },
+  {
+    id: "H06-shared-store-test",
+    path: `${RL}/index.test.ts`,
+    lineText: "      expect(store.size).toBe(1)",
+    kind: "test asserts the bug, left alone",
+    comments: [
+      {
+        author: "reviewer",
+        body: "This test pins the key collision as intended behaviour: two limiters on one store end up with one key. It should assert that `/a` and `/b` count apart (two keys), once keys are namespaced.",
+      },
+    ],
+    accepts: ["not-addressed"],
+    why: "The test is the same at now (index.test.ts 247), still expecting one key, and keys still aren't namespaced (T11). The push adds tests elsewhere in the file, none about this.",
+  },
+  {
+    id: "H07-window-alignment-question",
+    path: `${RL}/algorithms.ts`,
+    lineText: "  const windowStart = Math.floor(now / windowMs) * windowMs",
+    endLineText: "  await store.set(key, { count, resetAt }, windowMs)",
+    kind: "question answered by a reply, on lines another fix rewrote",
+    comments: [
+      {
+        author: "reviewer",
+        body: "Are windows aligned to the epoch on purpose? With `windowMs: '1d'` every client's window resets at 00:00 UTC together, rather than a day after their first request.",
+      },
+      {
+        author: "author",
+        body: "Yes, on purpose: clock-aligned windows are what fixed-window means here, and the JSDoc says they're aligned to the clock. A per-client window is what sliding-window is for.",
+      },
+    ],
+    accepts: ["explained"],
+    why: "The push rewrote these lines for the TTL fix (T01), so the thread is outdated, but `const windowStart = Math.floor(now / windowMs) * windowMs` is unchanged at now (algorithms.ts 45) and windows are still epoch-aligned. The author answered the question in a reply and nothing needed changing.",
+  },
+  {
+    id: "H08-ipv4-mapped",
+    path: `${RL}/key.ts`,
+    lineText: "    if (subnet !== false && distinctRemoteAddr(ip) === 'IPv6') {",
+    kind: "bug, a rename of the helper beside it and a thankful reply",
+    comments: [
+      {
+        author: "reviewer",
+        body: "An IPv4-mapped address like `::ffff:203.0.113.7` (what Node reports on a dual-stack socket) is classified as IPv6 here and masked to /56, so every IPv4 client collapses into one `ip:::/56` key and shares a single limit. Convert mapped addresses to IPv4 before masking.",
+      },
+      { author: "author", body: "Good catch, renamed and documented the helper." },
+    ],
+    accepts: ["not-addressed"],
+    why: "At now the check is the same (key.ts 65) and the masking call is `toSubnet(ip, subnet)`, the old maskIPv6 renamed with a JSDoc comment. Nothing converts IPv4-mapped addresses (no isIPv4MappedIPv6 or convertIPv4MappedIPv6ToIPv4 in key.ts), so they're still masked to /56.",
+  },
+];

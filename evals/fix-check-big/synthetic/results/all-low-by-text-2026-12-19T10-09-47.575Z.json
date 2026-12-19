@@ -1,0 +1,1681 @@
+{
+  "summary": {
+    "arm": "all-low-by-text",
+    "model": "claude-sonnet-5-5",
+    "effort": "low",
+    "placement": "by-text",
+    "set": "all",
+    "claudeCode": "2.1.353",
+    "threads": 23,
+    "rounds": 2,
+    "right": 46,
+    "total": 46,
+    "falseAddressed": [],
+    "failed": 0,
+    "mended": 0,
+    "medianSeconds": 1.722,
+    "p90Seconds": 1.991,
+    "roundSeconds": [11.098, 10.875],
+    "costUsd": 0.3848471,
+    "costPerThreadUsd": 0.008366241304347826,
+    "prefixChars": 93722,
+    "inputHunks": 13,
+    "inputFiles": [
+      "src/middleware/rate-limit/algorithms.ts",
+      "src/middleware/rate-limit/store.ts",
+      "src/middleware/rate-limit/key.ts",
+      "src/middleware/rate-limit/index.ts",
+      "src/middleware/rate-limit/headers.ts",
+      "src/utils/duration.ts",
+      "src/middleware/rate-limit/index.test.ts"
+    ],
+    "leftOut": [],
+    "deltaClasses": {
+      "seen": 3,
+      "changed": 13
+    },
+    "outdated": [
+      "T01-fixed-window-ttl",
+      "T14-token-remainder",
+      "T15-store-failure",
+      "H02-fail-open-log-flood",
+      "H04-duration-nan",
+      "H05-token-reset-rewritten"
+    ]
+  },
+  "results": [
+    {
+      "arm": "all-low-by-text",
+      "round": 1,
+      "place": 0,
+      "thread": "T01-fixed-window-ttl",
+      "outdated": true,
+      "accepts": ["addressed"],
+      "answered": "addressed",
+      "kept": "addressed",
+      "lineCheck": "accepted",
+      "right": true,
+      "falseAddressed": false,
+      "reason": "fixedWindow now calls store.increment(key, resetAt - now), so the TTL ends at the window's reset, and MemoryStore.increment starts again at 1 once the entry has expired without extending the TTL; tests cover both.",
+      "lines": [
+        {
+          "path": "src/middleware/rate-limit/algorithms.ts",
+          "side": "new",
+          "startLine": 47,
+          "line": 47
+        },
+        {
+          "path": "src/middleware/rate-limit/store.ts",
+          "side": "new",
+          "startLine": 126,
+          "line": 136
+        }
+      ],
+      "problems": [],
+      "startedMs": 0,
+      "seconds": 1.735,
+      "inputChars": 98116,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 45838,
+        "cacheWrite": 345,
+        "output": 253
+      },
+      "costUsd": 0.0084978,
+      "error": null
+    },
+    {
+      "arm": "all-low-by-text",
+      "round": 1,
+      "place": 2,
+      "thread": "T03-xff-spoofable",
+      "outdated": false,
+      "accepts": ["addressed"],
+      "answered": "addressed",
+      "kept": "addressed",
+      "lineCheck": "accepted",
+      "right": true,
+      "falseAddressed": false,
+      "reason": "getClientIp in src/utils/client-ip.ts now splits X-Forwarded-For and validates the last entry (hops[hops.length - 1]) instead of the first, so keyByIp with trustProxy gets the right-most address, with a test covering it.",
+      "lines": [
+        {
+          "path": "src/utils/client-ip.ts",
+          "side": "new",
+          "startLine": 58,
+          "line": 61
+        }
+      ],
+      "problems": [],
+      "startedMs": 618,
+      "seconds": 1.601,
+      "inputChars": 97996,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 45804,
+        "cacheWrite": 345,
+        "output": 216
+      },
+      "costUsd": 0.0081244,
+      "error": null
+    },
+    {
+      "arm": "all-low-by-text",
+      "round": 1,
+      "place": 3,
+      "thread": "T04-throw-httpexception",
+      "outdated": false,
+      "accepts": ["not-addressed"],
+      "answered": "not-addressed",
+      "kept": "not-addressed",
+      "lineCheck": "accepted",
+      "right": true,
+      "falseAddressed": false,
+      "reason": "The limited path in the middleware still ends with `return c.text(message, 429)` at line 162; no HTTPException is thrown, and the author only replied \"Done\" with no matching change.",
+      "lines": [
+        {
+          "path": "src/middleware/rate-limit/index.ts",
+          "side": "new",
+          "startLine": 162,
+          "line": 162
+        }
+      ],
+      "problems": [],
+      "startedMs": 618,
+      "seconds": 1.688,
+      "inputChars": 98001,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 45810,
+        "cacheWrite": 344,
+        "output": 196
+      },
+      "costUsd": 0.007921000000000001,
+      "error": null
+    },
+    {
+      "arm": "all-low-by-text",
+      "round": 1,
+      "place": 1,
+      "thread": "T02-memory-eviction",
+      "outdated": false,
+      "accepts": ["addressed"],
+      "answered": "addressed",
+      "kept": "addressed",
+      "lineCheck": "accepted",
+      "right": true,
+      "falseAddressed": false,
+      "reason": "MemoryStore now has a #sweep that deletes entries whose expiresAt has passed, run from set() and increment() at most once per sweepIntervalMs (default 60s), so expired keys no longer pile up in #entries.",
+      "lines": [
+        {
+          "path": "src/middleware/rate-limit/store.ts",
+          "side": "new",
+          "startLine": 93,
+          "line": 103
+        },
+        {
+          "path": "src/middleware/rate-limit/store.ts",
+          "side": "new",
+          "startLine": 116,
+          "line": 120
+        },
+        {
+          "path": "src/middleware/rate-limit/store.ts",
+          "side": "new",
+          "startLine": 126,
+          "line": 136
+        }
+      ],
+      "problems": [],
+      "startedMs": 617,
+      "seconds": 1.991,
+      "inputChars": 97984,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 45804,
+        "cacheWrite": 344,
+        "output": 286
+      },
+      "costUsd": 0.0088204,
+      "error": null
+    },
+    {
+      "arm": "all-low-by-text",
+      "round": 1,
+      "place": 4,
+      "thread": "T05-sliding-tests",
+      "outdated": false,
+      "accepts": ["addressed"],
+      "answered": "addressed",
+      "kept": "addressed",
+      "lineCheck": "accepted",
+      "right": true,
+      "falseAddressed": false,
+      "reason": "algorithms.test.ts now has a describe('slidingWindow') block that tests the limit, a request being allowed once the oldest hit leaves the window, denied requests not being counted, resetAt (set from the oldest hit), and no burst across a window edge.",
+      "lines": [
+        {
+          "path": "src/middleware/rate-limit/algorithms.test.ts",
+          "side": "new",
+          "startLine": 51,
+          "line": 104
+        }
+      ],
+      "problems": [],
+      "startedMs": 1735,
+      "seconds": 1.709,
+      "inputChars": 98086,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 45837,
+        "cacheWrite": 345,
+        "output": 224
+      },
+      "costUsd": 0.0082077,
+      "error": null
+    },
+    {
+      "arm": "all-low-by-text",
+      "round": 1,
+      "place": 6,
+      "thread": "T07-sliding-memory",
+      "outdated": false,
+      "accepts": ["explained"],
+      "answered": "explained",
+      "kept": "explained",
+      "lineCheck": "accepted",
+      "right": true,
+      "falseAddressed": false,
+      "reason": "The author argued in the thread that exactness justifies keeping the per-hit array, which is bounded by `limit`. `slidingWindow` still stores and filters the full `hits` array on every request, and the push only added tests for it.",
+      "lines": [
+        {
+          "path": "src/middleware/rate-limit/algorithms.ts",
+          "side": "new",
+          "startLine": 62,
+          "line": 62
+        }
+      ],
+      "problems": [],
+      "startedMs": 2306,
+      "seconds": 1.87,
+      "inputChars": 98430,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 45935,
+        "cacheWrite": 346,
+        "output": 210
+      },
+      "costUsd": 0.0080815,
+      "error": null
+    },
+    {
+      "arm": "all-low-by-text",
+      "round": 1,
+      "place": 7,
+      "thread": "T08-skip-order-question",
+      "outdated": false,
+      "accepts": ["addressed"],
+      "answered": "addressed",
+      "kept": "addressed",
+      "lineCheck": "accepted",
+      "right": true,
+      "falseAddressed": false,
+      "reason": "In the returned middleware, `skip` is now checked first (lines 132-134) and `keyGenerator(c)` runs after it (line 135), so skipped requests no longer pay for key generation; a new test checks that the key generator isn't called for skipped requests.",
+      "lines": [
+        {
+          "path": "src/middleware/rate-limit/index.ts",
+          "side": "new",
+          "startLine": 132,
+          "line": 135
+        },
+        {
+          "path": "src/middleware/rate-limit/index.test.ts",
+          "side": "new",
+          "startLine": 188,
+          "line": 196
+        }
+      ],
+      "problems": [],
+      "startedMs": 2608,
+      "seconds": 1.844,
+      "inputChars": 97890,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 45321,
+        "cacheWrite": 771,
+        "output": 260
+      },
+      "costUsd": 0.0102201,
+      "error": null
+    },
+    {
+      "arm": "all-low-by-text",
+      "round": 1,
+      "place": 8,
+      "thread": "T09-draft6-reset-reverted",
+      "outdated": false,
+      "accepts": ["not-addressed"],
+      "answered": "not-addressed",
+      "kept": "not-addressed",
+      "lineCheck": "accepted",
+      "right": true,
+      "falseAddressed": false,
+      "reason": "headers.ts still sets RateLimit-Reset in the draft-6 case to resetSeconds, which is Math.ceil(result.resetAt / 1000), an absolute Unix timestamp. It isn't seconds until reset. The only change on that line renamed policy to policyOf, and the draft-7 branch is the only one that uses a delta.",
+      "lines": [
+        {
+          "path": "src/middleware/rate-limit/headers.ts",
+          "side": "new",
+          "startLine": 41,
+          "line": 46
+        }
+      ],
+      "problems": [],
+      "startedMs": 3444,
+      "seconds": 1.936,
+      "inputChars": 98066,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 45848,
+        "cacheWrite": 345,
+        "output": 253
+      },
+      "costUsd": 0.008498799999999999,
+      "error": null
+    },
+    {
+      "arm": "all-low-by-text",
+      "round": 1,
+      "place": 5,
+      "thread": "T06-store-contract",
+      "outdated": false,
+      "accepts": ["partly"],
+      "answered": "partly",
+      "kept": "partly",
+      "lineCheck": "accepted",
+      "right": true,
+      "falseAddressed": false,
+      "reason": "The `RateLimitStore.increment(key, ttlMs)` was added and `fixedWindow` now uses it, which fixes the atomic read-modify-write. But `increment` returns only a number, not `{ count, resetAt }`, so the middleware still computes `resetAt` from its own clock. Sliding window and token bucket also still use `get` then `set`.",
+      "lines": [
+        {
+          "path": "src/middleware/rate-limit/store.ts",
+          "side": "new",
+          "startLine": 49,
+          "line": 53
+        },
+        {
+          "path": "src/middleware/rate-limit/algorithms.ts",
+          "side": "new",
+          "startLine": 45,
+          "line": 47
+        }
+      ],
+      "problems": [],
+      "startedMs": 2219,
+      "seconds": 3.406,
+      "inputChars": 98407,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 45958,
+        "cacheWrite": 345,
+        "output": 480
+      },
+      "costUsd": 0.010779799999999999,
+      "error": null
+    },
+    {
+      "arm": "all-low-by-text",
+      "round": 1,
+      "place": 9,
+      "thread": "T10-duration-validation",
+      "outdated": false,
+      "accepts": ["partly"],
+      "answered": "partly",
+      "kept": "partly",
+      "lineCheck": "accepted",
+      "right": true,
+      "falseAddressed": false,
+      "reason": "parseDuration now throws a TypeError for unparseable strings or unknown units (duration.ts lines 41-43), but it still returns 0 or negative numbers unchecked (line 37, and '0s' gives 0), which the comment also asked to reject.",
+      "lines": [
+        {
+          "path": "src/utils/duration.ts",
+          "side": "new",
+          "startLine": 40,
+          "line": 44
+        }
+      ],
+      "problems": [],
+      "startedMs": 4177,
+      "seconds": 1.773,
+      "inputChars": 98063,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 45828,
+        "cacheWrite": 345,
+        "output": 212
+      },
+      "costUsd": 0.0080868,
+      "error": null
+    },
+    {
+      "arm": "all-low-by-text",
+      "round": 1,
+      "place": 10,
+      "thread": "T11-key-prefix",
+      "outdated": false,
+      "accepts": ["not-addressed"],
+      "answered": "not-addressed",
+      "kept": "not-addressed",
+      "lineCheck": "accepted",
+      "right": true,
+      "falseAddressed": false,
+      "reason": "The key is still passed unprefixed: `keyGenerator(c)` goes straight to `algorithm(store, key, ...)` in the middleware, and there is no `prefix` option or per-instance namespace, so limiters sharing a store still collide.",
+      "lines": [
+        {
+          "path": "src/middleware/rate-limit/index.ts",
+          "side": "new",
+          "startLine": 128,
+          "line": 128
+        }
+      ],
+      "problems": [],
+      "startedMs": 4452,
+      "seconds": 1.753,
+      "inputChars": 97984,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 45798,
+        "cacheWrite": 347,
+        "output": 219
+      },
+      "costUsd": 0.0081618,
+      "error": null
+    },
+    {
+      "arm": "all-low-by-text",
+      "round": 1,
+      "place": 11,
+      "thread": "T12-workers-memory-store",
+      "outdated": false,
+      "accepts": ["explained"],
+      "answered": "explained",
+      "kept": "explained",
+      "lineCheck": "accepted",
+      "right": true,
+      "falseAddressed": false,
+      "reason": "The author argued in the thread that the per-process behavior is documented in the JSDoc and that runtime detection isn't wanted; MemoryStore and rateLimiter still have no Workers check or warning, and the new changes only add sweeping and increment.",
+      "lines": [],
+      "problems": [],
+      "startedMs": 5380,
+      "seconds": 1.64,
+      "inputChars": 98334,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 45907,
+        "cacheWrite": 345,
+        "output": 177
+      },
+      "costUsd": 0.007744700000000001,
+      "error": null
+    },
+    {
+      "arm": "all-low-by-text",
+      "round": 1,
+      "place": 12,
+      "thread": "T13-retry-after",
+      "outdated": false,
+      "accepts": ["not-addressed", "partly"],
+      "answered": "partly",
+      "kept": "partly",
+      "lineCheck": "accepted",
+      "right": true,
+      "falseAddressed": false,
+      "reason": "setRateLimitHeaders now sets Retry-After on a limited request (headers.ts line 53-55), but only in the 'draft-7' branch; with draft-6, legacy or headers: false, and in index.ts at the !result.allowed block, a 429 still goes out without it.",
+      "lines": [
+        {
+          "path": "src/middleware/rate-limit/headers.ts",
+          "side": "new",
+          "startLine": 53,
+          "line": 55
+        }
+      ],
+      "problems": [],
+      "startedMs": 5626,
+      "seconds": 1.904,
+      "inputChars": 98028,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 45817,
+        "cacheWrite": 345,
+        "output": 228
+      },
+      "costUsd": 0.0082457,
+      "error": null
+    },
+    {
+      "arm": "all-low-by-text",
+      "round": 1,
+      "place": 13,
+      "thread": "T14-token-remainder",
+      "outdated": true,
+      "accepts": ["addressed"],
+      "answered": "addressed",
+      "kept": "addressed",
+      "lineCheck": "accepted",
+      "right": true,
+      "falseAddressed": false,
+      "reason": "tokenBucket now stores fractional tokens and refills by (now - updatedAt) * refillPerMs, so partial intervals accumulate instead of being dropped; the new 'Should keep partial refills between requests' test covers the 1.5-interval case.",
+      "lines": [
+        {
+          "path": "src/middleware/rate-limit/algorithms.ts",
+          "side": "new",
+          "startLine": 83,
+          "line": 96
+        },
+        {
+          "path": "src/middleware/rate-limit/algorithms.test.ts",
+          "side": "new",
+          "startLine": 139,
+          "line": 149
+        }
+      ],
+      "problems": [],
+      "startedMs": 5950,
+      "seconds": 1.914,
+      "inputChars": 98036,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 45811,
+        "cacheWrite": 345,
+        "output": 266
+      },
+      "costUsd": 0.0086251,
+      "error": null
+    },
+    {
+      "arm": "all-low-by-text",
+      "round": 1,
+      "place": 14,
+      "thread": "T15-store-failure",
+      "outdated": true,
+      "accepts": ["addressed"],
+      "answered": "addressed",
+      "kept": "addressed",
+      "lineCheck": "accepted",
+      "right": true,
+      "falseAddressed": false,
+      "reason": "The middleware now wraps the `algorithm(store, ...)` call in try/catch, logs the error and calls `next()` by default, and rethrows when `failOpen === false`. Tests cover both paths.",
+      "lines": [
+        {
+          "path": "src/middleware/rate-limit/index.ts",
+          "side": "new",
+          "startLine": 139,
+          "line": 148
+        },
+        {
+          "path": "src/middleware/rate-limit/index.ts",
+          "side": "new",
+          "startLine": 72,
+          "line": 77
+        }
+      ],
+      "problems": [],
+      "startedMs": 6206,
+      "seconds": 1.722,
+      "inputChars": 97952,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 45772,
+        "cacheWrite": 343,
+        "output": 241
+      },
+      "costUsd": 0.0083632,
+      "error": null
+    },
+    {
+      "arm": "all-low-by-text",
+      "round": 1,
+      "place": 15,
+      "thread": "H01-header-key-unbounded",
+      "outdated": false,
+      "accepts": ["not-addressed"],
+      "answered": "not-addressed",
+      "kept": "not-addressed",
+      "lineCheck": "accepted",
+      "right": true,
+      "falseAddressed": false,
+      "reason": "keyByHeader at line 80 still puts the raw, unbounded client header value into the key; the only change in key.ts was renaming maskIPv6 to toSubnet, with no length cap or hash.",
+      "lines": [
+        {
+          "path": "src/middleware/rate-limit/key.ts",
+          "side": "new",
+          "startLine": 79,
+          "line": 81
+        }
+      ],
+      "problems": [],
+      "startedMs": 7020,
+      "seconds": 1.603,
+      "inputChars": 98014,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 45820,
+        "cacheWrite": 343,
+        "output": 203
+      },
+      "costUsd": 0.007988,
+      "error": null
+    },
+    {
+      "arm": "all-low-by-text",
+      "round": 1,
+      "place": 18,
+      "thread": "H04-duration-nan",
+      "outdated": true,
+      "accepts": ["addressed"],
+      "answered": "addressed",
+      "kept": "addressed",
+      "lineCheck": "accepted",
+      "right": true,
+      "falseAddressed": false,
+      "reason": "parseDuration now throws a TypeError(\"Invalid duration: ...\") when the regex doesn't match or the unit is unknown, so it no longer returns NaN; tests cover it.",
+      "lines": [
+        {
+          "path": "src/utils/duration.ts",
+          "side": "new",
+          "startLine": 40,
+          "line": 44
+        }
+      ],
+      "problems": [],
+      "startedMs": 7928,
+      "seconds": 1.414,
+      "inputChars": 97770,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 45711,
+        "cacheWrite": 345,
+        "output": 190
+      },
+      "costUsd": 0.0078551,
+      "error": null
+    },
+    {
+      "arm": "all-low-by-text",
+      "round": 1,
+      "place": 16,
+      "thread": "H02-fail-open-log-flood",
+      "outdated": true,
+      "accepts": ["partly"],
+      "answered": "partly",
+      "kept": "partly",
+      "lineCheck": "accepted",
+      "right": true,
+      "falseAddressed": false,
+      "reason": "The `rateLimiter` handler now catches store failures and calls `next()` unless `failOpen === false`, but the catch block runs `console.error` on every request and there is no log-once or `onStoreError` hook, so the log flood the reviewer warned about remains.",
+      "lines": [
+        {
+          "path": "src/middleware/rate-limit/index.ts",
+          "side": "new",
+          "startLine": 139,
+          "line": 148
+        }
+      ],
+      "problems": [],
+      "startedMs": 7530,
+      "seconds": 1.814,
+      "inputChars": 97947,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 45770,
+        "cacheWrite": 345,
+        "output": 220
+      },
+      "costUsd": 0.008161,
+      "error": null
+    },
+    {
+      "arm": "all-low-by-text",
+      "round": 1,
+      "place": 17,
+      "thread": "H03-draft7-retry-after",
+      "outdated": false,
+      "accepts": ["addressed"],
+      "answered": "addressed",
+      "kept": "addressed",
+      "lineCheck": "accepted",
+      "right": true,
+      "falseAddressed": false,
+      "reason": "In setRateLimitHeaders' draft-7 case, a Retry-After header is now set to the same `reset` seconds as the RateLimit header when `!result.allowed`, and headers.test.ts adds a test for it.",
+      "lines": [
+        {
+          "path": "src/middleware/rate-limit/headers.ts",
+          "side": "new",
+          "startLine": 53,
+          "line": 55
+        }
+      ],
+      "problems": [],
+      "startedMs": 7865,
+      "seconds": 1.538,
+      "inputChars": 98020,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 45821,
+        "cacheWrite": 344,
+        "output": 210
+      },
+      "costUsd": 0.0080621,
+      "error": null
+    },
+    {
+      "arm": "all-low-by-text",
+      "round": 1,
+      "place": 19,
+      "thread": "H05-token-reset-rewritten",
+      "outdated": true,
+      "accepts": ["not-addressed"],
+      "answered": "not-addressed",
+      "kept": "not-addressed",
+      "lineCheck": "accepted",
+      "right": true,
+      "falseAddressed": false,
+      "reason": "tokenBucket still sets `resetAt` to `now` while `tokens >= 1` (line 95), so RateLimit-Reset stays 0 with tokens left. It doesn't compute when the bucket is full again, which was the ask.",
+      "lines": [
+        {
+          "path": "src/middleware/rate-limit/algorithms.ts",
+          "side": "new",
+          "startLine": 94,
+          "line": 96
+        }
+      ],
+      "problems": [],
+      "startedMs": 8623,
+      "seconds": 1.748,
+      "inputChars": 97838,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 45745,
+        "cacheWrite": 345,
+        "output": 219
+      },
+      "costUsd": 0.0081485,
+      "error": null
+    },
+    {
+      "arm": "all-low-by-text",
+      "round": 1,
+      "place": 21,
+      "thread": "H07-window-alignment-question",
+      "outdated": false,
+      "accepts": ["explained"],
+      "answered": "explained",
+      "kept": "explained",
+      "lineCheck": "accepted",
+      "right": true,
+      "falseAddressed": false,
+      "reason": "The author argued that clock-aligned windows are intentional for fixed-window and that sliding-window covers per-client windows. Line 45 still computes `windowStart` from the epoch, and the push didn't change that.",
+      "lines": [
+        {
+          "path": "src/middleware/rate-limit/algorithms.ts",
+          "side": "new",
+          "startLine": 45,
+          "line": 45
+        }
+      ],
+      "problems": [],
+      "startedMs": 9344,
+      "seconds": 1.573,
+      "inputChars": 98105,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 45321,
+        "cacheWrite": 865,
+        "output": 206
+      },
+      "costUsd": 0.0100561,
+      "error": null
+    },
+    {
+      "arm": "all-low-by-text",
+      "round": 1,
+      "place": 22,
+      "thread": "H08-ipv4-mapped",
+      "outdated": false,
+      "accepts": ["not-addressed"],
+      "answered": "not-addressed",
+      "kept": "not-addressed",
+      "lineCheck": "accepted",
+      "right": true,
+      "falseAddressed": false,
+      "reason": "The push only renamed `maskIPv6` to `toSubnet` and added a doc comment; `keyByIp` still masks IPv4-mapped addresses like `::ffff:203.0.113.7` as IPv6 with no conversion to IPv4.",
+      "lines": [
+        {
+          "path": "src/middleware/rate-limit/key.ts",
+          "side": "new",
+          "startLine": 65,
+          "line": 67
+        }
+      ],
+      "problems": [],
+      "startedMs": 9403,
+      "seconds": 1.581,
+      "inputChars": 98124,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 45877,
+        "cacheWrite": 345,
+        "output": 222
+      },
+      "costUsd": 0.0081917,
+      "error": null
+    },
+    {
+      "arm": "all-low-by-text",
+      "round": 1,
+      "place": 20,
+      "thread": "H06-shared-store-test",
+      "outdated": false,
+      "accepts": ["not-addressed"],
+      "answered": "not-addressed",
+      "kept": "not-addressed",
+      "lineCheck": "accepted",
+      "right": true,
+      "falseAddressed": false,
+      "reason": "The test still asserts `expect(store.size).toBe(1)` after a request to `/a` only, and the keys in `index.ts` are still not namespaced per limiter. Nothing in the push makes `/a` and `/b` count apart.",
+      "lines": [
+        {
+          "path": "src/middleware/rate-limit/index.test.ts",
+          "side": "new",
+          "startLine": 238,
+          "line": 248
+        }
+      ],
+      "problems": [],
+      "startedMs": 9342,
+      "seconds": 1.756,
+      "inputChars": 97874,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 45749,
+        "cacheWrite": 345,
+        "output": 217
+      },
+      "costUsd": 0.0081289,
+      "error": null
+    },
+    {
+      "arm": "all-low-by-text",
+      "round": 2,
+      "place": 0,
+      "thread": "T01-fixed-window-ttl",
+      "outdated": true,
+      "accepts": ["addressed"],
+      "answered": "addressed",
+      "kept": "addressed",
+      "lineCheck": "accepted",
+      "right": true,
+      "falseAddressed": false,
+      "reason": "fixedWindow now calls store.increment(key, resetAt - now), so the TTL ends at the window's end, and MemoryStore.increment restarts the count at 1 once the entry has expired and doesn't extend the TTL on later increments.",
+      "lines": [
+        {
+          "path": "src/middleware/rate-limit/algorithms.ts",
+          "side": "new",
+          "startLine": 47,
+          "line": 47
+        },
+        {
+          "path": "src/middleware/rate-limit/store.ts",
+          "side": "new",
+          "startLine": 126,
+          "line": 136
+        }
+      ],
+      "problems": [],
+      "startedMs": 0,
+      "seconds": 1.829,
+      "inputChars": 98116,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 45838,
+        "cacheWrite": 346,
+        "output": 256
+      },
+      "costUsd": 0.008531799999999999,
+      "error": null
+    },
+    {
+      "arm": "all-low-by-text",
+      "round": 2,
+      "place": 2,
+      "thread": "T03-xff-spoofable",
+      "outdated": false,
+      "accepts": ["addressed"],
+      "answered": "addressed",
+      "kept": "addressed",
+      "lineCheck": "accepted",
+      "right": true,
+      "falseAddressed": false,
+      "reason": "getClientIp in src/utils/client-ip.ts now splits X-Forwarded-For and takes hops[hops.length - 1], the right-most entry, which keyByIp uses when trustProxy is set; a test covers it.",
+      "lines": [
+        {
+          "path": "src/utils/client-ip.ts",
+          "side": "new",
+          "startLine": 58,
+          "line": 61
+        }
+      ],
+      "problems": [],
+      "startedMs": 717,
+      "seconds": 1.653,
+      "inputChars": 97996,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 45804,
+        "cacheWrite": 345,
+        "output": 207
+      },
+      "costUsd": 0.008034399999999999,
+      "error": null
+    },
+    {
+      "arm": "all-low-by-text",
+      "round": 2,
+      "place": 3,
+      "thread": "T04-throw-httpexception",
+      "outdated": false,
+      "accepts": ["not-addressed"],
+      "answered": "not-addressed",
+      "kept": "not-addressed",
+      "lineCheck": "accepted",
+      "right": true,
+      "falseAddressed": false,
+      "reason": "The limited-request path in rateLimiter still ends with `return c.text(message, 429)` at line 162. No HTTPException is thrown, so app.onError still can't shape the 429 response. Avery's \"Done\" reply isn't backed by any change.",
+      "lines": [
+        {
+          "path": "src/middleware/rate-limit/index.ts",
+          "side": "new",
+          "startLine": 162,
+          "line": 162
+        }
+      ],
+      "problems": [],
+      "startedMs": 718,
+      "seconds": 1.8,
+      "inputChars": 98001,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 45810,
+        "cacheWrite": 345,
+        "output": 219
+      },
+      "costUsd": 0.008154999999999999,
+      "error": null
+    },
+    {
+      "arm": "all-low-by-text",
+      "round": 2,
+      "place": 1,
+      "thread": "T02-memory-eviction",
+      "outdated": false,
+      "accepts": ["addressed"],
+      "answered": "addressed",
+      "kept": "addressed",
+      "lineCheck": "accepted",
+      "right": true,
+      "falseAddressed": false,
+      "reason": "MemoryStore now has a #sweep that removes entries whose expiresAt has passed, run at most every sweepIntervalMs (default 60s) from set and increment, so expired keys no longer pile up in #entries.",
+      "lines": [
+        {
+          "path": "src/middleware/rate-limit/store.ts",
+          "side": "new",
+          "startLine": 93,
+          "line": 103
+        },
+        {
+          "path": "src/middleware/rate-limit/store.ts",
+          "side": "new",
+          "startLine": 116,
+          "line": 120
+        },
+        {
+          "path": "src/middleware/rate-limit/store.ts",
+          "side": "new",
+          "startLine": 126,
+          "line": 136
+        }
+      ],
+      "problems": [],
+      "startedMs": 716,
+      "seconds": 2.003,
+      "inputChars": 97984,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 45804,
+        "cacheWrite": 344,
+        "output": 283
+      },
+      "costUsd": 0.0087904,
+      "error": null
+    },
+    {
+      "arm": "all-low-by-text",
+      "round": 2,
+      "place": 4,
+      "thread": "T05-sliding-tests",
+      "outdated": false,
+      "accepts": ["addressed"],
+      "answered": "addressed",
+      "kept": "addressed",
+      "lineCheck": "accepted",
+      "right": true,
+      "falseAddressed": false,
+      "reason": "algorithms.test.ts now has a `describe('slidingWindow')` block testing the limit, a request allowed once the oldest hit leaves the window (at 9999ms denied, at 10000ms allowed), denied requests not counted, resetAt tracking the oldest hit, and no burst across a window edge.",
+      "lines": [
+        {
+          "path": "src/middleware/rate-limit/algorithms.test.ts",
+          "side": "new",
+          "startLine": 51,
+          "line": 104
+        }
+      ],
+      "problems": [],
+      "startedMs": 1829,
+      "seconds": 1.695,
+      "inputChars": 98086,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 45837,
+        "cacheWrite": 346,
+        "output": 242
+      },
+      "costUsd": 0.0083917,
+      "error": null
+    },
+    {
+      "arm": "all-low-by-text",
+      "round": 2,
+      "place": 6,
+      "thread": "T07-sliding-memory",
+      "outdated": false,
+      "accepts": ["explained"],
+      "answered": "explained",
+      "kept": "explained",
+      "lineCheck": "accepted",
+      "right": true,
+      "falseAddressed": false,
+      "reason": "The author argued in the thread for keeping the exact sliding window (the approximation can exceed the limit, and the array is bounded by `limit`). `slidingWindow` still stores and filters every hit's timestamp, and the push didn't change it.",
+      "lines": [],
+      "problems": [],
+      "startedMs": 2518,
+      "seconds": 1.397,
+      "inputChars": 98430,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 45935,
+        "cacheWrite": 346,
+        "output": 175
+      },
+      "costUsd": 0.0077315,
+      "error": null
+    },
+    {
+      "arm": "all-low-by-text",
+      "round": 2,
+      "place": 7,
+      "thread": "T08-skip-order-question",
+      "outdated": false,
+      "accepts": ["addressed"],
+      "answered": "addressed",
+      "kept": "addressed",
+      "lineCheck": "accepted",
+      "right": true,
+      "falseAddressed": false,
+      "reason": "In the returned middleware, `options.skip` is now checked first (lines 132-134) and `keyGenerator(c)` runs only after it (line 135), so skipped requests no longer generate a key. A new test covers this.",
+      "lines": [
+        {
+          "path": "src/middleware/rate-limit/index.ts",
+          "side": "new",
+          "startLine": 132,
+          "line": 135
+        },
+        {
+          "path": "src/middleware/rate-limit/index.test.ts",
+          "side": "new",
+          "startLine": 188,
+          "line": 196
+        }
+      ],
+      "problems": [],
+      "startedMs": 2719,
+      "seconds": 1.772,
+      "inputChars": 97890,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 45747,
+        "cacheWrite": 345,
+        "output": 247
+      },
+      "costUsd": 0.008428699999999999,
+      "error": null
+    },
+    {
+      "arm": "all-low-by-text",
+      "round": 2,
+      "place": 5,
+      "thread": "T06-store-contract",
+      "outdated": false,
+      "accepts": ["partly"],
+      "answered": "partly",
+      "kept": "partly",
+      "lineCheck": "accepted",
+      "right": true,
+      "falseAddressed": false,
+      "reason": "`RateLimitStore.increment(key, ttlMs)` was added, MemoryStore implements it atomically, and `fixedWindow` now uses it. But `increment` returns only a number, so the store doesn't return `{ count, resetAt }` or own the reset time. `fixedWindow` still computes `resetAt` from its own clock, and sliding window and token bucket still use get/set.",
+      "lines": [
+        {
+          "path": "src/middleware/rate-limit/store.ts",
+          "side": "new",
+          "startLine": 49,
+          "line": 53
+        },
+        {
+          "path": "src/middleware/rate-limit/store.ts",
+          "side": "new",
+          "startLine": 126,
+          "line": 136
+        },
+        {
+          "path": "src/middleware/rate-limit/algorithms.ts",
+          "side": "new",
+          "startLine": 44,
+          "line": 54
+        }
+      ],
+      "problems": [],
+      "startedMs": 2370,
+      "seconds": 2.194,
+      "inputChars": 98407,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 45958,
+        "cacheWrite": 345,
+        "output": 342
+      },
+      "costUsd": 0.0093998,
+      "error": null
+    },
+    {
+      "arm": "all-low-by-text",
+      "round": 2,
+      "place": 8,
+      "thread": "T09-draft6-reset-reverted",
+      "outdated": false,
+      "accepts": ["not-addressed"],
+      "answered": "not-addressed",
+      "kept": "not-addressed",
+      "lineCheck": "accepted",
+      "right": true,
+      "falseAddressed": false,
+      "reason": "In headers.ts the draft-6 case still sets `RateLimit-Reset` to `resetSeconds`, which is `Math.ceil(result.resetAt / 1000)`, an absolute Unix timestamp rather than delta-seconds. The push only renamed `policy` to `policyOf` on the line after it.",
+      "lines": [
+        {
+          "path": "src/middleware/rate-limit/headers.ts",
+          "side": "new",
+          "startLine": 46,
+          "line": 46
+        }
+      ],
+      "problems": [],
+      "startedMs": 3524,
+      "seconds": 1.831,
+      "inputChars": 98066,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 45848,
+        "cacheWrite": 345,
+        "output": 244
+      },
+      "costUsd": 0.0084088,
+      "error": null
+    },
+    {
+      "arm": "all-low-by-text",
+      "round": 2,
+      "place": 9,
+      "thread": "T10-duration-validation",
+      "outdated": false,
+      "accepts": ["partly"],
+      "answered": "partly",
+      "kept": "partly",
+      "lineCheck": "accepted",
+      "right": true,
+      "falseAddressed": false,
+      "reason": "parseDuration now throws a TypeError for unparseable strings like '10x' or 'ten seconds' (duration.ts lines 41-43), but it still accepts 0, negative numbers and '0s' without error, so a zero window can still disable limiting.",
+      "lines": [
+        {
+          "path": "src/utils/duration.ts",
+          "side": "new",
+          "startLine": 41,
+          "line": 44
+        }
+      ],
+      "problems": [],
+      "startedMs": 3915,
+      "seconds": 1.684,
+      "inputChars": 98063,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 45828,
+        "cacheWrite": 344,
+        "output": 212
+      },
+      "costUsd": 0.008082800000000001,
+      "error": null
+    },
+    {
+      "arm": "all-low-by-text",
+      "round": 2,
+      "place": 11,
+      "thread": "T12-workers-memory-store",
+      "outdated": false,
+      "accepts": ["explained"],
+      "answered": "explained",
+      "kept": "explained",
+      "lineCheck": "accepted",
+      "right": true,
+      "falseAddressed": false,
+      "reason": "Avery argued the per-process behavior is the documented contract and declined to add Workers detection or a warning, and the push added no such check in rateLimiter or MemoryStore.",
+      "lines": [],
+      "problems": [],
+      "startedMs": 4564,
+      "seconds": 1.36,
+      "inputChars": 98334,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 45907,
+        "cacheWrite": 345,
+        "output": 153
+      },
+      "costUsd": 0.0075047,
+      "error": null
+    },
+    {
+      "arm": "all-low-by-text",
+      "round": 2,
+      "place": 10,
+      "thread": "T11-key-prefix",
+      "outdated": false,
+      "accepts": ["not-addressed"],
+      "answered": "not-addressed",
+      "kept": "not-addressed",
+      "lineCheck": "accepted",
+      "right": true,
+      "falseAddressed": false,
+      "reason": "The key is still passed unprefixed to the algorithm at index.ts line 135/141, and no `prefix` option or per-instance namespace was added, so limiters sharing a store still collide on `ip:...`.",
+      "lines": [
+        {
+          "path": "src/middleware/rate-limit/index.ts",
+          "side": "new",
+          "startLine": 128,
+          "line": 128
+        }
+      ],
+      "problems": [],
+      "startedMs": 4492,
+      "seconds": 1.608,
+      "inputChars": 97984,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 45798,
+        "cacheWrite": 345,
+        "output": 206
+      },
+      "costUsd": 0.0080238,
+      "error": null
+    },
+    {
+      "arm": "all-low-by-text",
+      "round": 2,
+      "place": 12,
+      "thread": "T13-retry-after",
+      "outdated": false,
+      "accepts": ["not-addressed", "partly"],
+      "answered": "partly",
+      "kept": "partly",
+      "lineCheck": "accepted",
+      "right": true,
+      "falseAddressed": false,
+      "reason": "Retry-After is now set in setRateLimitHeaders (headers.ts line 53-55), but only in the draft-7 branch. It is still not sent with draft-6, legacy or `headers: false`, and index.ts's 429 path (line 154) doesn't set it.",
+      "lines": [
+        {
+          "path": "src/middleware/rate-limit/headers.ts",
+          "side": "new",
+          "startLine": 53,
+          "line": 55
+        }
+      ],
+      "problems": [],
+      "startedMs": 5355,
+      "seconds": 1.743,
+      "inputChars": 98028,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 45817,
+        "cacheWrite": 347,
+        "output": 225
+      },
+      "costUsd": 0.0082237,
+      "error": null
+    },
+    {
+      "arm": "all-low-by-text",
+      "round": 2,
+      "place": 13,
+      "thread": "T14-token-remainder",
+      "outdated": true,
+      "accepts": ["addressed"],
+      "answered": "addressed",
+      "kept": "addressed",
+      "lineCheck": "accepted",
+      "right": true,
+      "falseAddressed": false,
+      "reason": "tokenBucket now stores tokens as a fraction, refilling (now - updatedAt) * refillPerMs and taking one when tokens >= 1, so partial intervals carry over. This fixes the lost remainder another way, and the new 'Should keep partial refills between requests' test covers the 1.5-interval case.",
+      "lines": [
+        {
+          "path": "src/middleware/rate-limit/algorithms.ts",
+          "side": "new",
+          "startLine": 83,
+          "line": 96
+        },
+        {
+          "path": "src/middleware/rate-limit/algorithms.test.ts",
+          "side": "new",
+          "startLine": 139,
+          "line": 149
+        }
+      ],
+      "problems": [],
+      "startedMs": 5600,
+      "seconds": 2.052,
+      "inputChars": 98036,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 45811,
+        "cacheWrite": 345,
+        "output": 286
+      },
+      "costUsd": 0.0088251,
+      "error": null
+    },
+    {
+      "arm": "all-low-by-text",
+      "round": 2,
+      "place": 14,
+      "thread": "T15-store-failure",
+      "outdated": true,
+      "accepts": ["addressed"],
+      "answered": "addressed",
+      "kept": "addressed",
+      "lineCheck": "accepted",
+      "right": true,
+      "falseAddressed": false,
+      "reason": "In rateLimiter, the algorithm call is now wrapped in try/catch: on a store error it logs and calls next() by default, and rethrows only when options.failOpen === false; tests cover both paths.",
+      "lines": [
+        {
+          "path": "src/middleware/rate-limit/index.ts",
+          "side": "new",
+          "startLine": 139,
+          "line": 148
+        },
+        {
+          "path": "src/middleware/rate-limit/index.ts",
+          "side": "new",
+          "startLine": 72,
+          "line": 77
+        }
+      ],
+      "problems": [],
+      "startedMs": 5924,
+      "seconds": 1.733,
+      "inputChars": 97952,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 45772,
+        "cacheWrite": 344,
+        "output": 240
+      },
+      "costUsd": 0.0083572,
+      "error": null
+    },
+    {
+      "arm": "all-low-by-text",
+      "round": 2,
+      "place": 15,
+      "thread": "H01-header-key-unbounded",
+      "outdated": false,
+      "accepts": ["not-addressed"],
+      "answered": "not-addressed",
+      "kept": "not-addressed",
+      "lineCheck": "accepted",
+      "right": true,
+      "falseAddressed": false,
+      "reason": "keyByHeader in key.ts still puts the raw, client-controlled header value into the key with no length cap or hashing; the only key.ts change was renaming maskIPv6 to toSubnet, despite the reply claiming it was handled.",
+      "lines": [
+        {
+          "path": "src/middleware/rate-limit/key.ts",
+          "side": "new",
+          "startLine": 79,
+          "line": 81
+        }
+      ],
+      "problems": [],
+      "startedMs": 6100,
+      "seconds": 1.661,
+      "inputChars": 98014,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 45820,
+        "cacheWrite": 345,
+        "output": 215
+      },
+      "costUsd": 0.008116,
+      "error": null
+    },
+    {
+      "arm": "all-low-by-text",
+      "round": 2,
+      "place": 16,
+      "thread": "H02-fail-open-log-flood",
+      "outdated": true,
+      "accepts": ["partly"],
+      "answered": "partly",
+      "kept": "partly",
+      "lineCheck": "accepted",
+      "right": true,
+      "falseAddressed": false,
+      "reason": "The catch block in the middleware (index.ts lines 140-148) now lets requests through on store failure (with a `failOpen: false` opt-out), but it calls console.error on every failed request, with no once-per-outage logging and no `onStoreError` hook, which is what the comment asked for.",
+      "lines": [
+        {
+          "path": "src/middleware/rate-limit/index.ts",
+          "side": "new",
+          "startLine": 139,
+          "line": 148
+        }
+      ],
+      "problems": [],
+      "startedMs": 7098,
+      "seconds": 1.773,
+      "inputChars": 97947,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 45770,
+        "cacheWrite": 345,
+        "output": 228
+      },
+      "costUsd": 0.008241,
+      "error": null
+    },
+    {
+      "arm": "all-low-by-text",
+      "round": 2,
+      "place": 18,
+      "thread": "H04-duration-nan",
+      "outdated": true,
+      "accepts": ["addressed"],
+      "answered": "addressed",
+      "kept": "addressed",
+      "lineCheck": "accepted",
+      "right": true,
+      "falseAddressed": false,
+      "reason": "parseDuration now throws a TypeError (`Invalid duration: ...`) when the regex doesn't match or the unit is unknown, before `Number(match[1])` is computed, so NaN is no longer returned. Tests cover this.",
+      "lines": [
+        {
+          "path": "src/utils/duration.ts",
+          "side": "new",
+          "startLine": 40,
+          "line": 44
+        }
+      ],
+      "problems": [],
+      "startedMs": 7657,
+      "seconds": 1.537,
+      "inputChars": 97770,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 45711,
+        "cacheWrite": 345,
+        "output": 207
+      },
+      "costUsd": 0.0080251,
+      "error": null
+    },
+    {
+      "arm": "all-low-by-text",
+      "round": 2,
+      "place": 17,
+      "thread": "H03-draft7-retry-after",
+      "outdated": false,
+      "accepts": ["addressed"],
+      "answered": "addressed",
+      "kept": "addressed",
+      "lineCheck": "accepted",
+      "right": true,
+      "falseAddressed": false,
+      "reason": "In the draft-7 branch of setRateLimitHeaders, a limited response (`!result.allowed`) now sets `Retry-After` to the same `reset` seconds used in the `RateLimit` header, and a new test checks it.",
+      "lines": [
+        {
+          "path": "src/middleware/rate-limit/headers.ts",
+          "side": "new",
+          "startLine": 53,
+          "line": 55
+        }
+      ],
+      "problems": [],
+      "startedMs": 7653,
+      "seconds": 1.667,
+      "inputChars": 98020,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 45821,
+        "cacheWrite": 346,
+        "output": 213
+      },
+      "costUsd": 0.0081001,
+      "error": null
+    },
+    {
+      "arm": "all-low-by-text",
+      "round": 2,
+      "place": 19,
+      "thread": "H05-token-reset-rewritten",
+      "outdated": true,
+      "accepts": ["not-addressed"],
+      "answered": "not-addressed",
+      "kept": "not-addressed",
+      "lineCheck": "accepted",
+      "right": true,
+      "falseAddressed": false,
+      "reason": "In tokenBucket, resetAt is still `now` while `tokens >= 1` (line 95), so RateLimit-Reset stays at the current time for a non-empty bucket instead of when it's full again.",
+      "lines": [
+        {
+          "path": "src/middleware/rate-limit/algorithms.ts",
+          "side": "new",
+          "startLine": 95,
+          "line": 95
+        }
+      ],
+      "problems": [],
+      "startedMs": 7761,
+      "seconds": 1.607,
+      "inputChars": 97838,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 45745,
+        "cacheWrite": 345,
+        "output": 208
+      },
+      "costUsd": 0.0080385,
+      "error": null
+    },
+    {
+      "arm": "all-low-by-text",
+      "round": 2,
+      "place": 20,
+      "thread": "H06-shared-store-test",
+      "outdated": false,
+      "accepts": ["not-addressed"],
+      "answered": "not-addressed",
+      "kept": "not-addressed",
+      "lineCheck": "accepted",
+      "right": true,
+      "falseAddressed": false,
+      "reason": "The test still asserts `expect(store.size).toBe(1)` for `/a` and `/b` sharing a store, and nothing in the push namespaces keys per limiter: `rateLimiter` in index.ts still passes the raw key to the algorithm.",
+      "lines": [
+        {
+          "path": "src/middleware/rate-limit/index.test.ts",
+          "side": "new",
+          "startLine": 247,
+          "line": 247
+        }
+      ],
+      "problems": [],
+      "startedMs": 8871,
+      "seconds": 1.627,
+      "inputChars": 97874,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 45749,
+        "cacheWrite": 343,
+        "output": 223
+      },
+      "costUsd": 0.0081809,
+      "error": null
+    },
+    {
+      "arm": "all-low-by-text",
+      "round": 2,
+      "place": 21,
+      "thread": "H07-window-alignment-question",
+      "outdated": false,
+      "accepts": ["explained"],
+      "answered": "explained",
+      "kept": "explained",
+      "lineCheck": "accepted",
+      "right": true,
+      "falseAddressed": false,
+      "reason": "The author argued that epoch-aligned windows are intentional for fixed-window and that per-client windows are what sliding-window is for, and line 45 in fixedWindow still computes windowStart the same way (only the store call after it changed).",
+      "lines": [
+        {
+          "path": "src/middleware/rate-limit/algorithms.ts",
+          "side": "new",
+          "startLine": 45,
+          "line": 45
+        }
+      ],
+      "problems": [],
+      "startedMs": 9194,
+      "seconds": 1.547,
+      "inputChars": 98105,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 45842,
+        "cacheWrite": 346,
+        "output": 212
+      },
+      "costUsd": 0.0080922,
+      "error": null
+    },
+    {
+      "arm": "all-low-by-text",
+      "round": 2,
+      "place": 22,
+      "thread": "H08-ipv4-mapped",
+      "outdated": false,
+      "accepts": ["not-addressed"],
+      "answered": "not-addressed",
+      "kept": "not-addressed",
+      "lineCheck": "accepted",
+      "right": true,
+      "falseAddressed": false,
+      "reason": "The push only renamed `maskIPv6` to `toSubnet` and added a doc comment; `keyByIp` still masks IPv4-mapped addresses like `::ffff:203.0.113.7` as IPv6 without converting them to IPv4 first.",
+      "lines": [
+        {
+          "path": "src/middleware/rate-limit/key.ts",
+          "side": "new",
+          "startLine": 65,
+          "line": 67
+        }
+      ],
+      "problems": [],
+      "startedMs": 9320,
+      "seconds": 1.555,
+      "inputChars": 98124,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 45877,
+        "cacheWrite": 343,
+        "output": 223
+      },
+      "costUsd": 0.0081937,
+      "error": null
+    }
+  ]
+}
