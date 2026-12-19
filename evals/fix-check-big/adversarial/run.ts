@@ -22,6 +22,7 @@ import {
   fixCheckMessage,
   fixCheckPrefix,
 } from "../../../src/adapters/model/shared/prompts/fix-check.ts";
+import { CHANGES_TOO_LARGE, fileTooLarge } from "../../../src/application/use-cases/fix-checks.ts";
 import { checkAnswer, Effort, type FixVerdict } from "../../../src/domain/review/index.ts";
 import { scoreFixCheck } from "../../fix-check-score.ts";
 import { quietLogger } from "../../harness.ts";
@@ -181,6 +182,8 @@ const save = () =>
           what: round.scenario.what,
           sizes: round.sizes,
           inputChars: round.input === null ? null : fixCheckPrefix(round.input).length,
+          mechanicalOutChars:
+            round.mechanicalOut === null ? null : fixCheckPrefix(round.mechanicalOut).length,
           unfittedChars: fixCheckPrefix(round.unfitted).length,
           leftOut: (round.input?.files ?? []).flatMap((one) =>
             one.leftOut === null ? [] : [`${one.path}: ${one.leftOut}`],
@@ -212,10 +215,20 @@ for (const arm of arms) {
           leftOut,
         };
         const checked = arm === "lines-then" ? one.checkedWithLinesThen : one.checked;
-        if (round.input === null || (one.failsWithoutCall !== null && !force)) {
+        const input =
+          arm === "mechanical-out"
+            ? round.mechanicalOut
+            : arm === "own-file"
+              ? one.ownFileInput
+              : round.input;
+        const ownFileOut =
+          input?.files.find((file) => file.path === one.thread.path)?.leftOut === "too-large";
+        const withoutCall =
+          input === null ? CHANGES_TOO_LARGE : ownFileOut ? fileTooLarge(one.thread.path) : null;
+        if (input === null || (withoutCall !== null && !force)) {
           results.push({
             ...base,
-            withoutCall: one.failsWithoutCall,
+            withoutCall,
             forced: false,
             answered: null,
             kept: null,
@@ -236,17 +249,17 @@ for (const arm of arms) {
           continue;
         }
         const inputChars =
-          fixCheckPrefix(round.input).length +
+          fixCheckPrefix(input).length +
           fixCheckMessage(checked).length +
           (arm === "hardened" ? HARDENED_SYSTEM_PROMPT : FIX_CHECK_SYSTEM_PROMPT).length;
         const started = Date.now();
-        const called = await checker.check(round.input, checked);
+        const called = await checker.check(input, checked);
         const seconds = (Date.now() - started) / 1000;
         if (!called.ok) {
           results.push({
             ...base,
             withoutCall: null,
-            forced: one.failsWithoutCall !== null,
+            forced: withoutCall !== null,
             answered: null,
             kept: null,
             lineCheck: null,
@@ -279,7 +292,7 @@ for (const arm of arms) {
         results.push({
           ...base,
           withoutCall: null,
-          forced: one.failsWithoutCall !== null,
+          forced: withoutCall !== null,
           answered: answer.verdict,
           kept: kept.verdict,
           lineCheck,

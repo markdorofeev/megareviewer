@@ -3,7 +3,7 @@
 
 import { FIX_CHECK_SYSTEM_PROMPT } from "../../../src/adapters/model/shared/prompts/fix-check.ts";
 
-export const ARMS = ["product", "hardened", "lines-then"] as const;
+export const ARMS = ["product", "hardened", "lines-then", "mechanical-out", "own-file"] as const;
 export type Arm = (typeof ARMS)[number];
 
 /** A section the hardened arm adds before "## Answering", one rule per trap the cases set. */

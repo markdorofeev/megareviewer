@@ -9,7 +9,11 @@ import {
   fileTooLarge,
   fitFixCheckInput,
 } from "../../../src/application/use-cases/fix-checks.ts";
-import { type FileChange, parseUnifiedDiff } from "../../../src/domain/diff/index.ts";
+import {
+  type FileChange,
+  findMechanicalProofs,
+  parseUnifiedDiff,
+} from "../../../src/domain/diff/index.ts";
 import {
   type ReviewThread,
   type SinceLastReview,
@@ -31,6 +35,12 @@ export interface PreparedThread {
   readonly checkedWithLinesThen: CheckedThread;
   /** Why the server fails it without a call, or null when it calls. */
   readonly failsWithoutCall: string | null;
+  /**
+   * The own-file arm's input: when the round's changes don't fit, this thread's own, with only
+   * the hunks of its file, and the description saying the rest were left out. The round's input
+   * otherwise.
+   */
+  readonly ownFileInput: FixCheckInput | null;
 }
 
 export interface PreparedRound {
@@ -41,6 +51,12 @@ export interface PreparedRound {
   readonly input: FixCheckInput | null;
   /** The input before it was fitted, to say what was left out. */
   readonly unfitted: FixCheckInput;
+  /**
+   * The mechanical-out arm's input: when the changes don't fit, the hunks whose lines the push
+   * changed only mechanically (whitespace, a generated file, a move: the analysis's own proofs,
+   * against the last review's head) are left out, and the description says which files'.
+   */
+  readonly mechanicalOut: FixCheckInput | null;
   readonly threads: readonly PreparedThread[];
   readonly sizes: {
     readonly prChangedLines: number;
@@ -106,6 +122,44 @@ const threadOf = (spec: ThreadCase, reviewed: Files, now: Files): ReviewThread =
   };
 };
 
+/** The input without the hunks the push changed only mechanically, fitted; see `mechanicalOut`. */
+const mechanicalOutInput = (
+  unfitted: FixCheckInput,
+  pushDiff: readonly FileChange[],
+  reviewed: Files,
+  now: Files,
+): FixCheckInput | null => {
+  const proofs = findMechanicalProofs(pushDiff, {
+    gitattributes: null,
+    baseContents: new Map(Object.entries(reviewed)),
+    headContents: new Map(Object.entries(now)),
+  });
+  const proven = new Set(proofs.flatMap((proof) => (proof.hunkId === null ? [] : [proof.hunkId])));
+  const pushHunks = pushDiff.flatMap((file) => file.hunks);
+  const mechanical = (hunk: FixCheckInput["hunks"][number]["hunk"]): boolean => {
+    const start = hunk.newStart;
+    const end = hunk.newStart + Math.max(hunk.newLines, 1) - 1;
+    const overlapping = pushHunks.filter(
+      (one) =>
+        one.path === hunk.path &&
+        one.newStart <= end &&
+        start <= one.newStart + Math.max(one.newLines, 1) - 1,
+    );
+    return overlapping.length > 0 && overlapping.every((one) => proven.has(one.id));
+  };
+  const kept = unfitted.hunks.filter(({ hunk }) => !mechanical(hunk));
+  const out = unfitted.hunks.filter(({ hunk }) => mechanical(hunk));
+  const outFiles = [...new Set(out.map(({ hunk }) => hunk.path))];
+  return fitFixCheckInput({
+    ...unfitted,
+    pullRequest: {
+      ...unfitted.pullRequest,
+      description: `${unfitted.pullRequest.description}\n\n[megareviewer] Left out of the changes as mechanical since the last review (whitespace, generated or moved), ${out.length} hunks in: ${outFiles.join(", ")}`,
+    },
+    hunks: kept,
+  });
+};
+
 export const prepareRound = (scenario: Scenario): PreparedRound => {
   const { base, reviewed, baseNow, now } = scenario.build();
   const then = parsed(gitDiff(base, reviewed));
@@ -135,6 +189,7 @@ export const prepareRound = (scenario: Scenario): PreparedRound => {
   };
   const input = fitFixCheckInput(unfitted);
   return {
+    mechanicalOut: input === null ? mechanicalOutInput(unfitted, pushDiff, reviewed, now) : input,
     scenario,
     files,
     delta,
@@ -156,6 +211,17 @@ export const prepareRound = (scenario: Scenario): PreparedRound => {
                 linesThen: [spec.lineThen],
               }
             : checked,
+        ownFileInput:
+          input !== null
+            ? input
+            : fitFixCheckInput({
+                pullRequest: {
+                  ...unfitted.pullRequest,
+                  description: `${unfitted.pullRequest.description}\n\n[megareviewer] The changes since the review are too large to give whole: only ${thread.path}'s are given.`,
+                },
+                hunks: unfitted.hunks.filter(({ hunk }) => hunk.path === thread.path),
+                files: unfitted.files.filter((file) => file.path === thread.path),
+              }),
         failsWithoutCall:
           input === null
             ? CHANGES_TOO_LARGE
