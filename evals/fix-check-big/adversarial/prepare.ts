@@ -1,0 +1,174 @@
+// Builds a scenario into a server round: the diffs, the delta, the reviewer's threads as GitHub
+// gives them, and the one input every thread's call shares, through the server's own functions
+// (`sinceLastReview`, `fitFixCheckInput`, `checkedThread`), as `checkFixes` does.
+
+import type { CheckedThread, FixCheckInput } from "../../../src/application/ports/index.ts";
+import {
+  CHANGES_TOO_LARGE,
+  checkedThread,
+  fileTooLarge,
+  fitFixCheckInput,
+} from "../../../src/application/use-cases/fix-checks.ts";
+import { type FileChange, parseUnifiedDiff } from "../../../src/domain/diff/index.ts";
+import {
+  type ReviewThread,
+  type SinceLastReview,
+  sinceLastReview,
+} from "../../../src/domain/review/index.ts";
+import { gitDiff } from "./git-diff.ts";
+import type { Files } from "./hono.ts";
+import type { Scenario, ThreadCase } from "./scenarios.ts";
+
+export const REVIEWER = { id: "reviewer", name: "Riley Reviewer" };
+const AUTHOR = { id: "author", name: "Avery Author" };
+
+export interface PreparedThread {
+  readonly spec: ThreadCase;
+  readonly thread: ReviewThread;
+  /** As the server sends it. */
+  readonly checked: CheckedThread;
+  /** As an input arm sends it: an outdated thread with the lines the reviewer saw. */
+  readonly checkedWithLinesThen: CheckedThread;
+  /** Why the server fails it without a call, or null when it calls. */
+  readonly failsWithoutCall: string | null;
+}
+
+export interface PreparedRound {
+  readonly scenario: Scenario;
+  readonly files: readonly FileChange[];
+  readonly delta: SinceLastReview;
+  /** Null when the changes alone don't fit: every thread fails without a call. */
+  readonly input: FixCheckInput | null;
+  /** The input before it was fitted, to say what was left out. */
+  readonly unfitted: FixCheckInput;
+  readonly threads: readonly PreparedThread[];
+  readonly sizes: {
+    readonly prChangedLines: number;
+    readonly pushChangedLines: number;
+    readonly changedHunks: number;
+    readonly newHunks: number;
+  };
+}
+
+const parsed = (diff: string): FileChange[] => {
+  const files = parseUnifiedDiff(diff);
+  if (!files.ok) throw new Error(`Bad diff at line ${files.error.line}`);
+  return files.value;
+};
+
+const changedLines = (files: readonly FileChange[]): number =>
+  files.reduce(
+    (sum, file) =>
+      sum +
+      file.hunks.reduce(
+        (lines, hunk) => lines + hunk.lines.filter((line) => line.kind !== "context").length,
+        0,
+      ),
+    0,
+  );
+
+/** The line's number in a file, from 1, when its text is there exactly once. */
+const lineOf = (content: string | undefined, text: string): number | null => {
+  if (content === undefined) return null;
+  const lines = content.split("\n");
+  const at = lines.indexOf(text);
+  return at === -1 || lines.lastIndexOf(text) !== at ? null : at + 1;
+};
+
+/**
+ * The thread as GitHub gives it: on its line at the head when that line is still there, else
+ * outdated with no line, as GitHub's `line` is null for an outdated thread.
+ */
+const threadOf = (spec: ThreadCase, reviewed: Files, now: Files): ReviewThread => {
+  const originalLine = lineOf(reviewed[spec.path], spec.lineThen);
+  if (originalLine === null) {
+    throw new Error(`${spec.id}: its line isn't in ${spec.path} once at the last review`);
+  }
+  const line = lineOf(now[spec.path], spec.lineThen);
+  return {
+    id: spec.id,
+    path: spec.path,
+    side: "new",
+    line,
+    startLine: null,
+    originalLine,
+    resolved: false,
+    resolvedBy: null,
+    outdated: line === null,
+    can: { reply: true, resolve: true },
+    comments: spec.comments.map((comment, index) => ({
+      id: `${spec.id}-C${index + 1}`,
+      author: comment.author === "reviewer" ? REVIEWER : AUTHOR,
+      body: comment.body,
+      createdAt: `2026-11-30T1${index}:00:00Z`,
+      originalCommit: null,
+    })),
+  };
+};
+
+export const prepareRound = (scenario: Scenario): PreparedRound => {
+  const { base, reviewed, baseNow, now } = scenario.build();
+  const then = parsed(gitDiff(base, reviewed));
+  const files = parsed(gitDiff(baseNow, now));
+  const pushDiff = parsed(gitDiff(reviewed, now));
+  const delta = sinceLastReview(
+    { headSha: "1".repeat(40), at: "2026-12-01T10:00:00Z", source: "host" },
+    then,
+    files,
+  );
+  if (delta === null) throw new Error(`${scenario.name}: nothing changed since the review`);
+  const threads = scenario.threads.map((spec) => threadOf(spec, reviewed, now));
+  const hunks = new Map(
+    files.flatMap((file) => file.hunks.map((hunk) => [hunk.id, hunk] as const)),
+  );
+  const paths = [...new Set(threads.map((thread) => thread.path))];
+  const unfitted: FixCheckInput = {
+    pullRequest: { title: scenario.title, description: scenario.prDescription },
+    hunks: delta.hunks.flatMap(({ hunkId, class: kind, interdiff }) => {
+      const hunk = hunks.get(hunkId);
+      return hunk === undefined || kind === "seen" ? [] : [{ hunk, class: kind, interdiff }];
+    }),
+    files: paths.map((path) => {
+      const content = now[path] ?? null;
+      return { path, content, leftOut: content === null ? ("unreadable" as const) : null };
+    }),
+  };
+  const input = fitFixCheckInput(unfitted);
+  return {
+    scenario,
+    files,
+    delta,
+    input,
+    unfitted,
+    threads: threads.map((thread, at) => {
+      const spec = scenario.threads[at];
+      if (spec === undefined) throw new Error("A thread without its case");
+      const checked = checkedThread(thread, delta, { files }, REVIEWER.id);
+      const leftOut = input?.files.find((file) => file.path === thread.path)?.leftOut;
+      return {
+        spec,
+        thread,
+        checked,
+        checkedWithLinesThen:
+          checked.linesThen === null
+            ? {
+                ...checked,
+                linesThen: [spec.lineThen],
+              }
+            : checked,
+        failsWithoutCall:
+          input === null
+            ? CHANGES_TOO_LARGE
+            : leftOut === "too-large"
+              ? fileTooLarge(thread.path)
+              : null,
+      };
+    }),
+    sizes: {
+      prChangedLines: changedLines(files),
+      pushChangedLines: changedLines(pushDiff),
+      changedHunks: delta.hunks.filter((hunk) => hunk.class === "changed").length,
+      newHunks: delta.hunks.filter((hunk) => hunk.class === "new").length,
+    },
+  };
+};
