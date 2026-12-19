@@ -1,0 +1,152 @@
+{
+  "slug": "lsp-web-search-setting",
+  "series": "gitlab-org/editor-extensions/gitlab-lsp!4954",
+  "repository": "https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp",
+  "author": "andrei.zubov",
+  "base": "39ee8be7a0175be633da26a5051ebd933e012ada",
+  "reviewed": "0bac4a3f3ca67a5c65d261408bec0bb6b1c5ebe7",
+  "now": "775fe9f551808c24ed77f841c02d80cfe4fee5b8",
+  "baseNow": "89b9e2acc249230948ea83c1aba42786c009c5fe",
+  "title": "feat(web-search): web search setting in /settings, gated by the hidden flag",
+  "description": "## Description\n\nWeb search in the Duo CLI is still behind the hidden `--web-search` flag (`GITLAB_DUO_WEB_SEARCH`), and the flag\nwrites the session's opt-in once at startup. This MR turns it into a persistent setting that users change in\n`/settings`. The hidden flag stays the gate until the rollout blockers on\nhttps://gitlab.com/groups/gitlab-org/editor-extensions/-/work_items/255 clear.\n\n- **Settings.** `webSearch.enabled` is the user's preference, set only in `settings.json`, default `true`.\n  `webSearch.allowed` is the administrator's switch, set only by the managed policy file or remote settings. It can\n  only take web search away: `false` stops Duo CLI from turning web search on, and a managed `true` doesn't override a\n  user's `false`. An unreadable policy fails closed. To turn web search off for every client, use the group or\n  instance setting. Neither key has any effect without the hidden flag yet. The published schemas document both.\n- **One gate.** `webSearchGate` decides whether a run offers web search at all. Without the flag, the CLI offers no\n  web search and never writes the opt-in: no `/settings` row, and a new session starts off. A session that had\n  web search on under the flag keeps it when resumed without it. `--web-search=false` turns it off for a resumed\n  session, as on `main`, with no `/settings` row. With the flag, the settings decide, in the TUI, `duo run` and ACP\n  alike. CI (Rails-owned) workflows are never written.\n  Removing the gate later means changing that one function.\n- **Applied before every message.** `WorkflowWebSearchOptIn` (next to `WorkflowAgentPrivileges`) writes the\n  workflow's opt-in only when it differs from the settings, so a change applies from the next message without a\n  restart. Only messages write it: a tool decision continues its turn with the opt-in that turn started with. A new\n  workflow starts off. A resumed one starts from its stored value, read with a separate status query when the CLI\n  manages web search (`--web-search` or `--web-search=false`); a flagless resume reads and writes nothing. A write\n  that fails leaves the stored value unknown, so the next change is always sent.\n- **Failures.** A server refusal to turn it on (account, instance version) warns once per process; a failed write\n  warns on every message it fails and is retried with the next one. Either way the turn runs without search. With\n  the flag, a failed write to turn it **off** stops the message (\"Couldn't turn off web search, so your message\n  wasn't sent. Try again, or start a new session with /new.\"), the same way a failed agent privilege update does,\n  because the workflow may still have search on. The startup warnings and their plumbing are removed.\n- **`/settings` row.** \"Web search: Let Duo use its web search tool. Applies from your next message.\" When the group\n  or instance doesn't allow it, or the account doesn't have it, the row says the setting isn't in effect and\n  why (\"Not in effect: …\"), and stays editable.\n  `webSearch.allowed: false` makes it read-only (\"Set by your organization\"). `/doctor`'s \"Not on in this session\"\n  now points to `/settings` when the row exists, or says \"Set by your organization.\" when `webSearch.allowed` is\n  false. The reason copy moves to `backend/web_search_copy.ts`, shared by both.\n\nThe commits follow those steps and the three review rounds, so this MR doesn't squash. The placeholder tip that\npointed to `/settings` moved to the wider rollout (https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/work_items/3763).\n\nDecisions to confirm before the gate goes:\n\n- With the flag, resume applies the current setting from the first message, overwriting the workflow's stored\n  value. A session resumed onto a pending tool approval finishes that turn with the stored value. Without the flag,\n  the stored value is left alone. Web Chat keeps the stored value.\n- The default is `true`. It reaches users only through the hidden flag for now.\n\n## Related Issues\n\nCloses https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/work_items/3346\n\n## How has this been tested?\n\nLocal GDK (19.7.0-pre), group and instance web search settings on, `dap_web_search` on.\n\n1. `\"webSearch\": { \"enabled\": false }` in `~/.gitlab/duo/settings.json`, `GITLAB_DUO_WEB_SEARCH=true duo`. Ask for a web\n   search: no search. `/settings` → **Web search** → Space. Ask again in the same\n   session: it searches, and Rails logs one `UpdateDuoWorkflowWebSearch`. `/doctor` lists web search as available.\n2. Without the flag, `settings.json` on: `/settings` has no Web search row, and asking for a web search doesn't\n   search.\n3. Turn the instance web search setting off, `duo --web-search`, `/settings`: the row reads \"Not in effect: an\n   administrator must allow web search in the Admin area.\" and still toggles.\n4. Resume with `--existing-session-id`: without the flag, no status query and no write, whatever the workflow\n   stored; with `--web-search`, one `WorkflowWebSearchStatus` and a write only if the stored value differs; with\n   `--web-search=false`, the same, writing off.\n5. `duo run --goal \"…\"` with `settings.json` on: no search. With `--web-search`: searches.\n\n6. `test/e2e/scenarios/web_search_setting.scenario.ts` turns the row on, checks the mutation the next message\n   sends, turns it off with that write dropped, and checks the message is held back.\n\nThe demo videos at the end of this description show steps 1 and 2.\n\n### What CHANGELOG entry will this MR create?\n\n- [ ] `fix: ` Bug fix fixes - a user-facing issue in production - included in changelog\n- [x] `feature: ` New feature - a user-facing change which adds functionality - included in changelog\n- [ ] `BREAKING CHANGE:` (fix or feature that would cause existing functionality to change) - should bump major version, mentioned in the changelog\n- [ ] other non-user-facing changes\n\n## Demo\n\n**Turn web search on in `/settings`, same session.** Hidden flag on, `settings.json` has web search off: the tip\nsuggests `/settings`, the first question doesn't search, the row is toggled on, the same question in the same session\nsearches (`UpdateDuoWorkflowWebSearch` in the Rails caption), and `/doctor` lists web search as available.\n\n![web-search-setting-toggle](/uploads/891762454d2b56e5b186c35566af26ac/web-search-setting-toggle.mp4)\n\nRecorded before the placeholder tip moved to the wider rollout; the tip at the start no longer appears.\n\n**Without the hidden flag.** `settings.json` has web search on, but `/settings` has no Web search row and the\nsession doesn't search.\n\n![web-search-setting-no-flag](/uploads/728b53e826d1aba4523ad15286396f96/web-search-setting-no-flag.mp4)",
+  "threads": [
+    {
+      "name": "lsp-web-search-setting/failed-write-unknown",
+      "reviewer": "mltheuser.gitlab",
+      "path": "packages/cli/app/src/backend/gitlab/workflow_web_search_opt_in.ts",
+      "lineThen": 82,
+      "startLineThen": null,
+      "lineTextThen": "    if (result.status !== 'failed') this.#applied = desired;",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "mltheuser.gitlab",
+          "body": "blocking: If Rails turns search on but the response is lost, we still remember off. If I then switch it off in /settings, the next turn skips the write and can search against my choice. Could we mark the stored value unknown after an ambiguous write and require a confirmed off before sending that message?"
+        },
+        {
+          "author": "author",
+          "name": "andrei.zubov",
+          "body": "Agreed, done in c57ac848c. A failed write now leaves the stored value unknown, so the next turn sends whatever the setting says, including off, and a failed turn-off still stops the turn. There are tests for turning on, failing, then turning off in `/settings` (the write is sent), and for that write failing (the turn stops)."
+        }
+      ],
+      "accepts": ["addressed"],
+      "reason": "At now workflow_web_search_opt_in.ts line 88 sets `this.#applied = result.status === 'failed' ? 'unknown' : desired;` (comment lines 85-87), so after an ambiguous write the next reconcile (line 74) no longer skips a turn-off; the backend still stops the message when the turn-off fails (gitlab_backend.ts lines 1042-1044).",
+      "emails": ["gid://gitlab/Discussion/e33b28c1bbb819b797bb72d640b92911c9cfb00f"]
+    },
+    {
+      "name": "lsp-web-search-setting/admin-policy-wording",
+      "reviewer": "mltheuser.gitlab",
+      "path": "packages/core/settings/src/definitions.ts",
+      "lineThen": 133,
+      "startLineThen": null,
+      "lineTextThen": "        'Set by an administrator: false turns GitLab Duo web search off whatever the user chose.',",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "mltheuser.gitlab",
+          "body": "blocking: As an admin I'd read this as a guarantee. If a workflow already has search on and I set this policy to false, resuming without the hidden flag leaves it on. Could we distinguish an explicit admin deny from the ordinary flagless resume? If the policy is intentionally inactive without the flag, could we say so in the published schema rather than promise it turns search off?"
+        },
+        {
+          "author": "author",
+          "name": "andrei.zubov",
+          "body": "Done in c57ac848c: the policy now says only what it does: \"false stops Duo CLI from turning on GitLab Duo web search. To turn it off for every client, use the GitLab Duo settings of the group or instance.\" The schema is regenerated, and the gate's doc says a flagless resume leaves the stored value alone. Making it a guarantee without the flag would bring back writes on flagless resumes, and the gap closes when the flag goes."
+        }
+      ],
+      "accepts": ["addressed", "explained"],
+      "reason": "The reviewer's second option was taken: definitions.ts at now (line 135) describes webSearch.allowed as 'false stops Duo CLI from turning on GitLab Duo web search. To turn it off for every client, use the GitLab Duo settings of the group or instance.', with a comment at lines 127-130 and the regenerated managed-settings schema (line 77); webSearchGate's doc (workflow_web_search_opt_in.ts lines 26-28) says a flagless resume leaves the stored value alone. The deny itself was not made a guarantee, which the author argued against.",
+      "emails": ["gid://gitlab/Discussion/5698e9773311f2f783d661d5012979a80fbd55a7"]
+    },
+    {
+      "name": "lsp-web-search-setting/retry-approval-after-failed-turn-off",
+      "reviewer": "mltheuser.gitlab",
+      "path": "packages/cli/app/src/backend/gitlab/gitlab_backend.ts",
+      "lineThen": 975,
+      "startLineThen": null,
+      "lineTextThen": "    if (webSearchEvent?.type === AgentEventType.Error) return;",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "mltheuser.gitlab",
+          "body": "blocking: If I resume at a tool approval and turning search off fails, how do I retry that approval? The TUI closes the prompt on submit, and the error becomes the last transcript entry, so pendingApprovalsAtTurnEnd no longer finds the waiting tool. I'd keep the turn blocked but let me retry the same decision without abandoning the session."
+        },
+        {
+          "author": "author",
+          "name": "andrei.zubov",
+          "body": "Good catch, fixed in c57ac848c. The two \"your message wasn't sent\" aborts (web search turn-off, and the agent privilege update) now mark their error as not sent, and `pendingApprovalsAtTurnEnd` steps over it. The TUI shows the same approval again, and ACP asks for the same permission again after showing the error, so the decision can be retried without leaving the session. `duo run` still fails on it. There are tests for the helper, the session (pending again, then answered) and ACP."
+        }
+      ],
+      "accepts": ["addressed"],
+      "reason": "Fixed another way than the reply describes: at now gitlab_backend.ts reconciles web search only for `action.type === UserActionType.SendPrompt` (lines 1041-1045), so a tool approval never runs the write and can't be stopped by a failed turn-off; the notSent flag from the reply is gone.",
+      "emails": ["gid://gitlab/Discussion/5d828fae16df79ea1156a70f18945861aa22b111"]
+    },
+    {
+      "name": "lsp-web-search-setting/e2e-scenario-instead-of-mocks",
+      "reviewer": "mltheuser.gitlab",
+      "path": "packages/cli/app/src/backend/gitlab/gitlab_backend.test.ts",
+      "lineThen": 5073,
+      "startLineThen": null,
+      "lineTextThen": "      it('applies a change of the setting from the next message', async () => {",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "mltheuser.gitlab",
+          "body": "non-blocking: I'd replace the overlapping handler and backend mock tests with one CLI scenario for the main promise: toggle Web search in /settings, send the next message, then check settings.json and the mutation GitLab received. That proves the dialog and the running session share the preference without depending on the model choosing to search. I'd keep the pure gate cases as unit tests."
+        },
+        {
+          "author": "author",
+          "name": "andrei.zubov",
+          "body": "Added `test/e2e/scenarios/web_search_setting.scenario.ts` in c57ac848c. It turns the row on in `/settings`, sends one message, and checks `settings.json` and the `UpdateDuoWorkflowWebSearch` request the proxy recorded; the mutation is pinned, so no search runs. I removed the two mocked tests it covers (the backend's \"applies a change from the next message\" and the handler's \"saves a toggle\") and kept the gate table, failures and races. It runs in the pipeline's `cli-e2e-test` job."
+        }
+      ],
+      "accepts": ["addressed"],
+      "reason": "test/e2e/scenarios/web_search_setting.scenario.ts is added at now: it toggles Web search in /settings, sends a message, and checks settings.json and the recorded UpdateDuoWorkflowWebSearch bodies (lines 33-52, then off again at 53-69); the mocked 'applies a change of the setting from the next message' test is gone from gitlab_backend.test.ts.",
+      "emails": ["gid://gitlab/Discussion/7db9481e32623d378793b0c8d6fc60a5361dfdd9"]
+    },
+    {
+      "name": "lsp-web-search-setting/defer-web-search-tip",
+      "reviewer": "mltheuser.gitlab",
+      "path": "packages/cli/app/src/commands/tui/input_tips.ts",
+      "lineThen": 49,
+      "startLineThen": null,
+      "lineTextThen": "      return (await session.getWebSearchStatus()).verdict === 'available';",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "mltheuser.gitlab",
+          "body": "non-blocking: Could we ship this tip with the wider rollout? I see why #3347 wants it for discovery, but today it only reaches someone who already passed the hidden flag and chose to turn search off. I'd defer making tip rotation wait for session activation and a server response until the tip has that wider audience."
+        },
+        {
+          "author": "author",
+          "name": "andrei.zubov",
+          "body": "Agreed. The tip and everything it needed are removed in 0c687978f: the deferral until the session starts, the server status check, the generation counter, and the `/settings` revalidation. The tip controller is back to `main`. Follow-up for the rollout: https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/work_items/3763"
+        }
+      ],
+      "accepts": ["addressed"],
+      "reason": "The webSearch tip is removed: input_tips.ts and input_tip_controller.ts are no longer in the MR's diff at now (input_tips.ts has no webSearch entry), and the follow-up is work item 3763.",
+      "emails": ["gid://gitlab/Discussion/c4e46c2c7b05e834f13e85f3cae4d899c5733371"]
+    },
+    {
+      "name": "lsp-web-search-setting/keep-flow-identity-query",
+      "reviewer": "mltheuser.gitlab",
+      "path": "packages/cli/app/src/backend/gitlab/workflow_strategy.ts",
+      "lineThen": 315,
+      "startLineThen": null,
+      "lineTextThen": "  gte: `${FLOW_METADATA_FRAGMENT.gte.replace('fragment flowMetadata on', 'fragment recordedFlowMetadata on')}",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "mltheuser.gitlab",
+          "body": "non-blocking: I see the value of knowing search is already off: an unnecessary write could fail and block a resumed turn. Could we read that state only for resumes where the CLI will manage search, and leave the flow-identity query alone? I'd trade a separate opt-in read on flagged resumes for not having every resume depend on the spelling of a shared GraphQL fragment."
+        },
+        {
+          "author": "author",
+          "name": "andrei.zubov",
+          "body": "Done in c57ac848c. The flow-identity query is back to the shared fragment unchanged. A resume that offers web search reads `webSearchEnabled` with the existing status query; an error or an older GitLab means one write. A flagless resume reads nothing and writes nothing. Checked on GDK."
+        }
+      ],
+      "accepts": ["addressed"],
+      "reason": "At now workflow_strategy.ts's diff is only the webSearch markCreated wiring (3 lines); FLOW_METADATA_WITH_WEB_SEARCH_FRAGMENT and ResumeRecordNode are gone, and resumes read the stored value via #seedResumedWebSearch with the web search permission reader (gitlab_backend.ts lines 688-694) only when the CLI manages web search.",
+      "emails": ["gid://gitlab/Discussion/bfa2ad0f09fb55d225666fac6912f1bcc82e67c3"]
+    }
+  ]
+}

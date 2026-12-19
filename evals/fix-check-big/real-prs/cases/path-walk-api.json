@@ -1,0 +1,138 @@
+{
+  "slug": "path-walk-api",
+  "series": "pr-1818/derrickstolee/api-upstream",
+  "author": "Derrick Stolee",
+  "base": "e9356ba3ea2a6754281ff7697b3e5a1697b21e24",
+  "reviewed": "0bb607e1fd31ad2c6c358a444bd4740c10e15d61",
+  "now": "a4aaa3b001b75c19c96130f1c057157a29f9a7f5",
+  "baseNow": "e9356ba3ea2a6754281ff7697b3e5a1697b21e24",
+  "title": "PATH WALK I: The path-walk API",
+  "threads": [
+    {
+      "name": "path-walk-api/tagged-blob-comment",
+      "reviewer": "Karthik Nayak",
+      "path": "path-walk.c",
+      "lineThen": 348,
+      "startLineThen": null,
+      "lineTextThen": "\t\t\t\t/* assume a root tree, such as a lightweight tag. */",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "Karthik Nayak",
+          "body": "Shouldn't this comment be for tagged blobs?"
+        },
+        {
+          "author": "author",
+          "name": "Derrick Stolee",
+          "body": "Yes. This is a copy-paste error.\n\nThanks for the careful reading."
+        }
+      ],
+      "accepts": ["not-addressed"],
+      "reason": "The author agreed it was a copy-paste error, but path-walk.c is not touched there in v1..v2: the OBJ_BLOB branch still says \"/* assume a root tree, such as a lightweight tag. */\" above oid_array_append(&tagged_blobs->oids, ...) (unchanged at v2 line 351). The only path-walk.c changes in v2 are the empty-batch checks (v2 lines 172-173, 488) and dropping braces.",
+      "emails": [
+        "81a2bafbf9162e3962b2d6c15738a2bae6d30991",
+        "437ed8fee6dc1a555c0558df75d6e0ac7a711e48"
+      ]
+    },
+    {
+      "name": "path-walk-api/deeper-tree-in-test",
+      "reviewer": "Karthik Nayak",
+      "path": "t/t6601-path-walk.sh",
+      "lineThen": 59,
+      "startLineThen": 7,
+      "lineTextThen": "'",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "Karthik Nayak",
+          "body": "Nit: Since the root level tree is already special cased out, we only check one level of path here, would be nice to add another level of tree to this."
+        }
+      ],
+      "accepts": ["not-addressed"],
+      "reason": "The 'setup test repository' block is the same at v2 (v2 lines 9-61) apart from the TEST_PASSES_SANITIZE_LEAK line above it: every directory (left/, right/, a/, child/) is still one level below the root, so no nested tree is exercised.",
+      "emails": ["61d69848d6dc9f8d0517285e4d4333c4d2fc704d"]
+    },
+    {
+      "name": "path-walk-api/why-sorted-compare",
+      "reviewer": "Karthik Nayak",
+      "path": "t/t6601-path-walk.sh",
+      "lineThen": 105,
+      "startLineThen": null,
+      "lineTextThen": "\ttest_cmp_sorted expect out",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "Karthik Nayak",
+          "body": "Isn't the order deterministic? Why do we need to sort it?"
+        }
+      ],
+      "accepts": ["not-addressed", "explained"],
+      "reason": "All tests still compare with test_cmp_sorted at v2 (v2 line 107 and the others). The author never answered this email; in Jonathan Tan's parallel thread he said the sort is there to avoid fixing the order of objects within a batch, and v2's batch-number prefix makes batch order checked while still sorting lines. Nothing replaced the sort.",
+      "emails": ["61d69848d6dc9f8d0517285e4d4333c4d2fc704d"]
+    },
+    {
+      "name": "path-walk-api/test-batches-grouped",
+      "reviewer": "Jonathan Tan",
+      "path": "t/helper/test-path-walk.c",
+      "lineThen": 61,
+      "startLineThen": 58,
+      "lineTextThen": "\t\tprintf(\"%s:%s:%s%s\\n\", typestr, path, oid_to_hex(&oids->oid[i]),",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "Jonathan Tan",
+          "body": "The way you're testing this, wouldn't the tests pass even if the OIDs aren't emitted in path order? (E.g. if topic:right and base~1:right were somehow grouped into two different groups, even though they have the same path.) I would have expected the test output to be something like:\n\n  TREE:right/ $(rp :right topic base~1 base~2)\n\n... Then here, you would print typestr and path before the \"for\" loop. In the \"for\" loop you would add oid_to_hex() results to a sorted string list, have another \"for\" loop that prints each element preceded by a space, then print a \"\\n\" after both \"for\" loops."
+        },
+        {
+          "author": "author",
+          "name": "Derrick Stolee",
+          "body": "You are correct that if the path-walk API emitted multiple batches with the same path name, then we would not detect that via the current testing strategy. The main reason to use the sort is to avoid adding a restriction on the order in which objects appear within the batch. Your recommendation to group a batch into a single line does not strike me as a suitable approach, because long lines become hard to read and difficult to parse diffs. ... The way I would consider modifying these tests to reflect the batching would be to associate each batch with a number, causing the order of the paths to become hard-coded in the test. Something like\n\n   0:COMMIT::$(git rev-parse ...)\n   1:TREE::$(git rev-parse ...)\n   2:TREE:right/:$(git rev-parse ...)\n\nThis would imply some amount of order that maybe should become a requirement of the API."
+        },
+        {
+          "author": "reviewer",
+          "name": "Jonathan Tan",
+          "body": "The hashes in a line can be abbreviated if line length is a concern. Also, note that I am suggesting sorting the OIDs within a line (that is, a batch), and also sorting the lines (batches) as a whole. ... I was thinking that the whole point of this feature is that we group objects by path, so it seems desirable to test that paths are not repeated. ... If we're willing to declare an order in which we will return paths to the user, that would work too."
+        },
+        {
+          "author": "author",
+          "name": "Derrick Stolee",
+          "body": "In addition to determining the order of the batches, it can be helpful to demonstrate that we don't call the path_fn with an empty batch! I discovered this while making the appropriate changes today and putting the fixes in the right places."
+        }
+      ],
+      "accepts": ["addressed"],
+      "reason": "v2 fixes the named problem the way the author proposed and the reviewer accepted: emit_block keeps a batch counter (struct field v2 t/helper/test-path-walk.c line 21, increment line 74) and prefixes every line with it (lines 68-71), and prints an EMPTY line for an empty batch (lines 60-63). t6601's expected output now carries batch numbers (e.g. v2 t/t6601-path-walk.sh lines 67-100), so a path split across two batches would fail. Not the one-line-per-batch format, but that was offered as one option.",
+      "emails": [
+        "ad80f800aa4553b435a7beb96e6a42ee865e3d3b",
+        "aac4c265f6cdf86517af0dd2b6f29e46526bf959",
+        "90e97b5c0e17582d5cdd5fc9ea112256ed890041",
+        "90e779b555f00a87cf125b734e937131b5c6f254"
+      ]
+    },
+    {
+      "name": "path-walk-api/test-helper-leak",
+      "reviewer": "Patrick Steinhardt",
+      "path": "t/helper/test-path-walk.c",
+      "lineThen": 113,
+      "startLineThen": null,
+      "lineTextThen": "\treturn res;",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "Patrick Steinhardt",
+          "body": "This function is leaking memory. I'd propose to add below patch on top to plug them, which makes t6601 pass with the leak sanitizer enabled. [patch: drop initialize_repository(the_repository); add release_revisions(&revs); before return res;]"
+        },
+        {
+          "author": "author",
+          "name": "Derrick Stolee",
+          "body": "Thanks! Applied for the next version."
+        }
+      ],
+      "accepts": ["addressed"],
+      "reason": "v2 applies the proposed patch: initialize_repository() is gone (v2 t/helper/test-path-walk.c line 98 starts with setup_git_directory()), release_revisions(&revs) is added before the return (v2 line 122), and t6601 now declares TEST_PASSES_SANITIZE_LEAK=true (v2 t/t6601-path-walk.sh line 3).",
+      "emails": [
+        "82a139bb34c041c2aee7393c27ed1053568239bd",
+        "70cba77415f74d58118b000582c5879928fcdcc5"
+      ]
+    }
+  ]
+}

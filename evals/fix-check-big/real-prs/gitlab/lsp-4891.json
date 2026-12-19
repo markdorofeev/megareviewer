@@ -1,0 +1,2088 @@
+{
+  "data": {
+    "project": {
+      "mergeRequest": {
+        "iid": "4891",
+        "title": "fix: let callers await the first instance feature flag load",
+        "description": "## What\n\nCloses #3502\n\n`InstanceFeatureFlagsService.whenLoaded()` resolves after the first flag load attempt for the current API configuration finishes (success or failure), or after a 5 s timeout shared by all waiters. It never rejects. A reconfigure resets it once it has settled, and results from a superseded configuration are dropped.\n\nCallers that treated \"not loaded yet\" as \"flag off\" now wait first:\n\n- **Flows availability** (`flows_instance_flag_check.ts`), used by `duo doctor` and LS config validation. Both are already network-bound.\n- **DAP recent chats** (`#getDefaultFlow`). At startup it filtered recent chats as if the instance had no default flow.\n\n**Duo context exclusion** was the security-relevant reader. Instead of waiting, it no longer reads a flag. `use_duo_context_exclusion` was removed from the monolith (gitlab-org/gitlab@e6777f859013), and the settings UI was behind it, so exclusion rules only exist where the flag was on. Exclusion rules now always apply, and the checks stay synchronous. This matches the \"do not gate on instance feature flags\" rule in `ARCHITECTURE.md`.\n\nLeft unchanged on purpose:\n\n- The sync `shouldUseOpenTabs` check in `suggestion_client/helpers.ts`. It runs on every completion, so waiting would delay the first suggestions.\n- DAP `pushDefaultFlow`, which already re-pushes on `onChanged`.\n\n## Also fixed\n\n- The legacy `DefaultFeatureFlagService` wrapper never passed `onChanged` through, so the agentic chat plugin's flag subscription did nothing. It now forwards `onChanged`, with `featureFlagOverrides` applied the same way as `isInstanceFlagEnabled`. Each webview instance owns its subscription and disposes it on reload and disconnect.\n- Removed `updateInstanceFeatureFlags()`, which had no production callers. Its throttle wrapped the public method that called itself, so after the first fetch every call returned the first promise.\n\n## How has this been tested?\n\n- `instance_feature_flags.test.ts` covers loads that succeed, fail or time out (including the no-reconfigure case), the reconfigure reset, and dropping a stale load.\n- The DAP test checks that recent chats wait for the flags. It fails without the wait.\n- The agentic chat plugin tests cover the subscription lifecycle: reload, multiple instances and disconnect.\n- Ran `bun run compile` and lint.\n\n### What CHANGELOG entry will this MR create?\n\n- [x] `fix: ` Bug fix fixes - a user-facing issue in production - included in changelog",
+        "author": {
+          "username": "viktomas"
+        },
+        "sourceBranch": "tv/2026-11/3502-when-loaded",
+        "targetBranch": "main",
+        "diffRefs": {
+          "baseSha": "900ec430dab1998975f6fb30a3035258e6669f09",
+          "headSha": "c5aff8bb7d3e9106057ffe4218516b537c802616",
+          "startSha": "a62cb8446b68470dd8d0e4148c7abe5fc030f190"
+        },
+        "diffStatsSummary": {
+          "additions": 617,
+          "deletions": 311,
+          "fileCount": 18
+        },
+        "commits": {
+          "nodes": [
+            {
+              "sha": "c5aff8bb7d3e9106057ffe4218516b537c802616",
+              "title": "fix(ls): dispose all agentic chat webview instance subscriptions",
+              "authoredDate": "2026-11-24T13:23:22+01:00",
+              "committedDate": "2026-11-24T13:23:22+01:00"
+            },
+            {
+              "sha": "92415049360631f54c6230570a1bf35e454791c3",
+              "title": "refactor(ls): share the feature flag override rule between reads and onChanged",
+              "authoredDate": "2026-11-24T13:23:19+01:00",
+              "committedDate": "2026-11-24T13:23:19+01:00"
+            },
+            {
+              "sha": "5ea936564c97b420ff937f8142b8163ca854d11b",
+              "title": "fix(core): don't serve instance flags from a previous configuration",
+              "authoredDate": "2026-11-24T13:23:15+01:00",
+              "committedDate": "2026-11-24T13:23:15+01:00"
+            },
+            {
+              "sha": "f2f8ca19ff8d1aee974ca8e343f2f96dfd1ae184",
+              "title": "fix: settle the instance flag load signal when the API becomes invalid",
+              "authoredDate": "2026-11-20T13:59:55+01:00",
+              "committedDate": "2026-11-20T14:00:56+01:00"
+            },
+            {
+              "sha": "a6abaa4fed3d072fbeb46687de4f71fc7a069100",
+              "title": "refactor: drop the duo context exclusion flag and unused flag refresh",
+              "authoredDate": "2026-11-20T13:28:50+01:00",
+              "committedDate": "2026-11-20T13:28:50+01:00"
+            },
+            {
+              "sha": "ec92effa4e339b82823b347d397acea707526fcf",
+              "title": "test: flush macrotasks before asserting the context policy still waits",
+              "authoredDate": "2026-11-20T11:32:21+01:00",
+              "committedDate": "2026-11-20T11:32:21+01:00"
+            },
+            {
+              "sha": "5ec0f24493ac6fd7d72dcb5af6a75966317f5420",
+              "title": "chore: address duo review feedback on !4891",
+              "authoredDate": "2026-11-20T11:00:11+01:00",
+              "committedDate": "2026-11-20T11:00:11+01:00"
+            },
+            {
+              "sha": "8d5a731c0946bbb4157617dc1501b88d0889ac6c",
+              "title": "fix: let callers await the first instance feature flag load",
+              "authoredDate": "2026-11-20T10:18:35+01:00",
+              "committedDate": "2026-11-20T10:18:35+01:00"
+            }
+          ]
+        },
+        "discussions": {
+          "nodes": [
+            {
+              "id": "gid://gitlab/Discussion/8069bf07c78e611637735c2fd46e402370c86ad6",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4283390651",
+                    "body": "requested review from @GitLabDuo",
+                    "system": true,
+                    "createdAt": "2026-11-20T09:19:15Z",
+                    "author": {
+                      "username": "viktomas",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/bda7109f4fc8d6c81bcdaf209440b7423fc424a1",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4283390666",
+                    "body": "assigned to @viktomas",
+                    "system": true,
+                    "createdAt": "2026-11-20T09:19:16Z",
+                    "author": {
+                      "username": "viktomas",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/01148e1263c5baa798bccd43297a128a1954ead0",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4283391371",
+                    "body": "started session [11744295](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/11744295) triggered by @viktomas",
+                    "system": true,
+                    "createdAt": "2026-11-20T09:19:20Z",
+                    "author": {
+                      "username": "duo-recommend-reviewers-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/c0769409bce76ec023d10557060b6472cfe6345d",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4283391850",
+                    "body": "\u2705 Duo CLI /whatsnew commit message has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/11744306\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+                    "system": false,
+                    "createdAt": "2026-11-20T09:19:25Z",
+                    "author": {
+                      "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/2173d88cbfd0eb13d869b938fb415464ede64bb0",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4283392432",
+                    "body": "started session [11744306](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/11744306) triggered by @viktomas",
+                    "system": true,
+                    "createdAt": "2026-11-20T09:19:29Z",
+                    "author": {
+                      "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/5e77b657627ac60a44ade42ab44120d32c93bf2b",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4283392663",
+                    "body": "completed session [11744295](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/11744295)",
+                    "system": true,
+                    "createdAt": "2026-11-20T09:19:31Z",
+                    "author": {
+                      "username": "duo-recommend-reviewers-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/6f7ba47069d54f961e6d04abc98893ac1e45aff8",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4283399614",
+                    "body": "\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-lsp)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-lsp)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-lsp)\nin the area of the merge request.\n\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@ametke-jimenez` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/ametke-jimenez) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/ametke-jimenez.png){width=12} (UTC-5, 6 hours behind author) | `@erran` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/erran) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/erran.png){width=12} (UTC+0, 1 hour behind author) |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n<p align=\"right\" data-meta=\"generated_by_b66664\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+                    "system": false,
+                    "createdAt": "2026-11-20T09:20:27Z",
+                    "author": {
+                      "username": "project_46519181_bot_404a72b192875f3e63523aba0a06f408",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/5b3e96f1942a04288a62be75f144edf266417275",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4283400440",
+                    "body": "completed session [11744306](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/11744306)",
+                    "system": true,
+                    "createdAt": "2026-11-20T09:20:34Z",
+                    "author": {
+                      "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/7c884a5cecdc2778da7a8fd02f123be0e78d1e36",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4283739012",
+                    "body": "My comments cover the open-tabs context path, which goes through the Duo exclusion file policy, and the doc note on the instance feature flags update.",
+                    "system": false,
+                    "createdAt": "2026-11-20T09:57:18Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/6ab52f3e0f9b59655791de3459ab2aadb26bec85",
+              "resolved": true,
+              "resolvedBy": {
+                "username": "viktomas"
+              },
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4283738842",
+                    "body": "The note ties the cached-promise behaviour to a reconfigure, but the reconfigure listener calls `#load()` directly and never touches the throttle. The 5s window starts at the previous `updateInstanceFeatureFlags()` call. Please reword it so callers know when they get a stale resolved promise. Also, the throttled wrapper now swallows listener errors with `.catch(...)`, so `updateInstanceFeatureFlags()` no longer rejects when an `onChanged` listener throws. The doc could say so.",
+                    "system": false,
+                    "createdAt": "2026-11-20T09:57:18Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 147,
+                      "oldLine": null,
+                      "newPath": "packages/core/core/src/feature_flags/instance_feature_flags.ts",
+                      "oldPath": "packages/core/core/src/feature_flags/instance_feature_flags.ts",
+                      "diffRefs": {
+                        "baseSha": "900ec430dab1998975f6fb30a3035258e6669f09",
+                        "headSha": "8d5a731c0946bbb4157617dc1501b88d0889ac6c",
+                        "startSha": "900ec430dab1998975f6fb30a3035258e6669f09"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4283803069",
+                    "body": "changed this line in [version 2 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4891/diffs?diff_id=2227496906&start_sha=8d5a731c0946bbb4157617dc1501b88d0889ac6c#95aa59bdcdab36b3fd05a6266f8e34bc27ce8b2e_147_147)",
+                    "system": true,
+                    "createdAt": "2026-11-20T10:00:26Z",
+                    "author": {
+                      "username": "viktomas",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 147,
+                      "oldLine": null,
+                      "newPath": "packages/core/core/src/feature_flags/instance_feature_flags.ts",
+                      "oldPath": "packages/core/core/src/feature_flags/instance_feature_flags.ts",
+                      "diffRefs": {
+                        "baseSha": "900ec430dab1998975f6fb30a3035258e6669f09",
+                        "headSha": "8d5a731c0946bbb4157617dc1501b88d0889ac6c",
+                        "startSha": "900ec430dab1998975f6fb30a3035258e6669f09"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4283811357",
+                    "body": ":robot: AI-generated\n\nGood catch \u2014 the old wording tied the stale promise to a reconfigure, but the reconfigure listener loads directly and bypasses the throttle. Reworded in 5ec0f2449: the 5s window starts at a previous `updateInstanceFeatureFlags()` call, the returned promise may belong to an older load, and errors thrown by `onChanged` listeners are now logged instead of propagated, so the method never rejects.",
+                    "system": false,
+                    "createdAt": "2026-11-20T10:00:49Z",
+                    "author": {
+                      "username": "viktomas",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 147,
+                      "oldLine": null,
+                      "newPath": "packages/core/core/src/feature_flags/instance_feature_flags.ts",
+                      "oldPath": "packages/core/core/src/feature_flags/instance_feature_flags.ts",
+                      "diffRefs": {
+                        "baseSha": "900ec430dab1998975f6fb30a3035258e6669f09",
+                        "headSha": "8d5a731c0946bbb4157617dc1501b88d0889ac6c",
+                        "startSha": "900ec430dab1998975f6fb30a3035258e6669f09"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/f371bef541d0f8ab5980f3a21a345d62f8634fca",
+              "resolved": true,
+              "resolvedBy": {
+                "username": "viktomas"
+              },
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4283738902",
+                    "body": "The open-tabs context path now waits for the instance flags, although the description says it was left unchanged on purpose to avoid startup latency. `DefaultOpenTabContextProvider` runs `isContextItemAllowed` through this policy, in both `canItemBeAdded` and `#getOpenFiles`. That calls `checkFileExclusion`, which now awaits `whenLoaded()`. `searchSuggestionContextItems` (the code-suggestion context path) therefore blocks until the flags load, or up to 5s on timeout, when a suggestion is requested before the first load. The same applies after a reconfigure that resets the signal. Is this wait intended? If it is, please update the description and add a test. If it is not, this path needs a non-waiting variant.",
+                    "system": false,
+                    "createdAt": "2026-11-20T09:57:18Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 81,
+                      "oldLine": null,
+                      "newPath": "packages/ls/legacy/common/ai_context_management/context_policies/duo_exclusion_file_policy.ts",
+                      "oldPath": "packages/ls/legacy/common/ai_context_management/context_policies/duo_exclusion_file_policy.ts",
+                      "diffRefs": {
+                        "baseSha": "900ec430dab1998975f6fb30a3035258e6669f09",
+                        "headSha": "ec92effa4e339b82823b347d397acea707526fcf",
+                        "startSha": "900ec430dab1998975f6fb30a3035258e6669f09"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4283813344",
+                    "body": ":robot: AI-generated\n\nThe wait is intended: this policy is the security-relevant exclusion gate from #3502's acceptance criteria \u2014 before this MR it silently skipped exclusion while flags were unloaded, so files that should be excluded could end up in context. The cost is bounded: only items requested before the first load completes wait, and at most INSTANCE_FLAGS_LOAD_TIMEOUT_MS (5s) when the load never finishes.\n\nUpdated the MR description to state this explicitly, and added a policy-level test in 5ec0f2449 pinning the behaviour (`isContextItemAllowed` stays pending until the exclusion check resolves). The sync `shouldUseOpenTabs` check in `suggestion_client/helpers.ts` remains unchanged.",
+                    "system": false,
+                    "createdAt": "2026-11-20T10:00:56Z",
+                    "author": {
+                      "username": "viktomas",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 81,
+                      "oldLine": null,
+                      "newPath": "packages/ls/legacy/common/ai_context_management/context_policies/duo_exclusion_file_policy.ts",
+                      "oldPath": "packages/ls/legacy/common/ai_context_management/context_policies/duo_exclusion_file_policy.ts",
+                      "diffRefs": {
+                        "baseSha": "900ec430dab1998975f6fb30a3035258e6669f09",
+                        "headSha": "ec92effa4e339b82823b347d397acea707526fcf",
+                        "startSha": "900ec430dab1998975f6fb30a3035258e6669f09"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4285151503",
+                    "body": "changed this line in [version 4 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4891/diffs?diff_id=2227802091&start_sha=ec92effa4e339b82823b347d397acea707526fcf#6d414b21f2af9feef9c33fab381d5d3c9a688527_81_81)",
+                    "system": true,
+                    "createdAt": "2026-11-20T12:29:18Z",
+                    "author": {
+                      "username": "viktomas",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 81,
+                      "oldLine": null,
+                      "newPath": "packages/ls/legacy/common/ai_context_management/context_policies/duo_exclusion_file_policy.ts",
+                      "oldPath": "packages/ls/legacy/common/ai_context_management/context_policies/duo_exclusion_file_policy.ts",
+                      "diffRefs": {
+                        "baseSha": "900ec430dab1998975f6fb30a3035258e6669f09",
+                        "headSha": "ec92effa4e339b82823b347d397acea707526fcf",
+                        "startSha": "900ec430dab1998975f6fb30a3035258e6669f09"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/f29b5dfca1a316f1622ac5267a0d8b024ff61a22",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4283739046",
+                    "body": "requested changes",
+                    "system": true,
+                    "createdAt": "2026-11-20T09:57:19Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/71de665c631d8ce8f1e4b0bfcc1294392aa7f6b6",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4283802928",
+                    "body": "mentioned in commit 5ec0f24493ac6fd7d72dcb5af6a75966317f5420",
+                    "system": true,
+                    "createdAt": "2026-11-20T10:00:26Z",
+                    "author": {
+                      "username": "viktomas",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/057ccc3803de2e0109b8f19da477213643dccbb6",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4283803271",
+                    "body": "added 1 commit\n\n<ul><li>5ec0f24493ac6fd7d72dcb5af6a75966317f5420 - chore: address duo review feedback on !4891</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4891/diffs?diff_id=2227496906&start_sha=8d5a731c0946bbb4157617dc1501b88d0889ac6c)",
+                    "system": true,
+                    "createdAt": "2026-11-20T10:00:27Z",
+                    "author": {
+                      "username": "viktomas",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/a24802afbadc771475d5fbb6e6e7f7056912e8c8",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4283810025",
+                    "body": "changed the description",
+                    "system": true,
+                    "createdAt": "2026-11-20T10:00:46Z",
+                    "author": {
+                      "username": "viktomas",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/f905d4290edabe12b53e98ed62f98bf34429b4aa",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4283814836",
+                    "body": "resolved all threads",
+                    "system": true,
+                    "createdAt": "2026-11-20T10:01:00Z",
+                    "author": {
+                      "username": "viktomas",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/3d233a0259565b0993afbcd5aa4e219f06e815ff",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4283957172",
+                    "body": "My comments are about the test for the Duo exclusion file policy.\n\nSince my last review, the `updateInstanceFeatureFlags` doc has been fixed. I accepted the author's explanation for the wait in the policy, so that thread is closed.",
+                    "system": false,
+                    "createdAt": "2026-11-20T10:09:13Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/ceb2ff2310aaf37fb6131c3f18f0a6909251a80e",
+              "resolved": true,
+              "resolvedBy": {
+                "username": "viktomas"
+              },
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4283957102",
+                    "body": "This test may not catch the regression it claims to pin. After one `await Promise.resolve()`, `expect(result).toBeUndefined()` can pass even if the policy stops awaiting `checkFileExclusion`. In that case `isContextItemAllowed` returns `Promise.resolve(...)` from an async function. That costs about three microtask ticks before the `.then` callback sets `result`. The single tick here is not enough, so the test would still pass and the later `{ enabled: true }` assertion would also hold. The comment says the test pins the wait. Please flush macrotasks here, as the later `setTimeout` already does. I traced the tick counts by hand and did not run a mutation. Have you checked that the test fails when the `await` is removed from the policy?\n```suggestion:-0+0\n        await new Promise((resolve) => {\n          setTimeout(resolve, 0);\n        });\n```",
+                    "system": false,
+                    "createdAt": "2026-11-20T10:09:13Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 233,
+                      "oldLine": null,
+                      "newPath": "packages/ls/legacy/common/ai_context_management/context_policies/duo_exclusion_file_policy.test.ts",
+                      "oldPath": "packages/ls/legacy/common/ai_context_management/context_policies/duo_exclusion_file_policy.test.ts",
+                      "diffRefs": {
+                        "baseSha": "900ec430dab1998975f6fb30a3035258e6669f09",
+                        "headSha": "5ec0f24493ac6fd7d72dcb5af6a75966317f5420",
+                        "startSha": "900ec430dab1998975f6fb30a3035258e6669f09"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4284159962",
+                    "body": "changed this line in [version 3 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4891/diffs?diff_id=2227569938&start_sha=5ec0f24493ac6fd7d72dcb5af6a75966317f5420#d49f9fa19e4046c8d655531acf3a4293a579dace_233_233)",
+                    "system": true,
+                    "createdAt": "2026-11-20T10:32:37Z",
+                    "author": {
+                      "username": "viktomas",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 233,
+                      "oldLine": null,
+                      "newPath": "packages/ls/legacy/common/ai_context_management/context_policies/duo_exclusion_file_policy.test.ts",
+                      "oldPath": "packages/ls/legacy/common/ai_context_management/context_policies/duo_exclusion_file_policy.test.ts",
+                      "diffRefs": {
+                        "baseSha": "900ec430dab1998975f6fb30a3035258e6669f09",
+                        "headSha": "5ec0f24493ac6fd7d72dcb5af6a75966317f5420",
+                        "startSha": "900ec430dab1998975f6fb30a3035258e6669f09"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4284161099",
+                    "body": ":robot: AI-generated\n\nApplied in ec92effa4 \u2014 the assertion now runs after a macrotask flush, as suggested.\n\nTo answer the question: yes, verified by mutation. Replacing the awaited `checkFileExclusion` call with a synchronously-constructed result (keeping types valid) makes the test fail on `expect(result).toBeUndefined()` \u2014 confirmed just now on this branch. The test genuinely pins the wait.",
+                    "system": false,
+                    "createdAt": "2026-11-20T10:32:45Z",
+                    "author": {
+                      "username": "viktomas",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 233,
+                      "oldLine": null,
+                      "newPath": "packages/ls/legacy/common/ai_context_management/context_policies/duo_exclusion_file_policy.test.ts",
+                      "oldPath": "packages/ls/legacy/common/ai_context_management/context_policies/duo_exclusion_file_policy.test.ts",
+                      "diffRefs": {
+                        "baseSha": "900ec430dab1998975f6fb30a3035258e6669f09",
+                        "headSha": "5ec0f24493ac6fd7d72dcb5af6a75966317f5420",
+                        "startSha": "900ec430dab1998975f6fb30a3035258e6669f09"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/c893b69270cb4d3ecfef0d235dd1c098db9f26cf",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4283957203",
+                    "body": "requested changes",
+                    "system": true,
+                    "createdAt": "2026-11-20T10:09:14Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/2da6a6dc2c7fc38833a7d3df256f85fb3f219bc7",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4284160034",
+                    "body": "added 1 commit\n\n<ul><li>ec92effa4e339b82823b347d397acea707526fcf - test: flush macrotasks before asserting the context policy still waits</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4891/diffs?diff_id=2227569938&start_sha=5ec0f24493ac6fd7d72dcb5af6a75966317f5420)",
+                    "system": true,
+                    "createdAt": "2026-11-20T10:32:38Z",
+                    "author": {
+                      "username": "viktomas",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/b109166a4efd9e4de97e671ec3fb12d666add82a",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4284161453",
+                    "body": "resolved all threads",
+                    "system": true,
+                    "createdAt": "2026-11-20T10:32:48Z",
+                    "author": {
+                      "username": "viktomas",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/e22e887809b095f51a87b98bffd421a5b6222729",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4284188785",
+                    "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- I checked that the policy awaits `checkFileExclusion`, so the test would fail if the await were removed.\n- I checked that the policy test file never enables fake timers, so its real `setTimeout(0)` flush resolves.\n- I checked that the legacy `DefaultFeatureFlagService` forwards `whenLoaded` and `onChanged` with overrides applied.",
+                    "system": false,
+                    "createdAt": "2026-11-20T10:35:50Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/31e7103c9c89e26cda6902d123f7b205b30eadbc",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4284188854",
+                    "body": "approved this merge request",
+                    "system": true,
+                    "createdAt": "2026-11-20T10:35:51Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/4ee474bffe67f7750fa71a78eeb7d65b691e2617",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4285151611",
+                    "body": "added 1 commit\n\n<ul><li>a6abaa4fed3d072fbeb46687de4f71fc7a069100 - refactor: drop the duo context exclusion flag and unused flag refresh</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4891/diffs?diff_id=2227802091&start_sha=ec92effa4e339b82823b347d397acea707526fcf)",
+                    "system": true,
+                    "createdAt": "2026-11-20T12:29:18Z",
+                    "author": {
+                      "username": "viktomas",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/95aca028e251c2ed70b1f2403ce011042c6cf8a3",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4285153410",
+                    "body": "changed the description",
+                    "system": true,
+                    "createdAt": "2026-11-20T12:29:30Z",
+                    "author": {
+                      "username": "viktomas",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/290f9c7ec80aadef970d4c0705e0c7e4e6ac5971",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4285288635",
+                    "body": "I left a comment on how the instance feature flags service waits for flags to load when the API is in an invalid state.",
+                    "system": false,
+                    "createdAt": "2026-11-20T12:49:04Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/9480a30b510750bcdb620cc21e4371bf7da0b1c7",
+              "resolved": true,
+              "resolvedBy": {
+                "username": "viktomas"
+              },
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4285288536",
+                    "body": "When the API ends up in an invalid state, `whenLoaded()` always waits the full 5s. This listener returns early for `isInValidState: false`, so no load starts and the signal never settles. Waiters only wake on the timeout. In the CLI, a failed startup (for example a network error) runs `DiagnosticsReporter.report()`. That calls the flows check, which awaits `whenLoaded()`, so the exit message is delayed by 5s. `/doctor` with a bad token behaves the same. The description says these callers are already network-bound, but here nothing loads at all. Settling the signal on an invalid state would fail fast, and a later valid reconfigure still resets it. A related open question: if the service is first constructed after the last `onApiReconfigured`, no load ever starts and every first caller also waits 5s. Is the service guaranteed to exist before the API initialises in the CLI?\n```suggestion:-0+0\n      if (!data.isInValidState) {\n        // No load will be attempted for an invalid configuration, so don't make waiters sit out the timeout.\n        this.#loaded.resolve();\n        return;\n      }\n      if (data.reason === 'token-rotated') return;\n```",
+                    "system": false,
+                    "createdAt": "2026-11-20T12:49:04Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 117,
+                      "oldLine": 97,
+                      "newPath": "packages/core/core/src/feature_flags/instance_feature_flags.ts",
+                      "oldPath": "packages/core/core/src/feature_flags/instance_feature_flags.ts",
+                      "diffRefs": {
+                        "baseSha": "900ec430dab1998975f6fb30a3035258e6669f09",
+                        "headSha": "a6abaa4fed3d072fbeb46687de4f71fc7a069100",
+                        "startSha": "900ec430dab1998975f6fb30a3035258e6669f09"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4285371817",
+                    "body": "changed this line in [version 5 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4891/diffs?diff_id=2227860568&start_sha=a6abaa4fed3d072fbeb46687de4f71fc7a069100#95aa59bdcdab36b3fd05a6266f8e34bc27ce8b2e_117_117)",
+                    "system": true,
+                    "createdAt": "2026-11-20T13:00:14Z",
+                    "author": {
+                      "username": "viktomas",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 117,
+                      "oldLine": 97,
+                      "newPath": "packages/core/core/src/feature_flags/instance_feature_flags.ts",
+                      "oldPath": "packages/core/core/src/feature_flags/instance_feature_flags.ts",
+                      "diffRefs": {
+                        "baseSha": "900ec430dab1998975f6fb30a3035258e6669f09",
+                        "headSha": "a6abaa4fed3d072fbeb46687de4f71fc7a069100",
+                        "startSha": "900ec430dab1998975f6fb30a3035258e6669f09"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4285380851",
+                    "body": ":robot: AI-generated\n\nGood catch, fixed in f2f8ca19. An invalid-state reconfigure now settles the signal right away, so `duo doctor` and the failed-startup diagnostics don't wait out the timeout. It also bumps the generation, so a load that was still pending from the previous valid configuration is dropped. I didn't take the suggestion verbatim because `reason` only exists on the valid variant of `ApiReconfiguredData`. Tests cover both cases.\n\nOn construction order: `DefaultInstanceFeatureFlagsService` is `@Injectable`, which needle auto-activates in `serviceCollection.build()`. In the CLI that runs before `CliInitializationService` calls `apiService.initialize()`, which fires the first `onApiReconfigured`. The LS works the same way, so the first load isn't missed.",
+                    "system": false,
+                    "createdAt": "2026-11-20T13:01:23Z",
+                    "author": {
+                      "username": "viktomas",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 117,
+                      "oldLine": 97,
+                      "newPath": "packages/core/core/src/feature_flags/instance_feature_flags.ts",
+                      "oldPath": "packages/core/core/src/feature_flags/instance_feature_flags.ts",
+                      "diffRefs": {
+                        "baseSha": "900ec430dab1998975f6fb30a3035258e6669f09",
+                        "headSha": "a6abaa4fed3d072fbeb46687de4f71fc7a069100",
+                        "startSha": "900ec430dab1998975f6fb30a3035258e6669f09"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/de8b3f8cbf2240e173e6d3caf4542bc3751af757",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4285288662",
+                    "body": "requested changes",
+                    "system": true,
+                    "createdAt": "2026-11-20T12:49:05Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/b8fedac50947c231f9eb8d26b4d32c6590b9eca3",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4285371868",
+                    "body": "added 1 commit\n\n<ul><li>9b90906b90e7640527f56834952522240c231315 - fix: settle the instance flag load signal when the API becomes invalid</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4891/diffs?diff_id=2227860568&start_sha=a6abaa4fed3d072fbeb46687de4f71fc7a069100)",
+                    "system": true,
+                    "createdAt": "2026-11-20T13:00:14Z",
+                    "author": {
+                      "username": "viktomas",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/3ed4fea40adb3ce77830aedac3db73ecf2e027ce",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4285380051",
+                    "body": "added 1 commit\n\n<ul><li>f2f8ca19ff8d1aee974ca8e343f2f96dfd1ae184 - fix: settle the instance flag load signal when the API becomes invalid</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4891/diffs?diff_id=2227862907&start_sha=9b90906b90e7640527f56834952522240c231315)",
+                    "system": true,
+                    "createdAt": "2026-11-20T13:01:18Z",
+                    "author": {
+                      "username": "viktomas",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/2678f49be76722563ded8508a8ed1eea9886485a",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4285406174",
+                    "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- An invalid-state reconfigure bumps the generation, so a load still pending from the old valid config is dropped.\n- A valid reconfigure after an invalid one makes a fresh load signal, since the invalid path settles the old one.\n- The token-rotated early return still narrows correctly, because `reason` exists only on the valid variant.",
+                    "system": false,
+                    "createdAt": "2026-11-20T13:04:37Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/e68b4daa37d3a210712b11859cc1f1d7fcfa289a",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4285406281",
+                    "body": "approved this merge request",
+                    "system": true,
+                    "createdAt": "2026-11-20T13:04:38Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/7d1a1e1d330ff6ba86e95d5dd4b5c97631c85eec",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4285661726",
+                    "body": "resolved all threads",
+                    "system": true,
+                    "createdAt": "2026-11-20T13:34:17Z",
+                    "author": {
+                      "username": "viktomas",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/ddbbc42b0e491ed4314fa1effa0400fbcd6c1541",
+              "resolved": true,
+              "resolvedBy": {
+                "username": "viktomas"
+              },
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiscussionNote/4299062297",
+                    "body": "@andrei.zubov can I please ask you for a review? :pray:",
+                    "system": false,
+                    "createdAt": "2026-11-23T08:49:17Z",
+                    "author": {
+                      "username": "viktomas",
+                      "bot": false
+                    },
+                    "position": null
+                  },
+                  {
+                    "id": "gid://gitlab/DiscussionNote/4310710187",
+                    "body": "Thanks for improving this @viktomas ! I've left a few comments for you to consider, could you please have a look? :ping_pong:",
+                    "system": false,
+                    "createdAt": "2026-11-24T11:39:03Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": null
+                  },
+                  {
+                    "id": "gid://gitlab/DiscussionNote/4318931276",
+                    "body": "Thank you @andrei.zubov, can you please have another look? :pray:",
+                    "system": false,
+                    "createdAt": "2026-11-25T08:25:29Z",
+                    "author": {
+                      "username": "viktomas",
+                      "bot": false
+                    },
+                    "position": null
+                  },
+                  {
+                    "id": "gid://gitlab/DiscussionNote/4319202422",
+                    "body": "Thanks for the changes @viktomas ! Looks good to me! :thumbsup:",
+                    "system": false,
+                    "createdAt": "2026-11-25T09:00:12Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/d8a152ecf334d62258565650c1a7526eadfb8ded",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4299062329",
+                    "body": "requested review from @andrei.zubov",
+                    "system": true,
+                    "createdAt": "2026-11-23T08:49:17Z",
+                    "author": {
+                      "username": "viktomas",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/c0e5d8247792da398d7926c0ca2485a6608e901a",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4309576839",
+                    "body": "<!-- triage-ops plan-mr-review-nudge-andrei.zubov info -->\n`andrei.zubov` currently has 12 active review requests \u2014 response may be delayed. Consider reassigning to a different reviewer.\n\n---\n_[Improve this message](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/lib/mr_reviewer_response_helper.rb)_",
+                    "system": false,
+                    "createdAt": "2026-11-24T09:29:53Z",
+                    "author": {
+                      "username": "gitlab-bot",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/17716fa0a6fafc03aaf00d84a7de349416ba1035",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4310709714",
+                    "body": "left review comments",
+                    "system": true,
+                    "createdAt": "2026-11-24T11:38:59Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/e89984cbe97ee282443bd1a357066b4df180398b",
+              "resolved": true,
+              "resolvedBy": {
+                "username": "viktomas"
+              },
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4310709773",
+                    "body": "suggestion (non-blocking): Ship the flag removal as a `fix:` commit so it reaches the changelog.\n\nThis is a real security fix: on `main` the checker read `use_duo_context_exclusion` synchronously, so until the first flag fetch finished (and on 18.2\u201318.4 instances with the flag off) files matching the project's exclusion rules were not excluded. The change currently lives in `a6abaa4fe refactor: ...`, and `CHANGELOG.md` is generated from commit types, so it won't be listed. Something like `fix(duo-access): always enforce context exclusion rules`.",
+                    "system": false,
+                    "createdAt": "2026-11-24T11:39:00Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 61,
+                      "oldLine": null,
+                      "newPath": "packages/ls/legacy/common/services/duo_access/exclusion_checker.ts",
+                      "oldPath": "packages/ls/legacy/common/services/duo_access/exclusion_checker.ts",
+                      "diffRefs": {
+                        "baseSha": "900ec430dab1998975f6fb30a3035258e6669f09",
+                        "headSha": "c5aff8bb7d3e9106057ffe4218516b537c802616",
+                        "startSha": "a62cb8446b68470dd8d0e4148c7abe5fc030f190"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4318906700",
+                    "body": ":robot: AI-generated\n\nThis project squashes on merge (`squash_option: default_on`, default squash template = MR title), so the types of the individual commits never reach `CHANGELOG.md`. The one entry will come from the MR title, `fix: let callers await the first instance feature flag load`. That is a `fix:`, but it doesn't mention context exclusion.\n\nTo make the changelog name the security-relevant part, the MR could be retitled, e.g. `fix: always enforce Duo context exclusion rules and let callers await instance flags`. Leaving that call to @viktomas.",
+                    "system": false,
+                    "createdAt": "2026-11-25T08:22:15Z",
+                    "author": {
+                      "username": "viktomas",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 61,
+                      "oldLine": null,
+                      "newPath": "packages/ls/legacy/common/services/duo_access/exclusion_checker.ts",
+                      "oldPath": "packages/ls/legacy/common/services/duo_access/exclusion_checker.ts",
+                      "diffRefs": {
+                        "baseSha": "900ec430dab1998975f6fb30a3035258e6669f09",
+                        "headSha": "c5aff8bb7d3e9106057ffe4218516b537c802616",
+                        "startSha": "a62cb8446b68470dd8d0e4148c7abe5fc030f190"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4318921848",
+                    "body": "@andrei.zubov this MR is already a fix, would you prefer the suggestion from :robot: ? (fix: always enforce Duo context exclusion rules and let callers await instance flags), if yes, feel free to change the title before merging :bow:",
+                    "system": false,
+                    "createdAt": "2026-11-25T08:24:18Z",
+                    "author": {
+                      "username": "viktomas",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 61,
+                      "oldLine": null,
+                      "newPath": "packages/ls/legacy/common/services/duo_access/exclusion_checker.ts",
+                      "oldPath": "packages/ls/legacy/common/services/duo_access/exclusion_checker.ts",
+                      "diffRefs": {
+                        "baseSha": "900ec430dab1998975f6fb30a3035258e6669f09",
+                        "headSha": "c5aff8bb7d3e9106057ffe4218516b537c802616",
+                        "startSha": "a62cb8446b68470dd8d0e4148c7abe5fc030f190"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4319202315",
+                    "body": "I think it's ok as is, thanks @viktomas ! :thumbsup:",
+                    "system": false,
+                    "createdAt": "2026-11-25T09:00:11Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 61,
+                      "oldLine": null,
+                      "newPath": "packages/ls/legacy/common/services/duo_access/exclusion_checker.ts",
+                      "oldPath": "packages/ls/legacy/common/services/duo_access/exclusion_checker.ts",
+                      "diffRefs": {
+                        "baseSha": "900ec430dab1998975f6fb30a3035258e6669f09",
+                        "headSha": "c5aff8bb7d3e9106057ffe4218516b537c802616",
+                        "startSha": "a62cb8446b68470dd8d0e4148c7abe5fc030f190"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/3ba7bd418173d5a9cf6ff8efb2e1d67b6bedd560",
+              "resolved": true,
+              "resolvedBy": {
+                "username": "viktomas"
+              },
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4310709933",
+                    "body": "issue (non-blocking): Flags from the previous configuration stay readable after a reconfigure.\n\n`#featureFlags` is never cleared, so:\n- on an invalid reconfigure (e.g. logout) waiters are released and `whenLoaded()` resolves immediately, but `isInstanceFlagEnabled` still returns the old instance's values;\n- on a switch to another valid instance the old values show until the new fetch lands;\n- if that fetch fails, `#fetchInstanceFeatureFlags` returns `{}`, the old values stay, and the signal reports \"loaded\".\n\nPre-existing, but the new contract (\"first load attempt for the current API configuration\", \"returns false until flags load\") now promises otherwise. Suggest `this.#featureFlags.clear()` next to `this.#generation += 1`.",
+                    "system": false,
+                    "createdAt": "2026-11-24T11:39:01Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 101,
+                      "oldLine": 96,
+                      "newPath": "packages/core/core/src/feature_flags/instance_feature_flags.ts",
+                      "oldPath": "packages/core/core/src/feature_flags/instance_feature_flags.ts",
+                      "diffRefs": {
+                        "baseSha": "900ec430dab1998975f6fb30a3035258e6669f09",
+                        "headSha": "c5aff8bb7d3e9106057ffe4218516b537c802616",
+                        "startSha": "a62cb8446b68470dd8d0e4148c7abe5fc030f190"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4318906763",
+                    "body": ":robot: AI-generated\n\nFixed in 5ea936564, with one deviation from \"clear next to `generation += 1`\":\n\n- **Invalid reconfigure** (e.g. logout): flags are cleared and listeners get an empty map.\n- **Reconfigure to another instance**: flags are cleared at once. If that load fails, they stay empty, and listeners get the empty map when the load lands.\n- **Same instance**: the old values stay until the reload lands. In the LS every OAuth refresh is a full reconfigure (only the CLI sends `token-rotated`), so a blanket clear would make synchronous readers such as `shouldUseOpenTabs` see every flag off for one fetch every couple of hours.\n\nCovered by the new \"flags of the previous configuration\" tests in `instance_feature_flags.test.ts`.",
+                    "system": false,
+                    "createdAt": "2026-11-25T08:22:16Z",
+                    "author": {
+                      "username": "viktomas",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 101,
+                      "oldLine": 96,
+                      "newPath": "packages/core/core/src/feature_flags/instance_feature_flags.ts",
+                      "oldPath": "packages/core/core/src/feature_flags/instance_feature_flags.ts",
+                      "diffRefs": {
+                        "baseSha": "900ec430dab1998975f6fb30a3035258e6669f09",
+                        "headSha": "c5aff8bb7d3e9106057ffe4218516b537c802616",
+                        "startSha": "a62cb8446b68470dd8d0e4148c7abe5fc030f190"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/0982f4c6c2b50129d1ff7e462039d84841c88731",
+              "resolved": true,
+              "resolvedBy": {
+                "username": "viktomas"
+              },
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4310709986",
+                    "body": "nitpick: `{ settled: false } as LoadSignal` builds a partially initialised object and silences the type checker.\n\nA tiny private class (`#settled`, `#timer`, idempotent `resolve()`) would drop the cast and make \"resolve once\" explicit instead of relying on repeated `r()` being harmless.",
+                    "system": false,
+                    "createdAt": "2026-11-24T11:39:01Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 67,
+                      "oldLine": null,
+                      "newPath": "packages/core/core/src/feature_flags/instance_feature_flags.ts",
+                      "oldPath": "packages/core/core/src/feature_flags/instance_feature_flags.ts",
+                      "diffRefs": {
+                        "baseSha": "900ec430dab1998975f6fb30a3035258e6669f09",
+                        "headSha": "f2f8ca19ff8d1aee974ca8e343f2f96dfd1ae184",
+                        "startSha": "749b3090cd9177719b64bf65525be8402074d51c"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4311068443",
+                    "body": "changed this line in [version 7 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4891/diffs?diff_id=2234091107&start_sha=f2f8ca19ff8d1aee974ca8e343f2f96dfd1ae184#95aa59bdcdab36b3fd05a6266f8e34bc27ce8b2e_67_60)",
+                    "system": true,
+                    "createdAt": "2026-11-24T12:23:36Z",
+                    "author": {
+                      "username": "viktomas",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 67,
+                      "oldLine": null,
+                      "newPath": "packages/core/core/src/feature_flags/instance_feature_flags.ts",
+                      "oldPath": "packages/core/core/src/feature_flags/instance_feature_flags.ts",
+                      "diffRefs": {
+                        "baseSha": "900ec430dab1998975f6fb30a3035258e6669f09",
+                        "headSha": "f2f8ca19ff8d1aee974ca8e343f2f96dfd1ae184",
+                        "startSha": "749b3090cd9177719b64bf65525be8402074d51c"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4318906803",
+                    "body": ":robot: AI-generated\n\nFixed in 5ea936564. `LoadSignal` is now a small class with an idempotent `resolve()` and a `resolveAfter()` that starts the timeout only once. It lives in its own `load_signal.ts` because of eslint's `max-classes-per-file`.",
+                    "system": false,
+                    "createdAt": "2026-11-25T08:22:16Z",
+                    "author": {
+                      "username": "viktomas",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 67,
+                      "oldLine": null,
+                      "newPath": "packages/core/core/src/feature_flags/instance_feature_flags.ts",
+                      "oldPath": "packages/core/core/src/feature_flags/instance_feature_flags.ts",
+                      "diffRefs": {
+                        "baseSha": "900ec430dab1998975f6fb30a3035258e6669f09",
+                        "headSha": "f2f8ca19ff8d1aee974ca8e343f2f96dfd1ae184",
+                        "startSha": "749b3090cd9177719b64bf65525be8402074d51c"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/b2548a7710f1d2630a612ff063d31fd09d014e33",
+              "resolved": true,
+              "resolvedBy": {
+                "username": "viktomas"
+              },
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4310710016",
+                    "body": "nitpick: `INSTANCE_FLAGS_LOAD_TIMEOUT_MS` is only used by the test, which imports it from `./instance_feature_flags`. Dropping it from the package index keeps it out of `@gitlab-org/core`'s public API.",
+                    "system": false,
+                    "createdAt": "2026-11-24T11:39:01Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 4,
+                      "oldLine": null,
+                      "newPath": "packages/core/core/src/feature_flags/index.ts",
+                      "oldPath": "packages/core/core/src/feature_flags/index.ts",
+                      "diffRefs": {
+                        "baseSha": "900ec430dab1998975f6fb30a3035258e6669f09",
+                        "headSha": "f2f8ca19ff8d1aee974ca8e343f2f96dfd1ae184",
+                        "startSha": "749b3090cd9177719b64bf65525be8402074d51c"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4311068455",
+                    "body": "changed this line in [version 7 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4891/diffs?diff_id=2234091107&start_sha=f2f8ca19ff8d1aee974ca8e343f2f96dfd1ae184#83b1490bce7100f81322291e1b68f7a8e80e4b20_4_4)",
+                    "system": true,
+                    "createdAt": "2026-11-24T12:23:36Z",
+                    "author": {
+                      "username": "viktomas",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 4,
+                      "oldLine": null,
+                      "newPath": "packages/core/core/src/feature_flags/index.ts",
+                      "oldPath": "packages/core/core/src/feature_flags/index.ts",
+                      "diffRefs": {
+                        "baseSha": "900ec430dab1998975f6fb30a3035258e6669f09",
+                        "headSha": "f2f8ca19ff8d1aee974ca8e343f2f96dfd1ae184",
+                        "startSha": "749b3090cd9177719b64bf65525be8402074d51c"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4318906832",
+                    "body": ":robot: AI-generated\n\nFixed in 5ea936564. Removed from the package index; the test still imports it from `./instance_feature_flags`.",
+                    "system": false,
+                    "createdAt": "2026-11-25T08:22:16Z",
+                    "author": {
+                      "username": "viktomas",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 4,
+                      "oldLine": null,
+                      "newPath": "packages/core/core/src/feature_flags/index.ts",
+                      "oldPath": "packages/core/core/src/feature_flags/index.ts",
+                      "diffRefs": {
+                        "baseSha": "900ec430dab1998975f6fb30a3035258e6669f09",
+                        "headSha": "f2f8ca19ff8d1aee974ca8e343f2f96dfd1ae184",
+                        "startSha": "749b3090cd9177719b64bf65525be8402074d51c"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/602d56fb22a2c138ebe36fb935a1ac7a2aa8392d",
+              "resolved": true,
+              "resolvedBy": {
+                "username": "viktomas"
+              },
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4310710035",
+                    "body": "suggestion (non-blocking): Extract the override merge into one helper used by both `onChanged` and `isInstanceFlagEnabled`.\n\nBoth now encode \"only `true` overrides apply\" separately; the comment's guarantee (\"listeners never see a flag value that contradicts isInstanceFlagEnabled\") holds only while the two copies agree.",
+                    "system": false,
+                    "createdAt": "2026-11-24T11:39:01Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 29,
+                      "oldLine": null,
+                      "newPath": "packages/ls/legacy/common/feature_flags.ts",
+                      "oldPath": "packages/ls/legacy/common/feature_flags.ts",
+                      "diffRefs": {
+                        "baseSha": "900ec430dab1998975f6fb30a3035258e6669f09",
+                        "headSha": "c5aff8bb7d3e9106057ffe4218516b537c802616",
+                        "startSha": "a62cb8446b68470dd8d0e4148c7abe5fc030f190"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4318906867",
+                    "body": ":robot: AI-generated\n\nFixed in 924150493. The \"only `true` overrides apply\" rule now lives in one `#applyOverride` helper, which both `isInstanceFlagEnabled` and `onChanged` use. A new test checks that a `false` override never turns a flag off in either path.",
+                    "system": false,
+                    "createdAt": "2026-11-25T08:22:17Z",
+                    "author": {
+                      "username": "viktomas",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 29,
+                      "oldLine": null,
+                      "newPath": "packages/ls/legacy/common/feature_flags.ts",
+                      "oldPath": "packages/ls/legacy/common/feature_flags.ts",
+                      "diffRefs": {
+                        "baseSha": "900ec430dab1998975f6fb30a3035258e6669f09",
+                        "headSha": "c5aff8bb7d3e9106057ffe4218516b537c802616",
+                        "startSha": "a62cb8446b68470dd8d0e4148c7abe5fc030f190"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/0b2e8489e54a550b1d77856c83f53b3812b28602",
+              "resolved": true,
+              "resolvedBy": {
+                "username": "viktomas"
+              },
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4310710062",
+                    "body": "issue (non-blocking): This comment gives the wrong reason for the direct read.\n\nThis plugin is LS-only, and the LS `DefaultFeatureFlagService` now always has `onChanged`. Also `diffEmitter`/`EventEmitterImpl` don't replay on subscribe, so there is no duplicated first notification. The real reason is the missing replay:\n\n```suggestion:-0+1\n        // onChanged doesn't replay the last value, so send the current one first.\n```",
+                    "system": false,
+                    "createdAt": "2026-11-24T11:39:02Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 225,
+                      "oldLine": null,
+                      "newPath": "packages/ls/webview/agentic_chat/src/plugin/index.ts",
+                      "oldPath": "packages/ls/webview/agentic_chat/src/plugin/index.ts",
+                      "diffRefs": {
+                        "baseSha": "900ec430dab1998975f6fb30a3035258e6669f09",
+                        "headSha": "f2f8ca19ff8d1aee974ca8e343f2f96dfd1ae184",
+                        "startSha": "749b3090cd9177719b64bf65525be8402074d51c"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4311068479",
+                    "body": "changed this line in [version 7 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4891/diffs?diff_id=2234091107&start_sha=f2f8ca19ff8d1aee974ca8e343f2f96dfd1ae184#2477cad83aba639e09c3cff1423d62ee442f383c_225_230)",
+                    "system": true,
+                    "createdAt": "2026-11-24T12:23:36Z",
+                    "author": {
+                      "username": "viktomas",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 225,
+                      "oldLine": null,
+                      "newPath": "packages/ls/webview/agentic_chat/src/plugin/index.ts",
+                      "oldPath": "packages/ls/webview/agentic_chat/src/plugin/index.ts",
+                      "diffRefs": {
+                        "baseSha": "900ec430dab1998975f6fb30a3035258e6669f09",
+                        "headSha": "f2f8ca19ff8d1aee974ca8e343f2f96dfd1ae184",
+                        "startSha": "749b3090cd9177719b64bf65525be8402074d51c"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4318906903",
+                    "body": ":robot: AI-generated\n\nAgreed the old wording was wrong; reworded in c5aff8bb7, but not to the suggested text. The core `onChanged` does replay. It calls `listener(new Map(this.#featureFlags))` straight away (`packages/core/core/src/feature_flags/instance_feature_flags.ts:281`, covered by \"should emit initial state to new listeners immediately\"). It is the underlying `diffEmitter` that doesn't replay. So in the LS the direct read does duplicate the first notification.\n\nIt stays because `onChanged` is optional on `FeatureFlagService`. The comment now says:\n\n```ts\n// onChanged replays the current flags on subscribe, but it is optional on\n// FeatureFlagService, so read the current value directly too.\n```",
+                    "system": false,
+                    "createdAt": "2026-11-25T08:22:17Z",
+                    "author": {
+                      "username": "viktomas",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 225,
+                      "oldLine": null,
+                      "newPath": "packages/ls/webview/agentic_chat/src/plugin/index.ts",
+                      "oldPath": "packages/ls/webview/agentic_chat/src/plugin/index.ts",
+                      "diffRefs": {
+                        "baseSha": "900ec430dab1998975f6fb30a3035258e6669f09",
+                        "headSha": "f2f8ca19ff8d1aee974ca8e343f2f96dfd1ae184",
+                        "startSha": "749b3090cd9177719b64bf65525be8402074d51c"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/07b3dd2ac8748c3d441c151d36f412cea1b4864e",
+              "resolved": true,
+              "resolvedBy": {
+                "username": "viktomas"
+              },
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4310710087",
+                    "body": "suggestion (non-blocking): Include this subscription in the disposable the handler now returns.\n\n`onApiReconfigured` is never disposed, so every connected webview instance leaks a listener that keeps sending `setAuthenticationStatus` to a disposed `messageBus`. Pre-existing, but now that the handler returns `{ dispose }` it's a one-line addition.",
+                    "system": false,
+                    "createdAt": "2026-11-24T11:39:02Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 161,
+                      "oldLine": 158,
+                      "newPath": "packages/ls/webview/agentic_chat/src/plugin/index.ts",
+                      "oldPath": "packages/ls/webview/agentic_chat/src/plugin/index.ts",
+                      "diffRefs": {
+                        "baseSha": "900ec430dab1998975f6fb30a3035258e6669f09",
+                        "headSha": "f2f8ca19ff8d1aee974ca8e343f2f96dfd1ae184",
+                        "startSha": "749b3090cd9177719b64bf65525be8402074d51c"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4311068502",
+                    "body": "changed this line in [version 7 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4891/diffs?diff_id=2234091107&start_sha=f2f8ca19ff8d1aee974ca8e343f2f96dfd1ae184#2477cad83aba639e09c3cff1423d62ee442f383c_161_162)",
+                    "system": true,
+                    "createdAt": "2026-11-24T12:23:36Z",
+                    "author": {
+                      "username": "viktomas",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 161,
+                      "oldLine": 158,
+                      "newPath": "packages/ls/webview/agentic_chat/src/plugin/index.ts",
+                      "oldPath": "packages/ls/webview/agentic_chat/src/plugin/index.ts",
+                      "diffRefs": {
+                        "baseSha": "900ec430dab1998975f6fb30a3035258e6669f09",
+                        "headSha": "f2f8ca19ff8d1aee974ca8e343f2f96dfd1ae184",
+                        "startSha": "749b3090cd9177719b64bf65525be8402074d51c"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4318906952",
+                    "body": ":robot: AI-generated\n\nFixed in c5aff8bb7. The instance's disposable now also disposes the `onApiReconfigured` subscription.",
+                    "system": false,
+                    "createdAt": "2026-11-25T08:22:17Z",
+                    "author": {
+                      "username": "viktomas",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 161,
+                      "oldLine": 158,
+                      "newPath": "packages/ls/webview/agentic_chat/src/plugin/index.ts",
+                      "oldPath": "packages/ls/webview/agentic_chat/src/plugin/index.ts",
+                      "diffRefs": {
+                        "baseSha": "900ec430dab1998975f6fb30a3035258e6669f09",
+                        "headSha": "f2f8ca19ff8d1aee974ca8e343f2f96dfd1ae184",
+                        "startSha": "749b3090cd9177719b64bf65525be8402074d51c"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/db2390b6d4e37fa47a35e2f0264f77523466e581",
+              "resolved": true,
+              "resolvedBy": {
+                "username": "viktomas"
+              },
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4310710107",
+                    "body": "question: Should `extension.onNotification('switchView', ...)` a few lines up get the same treatment?\n\nIt is registered inside `webviewReady` too, so it piles up on every webview reload, which is the exact case this comment describes. Fine to leave out of scope, but worth fixing alongside or noting.",
+                    "system": false,
+                    "createdAt": "2026-11-24T11:39:02Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 243,
+                      "oldLine": null,
+                      "newPath": "packages/ls/webview/agentic_chat/src/plugin/index.ts",
+                      "oldPath": "packages/ls/webview/agentic_chat/src/plugin/index.ts",
+                      "diffRefs": {
+                        "baseSha": "900ec430dab1998975f6fb30a3035258e6669f09",
+                        "headSha": "f2f8ca19ff8d1aee974ca8e343f2f96dfd1ae184",
+                        "startSha": "749b3090cd9177719b64bf65525be8402074d51c"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4311068521",
+                    "body": "changed this line in [version 7 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4891/diffs?diff_id=2234091107&start_sha=f2f8ca19ff8d1aee974ca8e343f2f96dfd1ae184#2477cad83aba639e09c3cff1423d62ee442f383c_243_247)",
+                    "system": true,
+                    "createdAt": "2026-11-24T12:23:36Z",
+                    "author": {
+                      "username": "viktomas",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 243,
+                      "oldLine": null,
+                      "newPath": "packages/ls/webview/agentic_chat/src/plugin/index.ts",
+                      "oldPath": "packages/ls/webview/agentic_chat/src/plugin/index.ts",
+                      "diffRefs": {
+                        "baseSha": "900ec430dab1998975f6fb30a3035258e6669f09",
+                        "headSha": "f2f8ca19ff8d1aee974ca8e343f2f96dfd1ae184",
+                        "startSha": "749b3090cd9177719b64bf65525be8402074d51c"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4318906973",
+                    "body": ":robot: AI-generated\n\nYes, fixed alongside in c5aff8bb7. The `switchView` subscription and the feature flag subscription are now kept together. Both are replaced on every `webviewReady` and disposed when the instance disconnects. The plugin lifecycle tests cover both.",
+                    "system": false,
+                    "createdAt": "2026-11-25T08:22:18Z",
+                    "author": {
+                      "username": "viktomas",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 243,
+                      "oldLine": null,
+                      "newPath": "packages/ls/webview/agentic_chat/src/plugin/index.ts",
+                      "oldPath": "packages/ls/webview/agentic_chat/src/plugin/index.ts",
+                      "diffRefs": {
+                        "baseSha": "900ec430dab1998975f6fb30a3035258e6669f09",
+                        "headSha": "f2f8ca19ff8d1aee974ca8e343f2f96dfd1ae184",
+                        "startSha": "749b3090cd9177719b64bf65525be8402074d51c"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/ffdfef24f9595a59a6dfc99d5951cf86d63607b6",
+              "resolved": true,
+              "resolvedBy": {
+                "username": "viktomas"
+              },
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4310710123",
+                    "body": "nitpick: `@gitlab-org/disposable` isn't declared in `packages/ls/webview/agentic_chat/package.json`. `lint:boundaries` passes, probably because the import is type-only; either add the dependency or make it `import type`.",
+                    "system": false,
+                    "createdAt": "2026-11-24T11:39:02Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 3,
+                      "oldLine": null,
+                      "newPath": "packages/ls/webview/agentic_chat/src/plugin/index.ts",
+                      "oldPath": "packages/ls/webview/agentic_chat/src/plugin/index.ts",
+                      "diffRefs": {
+                        "baseSha": "900ec430dab1998975f6fb30a3035258e6669f09",
+                        "headSha": "f2f8ca19ff8d1aee974ca8e343f2f96dfd1ae184",
+                        "startSha": "749b3090cd9177719b64bf65525be8402074d51c"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4311068542",
+                    "body": "changed this line in [version 7 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4891/diffs?diff_id=2234091107&start_sha=f2f8ca19ff8d1aee974ca8e343f2f96dfd1ae184#2477cad83aba639e09c3cff1423d62ee442f383c_3_3)",
+                    "system": true,
+                    "createdAt": "2026-11-24T12:23:37Z",
+                    "author": {
+                      "username": "viktomas",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 3,
+                      "oldLine": null,
+                      "newPath": "packages/ls/webview/agentic_chat/src/plugin/index.ts",
+                      "oldPath": "packages/ls/webview/agentic_chat/src/plugin/index.ts",
+                      "diffRefs": {
+                        "baseSha": "900ec430dab1998975f6fb30a3035258e6669f09",
+                        "headSha": "f2f8ca19ff8d1aee974ca8e343f2f96dfd1ae184",
+                        "startSha": "749b3090cd9177719b64bf65525be8402074d51c"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4318906995",
+                    "body": ":robot: AI-generated\n\nFixed in c5aff8bb7 with `import type`, so no new dependency.",
+                    "system": false,
+                    "createdAt": "2026-11-25T08:22:18Z",
+                    "author": {
+                      "username": "viktomas",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 3,
+                      "oldLine": null,
+                      "newPath": "packages/ls/webview/agentic_chat/src/plugin/index.ts",
+                      "oldPath": "packages/ls/webview/agentic_chat/src/plugin/index.ts",
+                      "diffRefs": {
+                        "baseSha": "900ec430dab1998975f6fb30a3035258e6669f09",
+                        "headSha": "f2f8ca19ff8d1aee974ca8e343f2f96dfd1ae184",
+                        "startSha": "749b3090cd9177719b64bf65525be8402074d51c"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/d2c015611ee29637cfa4e0236253c88e0e3567c3",
+              "resolved": true,
+              "resolvedBy": {
+                "username": "viktomas"
+              },
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4310710139",
+                    "body": "**question** Will duo CLI still work with these versions of GitLab?",
+                    "system": false,
+                    "createdAt": "2026-11-24T11:39:02Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": null,
+                      "oldLine": 31,
+                      "newPath": "packages/core/core/src/feature_flags/constants.ts",
+                      "oldPath": "packages/core/core/src/feature_flags/constants.ts",
+                      "diffRefs": {
+                        "baseSha": "900ec430dab1998975f6fb30a3035258e6669f09",
+                        "headSha": "c5aff8bb7d3e9106057ffe4218516b537c802616",
+                        "startSha": "a62cb8446b68470dd8d0e4148c7abe5fc030f190"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4318907015",
+                    "body": ":robot: AI-generated\n\nYes. The CLI never read `use_duo_context_exclusion`:\n\n- Its only reader was `DefaultDuoExclusionChecker`, which is LS-only. Nothing under `packages/cli` wires `DuoExclusionChecker`.\n- Removing the enum entry only drops the flag from the batch flag query. The CLI's `FeatureFlagService` (`packages/cli/app/src/di.ts:492-496`) just delegates to the instance flags.\n\nFor the LS on older instances, exclusion rules are only requested on GitLab \u2265 18.2 (`packages/ls/legacy/common/services/duo_access/workspace_project_access_cache.ts:450-458`). Below that, a project's rules are `[]`, so nothing is excluded, the same as before.",
+                    "system": false,
+                    "createdAt": "2026-11-25T08:22:18Z",
+                    "author": {
+                      "username": "viktomas",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": null,
+                      "oldLine": 31,
+                      "newPath": "packages/core/core/src/feature_flags/constants.ts",
+                      "oldPath": "packages/core/core/src/feature_flags/constants.ts",
+                      "diffRefs": {
+                        "baseSha": "900ec430dab1998975f6fb30a3035258e6669f09",
+                        "headSha": "c5aff8bb7d3e9106057ffe4218516b537c802616",
+                        "startSha": "a62cb8446b68470dd8d0e4148c7abe5fc030f190"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/d453401a527e5c9f35fa91bbc825aaab31da00cd",
+              "resolved": true,
+              "resolvedBy": {
+                "username": "viktomas"
+              },
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4310710164",
+                    "body": "**suggestion** Adding `implements FeatureFlagService` to the class would be helpful and also type-check the new `onChanged` signature against the interface.",
+                    "system": false,
+                    "createdAt": "2026-11-24T11:39:03Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 12,
+                      "oldLine": 11,
+                      "newPath": "packages/ls/legacy/common/feature_flags.ts",
+                      "oldPath": "packages/ls/legacy/common/feature_flags.ts",
+                      "diffRefs": {
+                        "baseSha": "900ec430dab1998975f6fb30a3035258e6669f09",
+                        "headSha": "f2f8ca19ff8d1aee974ca8e343f2f96dfd1ae184",
+                        "startSha": "749b3090cd9177719b64bf65525be8402074d51c"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4311068587",
+                    "body": "changed this line in [version 7 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4891/diffs?diff_id=2234091107&start_sha=f2f8ca19ff8d1aee974ca8e343f2f96dfd1ae184#0550d9da88d9df627948cf767c6f066a30b2ce48_12_12)",
+                    "system": true,
+                    "createdAt": "2026-11-24T12:23:37Z",
+                    "author": {
+                      "username": "viktomas",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 12,
+                      "oldLine": 11,
+                      "newPath": "packages/ls/legacy/common/feature_flags.ts",
+                      "oldPath": "packages/ls/legacy/common/feature_flags.ts",
+                      "diffRefs": {
+                        "baseSha": "900ec430dab1998975f6fb30a3035258e6669f09",
+                        "headSha": "f2f8ca19ff8d1aee974ca8e343f2f96dfd1ae184",
+                        "startSha": "749b3090cd9177719b64bf65525be8402074d51c"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4318907061",
+                    "body": ":robot: AI-generated\n\nFixed in 924150493. `DefaultFeatureFlagService implements FeatureFlagService` now, and `bun run compile` passes with it.",
+                    "system": false,
+                    "createdAt": "2026-11-25T08:22:19Z",
+                    "author": {
+                      "username": "viktomas",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 12,
+                      "oldLine": 11,
+                      "newPath": "packages/ls/legacy/common/feature_flags.ts",
+                      "oldPath": "packages/ls/legacy/common/feature_flags.ts",
+                      "diffRefs": {
+                        "baseSha": "900ec430dab1998975f6fb30a3035258e6669f09",
+                        "headSha": "f2f8ca19ff8d1aee974ca8e343f2f96dfd1ae184",
+                        "startSha": "749b3090cd9177719b64bf65525be8402074d51c"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/0f473f2200a2dd1d872eb2af76ff6cd935b23869",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4311068653",
+                    "body": "added 3 commits\n\n<ul><li>5ea936564c97b420ff937f8142b8163ca854d11b - fix(core): don&#39;t serve instance flags from a previous configuration</li><li>92415049360631f54c6230570a1bf35e454791c3 - refactor(ls): share the feature flag override rule between reads and onChanged</li><li>c5aff8bb7d3e9106057ffe4218516b537c802616 - fix(ls): dispose all agentic chat webview instance subscriptions</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4891/diffs?diff_id=2234091107&start_sha=f2f8ca19ff8d1aee974ca8e343f2f96dfd1ae184)",
+                    "system": true,
+                    "createdAt": "2026-11-24T12:23:37Z",
+                    "author": {
+                      "username": "viktomas",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/1757e931b6de92a7a7a9e017ad86b51d4d0e34dc",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4311241218",
+                    "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- An invalid-state reconfigure bumps the generation and settles the signal, so waiters don't sit out the timeout.\n- The agentic chat plugin's `webviewReady` and dispose paths replace and dispose their own subscriptions, with no leak across reloads.\n- The `featureFlagOverrides` merge in `onChanged` only turns flags on, matching `isInstanceFlagEnabled`'s semantics.",
+                    "system": false,
+                    "createdAt": "2026-11-24T12:44:04Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/d86c7d740a937ab25247b6eccc5ffa06b62726d8",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4311241543",
+                    "body": "approved this merge request",
+                    "system": true,
+                    "createdAt": "2026-11-24T12:44:06Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/efea6e9543064a1fde8aa27294499e9189cc480a",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4318906658",
+                    "body": "left review comments",
+                    "system": true,
+                    "createdAt": "2026-11-25T08:22:15Z",
+                    "author": {
+                      "username": "viktomas",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/eb9d079fb596dba2a679b2c4d3c3452b95cef107",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4318931634",
+                    "body": "requested review from @andrei.zubov",
+                    "system": true,
+                    "createdAt": "2026-11-25T08:25:31Z",
+                    "author": {
+                      "username": "viktomas",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/dd26f9434ed78acf7c367444248717bcf5883ff2",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4319202237",
+                    "body": "left review comments",
+                    "system": true,
+                    "createdAt": "2026-11-25T09:00:10Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/1f38156c4fcff20077905e86cb15ccf865faa587",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4319202415",
+                    "body": "approved this merge request",
+                    "system": true,
+                    "createdAt": "2026-11-25T09:00:12Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/dd069c15a9e7eac97dd65a229588d8199d2977a7",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4319204129",
+                    "body": "mentioned in commit ce3a6aee7bedebec645b8e1064a5ec54b9f8b7f0",
+                    "system": true,
+                    "createdAt": "2026-11-25T09:00:26Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/28fa1b3f648d6443c73c5569d42749fa4b7ae0c2",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4333227764",
+                    "body": "resolved all threads",
+                    "system": true,
+                    "createdAt": "2026-11-26T15:29:31Z",
+                    "author": {
+                      "username": "viktomas",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/a8c4c692e828bcd837f4a8131388c0015e303724",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4370464466",
+                    "body": ":tada: This MR is included in version 10.6.0 :tada:\n\nThe release is available on [GitLab release](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/releases/v10.6.0).\n\nYour **[semantic-release](https://github.com/semantic-release/semantic-release)** bot :package: :rocket:",
+                    "system": false,
+                    "createdAt": "2026-12-01T22:14:02Z",
+                    "author": {
+                      "username": "project_46519181_bot_ff7bba38e0eaf05d8bda03ad4a40d049",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

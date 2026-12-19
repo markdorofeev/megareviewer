@@ -1,0 +1,86 @@
+{
+  "slug": "vscode-auth-errors",
+  "series": "gitlab-org/gitlab-vscode-extension!3562",
+  "repository": "https://gitlab.com/gitlab-org/gitlab-vscode-extension",
+  "author": "mosumah",
+  "base": "1ece121607a59315b9f0886961af847f0a3b8073",
+  "reviewed": "079a2b7f313c07ab7011338900cee5de65c5d07c",
+  "now": "3dc733e5c066d7646246696f931902cf3077057b",
+  "baseNow": "1ece121607a59315b9f0886961af847f0a3b8073",
+  "title": "fix: show actionable messages for 401/403 auth errors",
+  "description": "## Description\n\nAuth failures (401/403) produced generic, misleading or missing error messages. This MR makes them specific and actionable.\n\n* `FetchError`:\n  * Added `isUnauthorized()` (401), `isForbidden()` (403) and `getGitLabMessage()`. `getGitLabMessage()` returns GitLab's reason from the response body, such as `403 Forbidden - Your account has been blocked.`. It ignores a bare `403 Forbidden`, which GitLab sends when it has no reason.\n  * New messages, replacing \"Fetching resource from … failed\":\n    * An invalid token now says \"Your GitLab token is expired or revoked.\"\n    * A bare 401 says \"Your GitLab token is invalid or has expired (401 Unauthorized).\"\n    * A 403 shows GitLab's reason when there is one. Otherwise it says \"Your GitLab token is missing a required scope or you lack permission (403 Forbidden).\"\n  * Auth messages no longer include internal resource names such as \"issuables\". `details.response.url` now records the failing endpoint in the log.\n* Add account (`getUserForCredentialsOrFail`):\n  * It now shares the `api` scope check (`checkTokenScopes`) with Validate Accounts.\n  * A 403 shows GitLab's reason when it gives one, and otherwise the existing \"Check your instance URL and network connection\" message.\n  * A token that isn't a personal access token (400 from the scope check) skips the check.\n* Remote file system: 401/403 now throw `FileSystemError.NoPermissions` instead of being swallowed into `FileNotFound` (`nullIf40x` is renamed `nullIf404`). 404 still maps to `FileNotFound`.\n* Validate Accounts:\n  * The stored-account message now reads \"is invalid, expired or revoked\", consistent with the env-var account message. The old \"has expired or been revoked\" was wrong for a mistyped token.\n  * Env-var accounts (`GITLAB_WORKFLOW_TOKEN`, `GITLAB_TOKEN`) now get the same `api` scope check as the add-account flow. A missing scope is reported once, naming the variable to fix.\n  * The check is skipped only when `/personal_access_tokens/self` returns 400 (not a personal access token).\n  * An env-var 403 with a GitLab reason is reported with that reason and the variable name. Any other 403 is reported as a connection problem.\n  * The variable-naming logic is shared in one helper.\n* Sidebar `ErrorItem`: the current branch view and custom query items now show the actual error message instead of the generic \"Error occurred, please try to refresh.\" Non-`Error` throwables still fall back to the generic message.\n* `handleError`:\n  * A 401 `FetchError` now adds a **Validate Accounts** action, which runs `gl.validateAccounts` and offers **Re-authenticate** for the broken account.\n  * The action is shown only when that command is registered, so it never appears in the Web IDE.\n  * 403s and other errors are unchanged.\n\n<!---\nThis MR needs to produce conventional commit(s) in the main branch.\nEnsure one of the following:\n- the MR title is a conventional commit message and the MR is set to squash\n- the MR is not set to squash and all MR commits have valid conventional commit messages\n\nDocs: https://gitlab.com/gitlab-org/gitlab-vscode-extension/blob/main/docs/developer/commits.md?plain=0#commit-conventions-->\n\n<!--- Describe your changes in detail-->\n\n## Related Issues\n\n<!--- This project only accepts merge requests related to open issues\nIf suggesting a new feature or change, please discuss it in an issue first\nIf fixing a bug, there should be an issue describing it with steps to reproduce-->\n\nResolves #2362\n\n## How has this been tested?\n\n### **Manual (Extension Development Host, local GitLab instance):**\n\nrun `npm run watch:desktop`, then press F5 with **Run Extension (without build)**, against a local GitLab instance. Create these personal access tokens first:\n\n* A: `api` scope. (will need to recreate after revoking)\n* B: `read_api` scope only.\n* C: will just be a made-up string, `glpat-garbage`. It is never created on the instance.\n\n### **Extension Development Host (stored accounts and remote file system)**\n\nStart the Development Host normally with F5.\n\n1. Add an account with token C.\n   * Should still show \"API Unauthorized: … Is your token valid?\".\n\n     ![Screenshot 2026-11-25 at 5.32.11 PM.png](/uploads/d27d0992fc8d666d555f7ae1585ba374/Screenshot_2026-11-25_at_5.32.11_PM.png){width=\"451\" height=\"97\"}\n2. Add an account with token B.\n   * Should still show the \"missing 'api' scope\" error.\n\n     ![Screenshot 2026-11-25 at 4.49.38 PM.png](/uploads/216036b1487bd616259e2f6993c30520/Screenshot_2026-11-25_at_4.49.38_PM.png){width=\"503\" height=\"109\"}\n3. Add an account with token A, revoke it in GitLab, then run `GitLab: Validate Accounts`.\n   * Shows \"…is invalid, expired or revoked\" with **Re-authenticate** and **Ignore Error**.\n\n     | Before | After |\n     |--------|-------|\n     | ![Screenshot 2026-11-25 at 5.50.19 PM.png](/uploads/48bd9cca8fab85c1dd0b3f49c84cde3b/Screenshot_2026-11-25_at_5.50.19_PM.png){width=\"465\" height=\"101\"} | ![Screenshot 2026-11-25 at 6.17.08 PM.png](/uploads/5f1b96098b058ddcb40d10221e4573a3/Screenshot_2026-11-25_at_6.17.08_PM.png){width=\"471\" height=\"108\"} |\n\n4. Add an account with token A, run `GitLab: Open Remote Repository` and open a project. Before expanding a folder, revoke the token, then go back to the window and expand a folder.\n   * Shows an access-denied error, not a non existent file error.\n\n     | Before | After |\n     |--------|-------|\n     | ![Screen Recording 2026-11-25 at 6.38.33 PM.mov](/uploads/d886df56dfd6c753b6f01ddb8720e334/Screen_Recording_2026-11-25_at_6.38.33_PM.mov){width=\"900\" height=\"544\"} | ![Screen Recording 2026-11-25 at 6.34.57 PM.mov](/uploads/e048cf79c486e4b640832c363026bce2/Screen_Recording_2026-11-25_at_6.34.57_PM.mov){width=\"900\" height=\"544\"} |\n\n5. Add an account with token `A`. Revoke the token, then trigger an error popup from `handleError`, for example by expanding a custom query.\n   * The popup has a **Validate Accounts** button, and clicking it opens the validate flow with **Re-authenticate**.\n\n     ![Screen Recording 2026-11-25 at 7.06.25 PM.mov](/uploads/538cae658647374f6125ec326fc4db30/Screen_Recording_2026-11-25_at_7.06.25_PM.mov){width=\"900\" height=\"544\"}\n\n### **Environment variables**\n\nIn `.vscode/launch.json`, add an `env` block to the **Run Extension** configuration. Don't commit this change, this is only for testing env-var only workspaces.\n\n```\n\"env\": {\n  \"GITLAB_WORKFLOW_INSTANCE_URL\": \"<instance_url>\", // for example http://gitlab.caproni.test\n  \"GITLAB_WORKFLOW_TOKEN\": \"<token>\"\n}\n```\n\nSet `GITLAB_WORKFLOW_TOKEN` as each step says, press F5 and wait for the Extension Development Host to start. Change the value and restart the debug session between steps.\n\n1. Set `GITLAB_WORKFLOW_TOKEN` to token C.\n   * Shows a message naming `GITLAB_WORKFLOW_TOKEN` as invalid, expired or revoked, with only **Ignore Error**.\n\n   ![Screenshot 2026-11-26 at 10.44.47 AM.png](/uploads/04a514f2ba61b29fe2ea48aa18fe9529/Screenshot_2026-11-26_at_10.44.47_AM.png){width=\"469\" height=\"135\"}\n2. Set `GITLAB_WORKFLOW_TOKEN` to token B.\n\n* Shows a missing api scope message, with only **Ignore Error**.\n\n  ![Screenshot 2026-11-26 at 11.40.54 AM.png](/uploads/b3ab34c734c8bebe47d96357c59a9070/Screenshot_2026-11-26_at_11.40.54_AM.png){width=\"459\" height=\"143\"}\n\n### **Sidebar**\n\nOpen a clone of a project from the local instance, with a stored account using token A. Revoke the token.\n\n1. In the **Issues and merge requests** panel, expand a custom query, for example \"Issues assigned to me\".\n\n* The query shows the same real error message under it, plus the usual error popup.\n\n  ![Screenshot 2026-11-25 at 6.01.24 PM.png](/uploads/89d7de7bdb5b2c1175aab8dd20418b90/Screenshot_2026-11-25_at_6.01.24_PM.png){width=\"295\" height=\"411\"}\n\n  ![Screen Recording 2026-11-25 at 5.40.58 PM.mov](/uploads/83253be69a28478b5adf192d180a6f38/Screen_Recording_2026-11-25_at_5.40.58_PM.mov){width=\"900\" height=\"544\"}\n\n<!--- Please describe in detail how you tested your changes.-->\n\n<!--- Include details of your testing environment, and the tests you ran to-->\n\n<!--- see how your change affects other areas of the code, etc.-->\n\n- [ ] If `src/browser` or `src/common` has been modified, please consider interoperability with the Web IDE. See [Running the Extension in WebIDE.](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/blob/main/CONTRIBUTING.md?ref_type=heads#step---5--running-the-extension-in-webide)\n- [ ] Consider an [end-to-end test](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/blob/main/test/e2e/README.md) for significant new features that aren't covered by integration tests.\n\n### What CHANGELOG entry will this MR create?\n\n<!--- What types of changes does your code introduce? Put an `x` in all the boxes that apply:-->\n\n- [x] `fix: `Bug fix fixes - a user-facing issue in production - included in changelog\n- [ ] `feat: `New feature - a user-facing change which adds functionality - included in changelog\n- [ ] `BREAKING CHANGE:` (fix or feature that would cause existing functionality to change) - should bump major version, mentioned in the changelog\n- [ ] None - other non-user-facing changes",
+  "threads": [
+    {
+      "name": "vscode-auth-errors/misleading-403-scope-message",
+      "reviewer": "juhee.lee",
+      "path": "src/desktop/accounts/get_user_for_credentials_or_fail.ts",
+      "lineThen": 48,
+      "startLineThen": null,
+      "lineTextThen": "      message = `API Forbidden: Can't add GitLab account for ${credentials.instanceUrl}. Your token is missing the \\`api\\` scope or you lack permission.`;",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "juhee.lee",
+          "body": "**blocking: Misleading error message for 403**\n\nBased on the flow, scope can't really be the cause for 403 here.\n\n- `/personal_access_tokens/self` accepts a token with any scope ([`allow_access_with_scope(all_available_scopes)`](https://gitlab.com/gitlab-org/gitlab/-/blob/master/lib/api/personal_access_tokens/self_information.rb?ref_type=heads#L16)).\n- `/user` only runs after the `api` scope check above has passed.\n\nCould we drop the 403 branch, or show GitLab's `message` from the [body](https://gitlab.com/gitlab-org/gitlab/-/blob/master/lib/gitlab/auth/user_access_denied_reason.rb?ref_type=heads#L10) when there is one (e.g. `403 Forbidden - Your account has been blocked.`) and fall back to the network message otherwise?"
+        }
+      ],
+      "accepts": ["addressed"],
+      "reason": "The scope-blaming 403 branch is gone. get_user_for_credentials_or_fail.ts line 37 takes `forbiddenReason = e.isForbidden() && e.getGitLabMessage()`, and line 42-43 shows 'API Forbidden ... GitLab responded: <reason>' only when the body has a message beyond the bare status; otherwise a 403 falls to the network message at line 45. FetchError.getGitLabMessage/getBodyMessage (fetch_error.ts) parse the body `message` and ignore a bare '403 Forbidden'. This is the second option the reviewer offered. The validate_accounts env-var path got the same treatment.",
+      "emails": ["gid://gitlab/Discussion/cfa4fc871cba648d0e81959d7f3271ad731eb22e"]
+    },
+    {
+      "name": "vscode-auth-errors/log-keeps-url",
+      "reviewer": "juhee.lee",
+      "path": "src/common/errors/fetch_error.ts",
+      "lineThen": 35,
+      "startLineThen": null,
+      "lineTextThen": "      message = `Request for ${resourceName} failed: your token is invalid or has expired (401 Unauthorized).`;",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "juhee.lee",
+          "body": "**suggestion:** The 401 and 403 messages drop `response.url`, and `details` doesn't carry it either, so the log no longer says which endpoint failed. In #1342, the URL in the log was what showed the 403 came from `/personal_access_tokens/self`. Could we add `url: this.response.url` to `details.response`? The popup stays short and the log keeps the endpoint."
+        }
+      ],
+      "accepts": ["addressed"],
+      "reason": "FetchError.details.response now carries `url: this.response.url` (fetch_error.ts line 101), exactly as asked, so the log keeps the endpoint while the 401/403 popup messages (lines 56, 58-60) stay short.",
+      "emails": ["gid://gitlab/Discussion/ca8af2867667b1065358a3852976edbdf04b2ba7"]
+    },
+    {
+      "name": "vscode-auth-errors/share-scope-check-drop-404",
+      "reviewer": "juhee.lee",
+      "path": "src/desktop/accounts/check_token_scopes.ts",
+      "lineThen": 34,
+      "startLineThen": null,
+      "lineTextThen": "  const firstMissingScope = REQUIRED_SCOPES.find(scope => !tokenInfo.scopes.includes(scope));",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "juhee.lee",
+          "body": "**suggestion:** `getUserForCredentialsOrFail` still has its own copy of these lines (`REQUIRED_SCOPES`, the `find`, the `throw`). Could it call `checkTokenScopes(gitlabService)` so both flows share one check?\n\n**nice-to-have (dead code):** the 404 skip on line 25 only helps on GitLab \\< 15.5, below our `MINIMUM_VERSION` of 16.1, so it and its test could go."
+        }
+      ],
+      "accepts": ["addressed"],
+      "reason": "Both asks done. get_user_for_credentials_or_fail.ts drops its own REQUIRED_SCOPES/find/throw and calls `await checkTokenScopes(gitlabService)` (line 28, import line 9). check_token_scopes.ts now skips only on 400 (line 24) and the doc comment no longer mentions 404; the 404 test was removed from check_token_scopes.test.ts.",
+      "emails": ["gid://gitlab/Discussion/b9d324a581a8127fca1488139adb4be71268bcba"]
+    },
+    {
+      "name": "vscode-auth-errors/raw-resource-name-in-message",
+      "reviewer": "juhee.lee",
+      "path": "src/common/errors/fetch_error.ts",
+      "lineThen": 35,
+      "startLineThen": null,
+      "lineTextThen": "      message = `Request for ${resourceName} failed: your token is invalid or has expired (401 Unauthorized).`;",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "juhee.lee",
+          "body": "**follow-up:** `resourceName` may be unclear to the users\n\nWhen the token is revoked, these error messages show up when we try to open issues and merge requests. We are using raw `resourceName` which isn't user friendly.\n\nNot blocking but I think we should either address it in this MR or as a follow-up to map to more user-friendly name for the error notification.\n\n![image.png](/uploads/f3b063c4943cd8747c91bba9fa926523/image.png){width=466 height=297}"
+        }
+      ],
+      "accepts": ["addressed"],
+      "reason": "The token messages no longer show the raw resourceName: fetch_error.ts line 52 'Your GitLab token is expired or revoked.', line 56 'Your GitLab token is invalid or has expired (401 Unauthorized).', line 60 'Your GitLab token is missing a required scope or you lack permission (403 Forbidden).' (or GitLab's reason). It drops the name rather than mapping it to a friendly one, which removes the problem named. The generic fallback 'Fetching ${resourceName} from ... failed' (line 50) still uses it, but that isn't the revoked-token case the comment showed.",
+      "emails": ["gid://gitlab/Discussion/75816383dd887b35ecee73635209df1316906390"]
+    }
+  ]
+}

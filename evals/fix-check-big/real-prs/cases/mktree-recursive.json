@@ -1,0 +1,162 @@
+{
+  "slug": "mktree-recursive",
+  "series": "pr-1746/vdye/vdye/mktree-recursive",
+  "author": "Victoria Dye",
+  "base": "8d94cfb54504f2ec9edc7ca3eb5c29a3dd3675ae",
+  "reviewed": "a90d6d0c943283e9e7bd181cd6e9bb6d4572aaeb",
+  "now": "d392c440b8a243a9fa3e5b603c42a81f02c26e62",
+  "baseNow": "8d94cfb54504f2ec9edc7ca3eb5c29a3dd3675ae",
+  "title": "mktree: support more flexible usage",
+  "threads": [
+    {
+      "name": "mktree-recursive/release-calls-clear",
+      "reviewer": "Eric Sunshine",
+      "path": "builtin/mktree.c",
+      "lineThen": 95,
+      "startLineThen": 90,
+      "lineTextThen": "}",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "Eric Sunshine",
+          "body": "For robustness, to make it less likely for future code to leak the items pointed to by `arr->entries`, it might make sense for release_tree_entry_array() to call clear_tree_entry_array() before calling FREE_AND_NULL()."
+        }
+      ],
+      "accepts": ["addressed"],
+      "reason": "At v2 tree_entry_array_release() calls tree_entry_array_clear(arr, free_entries) before FREE_AND_NULL(arr->entries) (builtin/mktree.c lines 92-97). The clear takes a free_entries flag (lines 82-90): the final release in cmd_mktree passes 1, and the temporary parent_dir_ents array passes 0 (line 219) because it doesn't own its entries.",
+      "emails": ["4f7b169ac185888c058dca55ae924a13705a69bf"]
+    },
+    {
+      "name": "mktree-recursive/while-space",
+      "reviewer": "Junio C Hamano",
+      "path": "builtin/mktree.c",
+      "lineThen": 110,
+      "startLineThen": null,
+      "lineTextThen": "\t\t\twhile(len_to_copy > 0 && is_dir_sep(path[len_to_copy - 1]))",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "Junio C Hamano",
+          "body": "Leave a single SP after \"while\", please."
+        },
+        {
+          "author": "author",
+          "name": "Victoria Dye",
+          "body": "Ah, sorry about that, thanks for catching it."
+        }
+      ],
+      "accepts": ["not-addressed"],
+      "reason": "The author agreed, but v2 still has `while(len_to_copy > 0 && is_dir_sep(path[len_to_copy - 1]))` with no space, at builtin/mktree.c line 112 (the same line, moved down two).",
+      "emails": [
+        "1a115b79f190b7829178366042570df7f7d8f128",
+        "5004097cb46979de4bcfe6402bc5a3da5f5ccde3"
+      ]
+    },
+    {
+      "name": "mktree-recursive/gitlink-skip-lookup",
+      "reviewer": "Junio C Hamano",
+      "path": "builtin/mktree.c",
+      "lineThen": 474,
+      "startLineThen": 469,
+      "lineTextThen": "\t\t\t}",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "Junio C Hamano",
+          "body": "Overlong line?\n\nEach side of if/else has only a single statement block that does not want {braces} around it.  I wonder if flipping the polarity makes it easier to follow the logic flow:\n\n\tif (!data->allow_missing && !S_ISGITLINK(mode))\n\t\tdie(\"...\");\n\nI wonder if we even want to do the oid_object_info_extended() when we are expecting to see a gitlink. [...] even if we found such an object in our object database, we do not want to do anything with the information we learn about the object.\n\nSo I am wondering if the whole cascade should read more like\n\n\tif (S_ISGITLINK(mode)) {\n\t\t... anything goes ...\n\t} else if (oid_object_info_extended(...) < 0 &&\n\t\t   !data->allow_missing) {\n\t\t... not found ...\n\t} else if (parsed_obj_type != mode_type) {\n\t\t... found something different from what we expected ...\n\t}"
+        }
+      ],
+      "accepts": ["addressed"],
+      "reason": "At v2 mktree_line() skips the object lookup for gitlinks (`if (!S_ISGITLINK(mode)) {`, builtin/mktree.c line 464), and a missing object now dies only on `if (!data->allow_missing)` (lines 473-481), with no empty brace branch and no overlong line. The v2 commit 'mktree.c: do not fail on mismatched submodule type' changes the t1010 test so that a gitlink pointing at an existing tree is accepted.",
+      "emails": ["9c58cf7caa6c2e4906e69cbe97a229776d6bf09b"]
+    },
+    {
+      "name": "mktree-recursive/reject-nonzero-stage",
+      "reviewer": "Junio C Hamano",
+      "path": "builtin/mktree.c",
+      "lineThen": 447,
+      "startLineThen": 446,
+      "lineTextThen": "\t\t       enum object_type obj_type, int stage UNUSED,",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "Junio C Hamano",
+          "body": "\"ls-files -s\" output has the stage information, which of course is needed for \"update-index\" to be able to recreate the index state from a textual dump, but \"mktree\" should reject if given a higher stage entry.\n\nIt seems that the code after applying all these 16 patches does not diagnose it as an error if you feed a non-zero stage. [...] I _think_ it should be made an error if the input has non-zero stage, which would be a sign that it was taken from \"ls-files -s\" (or even \"ls-files -u\"), out of which \"git write-tree\" will REFUSE to create a tree object.  \"mktree\" should behave the same way, no?"
+        }
+      ],
+      "accepts": ["addressed"],
+      "reason": "At v2 `stage` is no longer UNUSED (builtin/mktree.c line 447), and mktree_line() dies with \"path '%s' is unmerged\" when it is non-zero (lines 453-454). Documentation/git-mktree.txt also says now that the stage must be 0.",
+      "emails": ["f63082c3ed007e85d9e8c25c471a760c669edf5c"]
+    },
+    {
+      "name": "mktree-recursive/duplicates-should-die",
+      "reviewer": "Patrick Steinhardt",
+      "path": "Documentation/git-mktree.txt",
+      "lineThen": 64,
+      "startLineThen": 63,
+      "lineTextThen": "deduplicated, with only the last one specified added to the tree.",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "Patrick Steinhardt",
+          "body": "Hm. I'm not sure whether this is a good idea. With git-mktree(1) being part of our plumbing layer, you can expect that it's mostly going to be fed input from scripts. And any script that generates duplicate tree entries is broken, but we now start to paper over such brokenness without giving the user any indicator of this. [...]\n\nSo without seeing a strong motivating usecase for this feature I'd think that git-mktree(1) should reject such inputs and return an error such that the user can fix their tooling."
+        },
+        {
+          "author": "author",
+          "name": "Victoria Dye",
+          "body": "'git mktree' already does some cleaning of the inputs by sorting the entries [...] Deduplication is also a cleanup of user inputs to ensure a valid tree is created, so to me it's a consistent extension to existing behavior. Conversely, rejecting the inputs and failing would be introducing an error scenario where none existed previously [...] I do plan to submit a follow-up series with '--strict'.\n\nPractically, there are a couple of reasons that led me to wanting this behavior. One is that it allows using data structures with more rigid integrity checks (like the index & cache tree). The other is that, once the ability to add nested entries is introduced, the concept of a \"duplicate\" gets fuzzier and blocking them entirely could lead to inconsistencies and/or limited flexibility."
+        }
+      ],
+      "accepts": ["explained"],
+      "reason": "The author argued for deduplicating, and v2 still does it: sort_and_dedup_tree_entry_array() (builtin/mktree.c line 157, called at line 387) keeps the last entry, and Documentation/git-mktree.txt lines 71-72 still say duplicates are \"deduplicated, with only the last one specified added to the tree\". Nothing makes duplicate input an error.",
+      "emails": [
+        "87176c78157b6f4ee0ddc93bd7c9aa071ff4d9a6",
+        "6688fc1cd2113415bb34ca902c19abebed830515"
+      ]
+    },
+    {
+      "name": "mktree-recursive/df-path-len-sanity-check",
+      "reviewer": "Patrick Steinhardt",
+      "path": "builtin/mktree.c",
+      "lineThen": 35,
+      "startLineThen": 33,
+      "lineTextThen": "\treturn (S_ISDIR(mode) || !mode) ? pathlen - 1 : pathlen;",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "Patrick Steinhardt",
+          "body": "I wonder whether we want to have a sanity check that ensures that the path really does have a trailing slash."
+        }
+      ],
+      "accepts": ["not-addressed"],
+      "reason": "df_path_len() is unchanged at v2 (builtin/mktree.c lines 33-36): it still subtracts 1 for directories and zero-mode entries without checking for a trailing '/'. No BUG()/assert was added at its callers (lines 57-58, 149-150, 169-170). Nobody replied before v2.",
+      "emails": ["bf3a466acafebae81d6d6896821ef2fd20884c2a"]
+    },
+    {
+      "name": "mktree-recursive/iterator-advance-return",
+      "reviewer": "Patrick Steinhardt",
+      "path": "builtin/mktree.c",
+      "lineThen": 260,
+      "startLineThen": 253,
+      "lineTextThen": "}",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "Patrick Steinhardt",
+          "body": "Nit: Same comment as before, I think these should rather be named `tree_entry_iterator_init()` and `tree_entry_iterator_advance()`.\n\nI think it's somewhat confusing to have this return a different value than `current`. When I call `next()`, then I expect the iterator to return the next item. [...]\n\nTo avoid confusion, I'd propose to get rid of the `current` member altogether. It's not needed as we already save the current index and avoids the confusion."
+        },
+        {
+          "author": "author",
+          "name": "Victoria Dye",
+          "body": "That works for me. I'm not attached to the naming convention I used [...]\n\nI do see how it's confusing. [...] I'll drop the 'tree_entry *' return value from the method and access 'iter->current' directly where it's needed.\n\nThe idea of the iterator is to have callers only ever reference the 'current' value to avoid needing to deal with the array & current index directly [...] So I would like to keep the 'current' value as the publicly-accessible way of interacting with the iterator."
+        }
+      ],
+      "accepts": ["addressed", "partly"],
+      "reason": "v2 renames the functions to tree_entry_iterator_init()/tree_entry_iterator_advance(), and advance now returns void (builtin/mktree.c lines 253-258), which removes the confusing return value. write_tree() reads cbdata.iter.current before advancing (lines 399-404). The `current` member stays, as the author argued in the thread, so the alternative fix Patrick proposed (dropping it) was explained, not done.",
+      "emails": [
+        "35357acf544e4789eb21ff09c5c692955b3d701b",
+        "0b88c2957a73bba8ad41f9d0fd827e6d98cbb926"
+      ]
+    }
+  ]
+}

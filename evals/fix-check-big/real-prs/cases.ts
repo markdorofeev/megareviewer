@@ -1,6 +1,7 @@
-// The real-PR fix check cases: patch series the git project reviewed on its mailing list, sent
-// through GitGitGadget, whose v1 is the head at the reviewer's last review and whose v2 is the
-// head now. Each case is data: the repository, the three commits, and the reviewer's threads with
+// The real-PR fix check cases: GitLab merge requests (TypeScript), whose reviewed head is the one
+// a reviewer's positioned notes were written on, and patch series the git project reviewed on its
+// mailing list through GitGitGadget (C), whose v1 is the head at the reviewer's last review and
+// whose v2 the head now. Each case is data: the repository, the three commits, and the reviewer's threads with
 // their labels and why. The files are read from a clone, never copied here.
 
 import { readdirSync, readFileSync } from "node:fs";
@@ -33,7 +34,7 @@ export const RealThread = z.object({
 
 export const RealSeries = z.object({
   slug: z.string(),
-  /** GitGitGadget's tag prefix: `<series>-v1` is the reviewed head, `<series>-v2` the head now. */
+  /** GitGitGadget's tag prefix (`<series>-v1` the reviewed head), or `<project>!<iid>` on GitLab. */
   series: z.string(),
   repository: z.string().default("https://github.com/gitgitgadget/git"),
   author: z.string(),
@@ -43,6 +44,8 @@ export const RealSeries = z.object({
   /** The base the head now is on: v2 can be rebased. */
   baseNow: z.string().length(40),
   title: z.string(),
+  /** The PR's description; a series without one has its v1 cover letter read from the clone. */
+  description: z.string().optional(),
   threads: z.array(RealThread).min(1),
 });
 export type RealSeries = z.infer<typeof RealSeries>;

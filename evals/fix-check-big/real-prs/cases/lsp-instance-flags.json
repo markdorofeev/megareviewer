@@ -1,0 +1,140 @@
+{
+  "slug": "lsp-instance-flags",
+  "series": "gitlab-org/editor-extensions/gitlab-lsp!4891",
+  "repository": "https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp",
+  "author": "viktomas",
+  "base": "900ec430dab1998975f6fb30a3035258e6669f09",
+  "reviewed": "f2f8ca19ff8d1aee974ca8e343f2f96dfd1ae184",
+  "now": "c5aff8bb7d3e9106057ffe4218516b537c802616",
+  "baseNow": "900ec430dab1998975f6fb30a3035258e6669f09",
+  "title": "fix: let callers await the first instance feature flag load",
+  "description": "## What\n\nCloses #3502\n\n`InstanceFeatureFlagsService.whenLoaded()` resolves after the first flag load attempt for the current API configuration finishes (success or failure), or after a 5 s timeout shared by all waiters. It never rejects. A reconfigure resets it once it has settled, and results from a superseded configuration are dropped.\n\nCallers that treated \"not loaded yet\" as \"flag off\" now wait first:\n\n- **Flows availability** (`flows_instance_flag_check.ts`), used by `duo doctor` and LS config validation. Both are already network-bound.\n- **DAP recent chats** (`#getDefaultFlow`). At startup it filtered recent chats as if the instance had no default flow.\n\n**Duo context exclusion** was the security-relevant reader. Instead of waiting, it no longer reads a flag. `use_duo_context_exclusion` was removed from the monolith (gitlab-org/gitlab@e6777f859013), and the settings UI was behind it, so exclusion rules only exist where the flag was on. Exclusion rules now always apply, and the checks stay synchronous. This matches the \"do not gate on instance feature flags\" rule in `ARCHITECTURE.md`.\n\nLeft unchanged on purpose:\n\n- The sync `shouldUseOpenTabs` check in `suggestion_client/helpers.ts`. It runs on every completion, so waiting would delay the first suggestions.\n- DAP `pushDefaultFlow`, which already re-pushes on `onChanged`.\n\n## Also fixed\n\n- The legacy `DefaultFeatureFlagService` wrapper never passed `onChanged` through, so the agentic chat plugin's flag subscription did nothing. It now forwards `onChanged`, with `featureFlagOverrides` applied the same way as `isInstanceFlagEnabled`. Each webview instance owns its subscription and disposes it on reload and disconnect.\n- Removed `updateInstanceFeatureFlags()`, which had no production callers. Its throttle wrapped the public method that called itself, so after the first fetch every call returned the first promise.\n\n## How has this been tested?\n\n- `instance_feature_flags.test.ts` covers loads that succeed, fail or time out (including the no-reconfigure case), the reconfigure reset, and dropping a stale load.\n- The DAP test checks that recent chats wait for the flags. It fails without the wait.\n- The agentic chat plugin tests cover the subscription lifecycle: reload, multiple instances and disconnect.\n- Ran `bun run compile` and lint.\n\n### What CHANGELOG entry will this MR create?\n\n- [x] `fix: ` Bug fix fixes - a user-facing issue in production - included in changelog",
+  "threads": [
+    {
+      "name": "lsp-instance-flags/clear-flags-on-reconfigure",
+      "reviewer": "andrei.zubov",
+      "path": "packages/core/core/src/feature_flags/instance_feature_flags.ts",
+      "lineThen": 116,
+      "startLineThen": null,
+      "lineTextThen": "    this.#api.onApiReconfigured(async (data) => {",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "andrei.zubov",
+          "body": "issue (non-blocking): Flags from the previous configuration stay readable after a reconfigure.\n\n`#featureFlags` is never cleared, so:\n- on an invalid reconfigure (e.g. logout) waiters are released and `whenLoaded()` resolves immediately, but `isInstanceFlagEnabled` still returns the old instance's values;\n- on a switch to another valid instance the old values show until the new fetch lands;\n- if that fetch fails, `#fetchInstanceFeatureFlags` returns `{}`, the old values stay, and the signal reports \"loaded\".\n\nPre-existing, but the new contract (\"first load attempt for the current API configuration\", \"returns false until flags load\") now promises otherwise. Suggest `this.#featureFlags.clear()` next to `this.#generation += 1`."
+        }
+      ],
+      "accepts": ["addressed", "partly"],
+      "reason": "instance_feature_flags.ts now clears #featureFlags on an invalid reconfigure and fires an empty map (lines 106-110), and on a valid reconfigure clears them when the instance URL differs from #flagsInstanceUrl (lines 117-121), so the first two cases and the failed-fetch case for a new instance are fixed. It deliberately does not clear for a reconfigure to the same instance (comment lines 113-116): there the old values stay until the reload lands, and if that reload fails (#fetchInstanceFeatureFlags returns {}) they stay and the signal reports loaded, which is the reviewer's third case for the same instance. Not the blanket `clear()` next to `generation += 1` that was suggested, so complete or partial depending on whether the same-instance case counts.",
+      "emails": ["gid://gitlab/Discussion/3ba7bd418173d5a9cf6ff8efb2e1d67b6bedd560"]
+    },
+    {
+      "name": "lsp-instance-flags/load-signal-class",
+      "reviewer": "andrei.zubov",
+      "path": "packages/core/core/src/feature_flags/instance_feature_flags.ts",
+      "lineThen": 67,
+      "startLineThen": null,
+      "lineTextThen": "  const s = { settled: false } as LoadSignal;",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "andrei.zubov",
+          "body": "nitpick: `{ settled: false } as LoadSignal` builds a partially initialised object and silences the type checker.\n\nA tiny private class (`#settled`, `#timer`, idempotent `resolve()`) would drop the cast and make \"resolve once\" explicit instead of relying on repeated `r()` being harmless."
+        }
+      ],
+      "accepts": ["addressed"],
+      "reason": "The `{ settled: false } as LoadSignal` factory is removed. New load_signal.ts is a small class with private #settled/#timeout, an idempotent resolve() (returns if settled) and resolveAfter() that starts the timeout once; instance_feature_flags.ts uses `new LoadSignal()` (lines 91, 122) and signal.resolveAfter in whenLoaded. No cast left.",
+      "emails": ["gid://gitlab/Discussion/0982f4c6c2b50129d1ff7e462039d84841c88731"]
+    },
+    {
+      "name": "lsp-instance-flags/shared-override-helper",
+      "reviewer": "andrei.zubov",
+      "path": "packages/ls/legacy/common/feature_flags.ts",
+      "lineThen": 29,
+      "startLineThen": null,
+      "lineTextThen": "  onChanged(listener: (e: Map<string, boolean>) => unknown): Disposable {",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "andrei.zubov",
+          "body": "suggestion (non-blocking): Extract the override merge into one helper used by both `onChanged` and `isInstanceFlagEnabled`.\n\nBoth now encode \"only `true` overrides apply\" separately; the comment's guarantee (\"listeners never see a flag value that contradicts isInstanceFlagEnabled\") holds only while the two copies agree."
+        }
+      ],
+      "accepts": ["addressed"],
+      "reason": "feature_flags.ts adds one #applyOverride(name, instanceValue) helper (line 52) that both onChanged (line 35) and isInstanceFlagEnabled (line 48) call, so the 'only true overrides apply' rule lives in one place; feature_flags.test.ts gains a test that a false override never turns a flag off in either path.",
+      "emails": ["gid://gitlab/Discussion/602d56fb22a2c138ebe36fb935a1ac7a2aa8392d"]
+    },
+    {
+      "name": "lsp-instance-flags/direct-read-comment-reason",
+      "reviewer": "andrei.zubov",
+      "path": "packages/ls/webview/agentic_chat/src/plugin/index.ts",
+      "lineThen": 225,
+      "startLineThen": null,
+      "lineTextThen": "        // onChanged is optional (the CLI's FeatureFlagService lacks it), so read the",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "andrei.zubov",
+          "body": "issue (non-blocking): This comment gives the wrong reason for the direct read.\n\nThis plugin is LS-only, and the LS `DefaultFeatureFlagService` now always has `onChanged`. Also `diffEmitter`/`EventEmitterImpl` don't replay on subscribe, so there is no duplicated first notification. The real reason is the missing replay:\n\n```suggestion:-0+1\n        // onChanged doesn't replay the last value, so send the current one first.\n```"
+        }
+      ],
+      "accepts": ["addressed", "partly"],
+      "reason": "The comment was reworded (plugin/index.ts lines 229-231) but not to the suggested text: it now says onChanged replays the current flags on subscribe but is optional on FeatureFlagService, so the value is also read directly. The wrong claim about the CLI's FeatureFlagService is gone, and the code backs the new wording (core onChanged calls `listener(new Map(this.#featureFlags))` on subscribe), so the reviewer's 'no replay' premise didn't hold. The suggestion itself was not applied; whether that counts as complete depends on accepting the different, accurate reason.",
+      "emails": ["gid://gitlab/Discussion/0b2e8489e54a550b1d77856c83f53b3812b28602"]
+    },
+    {
+      "name": "lsp-instance-flags/dispose-api-reconfigured",
+      "reviewer": "andrei.zubov",
+      "path": "packages/ls/webview/agentic_chat/src/plugin/index.ts",
+      "lineThen": 161,
+      "startLineThen": null,
+      "lineTextThen": "      this.#gitlabApiService.onApiReconfigured((data) => {",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "andrei.zubov",
+          "body": "suggestion (non-blocking): Include this subscription in the disposable the handler now returns.\n\n`onApiReconfigured` is never disposed, so every connected webview instance leaks a listener that keeps sending `setAuthenticationStatus` to a disposed `messageBus`. Pre-existing, but now that the handler returns `{ dispose }` it's a one-line addition."
+        }
+      ],
+      "accepts": ["addressed"],
+      "reason": "The onApiReconfigured subscription is now kept as apiReconfiguredSubscription (plugin/index.ts line 162) and disposed in the instance's returned disposable (line 323), as asked.",
+      "emails": ["gid://gitlab/Discussion/07b3dd2ac8748c3d441c151d36f412cea1b4864e"]
+    },
+    {
+      "name": "lsp-instance-flags/switchview-listener-pileup",
+      "reviewer": "andrei.zubov",
+      "path": "packages/ls/webview/agentic_chat/src/plugin/index.ts",
+      "lineThen": 243,
+      "startLineThen": null,
+      "lineTextThen": "        featureFlagsSubscription?.dispose();",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "andrei.zubov",
+          "body": "question: Should `extension.onNotification('switchView', ...)` a few lines up get the same treatment?\n\nIt is registered inside `webviewReady` too, so it piles up on every webview reload, which is the exact case this comment describes. Fine to leave out of scope, but worth fixing alongside or noting."
+        }
+      ],
+      "accepts": ["addressed"],
+      "reason": "The switchView extension.onNotification subscription is now kept in webviewReadySubscriptions with the feature flag one (plugin/index.ts lines 159, 222-227, 252): on every webviewReady the previous ones are disposed before re-registering, and the instance's dispose disposes them (line 324). index.test.ts covers the lifecycle.",
+      "emails": ["gid://gitlab/Discussion/db2390b6d4e37fa47a35e2f0264f77523466e581"]
+    },
+    {
+      "name": "lsp-instance-flags/undeclared-disposable-dep",
+      "reviewer": "andrei.zubov",
+      "path": "packages/ls/webview/agentic_chat/src/plugin/index.ts",
+      "lineThen": 3,
+      "startLineThen": null,
+      "lineTextThen": "import { Disposable } from '@gitlab-org/disposable';",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "andrei.zubov",
+          "body": "nitpick: `@gitlab-org/disposable` isn't declared in `packages/ls/webview/agentic_chat/package.json`. `lint:boundaries` passes, probably because the import is type-only; either add the dependency or make it `import type`."
+        }
+      ],
+      "accepts": ["addressed"],
+      "reason": "plugin/index.ts line 3 is now `import type { Disposable } from '@gitlab-org/disposable';`, one of the two options offered; package.json unchanged.",
+      "emails": ["gid://gitlab/Discussion/ffdfef24f9595a59a6dfc99d5951cf86d63607b6"]
+    }
+  ]
+}

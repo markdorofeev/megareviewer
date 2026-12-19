@@ -1,0 +1,165 @@
+{
+  "slug": "lsp-acp-child-process",
+  "series": "gitlab-org/editor-extensions/gitlab-lsp!4902",
+  "repository": "https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp",
+  "author": "kjamoralin",
+  "base": "54141a17c0c1971996896ab6fc947486ce841826",
+  "reviewed": "c6ca28e1c792e756feaeac00391ab11412a7f4b5",
+  "now": "e9dbacab0443b0a16ccddb530d4daaf2ee1c1ec5",
+  "baseNow": "e6044cf599922921da95b391ab27b5b3b147280d",
+  "title": "feat(cli): run each duo acp session in its own child process",
+  "description": "## Description\n\nZed and IntelliJ IDEA run every agent thread on one `duo acp` process. Starting a second thread breaks the first one, because session setup writes process-wide state: the working directory, the project, the MCP servers and the live backend.\n\n`duo acp` now keeps the editor connection and runs each session in its own child `duo acp --session-host`, which is today's single-session server. Each session gets its own directory, project and MCP servers, and a child that exits fails only its own session.\n\n- A prompt in one thread no longer fails with \"Unknown or stale ACP session\" after another thread starts.\n- Two threads can run turns at the same time, and each permission request goes back to the thread that asked.\n- Children exit when the editor disconnects or the router dies, also while a child is still starting up.\n- Credentials the router adds to a child's environment are removed before the child starts anything, so commands the agent runs don't inherit them.\n- `duo acp --session-host` started directly keeps today's single-process behavior. It is the fallback if the router misbehaves.\n\n**Trade-off:** `session/new` now waits for its child to start. It took 3.2 to 3.4 s on this branch and 0.6 to 1.6 s on `main` (one e2e run each, macOS). Each open thread also keeps a full `duo` process until the editor disconnects. With two idle sessions on macOS (arm64, dev build), RSS was about 150 MiB for the router and 172 to 174 MiB for each host, 498 MiB in total, against about 172 to 175 MiB for one process on an earlier `main` build (two runs, no prompts). RSS counts the shared executable pages in every process, so the extra memory per host is lower than that.\n\n<details>\n<summary>Known limits</summary>\n\n- Each child signs in to an OAuth MCP server on its own, because those tokens live in process memory.\n- Children that start in the same second can race in plugin reconcile and can each send the daily activity event, as several `duo` terminals already can.\n- `--import-session` seeds only the first new session that starts.\n- No test checks that each session resolves its own GitLab project. The e2e project is the only throwaway project, so both test repositories point at it. The scenario checks that each session reads its own files and starts its own MCP servers.\n- The router-kill tests are skipped on Windows, and I ran them on macOS only.\n- A second `session/load` for a session that is still loading is rejected.\n- A config change made while a `session/load` is pending reaches the new host, and is lost if the load fails and the session falls back to its previous host.\n- I haven't tried two threads in Zed or IntelliJ IDEA yet.\n\n</details>\n\n## Related Issues\n\nCloses #3656\n\nStacked on https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4897 (this MR targets its branch). Merge after https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4869.\n\nRelated to https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/work_items/3458\n\n## How has this been tested?\n\nI drove `duo acp` with the e2e ACP client against gitlab.com, once with the dev binary from `main` and once from this branch. The scenario opens two sessions on two repositories, each with its own MCP server, then prompts the first session and the second.\n\nTo replicate:\n\n1. From the repo root, build the CLI's workspace dependencies:\n\n   ```shell\n   bun run turbo run bundle --filter=@gitlab/duo-cli\n   ```\n\n2. Go to the CLI package:\n\n   ```shell\n   cd packages/cli/app\n   ```\n\n3. Build the dev binary:\n\n   ```shell\n   SKIP_RIPGREP_BUNDLE=1 bun run build:dev-binary\n   ```\n\n4. Run the scenario. It needs a GitLab token in `GITLAB_TOKEN`, and `tmux` and `asciinema` from `mise install`:\n\n   ```shell\n   bun --conditions=_ts-source test/e2e/run_scenarios.ts test/e2e/scenarios/acp_multi_session.scenario.ts --keep-artifacts\n   ```\n\n5. Read `acp-01.jsonl` under the printed `scenario artifacts` path.\n\n**Before:** the prompt to the first session, sent after the second session exists, fails.\n\n![before](/uploads/04d0a482eaf276d5372fc9f7deaad20a/before.mp4){width=828}\n\n**After:** both sessions answer from their own directory; `tangerine` and `aubergine` are the contents of each repository's `marker.txt`.\n\n![after](/uploads/acca76be0500a4086ca8c8489434918a/after.mp4){width=828}\n\n<details>\n<summary>Wire excerpt (lines trimmed)</summary>\n\nBefore:\n\n```json\n{\"dir\":\"client->agent\",\"message\":{\"id\":4,\"method\":\"session/prompt\",\"params\":{\"sessionId\":\"11797302\"}}}\n{\"dir\":\"agent->client\",\"message\":{\"id\":4,\"error\":{\"code\":-32602,\"message\":\"Invalid params: Unknown or stale ACP session: 11797302\"}}}\n```\n\nAfter:\n\n```json\n{\"dir\":\"client->agent\",\"message\":{\"id\":4,\"method\":\"session/prompt\",\"params\":{\"sessionId\":\"11800159\"}}}\n{\"dir\":\"agent->client\",\"message\":{\"method\":\"session/update\",\"params\":{\"sessionId\":\"11800159\",\"update\":{\"sessionUpdate\":\"agent_message_chunk\",\"content\":{\"text\":\"tangerine\"}}}}}\n{\"dir\":\"agent->client\",\"message\":{\"id\":4,\"result\":{\"stopReason\":\"end_turn\"}}}\n{\"dir\":\"client->agent\",\"message\":{\"id\":5,\"method\":\"session/prompt\",\"params\":{\"sessionId\":\"11800163\"}}}\n{\"dir\":\"agent->client\",\"message\":{\"method\":\"session/update\",\"params\":{\"sessionId\":\"11800163\",\"update\":{\"sessionUpdate\":\"agent_message_chunk\",\"content\":{\"text\":\"aubergine\"}}}}}\n{\"dir\":\"agent->client\",\"message\":{\"id\":5,\"result\":{\"stopReason\":\"end_turn\"}}}\n```\n\n</details>\n\n`test/e2e/scenarios/acp_router_killed.scenario.ts` kills the router with `kill -9` while both sessions serve; both children and both MCP servers were gone within about 115 ms (the scenario checks every 100 ms).\n\n### What CHANGELOG entry will this MR create?\n\n- [ ] `fix: ` Bug fix fixes - a user-facing issue in production - included in changelog\n- [x] `feature: ` New feature - a user-facing change which adds functionality - included in changelog\n- [ ] `BREAKING CHANGE:` (fix or feature that would cause existing functionality to change) - should bump major version, mentioned in the changelog\n- [ ] other non-user-facing changes",
+  "threads": [
+    {
+      "name": "lsp-acp-child-process/reject-overlapping-load",
+      "reviewer": "juhee.lee",
+      "path": "packages/cli/app/src/commands/acp/acp_router.ts",
+      "lineThen": 61,
+      "startLineThen": null,
+      "lineTextThen": "  // The pending session/load each id routes to; it blocks prompts and stops an overtaken load restoring a route.",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "juhee.lee",
+          "body": "**suggestion:** `#latestLoad`, `#pendingLoadOf`, `#isRouted` and the `exitedLatest` branches only exist so a second `session/load` can overtake a pending one. Let's reject that case, like prompts during a load:\n\n```ts\nthis.#assertIdle(sessionId); // no prompt or load in flight\nthis.#loading.add(sessionId);\ntry {\n  const { host, release } = await this.#launch(params.cwd, client, signal);\n  const previous = this.#routes.get(sessionId);\n  this.#routes.set(sessionId, host);\n  release();\n  try {\n    const response = await this.#relay(\n      host.request(methods.agent.session.load, params, { cancellationSignal: signal }),\n    );\n    if (previous) this.#stop(previous);\n    return response;\n  } catch (error) {\n    this.#stop(host);\n    if (previous && this.#hosts.has(previous)) this.#routes.set(sessionId, previous);\n    else this.#routes.delete(sessionId);\n    throw error;\n  }\n} finally {\n  this.#loading.delete(sessionId);\n}\n```\n\nThis also removes the second `#assertNoPromptInFlight` and the overtaking tests. A prompt sent while the new host starts then gets `LOAD_IN_PROGRESS_MESSAGE` instead of failing the load, the same as a prompt sent during the load itself. Not blocking."
+        }
+      ],
+      "accepts": ["addressed"],
+      "reason": "At now acp_router.ts the #latestLoad/#pendingLoadOf maps and #isRouted are gone; #loading (line 57) and #assertIdle(sessionId) + #loading.add/delete (lines 126-127, 149-151) reject an overlapping load, and the load handler (lines 123-152) is the reviewer's suggested shape: route, relay, stop previous on success, restore previous or delete the route on failure.",
+      "emails": ["gid://gitlab/Discussion/e249f2866194457663bbfa6a59a5fd17405a62af"]
+    },
+    {
+      "name": "lsp-acp-child-process/connect-before-eager-init",
+      "reviewer": "juhee.lee",
+      "path": "packages/cli/app/src/commands/acp/acp_server.ts",
+      "lineThen": 367,
+      "startLineThen": null,
+      "lineTextThen": "  async serve({ parentPid }: { parentPid?: number } = {}): Promise<void> {",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "juhee.lee",
+          "body": "**suggestion: Connect before the eager init, and the parent watch can go**\n\nA starting host only needs `watchParentProcess` because `serve()` awaits `#initializeEagerly()` before it reads stdin, so it can't see its input close. `ensureInitialized()` already shares one in-flight promise, so the handlers' `#requireAuth` would just wait for it if we connect first:\n\n```ts\nasync serve(): Promise<void> {\n  const connection = this.buildApp().connect(\n    ndJsonStream(Writable.toWeb(process.stdout), Bun.stdin.stream()),\n  );\n  this.#logger.info('connected, waiting for requests...');\n  doNotAwait(this.#initializeEagerly());\n  await connection.closed;\n  this.#logger.info('connection closed');\n}\n```\n\nA host whose router dies at any point then exits on EOF, so `parent_process_watch.ts`, `parentPid` and the Windows `kill(pid, 0)` caveat go away (`DUO_ACP_ROUTER_PID` stays for `launchedByRouter`). A direct `--session-host` also answers `initialize` without waiting for init.\n\nI tried this locally: `ends its session hosts when it is killed while they start up` passes with it, and fails with init-first and no watch, so that test covers the change. The rest of `acp_router.test.ts` and `acp_session_host*.test.ts` pass too. Not blocking."
+        },
+        {
+          "author": "author",
+          "name": "kjamoralin",
+          "body": "@juhee.lee done, `serve()` connects first and the parent watch is gone. Because a host now answers `initialize` before its init finishes, the router also stops a host when the editor cancelled `session/new` or `session/load` while it started. The router-kill tests are still skipped on Windows."
+        }
+      ],
+      "accepts": ["addressed"],
+      "reason": "At now acp_server.ts serve() (lines 362-374) takes no parentPid, connects first and runs doNotAwait(this.#initializeEagerly()) before awaiting connection.closed; parent_process_watch.ts and its test are no longer in the MR's diff, while DUO_ACP_ROUTER_PID stays (acp_session_host.ts lines 36, 247).",
+      "emails": ["gid://gitlab/Discussion/edb883a88023b1a561574906e23a058aa6f5a82c"]
+    },
+    {
+      "name": "lsp-acp-child-process/share-options-as-env",
+      "reviewer": "juhee.lee",
+      "path": "packages/cli/app/src/commands/acp/acp_session_host.ts",
+      "lineThen": 126,
+      "startLineThen": null,
+      "lineTextThen": "function optionsAsEnv(values: Record<string, unknown>, defs: OptionDefMap): Record<string, string> {",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "juhee.lee",
+          "body": "**nit (reuse):**\n\n- `optionsAsEnv` duplicates `FirstPartyMcpServerRegistrar#forwardedOptions`. Let's share one helper.\n- `withPackageBunConfig` applies to any self-spawn; the TUI's `mcp-serve` child has the same `-C` gap. Let's move it into `resolveSelfInvocation`, and move that into `utils/`."
+        },
+        {
+          "author": "author",
+          "name": "kjamoralin",
+          "body": "@juhee.lee `optionsAsEnv` is now shared with `FirstPartyMcpServerRegistrar` in `utils/options_as_env.ts`. I left `withPackageBunConfig` where it is, since moving it into `resolveSelfInvocation` also adds `--no-env-file` to the TUI's `mcp-serve` child, so I'd rather do that as its own change."
+        }
+      ],
+      "accepts": ["partly"],
+      "reason": "optionsAsEnv moved to utils/options_as_env.ts and first_party_mcp_server_registrar.ts now imports it (line 9, used at 165), but withPackageBunConfig still lives in acp_session_host.ts (now lines 141-146, called at 182) and resolveSelfInvocation stays in mcp/first_party_mcp_server_registrar.ts (line 61), not moved to utils/ as the second bullet asked.",
+      "emails": ["gid://gitlab/Discussion/c9e834d34d05b992b5ef9ef2655aec962032cafc"]
+    },
+    {
+      "name": "lsp-acp-child-process/tag-host-logs-with-pid",
+      "reviewer": "juhee.lee",
+      "path": "packages/cli/app/src/commands/acp/acp_session_host.ts",
+      "lineThen": 199,
+      "startLineThen": null,
+      "lineTextThen": "      stdio: ['pipe', 'pipe', 'inherit'],",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "juhee.lee",
+          "body": "**nit:** All hosts log to the router's stderr with the same prefixes, so sessions can't be told apart in the editor log. Let's tag host log lines with the pid and have the router log `pid → sessionId`."
+        },
+        {
+          "author": "author",
+          "name": "kjamoralin",
+          "body": "@juhee.lee the router now logs `session <id> -> host pid <pid>` when it routes a session. I haven't tagged the host's own log lines yet; that needs piping child stderr through the router (which would also cover the security bot's redaction finding) or a logger change in the host, so I'd do it separately."
+        }
+      ],
+      "accepts": ["partly"],
+      "reason": "The router now logs `session ${sessionId} -> host pid ${host.pid}` (acp_router.ts line 311) and AcpSessionHost carries pid, but host stderr is still inherited unchanged (acp_session_host.ts line 191 at now), so the hosts' own log lines are not tagged with the pid.",
+      "emails": ["gid://gitlab/Discussion/00fe064032ab1c086d8bc575018ca68885e4603c"]
+    },
+    {
+      "name": "lsp-acp-child-process/lint-ban-bun-spawn",
+      "reviewer": "juhee.lee",
+      "path": "packages/cli/app/src/commands/acp/acp_session_host.ts",
+      "lineThen": 116,
+      "startLineThen": null,
+      "lineTextThen": "export function removeRouterInjectedEnv(env: NodeJS.ProcessEnv): void {",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "juhee.lee",
+          "body": "**nit:** The env cleanup only holds for `node:child_process`. On Bun 1.4.4, `Bun.spawn` without `env` still passes deleted vars:\n\n```shell\n$ FOO=secret bun -e 'delete process.env.FOO; console.log(Bun.spawnSync([\"sh\",\"-c\",\"echo [$FOO]\"]).stdout.toString())'\n[secret]\n```\n\nNothing uses `Bun.spawn` today. Let's add a `no-restricted-properties` lint rule so it stays that way."
+        }
+      ],
+      "accepts": ["addressed"],
+      "reason": "eslint.config.js at now adds a no-restricted-properties rule for packages/cli/**/*.{ts,tsx} banning Bun.spawn and Bun.spawnSync with the message 'Bun.spawn without `env` passes deleted process.env vars to the child; use node:child_process.' (lines 263-277).",
+      "emails": ["gid://gitlab/Discussion/32a9e3ef030f8b21f9a72331dfb6a3e4696cd167"]
+    },
+    {
+      "name": "lsp-acp-child-process/method-parity-test",
+      "reviewer": "juhee.lee",
+      "path": "packages/cli/app/src/commands/acp/acp_router.ts",
+      "lineThen": 84,
+      "startLineThen": null,
+      "lineTextThen": "  buildApp(): AgentApp {",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "juhee.lee",
+          "body": "**suggestion:** The router has to handle every method `AcpServer` advertises (they share `buildInitializeResponse`) and forward every client method a host calls (today `session/update` and `session/request_permission`), but nothing checks either. A test that sends each `methods.agent` request to both apps and expects the same ones to answer something other than `-32601` (method not found) would catch a method added to one and not the other. Not blocking."
+        },
+        {
+          "author": "author",
+          "name": "kjamoralin",
+          "body": "@juhee.lee good idea. I'd add it with `session/close` in https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/work_items/3458, since that is when the two apps start to differ. It would also need to cover the client side (`session/update` and `session/request_permission`)."
+        }
+      ],
+      "accepts": ["explained", "not-addressed"],
+      "reason": "No test compares the methods the router and AcpServer answer: acp_router.test.ts at now has no -32601/method-not-found check. The author deferred it to work item 3458 together with session/close, before now.",
+      "emails": ["gid://gitlab/Discussion/e657f260a46ea8332fb45e2f9cbd3e4708fd0ecf"]
+    },
+    {
+      "name": "lsp-acp-child-process/session-close-follow-up",
+      "reviewer": "juhee.lee",
+      "path": "packages/cli/app/src/commands/acp/acp_router.ts",
+      "lineThen": 98,
+      "startLineThen": null,
+      "lineTextThen": "      .onRequest(methods.agent.session.new, async ({ params, client, signal }) => {",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "juhee.lee",
+          "body": "**concern/follow-up:** Every `session/new` and `session/load` leaves a `duo` process (plus its MCP servers) running until the editor disconnects. The MR notes it, but before, a new session replaced the old one in the same process; now the count grows with every thread opened in a long Zed or IntelliJ session.\n\nSDK 1.9.0 has `session/close`, and with one host per session the router can handle it by stopping the host and dropping its route. Can we add it here, or link a follow-up issue? A per-host RSS number in the trade-off note would also help size it. Not blocking."
+        },
+        {
+          "author": "author",
+          "name": "kjamoralin",
+          "body": "@juhee.lee `session/close` is part of https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/work_items/3458, so I'd rather add it there. It needs a capability in `initialize` and a cancel before the host stops, which is more than this MR should carry. I haven't measured the memory per host yet."
+        }
+      ],
+      "accepts": ["explained", "partly"],
+      "reason": "The router at now still handles no session/close (buildApp, acp_router.ts lines 77-177), so hosts still live until the editor disconnects. The author linked the follow-up work item 3458, which the reviewer offered as the alternative. The final MR description adds per-host RSS numbers, but nothing changed in code.",
+      "emails": ["gid://gitlab/Discussion/16d7b22aeeffadb919806460ec24bcce61e50563"]
+    }
+  ]
+}

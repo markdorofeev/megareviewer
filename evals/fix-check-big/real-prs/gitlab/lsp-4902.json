@@ -1,0 +1,2423 @@
+{
+  "data": {
+    "project": {
+      "mergeRequest": {
+        "iid": "4902",
+        "title": "feat(cli): run each duo acp session in its own child process",
+        "description": "## Description\n\nZed and IntelliJ IDEA run every agent thread on one `duo acp` process. Starting a second thread breaks the first one, because session setup writes process-wide state: the working directory, the project, the MCP servers and the live backend.\n\n`duo acp` now keeps the editor connection and runs each session in its own child `duo acp --session-host`, which is today's single-session server. Each session gets its own directory, project and MCP servers, and a child that exits fails only its own session.\n\n- A prompt in one thread no longer fails with \"Unknown or stale ACP session\" after another thread starts.\n- Two threads can run turns at the same time, and each permission request goes back to the thread that asked.\n- Children exit when the editor disconnects or the router dies, also while a child is still starting up.\n- Credentials the router adds to a child's environment are removed before the child starts anything, so commands the agent runs don't inherit them.\n- `duo acp --session-host` started directly keeps today's single-process behavior. It is the fallback if the router misbehaves.\n\n**Trade-off:** `session/new` now waits for its child to start. It took 3.2 to 3.4 s on this branch and 0.6 to 1.6 s on `main` (one e2e run each, macOS). Each open thread also keeps a full `duo` process until the editor disconnects. With two idle sessions on macOS (arm64, dev build), RSS was about 150 MiB for the router and 172 to 174 MiB for each host, 498 MiB in total, against about 172 to 175 MiB for one process on an earlier `main` build (two runs, no prompts). RSS counts the shared executable pages in every process, so the extra memory per host is lower than that.\n\n<details>\n<summary>Known limits</summary>\n\n- Each child signs in to an OAuth MCP server on its own, because those tokens live in process memory.\n- Children that start in the same second can race in plugin reconcile and can each send the daily activity event, as several `duo` terminals already can.\n- `--import-session` seeds only the first new session that starts.\n- No test checks that each session resolves its own GitLab project. The e2e project is the only throwaway project, so both test repositories point at it. The scenario checks that each session reads its own files and starts its own MCP servers.\n- The router-kill tests are skipped on Windows, and I ran them on macOS only.\n- A second `session/load` for a session that is still loading is rejected.\n- A config change made while a `session/load` is pending reaches the new host, and is lost if the load fails and the session falls back to its previous host.\n- I haven't tried two threads in Zed or IntelliJ IDEA yet.\n\n</details>\n\n## Related Issues\n\nCloses #3656\n\nStacked on https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4897 (this MR targets its branch). Merge after https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4869.\n\nRelated to https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/work_items/3458\n\n## How has this been tested?\n\nI drove `duo acp` with the e2e ACP client against gitlab.com, once with the dev binary from `main` and once from this branch. The scenario opens two sessions on two repositories, each with its own MCP server, then prompts the first session and the second.\n\nTo replicate:\n\n1. From the repo root, build the CLI's workspace dependencies:\n\n   ```shell\n   bun run turbo run bundle --filter=@gitlab/duo-cli\n   ```\n\n2. Go to the CLI package:\n\n   ```shell\n   cd packages/cli/app\n   ```\n\n3. Build the dev binary:\n\n   ```shell\n   SKIP_RIPGREP_BUNDLE=1 bun run build:dev-binary\n   ```\n\n4. Run the scenario. It needs a GitLab token in `GITLAB_TOKEN`, and `tmux` and `asciinema` from `mise install`:\n\n   ```shell\n   bun --conditions=_ts-source test/e2e/run_scenarios.ts test/e2e/scenarios/acp_multi_session.scenario.ts --keep-artifacts\n   ```\n\n5. Read `acp-01.jsonl` under the printed `scenario artifacts` path.\n\n**Before:** the prompt to the first session, sent after the second session exists, fails.\n\n![before](/uploads/04d0a482eaf276d5372fc9f7deaad20a/before.mp4){width=828}\n\n**After:** both sessions answer from their own directory; `tangerine` and `aubergine` are the contents of each repository's `marker.txt`.\n\n![after](/uploads/acca76be0500a4086ca8c8489434918a/after.mp4){width=828}\n\n<details>\n<summary>Wire excerpt (lines trimmed)</summary>\n\nBefore:\n\n```json\n{\"dir\":\"client->agent\",\"message\":{\"id\":4,\"method\":\"session/prompt\",\"params\":{\"sessionId\":\"11797302\"}}}\n{\"dir\":\"agent->client\",\"message\":{\"id\":4,\"error\":{\"code\":-32602,\"message\":\"Invalid params: Unknown or stale ACP session: 11797302\"}}}\n```\n\nAfter:\n\n```json\n{\"dir\":\"client->agent\",\"message\":{\"id\":4,\"method\":\"session/prompt\",\"params\":{\"sessionId\":\"11800159\"}}}\n{\"dir\":\"agent->client\",\"message\":{\"method\":\"session/update\",\"params\":{\"sessionId\":\"11800159\",\"update\":{\"sessionUpdate\":\"agent_message_chunk\",\"content\":{\"text\":\"tangerine\"}}}}}\n{\"dir\":\"agent->client\",\"message\":{\"id\":4,\"result\":{\"stopReason\":\"end_turn\"}}}\n{\"dir\":\"client->agent\",\"message\":{\"id\":5,\"method\":\"session/prompt\",\"params\":{\"sessionId\":\"11800163\"}}}\n{\"dir\":\"agent->client\",\"message\":{\"method\":\"session/update\",\"params\":{\"sessionId\":\"11800163\",\"update\":{\"sessionUpdate\":\"agent_message_chunk\",\"content\":{\"text\":\"aubergine\"}}}}}\n{\"dir\":\"agent->client\",\"message\":{\"id\":5,\"result\":{\"stopReason\":\"end_turn\"}}}\n```\n\n</details>\n\n`test/e2e/scenarios/acp_router_killed.scenario.ts` kills the router with `kill -9` while both sessions serve; both children and both MCP servers were gone within about 115 ms (the scenario checks every 100 ms).\n\n### What CHANGELOG entry will this MR create?\n\n- [ ] `fix: ` Bug fix fixes - a user-facing issue in production - included in changelog\n- [x] `feature: ` New feature - a user-facing change which adds functionality - included in changelog\n- [ ] `BREAKING CHANGE:` (fix or feature that would cause existing functionality to change) - should bump major version, mentioned in the changelog\n- [ ] other non-user-facing changes",
+        "author": {
+          "username": "kjamoralin"
+        },
+        "sourceBranch": "kjamoralin/3656-acp-multi-session",
+        "targetBranch": "main",
+        "diffRefs": {
+          "baseSha": "e6044cf599922921da95b391ab27b5b3b147280d",
+          "headSha": "e9dbacab0443b0a16ccddb530d4daaf2ee1c1ec5",
+          "startSha": "e6044cf599922921da95b391ab27b5b3b147280d"
+        },
+        "diffStatsSummary": {
+          "additions": 3346,
+          "deletions": 69,
+          "fileCount": 28
+        },
+        "commits": {
+          "nodes": [
+            {
+              "sha": "e9dbacab0443b0a16ccddb530d4daaf2ee1c1ec5",
+              "title": "test(cli): read the failed-turn reply with the new replyText options",
+              "authoredDate": "2026-11-26T12:16:21-07:00",
+              "committedDate": "2026-11-26T12:16:21-07:00"
+            },
+            {
+              "sha": "6bf4e56204f10a8d59a78a9c77036d12e402614c",
+              "title": "fix(cli): import ACP auth instructions from their own module in the router",
+              "authoredDate": "2026-11-26T12:15:15-07:00",
+              "committedDate": "2026-11-26T12:15:33-07:00"
+            },
+            {
+              "sha": "a85792e36c3e1a048ab3fd9c35d89d39c1295204",
+              "title": "refactor(cli): reject overlapping ACP loads and connect session hosts before init",
+              "authoredDate": "2026-11-25T10:22:58-07:00",
+              "committedDate": "2026-11-26T12:15:05-07:00"
+            },
+            {
+              "sha": "5d70099ee4f0c7a4aa0987da074dfe6b69f232bf",
+              "title": "fix(cli): hand the pending ACP load back to its host when a later load fails",
+              "authoredDate": "2026-11-23T14:42:45-07:00",
+              "committedDate": "2026-11-26T12:14:56-07:00"
+            },
+            {
+              "sha": "19c8a7c3071e43b410ac2677f9fb4abac9569388",
+              "title": "fix(cli): reject a prompt for an ACP session while its load is pending",
+              "authoredDate": "2026-11-23T14:37:01-07:00",
+              "committedDate": "2026-11-26T12:14:56-07:00"
+            },
+            {
+              "sha": "b6176d5ddd43ce3cc2f2631bd65686f77afc60c9",
+              "title": "fix(cli): restore the previous ACP host only when the failed load is the latest for its session",
+              "authoredDate": "2026-11-23T14:33:05-07:00",
+              "committedDate": "2026-11-26T12:14:55-07:00"
+            },
+            {
+              "sha": "ae682dab66a0d7315f692d5942135d75517b674b",
+              "title": "fix(cli): fall back to the live ACP host when the new host exits during session/load",
+              "authoredDate": "2026-11-23T14:12:24-07:00",
+              "committedDate": "2026-11-26T12:14:55-07:00"
+            },
+            {
+              "sha": "2e83136751d5145008d6cb1e2bd9e2d5322f23fa",
+              "title": "fix(cli): keep a live ACP session when its reload fails and reject a duplicate new session id",
+              "authoredDate": "2026-11-23T14:07:29-07:00",
+              "committedDate": "2026-11-26T12:14:54-07:00"
+            },
+            {
+              "sha": "ed6c9094b2d8a35bbcaa715275e66c2d8944fc17",
+              "title": "test(cli): time the ACP router kill scenario from the kill, not from when the hosts have exited",
+              "authoredDate": "2026-11-23T12:35:07-07:00",
+              "committedDate": "2026-11-26T12:14:54-07:00"
+            },
+            {
+              "sha": "fa3ea5241499c321840a1c91e7b24ad10fde0f26",
+              "title": "fix(cli): trust the ACP router pid only from the real parent and limit env cleanup to option names",
+              "authoredDate": "2026-11-20T16:02:20-07:00",
+              "committedDate": "2026-11-26T12:14:53-07:00"
+            },
+            {
+              "sha": "a680177245c2d3981e2087e70d0610d17ae4b02b",
+              "title": "fix(cli): skip .env in ACP session host source runs and log dropped host traffic",
+              "authoredDate": "2026-11-20T14:56:39-07:00",
+              "committedDate": "2026-11-26T12:14:53-07:00"
+            },
+            {
+              "sha": "d15aa17cbcdedd132ad4f81ee6ffe2ca67a6469b",
+              "title": "fix(cli): pass --import-session to the first new ACP session only",
+              "authoredDate": "2026-11-20T14:44:55-07:00",
+              "committedDate": "2026-11-26T12:14:53-07:00"
+            },
+            {
+              "sha": "1045e3a20557789eee1e08cb256ce88144ab1a87",
+              "title": "test(cli): add an e2e scenario that kills duo acp while its sessions serve",
+              "authoredDate": "2026-11-20T14:29:34-07:00",
+              "committedDate": "2026-11-26T12:14:52-07:00"
+            },
+            {
+              "sha": "cd3b796734c7dfdb9bd66d472330565f56e541fb",
+              "title": "docs(cli): note that an ACP session host stays until the editor disconnects",
+              "authoredDate": "2026-11-20T14:29:26-07:00",
+              "committedDate": "2026-11-26T12:14:52-07:00"
+            },
+            {
+              "sha": "8579779a564f23b1865181f6ff3233cd8fec9c76",
+              "title": "fix(cli): keep a live ACP session when its reload fails or is cancelled",
+              "authoredDate": "2026-11-20T14:29:17-07:00",
+              "committedDate": "2026-11-26T12:14:51-07:00"
+            },
+            {
+              "sha": "b9a60954572cf1d4ac74144b156de589be002583",
+              "title": "fix(cli): keep router-added env out of what an ACP session host starts",
+              "authoredDate": "2026-11-20T14:29:09-07:00",
+              "committedDate": "2026-11-26T12:14:51-07:00"
+            },
+            {
+              "sha": "8562a1ff491fccb11b5fa7f1f5385a2258dc20b4",
+              "title": "test(cli): add an e2e scenario for two isolated duo acp sessions",
+              "authoredDate": "2026-11-20T14:04:42-07:00",
+              "committedDate": "2026-11-26T12:14:50-07:00"
+            },
+            {
+              "sha": "61990e48ac051c05fb2127804775dbe00a2969b4",
+              "title": "test(cli): expose the agent pid and per-session reply text on the e2e ACP client",
+              "authoredDate": "2026-11-20T14:04:34-07:00",
+              "committedDate": "2026-11-26T12:14:50-07:00"
+            },
+            {
+              "sha": "276688439525639f48191dd341d8c430def3bc4a",
+              "title": "docs(cli): describe the duo acp router and session host roles",
+              "authoredDate": "2026-11-20T14:01:59-07:00",
+              "committedDate": "2026-11-26T12:14:50-07:00"
+            },
+            {
+              "sha": "ea7ff9f182de9a73d533114b14160613c45e938a",
+              "title": "feat(cli): stop an ACP session host whose router dies while it starts up",
+              "authoredDate": "2026-11-20T14:01:46-07:00",
+              "committedDate": "2026-11-26T12:14:49-07:00"
+            },
+            {
+              "sha": "a99d6e5ae1f6a9a183b07e2e455ba27f54449bd6",
+              "title": "test(cli): cover ACP session host stop and router kill with real processes",
+              "authoredDate": "2026-11-20T13:50:21-07:00",
+              "committedDate": "2026-11-26T12:14:41-07:00"
+            },
+            {
+              "sha": "8086205dd7feb57955ca33481f9ca12b84a10913",
+              "title": "feat(cli): fail only the affected ACP session when its child exits or cannot start",
+              "authoredDate": "2026-11-20T13:37:45-07:00",
+              "committedDate": "2026-11-26T12:14:41-07:00"
+            },
+            {
+              "sha": "7e7e3bc96014e4858e9ec5807f257c8af3aabf42",
+              "title": "feat(cli): serve duo acp through the router unless --session-host is set",
+              "authoredDate": "2026-11-20T13:25:32-07:00",
+              "committedDate": "2026-11-26T12:14:40-07:00"
+            },
+            {
+              "sha": "d98997a44ba2a20944207366afaac0623387be2e",
+              "title": "feat(cli): add an ACP router that forwards each session to its own child",
+              "authoredDate": "2026-11-20T13:25:26-07:00",
+              "committedDate": "2026-11-26T12:14:40-07:00"
+            },
+            {
+              "sha": "1da03def9d88cad4c3b4007e5a2228f639734c40",
+              "title": "feat(cli): add a launcher that runs an ACP session in a child duo acp",
+              "authoredDate": "2026-11-20T13:25:20-07:00",
+              "committedDate": "2026-11-26T12:14:39-07:00"
+            },
+            {
+              "sha": "357b781b41cf7c15626fe2d8a692dae9c887e566",
+              "title": "feat(cli): add a hidden --session-host option to duo acp",
+              "authoredDate": "2026-11-20T13:25:13-07:00",
+              "committedDate": "2026-11-26T12:14:39-07:00"
+            },
+            {
+              "sha": "6fa841c5b04808a07340d1736a391bc52c7a2d05",
+              "title": "refactor(cli): move the ACP handshake into its own module",
+              "authoredDate": "2026-11-20T13:24:57-07:00",
+              "committedDate": "2026-11-26T12:14:38-07:00"
+            }
+          ]
+        },
+        "discussions": {
+          "nodes": [
+            {
+              "id": "gid://gitlab/Discussion/72b9cf29058630c2030566c116f17e3ea6b77faa",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4289492573",
+                    "body": "requested review from @GitLabDuo and @duo-security-review-gitlab-org",
+                    "system": true,
+                    "createdAt": "2026-11-20T22:27:53Z",
+                    "author": {
+                      "username": "kjamoralin",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/cf96deb1343c72ea8339461dab9585a31d9cc062",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4289492577",
+                    "body": "assigned to @kjamoralin",
+                    "system": true,
+                    "createdAt": "2026-11-20T22:27:53Z",
+                    "author": {
+                      "username": "kjamoralin",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/25d87c72a054a7cab61f87599fbc401361d73640",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4289492591",
+                    "body": "\u2705 Duo Security Review has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/11801622\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+                    "system": false,
+                    "createdAt": "2026-11-20T22:27:53Z",
+                    "author": {
+                      "username": "duo-security-review-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/85df00d714201fc05a67d0f107cbfe134e17488a",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4289492622",
+                    "body": "started session [11801622](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/11801622) triggered by @kjamoralin",
+                    "system": true,
+                    "createdAt": "2026-11-20T22:27:53Z",
+                    "author": {
+                      "username": "duo-security-review-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/f9db5e6a44c21f81817c9b578310ec9a89926046",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4289492780",
+                    "body": "\u2705 Architecture review flow has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/11801623\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+                    "system": false,
+                    "createdAt": "2026-11-20T22:27:56Z",
+                    "author": {
+                      "username": "ai-architecture-review-flow-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/eefa1c1212f11c57faf845a3729fb5de9cdc2469",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4289492814",
+                    "body": "started session [11801623](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/11801623) triggered by @kjamoralin",
+                    "system": true,
+                    "createdAt": "2026-11-20T22:27:56Z",
+                    "author": {
+                      "username": "ai-architecture-review-flow-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/c2346be2a35a36ad4727f6fb7d0b741933160572",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4289492967",
+                    "body": "started session [11801627](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/11801627) triggered by @kjamoralin",
+                    "system": true,
+                    "createdAt": "2026-11-20T22:27:59Z",
+                    "author": {
+                      "username": "duo-recommend-reviewers-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/2705320d78b2341545023eb7b12c6dd7ea7a8561",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4289492988",
+                    "body": "\u2705 Duo CLI /whatsnew commit message has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/11801628\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+                    "system": false,
+                    "createdAt": "2026-11-20T22:28:00Z",
+                    "author": {
+                      "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/00ebe8524a7ce2cd942803ef42c608d3dc5ea07e",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4289493007",
+                    "body": "started session [11801628](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/11801628) triggered by @kjamoralin",
+                    "system": true,
+                    "createdAt": "2026-11-20T22:28:00Z",
+                    "author": {
+                      "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/457b08e4cfa91a9215ad8e6f2d0e5c20e2cf3af9",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4289493361",
+                    "body": "completed session [11801627](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/11801627)",
+                    "system": true,
+                    "createdAt": "2026-11-20T22:28:05Z",
+                    "author": {
+                      "username": "duo-recommend-reviewers-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/396a0fd7169240318ff5e763b1e30ad1846ad476",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4289496115",
+                    "body": "## Duo CLI /whatsnew commit message\n\n`/whatsnew` is a Duo CLI command. It shows CLI users the `feat` and `fix` entries of each release, as written\n([rules](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/blob/main/docs/developer/commits.md#scopes-for-user-facing-duo-cli-changes)).\nThis is a suggestion only; nothing is blocked.\n\n**Change the MR title to:**\n\n```plaintext\nfeat(cli): run several duo acp sessions at once, each in its own directory\n```\n\nWhy: the scope `cli` is listed, but the subject says how the code changed (\"in its own child process\"), not what a user of `duo acp` now gets: sessions that no longer break each other.\n\n- Checked: `feat(cli): run each duo acp session in its own child process`\n\nChanged the message? Mention\n`@ai-duo-cli-whatsnew-commit-message-gitlab-org` in a comment to\ncheck it again.",
+                    "system": false,
+                    "createdAt": "2026-11-20T22:28:47Z",
+                    "author": {
+                      "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/77bf469574b21790bffef42d2f4da6b237191ff4",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4289496336",
+                    "body": "completed session [11801628](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/11801628)",
+                    "system": true,
+                    "createdAt": "2026-11-20T22:28:50Z",
+                    "author": {
+                      "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/499ac7cb501c354e1087e62d59a3aedb60ec51ee",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4289497364",
+                    "body": "\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-lsp)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-lsp)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-lsp)\nin the area of the merge request.\n\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@ametke-jimenez` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/ametke-jimenez) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/ametke-jimenez.png){width=12} (UTC-5, 2 hours ahead of author) | `@mosumah` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/mosumah) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/mosumah.png){width=12} (UTC-5, 2 hours ahead of author) |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n<p align=\"right\" data-meta=\"generated_by_b66664\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+                    "system": false,
+                    "createdAt": "2026-11-20T22:29:04Z",
+                    "author": {
+                      "username": "project_46519181_bot_404a72b192875f3e63523aba0a06f408",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/e73cbfa9672f6fd617760ff1c24e6c4893311dc6",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4289502788",
+                    "body": "## Architecture review - \u2705 No findings\n\nChecked against: `packages/ARCHITECTURE.md`, `packages/cli/ARCHITECTURE.md`\n\nReviewed: 783f2b9e2\n\n<details><summary>Details</summary>\n\n- The change adds an `AcpRouter` and a per-session `duo acp --session-host` child. It stays inside `packages/cli/app/src/commands/acp/`, which is L3 delivery owned by the CLI. It imports no TUI or renderer package and adds no `core/` \u2192 `cli/` dependency. The new imports (`@agentclientprotocol/sdk`, `@gitlab-org/workflow-executor`, `@gitlab-org/logging`, `@gitlab-org/core`) are already declared dependencies in `app/package.json`.\n- `packages/cli/ARCHITECTURE.md` is edited in the same MR. The `acp` row in the Modes table now names `AcpRouter` as the driver. A new paragraph describes the router, the one-session child, the parent-liveness check, the single-process fallback, and the known limits. The code matches that text: the router only checks that credentials exist, and the child initializes the backend for the session's directory.\n- \"All modes use the same `CliBackend`\" still holds, because the child uses `AcpServer` and the backend as before.\n- Options reach the child as environment variables (`optionsAsEnv`, `ACP_ROUTER_INJECTED_ENV`). The code removes the injected variables after parsing, so they are not inherited by processes the host starts. This is an implementation detail and does not touch a documented boundary.\n- The e2e test, skill and test files are out of scope for architecture review.\n\n</details>",
+                    "system": false,
+                    "createdAt": "2026-11-20T22:30:23Z",
+                    "author": {
+                      "username": "ai-architecture-review-flow-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/ce62a6298675b691a0e220d16c5d0354a08b0d9a",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4289503046",
+                    "body": "completed session [11801623](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/11801623)",
+                    "system": true,
+                    "createdAt": "2026-11-20T22:30:27Z",
+                    "author": {
+                      "username": "ai-architecture-review-flow-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/6e8bf93e06da3695fdbb272de00577476d818843",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4289521774",
+                    "body": "left review comments",
+                    "system": true,
+                    "createdAt": "2026-11-20T22:34:49Z",
+                    "author": {
+                      "username": "duo-security-review-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/1959ae0182df80857afbf2f6825774ea5b1ee893",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4289522437",
+                    "body": "completed session [11801622](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/11801622)",
+                    "system": true,
+                    "createdAt": "2026-11-20T22:34:59Z",
+                    "author": {
+                      "username": "duo-security-review-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/e43e004da005748b0f0bda38f8277abf5fcda9d0",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4289645557",
+                    "body": "added 1 commit\n\n<ul><li>62e3b1b12cf12c672dc21cfbf5324cc8be58a6d7 - fix(cli): trust the ACP router pid only from the real parent and limit env cleanup to option names</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4902/diffs?diff_id=2228927407&start_sha=783f2b9e2780bc41ee3a241f47cb9b9bf65a8411)",
+                    "system": true,
+                    "createdAt": "2026-11-20T23:04:57Z",
+                    "author": {
+                      "username": "kjamoralin",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/57b059d35ec41973f754ea7178acac09de8e3f8e",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4289646655",
+                    "body": "requested review from @duo-security-review-gitlab-org",
+                    "system": true,
+                    "createdAt": "2026-11-20T23:05:17Z",
+                    "author": {
+                      "username": "kjamoralin",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/eb6b4bf5c3ea4526c90cb30b77f0e3e21d90d023",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4289646688",
+                    "body": "\u2705 Duo Security Review has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/11803260\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+                    "system": false,
+                    "createdAt": "2026-11-20T23:05:17Z",
+                    "author": {
+                      "username": "duo-security-review-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/9d292348553559a1fa1f1bcbaa559c92f0a20e13",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4289646723",
+                    "body": "started session [11803260](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/11803260) triggered by @kjamoralin",
+                    "system": true,
+                    "createdAt": "2026-11-20T23:05:18Z",
+                    "author": {
+                      "username": "duo-security-review-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/2d62933749a8c626000d8660e17176ff071d8250",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4289670774",
+                    "body": "left review comments",
+                    "system": true,
+                    "createdAt": "2026-11-20T23:11:27Z",
+                    "author": {
+                      "username": "duo-security-review-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/460bb2afc0504983261ccdc9207f7697763ad61f",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4289671282",
+                    "body": "completed session [11803260](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/11803260)",
+                    "system": true,
+                    "createdAt": "2026-11-20T23:11:36Z",
+                    "author": {
+                      "username": "duo-security-review-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/d569f4d25934bd4323d7743d36de90065e4e268e",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4289822238",
+                    "body": "resolved all threads",
+                    "system": true,
+                    "createdAt": "2026-11-20T23:54:27Z",
+                    "author": {
+                      "username": "kjamoralin",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/d78d498a9bc21e8ac772afb42ddb303de983542a",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4289853457",
+                    "body": ":warning: Something went wrong and the review request was stopped. Please request a new review.",
+                    "system": false,
+                    "createdAt": "2026-11-21T00:05:06Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/1883b8cd8bbee45edcc9e993cbec877e08bd140d",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4304300748",
+                    "body": "added 19 commits\n\n<ul><li>be2c5e0758a4b1d8d8d7ec5ebff1734c5b81ada4 - 1 commit from branch <code>kjamoralin/acp-e2e-scenario</code></li><li>be2c5e0758a4b1d8d8d7ec5ebff1734c5b81ada4...3daf96f2af7e5d1daf8e089e2b870557e10ae283 - 8 earlier commits</li><li>1fa5ac7b1bd63cfc7a31d8e07bbbc211ca9d3207 - docs(cli): describe the duo acp router and session host roles</li><li>cc9df6415f6919d8ac31f1d328ceeb2e427c91be - test(cli): expose the agent pid and per-session reply text on the e2e ACP client</li><li>14ff0a2e88c9180f65c8ed2b8c9ad4a9db52441c - test(cli): add an e2e scenario for two isolated duo acp sessions</li><li>ceaab3ba08e90c39b4f0558b2874b27a9423b330 - fix(cli): keep router-added env out of what an ACP session host starts</li><li>3c3ddec97acee7bb2766c0d4daa96b1c68c13470 - fix(cli): keep a live ACP session when its reload fails or is cancelled</li><li>8b33ce37260e0bfae1c614ec7add566562c7b4ca - docs(cli): note that an ACP session host stays until the editor disconnects</li><li>c833bbe2c0b43ea99fe8fa2160cff4178e3897bc - test(cli): add an e2e scenario that kills duo acp while its sessions serve</li><li>0f90150285dcd4c19a565b62fc1fcb15eb470e56 - fix(cli): pass --import-session to the first new ACP session only</li><li>6f3ea4c173eb9d258e6334bad38cf9a758615860 - fix(cli): skip .env in ACP session host source runs and log dropped host traffic</li><li>b80085d81abedc6b88e6738249cae9fcf245d3c1 - fix(cli): trust the ACP router pid only from the real parent and limit env cleanup to option names</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4902/diffs?diff_id=2232320707&start_sha=62e3b1b12cf12c672dc21cfbf5324cc8be58a6d7)",
+                    "system": true,
+                    "createdAt": "2026-11-23T17:47:00Z",
+                    "author": {
+                      "username": "kjamoralin",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/10131a8809a20c3b73214fad1c4d1978f604648a",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4304304977",
+                    "body": "requested review from @duo-security-review-gitlab-org",
+                    "system": true,
+                    "createdAt": "2026-11-23T17:47:40Z",
+                    "author": {
+                      "username": "kjamoralin",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/be1c4e8894f5c66cff3984f8bcf149a9696a52cd",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4304305018",
+                    "body": "\u2705 Duo Security Review has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/11909172\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+                    "system": false,
+                    "createdAt": "2026-11-23T17:47:40Z",
+                    "author": {
+                      "username": "duo-security-review-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/5d988b3c04074e8e111a67deb02aabdd29052d13",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4304305058",
+                    "body": "started session [11909172](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/11909172) triggered by @kjamoralin",
+                    "system": true,
+                    "createdAt": "2026-11-23T17:47:40Z",
+                    "author": {
+                      "username": "duo-security-review-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/eeb21d7eac45ba4deac2efc0aef7f69e41d14e2c",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4304373892",
+                    "body": "left review comments",
+                    "system": true,
+                    "createdAt": "2026-11-23T17:54:16Z",
+                    "author": {
+                      "username": "duo-security-review-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/ec72623addb9be64e6bfa4f578bcd06648b5088d",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4304374963",
+                    "body": "completed session [11909172](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/11909172)",
+                    "system": true,
+                    "createdAt": "2026-11-23T17:54:24Z",
+                    "author": {
+                      "username": "duo-security-review-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/ae0581b2a5e3184540c91785f96041115af5f696",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4304485648",
+                    "body": "deleted the `kjamoralin/acp-e2e-scenario` branch. This merge request now targets the `main` branch",
+                    "system": true,
+                    "createdAt": "2026-11-23T18:06:58Z",
+                    "author": {
+                      "username": "kjamoralin",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/25d5408c4afbd77d5b9a2437f04ee0af5b28cb3e",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4304740814",
+                    "body": "added 46 commits\n\n<ul><li>b80085d81abedc6b88e6738249cae9fcf245d3c1...54141a17c0c1971996896ab6fc947486ce841826 - 28 commits from branch <code>main</code></li><li>54141a17c0c1971996896ab6fc947486ce841826...e93f659ab6f120bcc8f94aa0832429475b649b3f - 8 earlier commits</li><li>718a33706a1c60be280c549b4e9505540bd4a9fe - docs(cli): describe the duo acp router and session host roles</li><li>0ca379c8e437f4eda55a3a131be5d3b3e8e71d5c - test(cli): expose the agent pid and per-session reply text on the e2e ACP client</li><li>8493266affb2231c452f84fd65d10d22123e5dfc - test(cli): add an e2e scenario for two isolated duo acp sessions</li><li>e150a96c8f689c7cc599cde1bcae9b73f2a82bdb - fix(cli): keep router-added env out of what an ACP session host starts</li><li>0572725f3b007d1c1f24c4eda57fcc4385d9d084 - fix(cli): keep a live ACP session when its reload fails or is cancelled</li><li>c67e43f148912102ec89d208f5f5e88617dac3d0 - docs(cli): note that an ACP session host stays until the editor disconnects</li><li>7d4c2f8753f8611285276ec4379a1878f28f4c96 - test(cli): add an e2e scenario that kills duo acp while its sessions serve</li><li>4dda92fd1e9920fc0f64ea8da94abd56a9d2b1f8 - fix(cli): pass --import-session to the first new ACP session only</li><li>b6f27c884858cffa159dd89fa3dfd40a4cc3185a - fix(cli): skip .env in ACP session host source runs and log dropped host traffic</li><li>510588cd117980eb8c5dc5eb31d4904df21287b6 - fix(cli): trust the ACP router pid only from the real parent and limit env cleanup to option names</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4902/diffs?diff_id=2232430444&start_sha=b80085d81abedc6b88e6738249cae9fcf245d3c1)",
+                    "system": true,
+                    "createdAt": "2026-11-23T18:36:50Z",
+                    "author": {
+                      "username": "kjamoralin",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/13928c11dc92e246ee96d3a537e275520fea33d8",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4304741787",
+                    "body": "requested review from @duo-security-review-gitlab-org",
+                    "system": true,
+                    "createdAt": "2026-11-23T18:36:56Z",
+                    "author": {
+                      "username": "kjamoralin",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/521c43c62f7f4c053af638af932275581ad0e607",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4304741847",
+                    "body": "\u2705 Duo Security Review has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/11913223\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+                    "system": false,
+                    "createdAt": "2026-11-23T18:36:56Z",
+                    "author": {
+                      "username": "duo-security-review-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/7ae0373f47899c4ac93f114a602ca51df0e873cc",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4304741897",
+                    "body": "started session [11913223](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/11913223) triggered by @kjamoralin",
+                    "system": true,
+                    "createdAt": "2026-11-23T18:36:57Z",
+                    "author": {
+                      "username": "duo-security-review-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/8a0d2e73d86059286d6a8e8367256e42be53c152",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4304798238",
+                    "body": "left review comments",
+                    "system": true,
+                    "createdAt": "2026-11-23T18:44:06Z",
+                    "author": {
+                      "username": "duo-security-review-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/5ffafa094ca7a27023589311ff94c3385497fb69",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4304799176",
+                    "body": "completed session [11913223](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/11913223)",
+                    "system": true,
+                    "createdAt": "2026-11-23T18:44:17Z",
+                    "author": {
+                      "username": "duo-security-review-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/e6cce0f291014a7efa34f1e0deb7d6ed6f7f9035",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4305085904",
+                    "body": "I focused my comments on the timing check in the `acp_router_killed` end-to-end scenario.",
+                    "system": false,
+                    "createdAt": "2026-11-23T19:23:55Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/1f2e8f0d42b99478b10993a68779e1d760e6f581",
+              "resolved": true,
+              "resolvedBy": {
+                "username": "kjamoralin"
+              },
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4305085866",
+                    "body": "The 10 s bound in this step can't fail, because `killedAt` is set after `waitForExit()` returns. `waitForExit()` waits for the router's `close` event, which needs every holder of the router's stderr pipe to close. The session hosts inherit that pipe (`stdio: ['pipe', 'pipe', 'inherit']`), so `close` only fires once the hosts have exited. The measured time is therefore just one `waitUntil` poll, which fits the ~115 ms in the MR description. A host that takes 30 s to exit would pass the bound, and would fail only on the scenario timeout. Should `killedAt` be taken before waiting, so the time covers the hosts' exit?\n```suggestion:-0+1\n    const killedAt = Date.now();\n    expect(await agent.waitForExit()).toBeNull();\n```",
+                    "system": false,
+                    "createdAt": "2026-11-23T19:23:55Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 69,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/test/e2e/scenarios/acp_router_killed.scenario.ts",
+                      "oldPath": "packages/cli/app/test/e2e/scenarios/acp_router_killed.scenario.ts",
+                      "diffRefs": {
+                        "baseSha": "54141a17c0c1971996896ab6fc947486ce841826",
+                        "headSha": "510588cd117980eb8c5dc5eb31d4904df21287b6",
+                        "startSha": "54141a17c0c1971996896ab6fc947486ce841826"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4305486370",
+                    "body": "changed this line in [version 6 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4902/diffs?diff_id=2232608877&start_sha=510588cd117980eb8c5dc5eb31d4904df21287b6#a4edce410c2d041acbdfd80d6259f8131ade4a15_69_69)",
+                    "system": true,
+                    "createdAt": "2026-11-23T20:08:00Z",
+                    "author": {
+                      "username": "kjamoralin",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 69,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/test/e2e/scenarios/acp_router_killed.scenario.ts",
+                      "oldPath": "packages/cli/app/test/e2e/scenarios/acp_router_killed.scenario.ts",
+                      "diffRefs": {
+                        "baseSha": "54141a17c0c1971996896ab6fc947486ce841826",
+                        "headSha": "510588cd117980eb8c5dc5eb31d4904df21287b6",
+                        "startSha": "54141a17c0c1971996896ab6fc947486ce841826"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4305489803",
+                    "body": "@GitLabDuo Agreed, `waitForExit()` only resolves once the hosts have exited, so the bound could not fail. `killedAt` is now taken before it, in 5e7945c95.",
+                    "system": false,
+                    "createdAt": "2026-11-23T20:08:37Z",
+                    "author": {
+                      "username": "kjamoralin",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 69,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/test/e2e/scenarios/acp_router_killed.scenario.ts",
+                      "oldPath": "packages/cli/app/test/e2e/scenarios/acp_router_killed.scenario.ts",
+                      "diffRefs": {
+                        "baseSha": "54141a17c0c1971996896ab6fc947486ce841826",
+                        "headSha": "510588cd117980eb8c5dc5eb31d4904df21287b6",
+                        "startSha": "54141a17c0c1971996896ab6fc947486ce841826"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4305490324",
+                    "body": "I'm already reviewing this merge request. I'll post my feedback when I'm done.",
+                    "system": false,
+                    "createdAt": "2026-11-23T20:08:43Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 69,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/test/e2e/scenarios/acp_router_killed.scenario.ts",
+                      "oldPath": "packages/cli/app/test/e2e/scenarios/acp_router_killed.scenario.ts",
+                      "diffRefs": {
+                        "baseSha": "54141a17c0c1971996896ab6fc947486ce841826",
+                        "headSha": "510588cd117980eb8c5dc5eb31d4904df21287b6",
+                        "startSha": "54141a17c0c1971996896ab6fc947486ce841826"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/04646e8eccce7b8cdaa79a63fdabeb237372bfc1",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4305085930",
+                    "body": "requested changes",
+                    "system": true,
+                    "createdAt": "2026-11-23T19:23:55Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/7eed880409ba7de7dc71ef07da4acfd9e6a8f886",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4305480879",
+                    "body": "mentioned in epic gitlab-org/editor-extensions#264",
+                    "system": true,
+                    "createdAt": "2026-11-23T20:07:21Z",
+                    "author": {
+                      "username": "kjamoralin",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/1bd2def308bf7556f4b849844275bbe7afb52151",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4305486448",
+                    "body": "added 1 commit\n\n<ul><li>5e7945c952ca398b637c019c395ef12a0f886e01 - test(cli): time the ACP router kill scenario from the kill, not from when the hosts have exited</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4902/diffs?diff_id=2232608877&start_sha=510588cd117980eb8c5dc5eb31d4904df21287b6)",
+                    "system": true,
+                    "createdAt": "2026-11-23T20:08:00Z",
+                    "author": {
+                      "username": "kjamoralin",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/239ec7f47397f1b14d276f012605f50b4ce15302",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4305489991",
+                    "body": "requested review from @duo-security-review-gitlab-org",
+                    "system": true,
+                    "createdAt": "2026-11-23T20:08:39Z",
+                    "author": {
+                      "username": "kjamoralin",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/5c0155a5c6c6750f9bfd6061260525986c12e93b",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4305490038",
+                    "body": "\u2705 Duo Security Review has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/11920803\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+                    "system": false,
+                    "createdAt": "2026-11-23T20:08:40Z",
+                    "author": {
+                      "username": "duo-security-review-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/8b1e9f9cd3d351a62934fc56cd3acaf68e273f2d",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4305490102",
+                    "body": "started session [11920803](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/11920803) triggered by @kjamoralin",
+                    "system": true,
+                    "createdAt": "2026-11-23T20:08:40Z",
+                    "author": {
+                      "username": "duo-security-review-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/4aad22d6d630b8118f2926df6938e2e283e519c1",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4305490906",
+                    "body": "resolved all threads",
+                    "system": true,
+                    "createdAt": "2026-11-23T20:08:51Z",
+                    "author": {
+                      "username": "kjamoralin",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/7271784985250cb7ee0d72ccac9feeb45d22dc92",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4305506181",
+                    "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- I checked that `killedAt` is taken before `waitForExit()`, so the elapsed-time assertion covers the full host shutdown.\n- I checked that `waitForExit()` resolves with a null exit code on SIGKILL, so the `toBeNull()` assertion holds.\n- I checked that `waitForExit` waits on the `close` event in `acp_client.ts`, so it settles after stderr closes.",
+                    "system": false,
+                    "createdAt": "2026-11-23T20:11:03Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/915e17c7f9c3cb869d5abf3e34ba4b0f78f2e0f0",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4305506478",
+                    "body": "approved this merge request",
+                    "system": true,
+                    "createdAt": "2026-11-23T20:11:03Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/9fa4082f8c49da3599022c19643f3f87801e51f0",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4305543019",
+                    "body": "requested changes",
+                    "system": true,
+                    "createdAt": "2026-11-23T20:16:04Z",
+                    "author": {
+                      "username": "duo-security-review-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/231e52957b95896d81294c3a90488e4ed0f92a83",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4305544262",
+                    "body": "completed session [11920803](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/11920803)",
+                    "system": true,
+                    "createdAt": "2026-11-23T20:16:14Z",
+                    "author": {
+                      "username": "duo-security-review-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/9ad7da7323ca9a990a9d7904b6ce5e401ed0e788",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4305945043",
+                    "body": "added 2 commits\n\n<ul><li>beb6d553e68cedecacaabce90309718fb9b011b6 - fix(cli): keep a live ACP session when its reload fails and reject a duplicate new session id</li><li>4fd7bee2a9b27802ad1cfa4a4db74cadf797412f - fix(cli): fall back to the live ACP host when the new host exits during session/load</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4902/diffs?diff_id=2232731938&start_sha=5e7945c952ca398b637c019c395ef12a0f886e01)",
+                    "system": true,
+                    "createdAt": "2026-11-23T21:15:03Z",
+                    "author": {
+                      "username": "kjamoralin",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/35807a14f47ace06145eb544ad44d83bcd132f07",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4305945755",
+                    "body": "requested review from @duo-security-review-gitlab-org",
+                    "system": true,
+                    "createdAt": "2026-11-23T21:15:09Z",
+                    "author": {
+                      "username": "kjamoralin",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/3a21c32038729ac3637111b007b171227680cf3e",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4305945804",
+                    "body": "\u2705 Duo Security Review has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/11925219\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+                    "system": false,
+                    "createdAt": "2026-11-23T21:15:09Z",
+                    "author": {
+                      "username": "duo-security-review-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/aae0e566389e4d05678b9767eb7ea4241c89b836",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4305945855",
+                    "body": "started session [11925219](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/11925219) triggered by @kjamoralin",
+                    "system": true,
+                    "createdAt": "2026-11-23T21:15:10Z",
+                    "author": {
+                      "username": "duo-security-review-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/5258bd939ced1af0a38774cbdb8b01412b1f0cc6",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4305970756",
+                    "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- The `session/new` duplicate-id path stops the new host, restores the import flag, and keeps the live route.\n- Overtaking-load success and failure cases both match the expected `[true, true, false]` host-stopped state.\n- `waitForExit()` resolves on the child's `close` event, and `killedAt` is now taken before it.",
+                    "system": false,
+                    "createdAt": "2026-11-23T21:19:06Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/e4129b30a5803c778c420bde9d3a57a1c28bb9f4",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4305970804",
+                    "body": "approved this merge request",
+                    "system": true,
+                    "createdAt": "2026-11-23T21:19:06Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/922ad07865e013be344092cee0851499836a79b1",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4305992425",
+                    "body": "requested changes",
+                    "system": true,
+                    "createdAt": "2026-11-23T21:22:34Z",
+                    "author": {
+                      "username": "duo-security-review-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/a99ea6ca74f67bb32a5432c24535b579d5f33ce8",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4305994143",
+                    "body": "completed session [11925219](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/11925219)",
+                    "system": true,
+                    "createdAt": "2026-11-23T21:22:50Z",
+                    "author": {
+                      "username": "duo-security-review-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/5e961b0539bc4b912539a9a56491aa21c45ec7d4",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4306122070",
+                    "body": "added 3 commits\n\n<ul><li>881094274d8db2fd75fd0ddec545d294c7da1f1d - fix(cli): restore the previous ACP host only when the failed load is the latest for its session</li><li>1ff62346e4dd177a53cf379607a16d049864cbcd - fix(cli): reject a prompt for an ACP session while its load is pending</li><li>c6ca28e1c792e756feaeac00391ab11412a7f4b5 - fix(cli): hand the pending ACP load back to its host when a later load fails</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4902/diffs?diff_id=2232784084&start_sha=4fd7bee2a9b27802ad1cfa4a4db74cadf797412f)",
+                    "system": true,
+                    "createdAt": "2026-11-23T21:44:35Z",
+                    "author": {
+                      "username": "kjamoralin",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/97ca6fbe7dafa33b98a91fc52619b2a08fb61e3c",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4306123011",
+                    "body": "requested review from @duo-security-review-gitlab-org",
+                    "system": true,
+                    "createdAt": "2026-11-23T21:44:45Z",
+                    "author": {
+                      "username": "kjamoralin",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/6eb74e8a8a15ba221e4526e42b4228e614258902",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4306123056",
+                    "body": "\u2705 Duo Security Review has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/11927099\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+                    "system": false,
+                    "createdAt": "2026-11-23T21:44:46Z",
+                    "author": {
+                      "username": "duo-security-review-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/29f049aa46bfbd4d3b90e3ca5a6b4341db4d57b0",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4306123084",
+                    "body": "started session [11927099](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/11927099) triggered by @kjamoralin",
+                    "system": true,
+                    "createdAt": "2026-11-23T21:44:46Z",
+                    "author": {
+                      "username": "duo-security-review-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/ca6564d747f28ce4f74609603185f52eadaad398",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4306150743",
+                    "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- I traced the overtaking-load cases through the load handler. Hosts stop and routes restore as the new tests expect.\n- I checked the duplicate session id guard in `session/new`. It stops the new host and gives the import flag back.\n- I checked the prompt guard against pending loads. It rejects before counting the prompt, and `finally` clears the load marker.",
+                    "system": false,
+                    "createdAt": "2026-11-23T21:49:43Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/f4e1475c7c7fb811d1a404d34204245073961f49",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4306150777",
+                    "body": "approved this merge request",
+                    "system": true,
+                    "createdAt": "2026-11-23T21:49:44Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/1e6c35674b686341de85ee3fc1dd126fae8ef557",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4306166756",
+                    "body": "left review comments",
+                    "system": true,
+                    "createdAt": "2026-11-23T21:52:22Z",
+                    "author": {
+                      "username": "duo-security-review-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/0c7953827a86a687f61ea2f69647bdad51efa824",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4306167612",
+                    "body": "completed session [11927099](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/11927099)",
+                    "system": true,
+                    "createdAt": "2026-11-23T21:52:33Z",
+                    "author": {
+                      "username": "duo-security-review-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/7a2d1b6950f0166f4285e8a3461660171b5031c4",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4306349504",
+                    "body": "started session [11929352](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/11929352) triggered by @kjamoralin",
+                    "system": true,
+                    "createdAt": "2026-11-23T22:22:03Z",
+                    "author": {
+                      "username": "duo-recommend-reviewers-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/8d0c9cc2468113e068356b312ca9724538797296",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4306350192",
+                    "body": "completed session [11929352](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/11929352)",
+                    "system": true,
+                    "createdAt": "2026-11-23T22:22:10Z",
+                    "author": {
+                      "username": "duo-recommend-reviewers-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/a1a64e7fae6b6c2946d6508fcf44277d86c4f267",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4306387506",
+                    "body": "@juhee.lee could you kindly have a look at this MR? :thankyou:",
+                    "system": false,
+                    "createdAt": "2026-11-23T22:28:36Z",
+                    "author": {
+                      "username": "kjamoralin",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/89df96bb28d62116c7aab3dc66170233cdce1dfc",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4306387528",
+                    "body": "requested review from @juhee.lee",
+                    "system": true,
+                    "createdAt": "2026-11-23T22:28:36Z",
+                    "author": {
+                      "username": "kjamoralin",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/27b297918238f7c84f9b79821ac6ff831d6d365a",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4315784384",
+                    "body": "left review comments",
+                    "system": true,
+                    "createdAt": "2026-11-24T21:28:45Z",
+                    "author": {
+                      "username": "juhee.lee",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/16d7b22aeeffadb919806460ec24bcce61e50563",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4315784435",
+                    "body": "**concern/follow-up:** Every `session/new` and `session/load` leaves a `duo` process (plus its MCP servers) running until the editor disconnects. The MR notes it, but before, a new session replaced the old one in the same process; now the count grows with every thread opened in a long Zed or IntelliJ session.\n\nSDK 1.9.0 has `session/close`, and with one host per session the router can handle it by stopping the host and dropping its route. Can we add it here, or link a follow-up issue? A per-host RSS number in the trade-off note would also help size it. Not blocking.",
+                    "system": false,
+                    "createdAt": "2026-11-24T21:28:46Z",
+                    "author": {
+                      "username": "juhee.lee",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 91,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/commands/acp/acp_router.ts",
+                      "oldPath": "packages/cli/app/src/commands/acp/acp_router.ts",
+                      "diffRefs": {
+                        "baseSha": "e6044cf599922921da95b391ab27b5b3b147280d",
+                        "headSha": "e9dbacab0443b0a16ccddb530d4daaf2ee1c1ec5",
+                        "startSha": "e6044cf599922921da95b391ab27b5b3b147280d"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4324396728",
+                    "body": "@juhee.lee `session/close` is part of https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/work_items/3458, so I'd rather add it there. It needs a capability in `initialize` and a cancel before the host stops, which is more than this MR should carry. I haven't measured the memory per host yet.",
+                    "system": false,
+                    "createdAt": "2026-11-25T17:40:22Z",
+                    "author": {
+                      "username": "kjamoralin",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 91,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/commands/acp/acp_router.ts",
+                      "oldPath": "packages/cli/app/src/commands/acp/acp_router.ts",
+                      "diffRefs": {
+                        "baseSha": "e6044cf599922921da95b391ab27b5b3b147280d",
+                        "headSha": "e9dbacab0443b0a16ccddb530d4daaf2ee1c1ec5",
+                        "startSha": "e6044cf599922921da95b391ab27b5b3b147280d"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/e249f2866194457663bbfa6a59a5fd17405a62af",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4315784526",
+                    "body": "**suggestion:** `#latestLoad`, `#pendingLoadOf`, `#isRouted` and the `exitedLatest` branches only exist so a second `session/load` can overtake a pending one. Let's reject that case, like prompts during a load:\n\n```ts\nthis.#assertIdle(sessionId); // no prompt or load in flight\nthis.#loading.add(sessionId);\ntry {\n  const { host, release } = await this.#launch(params.cwd, client, signal);\n  const previous = this.#routes.get(sessionId);\n  this.#routes.set(sessionId, host);\n  release();\n  try {\n    const response = await this.#relay(\n      host.request(methods.agent.session.load, params, { cancellationSignal: signal }),\n    );\n    if (previous) this.#stop(previous);\n    return response;\n  } catch (error) {\n    this.#stop(host);\n    if (previous && this.#hosts.has(previous)) this.#routes.set(sessionId, previous);\n    else this.#routes.delete(sessionId);\n    throw error;\n  }\n} finally {\n  this.#loading.delete(sessionId);\n}\n```\n\nThis also removes the second `#assertNoPromptInFlight` and the overtaking tests. A prompt sent while the new host starts then gets `LOAD_IN_PROGRESS_MESSAGE` instead of failing the load, the same as a prompt sent during the load itself. Not blocking.",
+                    "system": false,
+                    "createdAt": "2026-11-24T21:28:47Z",
+                    "author": {
+                      "username": "juhee.lee",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 61,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/commands/acp/acp_router.ts",
+                      "oldPath": "packages/cli/app/src/commands/acp/acp_router.ts",
+                      "diffRefs": {
+                        "baseSha": "54141a17c0c1971996896ab6fc947486ce841826",
+                        "headSha": "c6ca28e1c792e756feaeac00391ab11412a7f4b5",
+                        "startSha": "cc095c0c9404534f709cf92a23727e53a80b67be"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4324306795",
+                    "body": "changed this line in [version 9 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4902/diffs?diff_id=2237539256&start_sha=c6ca28e1c792e756feaeac00391ab11412a7f4b5#57adedd8dce63069c267149af7654afd19679992_61_60)",
+                    "system": true,
+                    "createdAt": "2026-11-25T17:31:24Z",
+                    "author": {
+                      "username": "kjamoralin",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 61,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/commands/acp/acp_router.ts",
+                      "oldPath": "packages/cli/app/src/commands/acp/acp_router.ts",
+                      "diffRefs": {
+                        "baseSha": "54141a17c0c1971996896ab6fc947486ce841826",
+                        "headSha": "c6ca28e1c792e756feaeac00391ab11412a7f4b5",
+                        "startSha": "cc095c0c9404534f709cf92a23727e53a80b67be"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/e657f260a46ea8332fb45e2f9cbd3e4708fd0ecf",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4315784556",
+                    "body": "**suggestion:** The router has to handle every method `AcpServer` advertises (they share `buildInitializeResponse`) and forward every client method a host calls (today `session/update` and `session/request_permission`), but nothing checks either. A test that sends each `methods.agent` request to both apps and expects the same ones to answer something other than `-32601` (method not found) would catch a method added to one and not the other. Not blocking.",
+                    "system": false,
+                    "createdAt": "2026-11-24T21:28:47Z",
+                    "author": {
+                      "username": "juhee.lee",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 77,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/commands/acp/acp_router.ts",
+                      "oldPath": "packages/cli/app/src/commands/acp/acp_router.ts",
+                      "diffRefs": {
+                        "baseSha": "e6044cf599922921da95b391ab27b5b3b147280d",
+                        "headSha": "e9dbacab0443b0a16ccddb530d4daaf2ee1c1ec5",
+                        "startSha": "e6044cf599922921da95b391ab27b5b3b147280d"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4324396849",
+                    "body": "@juhee.lee good idea. I'd add it with `session/close` in https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/work_items/3458, since that is when the two apps start to differ. It would also need to cover the client side (`session/update` and `session/request_permission`).",
+                    "system": false,
+                    "createdAt": "2026-11-25T17:40:23Z",
+                    "author": {
+                      "username": "kjamoralin",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 77,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/commands/acp/acp_router.ts",
+                      "oldPath": "packages/cli/app/src/commands/acp/acp_router.ts",
+                      "diffRefs": {
+                        "baseSha": "e6044cf599922921da95b391ab27b5b3b147280d",
+                        "headSha": "e9dbacab0443b0a16ccddb530d4daaf2ee1c1ec5",
+                        "startSha": "e6044cf599922921da95b391ab27b5b3b147280d"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/edb883a88023b1a561574906e23a058aa6f5a82c",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4315784580",
+                    "body": "**suggestion: Connect before the eager init, and the parent watch can go**\n\nA starting host only needs `watchParentProcess` because `serve()` awaits `#initializeEagerly()` before it reads stdin, so it can't see its input close. `ensureInitialized()` already shares one in-flight promise, so the handlers' `#requireAuth` would just wait for it if we connect first:\n\n```ts\nasync serve(): Promise<void> {\n  const connection = this.buildApp().connect(\n    ndJsonStream(Writable.toWeb(process.stdout), Bun.stdin.stream()),\n  );\n  this.#logger.info('connected, waiting for requests...');\n  doNotAwait(this.#initializeEagerly());\n  await connection.closed;\n  this.#logger.info('connection closed');\n}\n```\n\nA host whose router dies at any point then exits on EOF, so `parent_process_watch.ts`, `parentPid` and the Windows `kill(pid, 0)` caveat go away (`DUO_ACP_ROUTER_PID` stays for `launchedByRouter`). A direct `--session-host` also answers `initialize` without waiting for init.\n\nI tried this locally: `ends its session hosts when it is killed while they start up` passes with it, and fails with init-first and no watch, so that test covers the change. The rest of `acp_router.test.ts` and `acp_session_host*.test.ts` pass too. Not blocking.",
+                    "system": false,
+                    "createdAt": "2026-11-24T21:28:47Z",
+                    "author": {
+                      "username": "juhee.lee",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 367,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/commands/acp/acp_server.ts",
+                      "oldPath": "packages/cli/app/src/commands/acp/acp_server.ts",
+                      "diffRefs": {
+                        "baseSha": "54141a17c0c1971996896ab6fc947486ce841826",
+                        "headSha": "c6ca28e1c792e756feaeac00391ab11412a7f4b5",
+                        "startSha": "cc095c0c9404534f709cf92a23727e53a80b67be"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4324306825",
+                    "body": "changed this line in [version 9 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4902/diffs?diff_id=2237539256&start_sha=c6ca28e1c792e756feaeac00391ab11412a7f4b5#5c2700e5b0fa59d8608a8cbeb9b8afd7c58ba941_367_365)",
+                    "system": true,
+                    "createdAt": "2026-11-25T17:31:24Z",
+                    "author": {
+                      "username": "kjamoralin",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 367,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/commands/acp/acp_server.ts",
+                      "oldPath": "packages/cli/app/src/commands/acp/acp_server.ts",
+                      "diffRefs": {
+                        "baseSha": "54141a17c0c1971996896ab6fc947486ce841826",
+                        "headSha": "c6ca28e1c792e756feaeac00391ab11412a7f4b5",
+                        "startSha": "cc095c0c9404534f709cf92a23727e53a80b67be"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4324396996",
+                    "body": "@juhee.lee done, `serve()` connects first and the parent watch is gone. Because a host now answers `initialize` before its init finishes, the router also stops a host when the editor cancelled `session/new` or `session/load` while it started. The router-kill tests are still skipped on Windows.",
+                    "system": false,
+                    "createdAt": "2026-11-25T17:40:24Z",
+                    "author": {
+                      "username": "kjamoralin",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 367,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/commands/acp/acp_server.ts",
+                      "oldPath": "packages/cli/app/src/commands/acp/acp_server.ts",
+                      "diffRefs": {
+                        "baseSha": "54141a17c0c1971996896ab6fc947486ce841826",
+                        "headSha": "c6ca28e1c792e756feaeac00391ab11412a7f4b5",
+                        "startSha": "cc095c0c9404534f709cf92a23727e53a80b67be"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/c9e834d34d05b992b5ef9ef2655aec962032cafc",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4315784599",
+                    "body": "**nit (reuse):**\n\n- `optionsAsEnv` duplicates `FirstPartyMcpServerRegistrar#forwardedOptions`. Let's share one helper.\n- `withPackageBunConfig` applies to any self-spawn; the TUI's `mcp-serve` child has the same `-C` gap. Let's move it into `resolveSelfInvocation`, and move that into `utils/`.",
+                    "system": false,
+                    "createdAt": "2026-11-24T21:28:47Z",
+                    "author": {
+                      "username": "juhee.lee",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 126,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/commands/acp/acp_session_host.ts",
+                      "oldPath": "packages/cli/app/src/commands/acp/acp_session_host.ts",
+                      "diffRefs": {
+                        "baseSha": "54141a17c0c1971996896ab6fc947486ce841826",
+                        "headSha": "c6ca28e1c792e756feaeac00391ab11412a7f4b5",
+                        "startSha": "cc095c0c9404534f709cf92a23727e53a80b67be"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4324306858",
+                    "body": "changed this line in [version 9 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4902/diffs?diff_id=2237539256&start_sha=c6ca28e1c792e756feaeac00391ab11412a7f4b5#fb2f8506227ecedc5b1c92961c1918eccaade049_126_129)",
+                    "system": true,
+                    "createdAt": "2026-11-25T17:31:24Z",
+                    "author": {
+                      "username": "kjamoralin",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 126,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/commands/acp/acp_session_host.ts",
+                      "oldPath": "packages/cli/app/src/commands/acp/acp_session_host.ts",
+                      "diffRefs": {
+                        "baseSha": "54141a17c0c1971996896ab6fc947486ce841826",
+                        "headSha": "c6ca28e1c792e756feaeac00391ab11412a7f4b5",
+                        "startSha": "cc095c0c9404534f709cf92a23727e53a80b67be"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4324397111",
+                    "body": "@juhee.lee `optionsAsEnv` is now shared with `FirstPartyMcpServerRegistrar` in `utils/options_as_env.ts`. I left `withPackageBunConfig` where it is, since moving it into `resolveSelfInvocation` also adds `--no-env-file` to the TUI's `mcp-serve` child, so I'd rather do that as its own change.",
+                    "system": false,
+                    "createdAt": "2026-11-25T17:40:25Z",
+                    "author": {
+                      "username": "kjamoralin",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 126,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/commands/acp/acp_session_host.ts",
+                      "oldPath": "packages/cli/app/src/commands/acp/acp_session_host.ts",
+                      "diffRefs": {
+                        "baseSha": "54141a17c0c1971996896ab6fc947486ce841826",
+                        "headSha": "c6ca28e1c792e756feaeac00391ab11412a7f4b5",
+                        "startSha": "cc095c0c9404534f709cf92a23727e53a80b67be"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/00fe064032ab1c086d8bc575018ca68885e4603c",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4315784628",
+                    "body": "**nit:** All hosts log to the router's stderr with the same prefixes, so sessions can't be told apart in the editor log. Let's tag host log lines with the pid and have the router log `pid \u2192 sessionId`.",
+                    "system": false,
+                    "createdAt": "2026-11-24T21:28:48Z",
+                    "author": {
+                      "username": "juhee.lee",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 191,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/commands/acp/acp_session_host.ts",
+                      "oldPath": "packages/cli/app/src/commands/acp/acp_session_host.ts",
+                      "diffRefs": {
+                        "baseSha": "e6044cf599922921da95b391ab27b5b3b147280d",
+                        "headSha": "e9dbacab0443b0a16ccddb530d4daaf2ee1c1ec5",
+                        "startSha": "e6044cf599922921da95b391ab27b5b3b147280d"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4324397229",
+                    "body": "@juhee.lee the router now logs `session <id> -> host pid <pid>` when it routes a session. I haven't tagged the host's own log lines yet; that needs piping child stderr through the router (which would also cover the security bot's redaction finding) or a logger change in the host, so I'd do it separately.",
+                    "system": false,
+                    "createdAt": "2026-11-25T17:40:26Z",
+                    "author": {
+                      "username": "kjamoralin",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 191,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/commands/acp/acp_session_host.ts",
+                      "oldPath": "packages/cli/app/src/commands/acp/acp_session_host.ts",
+                      "diffRefs": {
+                        "baseSha": "e6044cf599922921da95b391ab27b5b3b147280d",
+                        "headSha": "e9dbacab0443b0a16ccddb530d4daaf2ee1c1ec5",
+                        "startSha": "e6044cf599922921da95b391ab27b5b3b147280d"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/80a8396aea0c692e4efe5fe19ddce4d2b4f2eb8a",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4315784642",
+                    "body": "**nit:** `#importSessionPending ||= importSession` is repeated in three failure paths. One `try`/`catch` would cover them.",
+                    "system": false,
+                    "createdAt": "2026-11-24T21:28:48Z",
+                    "author": {
+                      "username": "juhee.lee",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 93,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/commands/acp/acp_router.ts",
+                      "oldPath": "packages/cli/app/src/commands/acp/acp_router.ts",
+                      "diffRefs": {
+                        "baseSha": "e6044cf599922921da95b391ab27b5b3b147280d",
+                        "headSha": "e9dbacab0443b0a16ccddb530d4daaf2ee1c1ec5",
+                        "startSha": "e6044cf599922921da95b391ab27b5b3b147280d"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/32a9e3ef030f8b21f9a72331dfb6a3e4696cd167",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4315784664",
+                    "body": "**nit:** The env cleanup only holds for `node:child_process`. On Bun 1.4.4, `Bun.spawn` without `env` still passes deleted vars:\n\n```shell\n$ FOO=secret bun -e 'delete process.env.FOO; console.log(Bun.spawnSync([\"sh\",\"-c\",\"echo [$FOO]\"]).stdout.toString())'\n[secret]\n```\n\nNothing uses `Bun.spawn` today. Let's add a `no-restricted-properties` lint rule so it stays that way.",
+                    "system": false,
+                    "createdAt": "2026-11-24T21:28:48Z",
+                    "author": {
+                      "username": "juhee.lee",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 119,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/commands/acp/acp_session_host.ts",
+                      "oldPath": "packages/cli/app/src/commands/acp/acp_session_host.ts",
+                      "diffRefs": {
+                        "baseSha": "e6044cf599922921da95b391ab27b5b3b147280d",
+                        "headSha": "e9dbacab0443b0a16ccddb530d4daaf2ee1c1ec5",
+                        "startSha": "e6044cf599922921da95b391ab27b5b3b147280d"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/e38b3329a140535e1c43a826db6fe31d7a044de5",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiscussionNote/4315784683",
+                    "body": "@kjamoralin thank you for the change! Great to see the e2e scenarios prove both halves: each session answers from its own directory and MCP server, and killing the router leaves nothing running.\n\nI left some comments, none blocking: one follow-up about hosts piling up until the editor disconnects. If you'd like to address them as part of this MR, ping me when it's ready. If not, feel free to merge with a follow-up issue :bow:",
+                    "system": false,
+                    "createdAt": "2026-11-24T21:28:48Z",
+                    "author": {
+                      "username": "juhee.lee",
+                      "bot": false
+                    },
+                    "position": null
+                  },
+                  {
+                    "id": "gid://gitlab/DiscussionNote/4324397417",
+                    "body": "@juhee.lee thank you for the review! I pushed fixes for most of the comments and replied on the threads where I went a different way. Ready for another look :thankyou:",
+                    "system": false,
+                    "createdAt": "2026-11-25T17:40:27Z",
+                    "author": {
+                      "username": "kjamoralin",
+                      "bot": false
+                    },
+                    "position": null
+                  },
+                  {
+                    "id": "gid://gitlab/DiscussionNote/4334777254",
+                    "body": "@kjamoralin thank you for addressing the comments! LGTM, approving and merging :rocket:",
+                    "system": false,
+                    "createdAt": "2026-11-26T19:02:28Z",
+                    "author": {
+                      "username": "juhee.lee",
+                      "bot": false
+                    },
+                    "position": null
+                  },
+                  {
+                    "id": "gid://gitlab/DiscussionNote/4334783542",
+                    "body": "@kjamoralin There's merge conflicts :disappointed: Can you please fix it and I can merge afterwards.",
+                    "system": false,
+                    "createdAt": "2026-11-26T19:03:22Z",
+                    "author": {
+                      "username": "juhee.lee",
+                      "bot": false
+                    },
+                    "position": null
+                  },
+                  {
+                    "id": "gid://gitlab/DiscussionNote/4334874605",
+                    "body": "@juhee.lee fixed it!",
+                    "system": false,
+                    "createdAt": "2026-11-26T19:19:30Z",
+                    "author": {
+                      "username": "kjamoralin",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/794ae390783488cecf280a6a20b40dc5576f5bd5",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4315793458",
+                    "body": "approved this merge request",
+                    "system": true,
+                    "createdAt": "2026-11-24T21:29:59Z",
+                    "author": {
+                      "username": "juhee.lee",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/d7150662f29009b8c186b6043351f13c6fd11603",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4324306940",
+                    "body": "added 1 commit\n\n<ul><li>da4d088fd1e61795faa1f3f4052f569edfd03a5a - refactor(cli): reject overlapping ACP loads and connect session hosts before init</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4902/diffs?diff_id=2237539256&start_sha=c6ca28e1c792e756feaeac00391ab11412a7f4b5)",
+                    "system": true,
+                    "createdAt": "2026-11-25T17:31:25Z",
+                    "author": {
+                      "username": "kjamoralin",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/55d84db38490ae821649eb2110f68898097525ce",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4324308748",
+                    "body": "reset approvals from @juhee.lee by pushing to the branch",
+                    "system": true,
+                    "createdAt": "2026-11-25T17:31:36Z",
+                    "author": {
+                      "username": "kjamoralin",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/0c943596d49ed4ac50a395450779b8fe3d8d02d5",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4324312612",
+                    "body": "requested review from @duo-security-review-gitlab-org",
+                    "system": true,
+                    "createdAt": "2026-11-25T17:31:51Z",
+                    "author": {
+                      "username": "kjamoralin",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/d387117c54376abd2c0cb1831682883456477d89",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4324312701",
+                    "body": "\u2705 Duo Security Review has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12105558\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+                    "system": false,
+                    "createdAt": "2026-11-25T17:31:52Z",
+                    "author": {
+                      "username": "duo-security-review-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/abeca682f3ce54761076bd425ed68ab9ffff5f64",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4324312757",
+                    "body": "started session [12105558](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12105558) triggered by @kjamoralin",
+                    "system": true,
+                    "createdAt": "2026-11-25T17:31:52Z",
+                    "author": {
+                      "username": "duo-security-review-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/a3531e3068606f1a4b9305b192baa121f1d14d9e",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4324370884",
+                    "body": "left review comments",
+                    "system": true,
+                    "createdAt": "2026-11-25T17:37:08Z",
+                    "author": {
+                      "username": "duo-security-review-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/6781500a57426b5e0cf49cc5ef0a5ac7928b93ee",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4324371706",
+                    "body": "completed session [12105558](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12105558)",
+                    "system": true,
+                    "createdAt": "2026-11-25T17:37:14Z",
+                    "author": {
+                      "username": "duo-security-review-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/59f2fb4940b0f209c05fca6d581eed5688cf90a9",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4324452697",
+                    "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- I checked that the router blocks prompts during a pending load and rejects a repeat load.\n- I checked that a failed or cancelled `session/load` stops the new host and restores the old route.\n- I checked that option-to-env forwarding in the registrar and session-host launcher still works after moving to `optionsAsEnv`.",
+                    "system": false,
+                    "createdAt": "2026-11-25T17:46:40Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/5729ce21d1717d8c16016a91ed94a67475dc8fc7",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4324452772",
+                    "body": "approved this merge request",
+                    "system": true,
+                    "createdAt": "2026-11-25T17:46:41Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/db230fd5be97c269b1042ceb4868df8d8bc6af78",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4324659465",
+                    "body": "changed the description",
+                    "system": true,
+                    "createdAt": "2026-11-25T18:06:43Z",
+                    "author": {
+                      "username": "kjamoralin",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

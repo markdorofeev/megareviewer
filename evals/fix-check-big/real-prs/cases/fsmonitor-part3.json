@@ -1,0 +1,184 @@
+{
+  "slug": "fsmonitor-part3",
+  "series": "pr-1143/jeffhostetler/builtin-fsmonitor-part3",
+  "author": "Jeff Hostetler",
+  "base": "ce8aa175364c7a02115c4b4f91d5674f4d6d8ae8",
+  "reviewed": "e5a12832afaa69485a68fc7920b55e60d7872a22",
+  "now": "e3e01677d9338310c3731e9fc02a9e7fd6af0032",
+  "baseNow": "1a9241e1fee9d418e436849853f031329e792192",
+  "title": "Builtin FSMonitor Part 3",
+  "threads": [
+    {
+      "name": "fsmonitor-part3/reason-zero-naming",
+      "reviewer": "Derrick Stolee",
+      "path": "fsmonitor-settings.c",
+      "lineThen": 41,
+      "startLineThen": null,
+      "lineTextThen": "\t\tif (reason != FSMONITOR_REASON_ZERO) {",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "Derrick Stolee",
+          "body": "A naming nit about FSMONITOR_REASON_ZERO. It seems named ZERO on purpose so a non-zero reason signals incompatibility. That would mean you could use\n\n\tif (reason)\n\nhere. Alternatively, FSMONITOR_REASON_COMPATIBLE would signal the meaning better here:\n\n\tif (reason != FSMONITOR_REASON_COMPATIBLE)"
+        }
+      ],
+      "accepts": ["addressed"],
+      "reason": "v2 renames the value to FSMONITOR_REASON_OK (fsmonitor-settings.h line 17, \"no incompatibility\") and the check reads `if (reason != FSMONITOR_REASON_OK)` (fsmonitor-settings.c line 41); every other ZERO use is gone, including the platform checks (fsm-settings-darwin.c 85, fsm-settings-win32.c 129/133). A name that says what it means, as asked, though OK rather than COMPATIBLE.",
+      "emails": ["be3bc55706bd8e67bb1b246865ea305ed096c06a"]
+    },
+    {
+      "name": "fsmonitor-part3/statfs-error-is-compatible",
+      "reviewer": "Derrick Stolee",
+      "path": "compat/fsmonitor/fsm-settings-darwin.c",
+      "lineThen": 53,
+      "startLineThen": 48,
+      "lineTextThen": "\t\treturn FSMONITOR_REASON_ZERO;",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "Derrick Stolee",
+          "body": "So if we fail to inspect the filesystem, we report it as compatible? I suppose other things are likely to fail if checks like this are failing, but I wonder if we should preempt that by marking this as incompatible due to filesystem errors."
+        },
+        {
+          "author": "author",
+          "name": "Jeff Hostetler",
+          "body": "Good point."
+        }
+      ],
+      "accepts": ["addressed"],
+      "reason": "At v2 a failed statfs() returns the new FSMONITOR_REASON_ERROR (fsm-settings-darwin.c line 61), which fsmonitor-settings.c lines 181-182 report as \"repo incompatible with fsmonitor due to errors\". The Windows probe got the same treatment (fsm-settings-win32.c returns FSMONITOR_REASON_ERROR when path conversion or GetFullPathNameW fails).",
+      "emails": [
+        "68201e2fe7fd150123215677eb1b93832d500276",
+        "380d1088a8574028d74877766c1aca24787d5ead"
+      ]
+    },
+    {
+      "name": "fsmonitor-part3/or-chain-checks",
+      "reviewer": "Derrick Stolee",
+      "path": "compat/fsmonitor/fsm-settings-darwin.c",
+      "lineThen": 72,
+      "startLineThen": 70,
+      "lineTextThen": "\t\treturn reason;",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "Derrick Stolee",
+          "body": "This organization is looking like you want to short-circuit the checks if you find an incompatibility, with the intent of having multiple checks in the future.\n\nBut this can be done with simple || operators:\n\n\treturn is_remote() ||\n\t       reason_check_2() ||\n\t       reason_check_3();"
+        },
+        {
+          "author": "author",
+          "name": "Jeff Hostetler",
+          "body": "True.  That is a little shorter."
+        },
+        {
+          "author": "reviewer",
+          "name": "Derrick Stolee",
+          "body": "(on the Windows patch) Just popping in to say that\n\n\treturn is_virtual(r) ||\n\t       is_remote(r);\n\nwould work here, but we might remove is_virtual()."
+        }
+      ],
+      "accepts": ["not-addressed"],
+      "reason": "v2 keeps the assign/if/return shape: fsm-settings-darwin.c lines 84-86 (`reason = check_volume(r); if (reason != FSMONITOR_REASON_OK) return reason;`) and fsm-settings-win32.c lines 128-134 for both checks. The author agreed in the thread but did not change it. (A literal `||` would also turn the enum reason into 0/1, so keeping it may be on purpose, but the thread gave no such reason.)",
+      "emails": [
+        "68201e2fe7fd150123215677eb1b93832d500276",
+        "380d1088a8574028d74877766c1aca24787d5ead",
+        "90c098f4f7b8861f9343a871a0600e91ae4e55c8"
+      ]
+    },
+    {
+      "name": "fsmonitor-part3/vfs4git-check-upstream",
+      "reviewer": "Derrick Stolee",
+      "path": "compat/fsmonitor/fsm-settings-win32.c",
+      "lineThen": 25,
+      "startLineThen": 17,
+      "lineTextThen": "}",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "Derrick Stolee",
+          "body": "This reason seems to be specific to a config setting that only exists in the microsoft/git fork. Perhaps this patch should remain there.\n\nHowever, there is also the discussion of vfsd going on, so something similar might be necessary for that system. Junio also mentioned wanting to collaborate on a common indicator that virtualization was being used, so maybe we _should_ make core.virtualFilesystem a config setting in the core Git project."
+        },
+        {
+          "author": "author",
+          "name": "Jeff Hostetler",
+          "body": "I was wondering whether this should be upstream or just in our downstream forks, but I thought it better to include it so that we don't try to monitor a virtualized repo and not mislead the user. [...] since Windows users often have multiple versions of Git installed (their CL tools and whatever their IDE installed), promoting this check to upstream felt important.\n\nI'll rename the variables in my patch here to be \"vfs4git\" rather the generic \"virtual\".  This will avoid confusion later if another case needs to be added for \"vfsd\"."
+        }
+      ],
+      "accepts": ["explained"],
+      "reason": "The author argued for keeping the check upstream and v2 keeps it: fsm-settings-win32.c lines 17-25 still test core.virtualfilesystem, now as check_vfs4git() returning FSMONITOR_REASON_VFS4GIT (fsmonitor-settings.h line 21). Only the rename he promised changed. The check was not moved out.",
+      "emails": [
+        "dfd5b153bf4b6c9aea1943664c9945810acc95c8",
+        "097bdbe52cb0d5a7b0b4f49d33f21e35abe5a686"
+      ]
+    },
+    {
+      "name": "fsmonitor-part3/reason-message-api",
+      "reviewer": "Ævar Arnfjörð Bjarmason",
+      "path": "fsmonitor-settings.c",
+      "lineThen": 184,
+      "startLineThen": 145,
+      "lineTextThen": "}",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "Ævar Arnfjörð Bjarmason",
+          "body": "This API (just looking at one small bit discussed because related bits conflict with another series) seems to require a lot of ceremony just to get a const char * error.\n\nI tried this on top of \"seen\" [...]: fsm_settings__get_reason() returns just the enum, and a fsm_settings_incompatible_reason_msg() returns a const char * for it, so callers do `return error(\"%s\", reason ? reason : \"???\");` instead of filling and releasing a strbuf."
+        },
+        {
+          "author": "author",
+          "name": "Jeff Hostetler",
+          "body": "My thought at the time was that the __get_reason() code might want to format a message and include details from the repo [...] So I had it take a strbuf rather than a \"const char *\" return value.\n\nBut so far (in the successive commits) all of the reason messages have been constant and I think I'm OK with having the non-specific messages.\n\nSo yes, I could simplify it."
+        }
+      ],
+      "accepts": ["addressed"],
+      "reason": "v2 drops the strbuf API: fsm_settings__get_reason(r) returns only the enum (fsmonitor-settings.c lines 160-168), and the new fsm_settings__get_reason_msg(r) returns a const char * from a switch (lines 170-196; header lines 32-33). The callers use it as suggested: builtin/update-index.c line 1242 and builtin/fsmonitor--daemon.c line 1530 do `return error(\"%s '%s'\", msg ? msg : \"???\", xgetcwd())`.",
+      "emails": [
+        "97a60a92fe295fbd5cbf38d8401c560e30dfc346",
+        "63c2f4b0b495aeef7e82602cfb13bfd663f0a5ab"
+      ]
+    },
+    {
+      "name": "fsmonitor-part3/test-sleep",
+      "reviewer": "Derrick Stolee",
+      "path": "t/t7527-builtin-fsmonitor.sh",
+      "lineThen": 215,
+      "startLineThen": null,
+      "lineTextThen": "\tsleep 1 &&",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "Derrick Stolee",
+          "body": "This sleep is unfortunate. Do we really need it? Or does this test become flaky without it?"
+        }
+      ],
+      "accepts": ["not-addressed"],
+      "reason": "v2 rewrote the macOS test as 'case insensitive+preserving' (t7527 lines 831-861), but the same `mv .GIT .FOO && sleep 1 && mv .FOO .git` sequence is still there, with `sleep 1 &&` at v2 line 851. Nobody replied about the sleep before v2.",
+      "emails": ["ab0e20bbc28ac2b7b575bc212269b866fe0c34a3"]
+    },
+    {
+      "name": "fsmonitor-part3/case-insensitive-prereq",
+      "reviewer": "Torsten Bögershausen",
+      "path": "t/t7527-builtin-fsmonitor.sh",
+      "lineThen": 205,
+      "startLineThen": null,
+      "lineTextThen": "test_expect_success UTF8_NFD_TO_NFC 'MacOS event spelling (rename .GIT)' '",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "Torsten Bögershausen",
+          "body": "Isn't this precondition is the wrong one and CASE_INSENSITIVE_FS is a better one ?"
+        },
+        {
+          "author": "author",
+          "name": "Jeff Hostetler",
+          "body": "I'm going to completely redo this commit in the next version. I now have both APFS and HFS+ partitions on my machine and can compare the differences in behaviors and will have a new set of tests to cover this."
+        }
+      ],
+      "accepts": ["addressed"],
+      "reason": "The .GIT rename test is now `test_expect_success CASE_INSENSITIVE_FS 'case insensitive+preserving'` (t7527 v2 line 831), so it uses the prerequisite Torsten named. The Unicode cases moved to separate tests with their own prereqs from t/lib-unicode-nfc-nfd.sh (sourced at v2 line 864).",
+      "emails": [
+        "bc57e1eab3c7247c94b0560e5537cdf52acc46a1",
+        "649bb0e16cacf7ed57602db05a56b6ff07a856dc"
+      ]
+    }
+  ]
+}

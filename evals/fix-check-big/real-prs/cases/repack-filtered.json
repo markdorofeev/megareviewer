@@ -1,0 +1,154 @@
+{
+  "slug": "repack-filtered",
+  "series": "pr-2352/rmistry/repack-drop-filtered-fixes",
+  "author": "Ravi Mistry",
+  "base": "566b6997dd4710b625c0882cf10a7443bf52d183",
+  "reviewed": "2e603c9441768699b3664a2d2ffb58086ab504f7",
+  "now": "6feec1786f8eaeff947b4f94d4c2770a8efa9a16",
+  "baseNow": "566b6997dd4710b625c0882cf10a7443bf52d183",
+  "title": "repack: harden --drop-filtered and support --filter=blob:none",
+  "threads": [
+    {
+      "name": "repack-filtered/filter-to-check-upfront",
+      "reviewer": "Junio C Hamano",
+      "path": "builtin/repack.c",
+      "lineThen": 574,
+      "startLineThen": 571,
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "Junio C Hamano",
+          "body": "Given the error message that is triggered when the \"else if (filter_to)\" branch is taken, it would have been more logical to write this part like this:\n\n\tif (po_args.filter_options.choice) {\n\t\tif (!drop_filtered)\n\t\t\tstrvec_pushf(...);\n\t} else if (filter_to) {\n\t\tdie(... --filter-to and --filter are incompatible...);\n\t}\n\nbut it would force the strvec_pushf() to be overly deeply indented, and is not necessary with the code after this patch, because the check done by die_for_incompatible_opt2() near the start of cmd_repack() rejects '--filter-to' whenever '--drop-filtered' is given, so what was posted is probably better than the \"more logical\" alternative above.\n\nIt still feels a bit brittle, though."
+        },
+        {
+          "author": "author",
+          "name": "Ravi Mistry",
+          "body": "Makes sense.  I will separate the filter_to check from the --filter push in v2 after the rest of the series is reviewed, so it is neither deeply indented nor reliant on the earlier incompatibility check."
+        },
+        {
+          "author": "reviewer",
+          "name": "Junio C Hamano",
+          "body": "Perhaps catch the combination of --filter-to and --filter=<spec> upfront where other die_for_incompatible_optN() calls catch other combinations?"
+        },
+        {
+          "author": "author",
+          "name": "Ravi Mistry",
+          "body": "Sounds good!  I will move the check for --filter-to without --filter upfront next to the other option checks in v2."
+        }
+      ],
+      "accepts": ["addressed"],
+      "reason": "v2 adds the check upfront next to the other option checks (builtin/repack.c v2 lines 312-314: `if (filter_to && !po_args.filter_options.choice) die(...)`) and drops the `else if (filter_to)` branch after the --filter push (v1 lines 574-575 removed; v2 line 575 follows the strvec_pushf directly). The check no longer depends on the --drop-filtered/--filter-to incompatibility check.",
+      "emails": [
+        "c3718070243530d7af9eb6103ba52b0d3b9493ae",
+        "01371f502751d7bd04049e9773069775dad3451f",
+        "469de50bf506c69207dba00e06b636ad8d331a95",
+        "4c289d8c3d9a782ced2feab88b870f92bdc8b141"
+      ],
+      "lineTextThen": "\telse if (filter_to)"
+    },
+    {
+      "name": "repack-filtered/post-read-flag-first-site",
+      "reviewer": "Junio C Hamano",
+      "path": "read-cache.c",
+      "lineThen": 2410,
+      "startLineThen": 2405,
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "Junio C Hamano",
+          "body": "This somehow feels a bit brittle.  Shouldn't post_read_index_from() learn about READ_INDEX_READ_ONLY flag and skip the processing it does that are against the spirit of the flag itself?  This caller instead knows that check_ce_order() is (1) a part of post_read_index_from(), and (2) the only part of post_read_index_from() that is safe to perform under the READ_INDEX_READ_ONLY flag."
+        },
+        {
+          "author": "author",
+          "name": "Ravi Mistry",
+          "body": "Makes sense.  In v2, I will pass flags into post_read_index_from() so it runs check_ce_order() and skips the rest when READ_INDEX_READ_ONLY is set, which cleans up both call sites in read_index_from_ext()."
+        }
+      ],
+      "accepts": ["addressed"],
+      "reason": "post_read_index_from() now takes the flags and returns after check_ce_order() when READ_INDEX_READ_ONLY is set (read-cache.c v2 lines 1973-1978); this call site is now a single `post_read_index_from(istate, flags);` (v2 line 2408) instead of the if/else.",
+      "emails": [
+        "a7ae9cb8d7ba3bfa9d936f95311ebd3b205814c7",
+        "78bc1fba2a5414e5cb3ab5962a81a8b1dbe24226"
+      ],
+      "lineTextThen": "\t}"
+    },
+    {
+      "name": "repack-filtered/post-read-flag-second-site",
+      "reviewer": "Junio C Hamano",
+      "path": "read-cache.c",
+      "lineThen": 2451,
+      "startLineThen": 2448,
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "Junio C Hamano",
+          "body": "Ditto. (Shouldn't post_read_index_from() learn about READ_INDEX_READ_ONLY flag instead of this caller knowing check_ce_order() is the only safe part of it?)"
+        },
+        {
+          "author": "author",
+          "name": "Ravi Mistry",
+          "body": "Makes sense.  In v2, I will pass flags into post_read_index_from() so it runs check_ce_order() and skips the rest when READ_INDEX_READ_ONLY is set, which cleans up both call sites in read_index_from_ext()."
+        }
+      ],
+      "accepts": ["addressed"],
+      "reason": "The second call site after merge_base_index() is now `post_read_index_from(istate, flags);` (read-cache.c v2 line 2448), with the flag handled inside post_read_index_from() (v2 lines 1973-1978).",
+      "emails": [
+        "a7ae9cb8d7ba3bfa9d936f95311ebd3b205814c7",
+        "78bc1fba2a5414e5cb3ab5962a81a8b1dbe24226"
+      ],
+      "lineTextThen": "\t\tpost_read_index_from(istate);"
+    },
+    {
+      "name": "repack-filtered/new-index-sparsity-read-only",
+      "reviewer": "Junio C Hamano",
+      "path": "read-cache.c",
+      "lineThen": 2248,
+      "startLineThen": 2245,
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "Junio C Hamano",
+          "body": "When we did not have the index file ourselves, does \"READ_ONLY\" mode matter, and how?"
+        },
+        {
+          "author": "author",
+          "name": "Ravi Mistry",
+          "body": "For repack it should not matter, since repack leaves command_requires_full_index set.  In sparse-aware commands, set_new_index_sparsity() can mark the empty index sparse using the current worktree's settings.  If GIT_TEST_SPARSE_INDEX is set, it can also write index.sparse to config on disk.  Since a read-only index is never written back, skipping it avoids side effects."
+        }
+      ],
+      "accepts": ["explained"],
+      "reason": "The author explained why skipping set_new_index_sparsity() under READ_INDEX_READ_ONLY avoids a config write and sparsity change; the guard is unchanged at v2 lines 2248-2249.",
+      "emails": [
+        "a7ae9cb8d7ba3bfa9d936f95311ebd3b205814c7",
+        "78bc1fba2a5414e5cb3ab5962a81a8b1dbe24226"
+      ],
+      "lineTextThen": "\t\t\treturn 0;"
+    },
+    {
+      "name": "repack-filtered/sdir-extension-read-only",
+      "reviewer": "Junio C Hamano",
+      "path": "read-cache.c",
+      "lineThen": 2357,
+      "startLineThen": 2351,
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "Junio C Hamano",
+          "body": "This avoids expanding the sparse entries.  Even though we skip sparsity conversion, we still call load_index_extensions().  I wonder this interacts with extensions like \"sdir\"?"
+        },
+        {
+          "author": "author",
+          "name": "Ravi Mistry",
+          "body": "\"sdir\" should be safe to keep: it has no payload and only marks the index as sparse without expanding it.  Patch 5 checks whether the index is sparse when walking HEAD to skip sparse-excluded subtrees.\n\nWe also need the \"link\" extension so split-index bases still get merged. IIUC, all of the extension readers parse the index file in memory and do not write to disk or fetch objects."
+        }
+      ],
+      "accepts": ["explained"],
+      "reason": "The author argued the extension readers, sdir and link included, have no side effects and are needed; load_index_extensions() is still called and the READ_ONLY guard around sparsity conversion is unchanged at v2 lines 2354-2360.",
+      "emails": [
+        "a7ae9cb8d7ba3bfa9d936f95311ebd3b205814c7",
+        "78bc1fba2a5414e5cb3ab5962a81a8b1dbe24226"
+      ],
+      "lineTextThen": "\t}"
+    }
+  ]
+}

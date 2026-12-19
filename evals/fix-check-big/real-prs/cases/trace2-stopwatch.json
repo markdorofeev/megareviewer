@@ -1,0 +1,140 @@
+{
+  "slug": "trace2-stopwatch",
+  "series": "pr-1373/jeffhostetler/trace2-stopwatch-v4",
+  "author": "Jeff Hostetler",
+  "base": "3dcec76d9df911ed8321007b1d197c1a206dc164",
+  "reviewed": "2bf7cb1f8d01ed3fad43cd62d341a0c9b33b92bd",
+  "now": "cf012fcde37e3f101b46e424331445326f5bf85b",
+  "baseNow": "3dcec76d9df911ed8321007b1d197c1a206dc164",
+  "title": "Trace2 timers and counters and some cleanup",
+  "threads": [
+    {
+      "name": "trace2-stopwatch/flex-array-thread-name",
+      "reviewer": "Ævar Arnfjörð Bjarmason",
+      "path": "trace2/tr2_tls.c",
+      "lineThen": 45,
+      "startLineThen": 37,
+      "lineTextThen": "\tFLEX_ALLOC_MEM(ctx, thread_name, buf_name.buf, buf_name.len);",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "Ævar Arnfjörð Bjarmason",
+          "body": "We still need to malloc() that \"struct strbuf\", this is the main thing I found confusing... you need to format this string anyway, so we've already malloc'd it, you just memcpy() it to the FLEX_ARRAY here, but then we have to release this thing we malloc()'d. So, I don't really see the point of this \"flex array for implicit const\"... what allocation are we really avoiding here? ... if this area was actually performance critical and we *really cared* about avoiding allocations wouldn't we want to skip both the \"strbuf\" there and the \"FLEX_ARRAY\", and just save away the \"thread_hint\" (which the caller hardcodes) and \"thread_nr\", and then append on-the-fly? [proposed patch: store const char *thread_hint in tr2tls_thread_ctx and format \"th%02d:\" in the event/perf targets]"
+        },
+        {
+          "author": "author",
+          "name": "Jeff Hostetler",
+          "body": "Yeah, those conversations went rather poorly. And yes, I'd like to avoid all of that. There's a lot in your note here and it'll take a little while to digest and respond. ... And yes, I could split out the truncation into a separate commit. And then revisit the storage change."
+        },
+        {
+          "author": "author",
+          "name": "Jeff Hostetler",
+          "body": "My change in how we store the thread-name in the thread context was JUST to clarify that it should be treated as a constant string and that code should not try to modify it. ... Perhaps I lept too far by making it a flex-array. I probably could have just changed the field to a \"char *\" and detached it from the (now local) strbuf. ... none of this was about micro-optimization. i was just trying to get the buffer away from a strbuf. i still want it pre-formatted once at thread-start, but that's it. FWIW, I don't think having it formatted in each event helps anything. it would have to go thru sprintf on every message. ... We should not do this. Just format the name in thread-start and let json-writer print the string as we have been. Adding thread formatting to json-writer also violates a separation of concerns. I'll re-roll this commit completely."
+        },
+        {
+          "author": "reviewer",
+          "name": "Ævar Arnfjörð Bjarmason",
+          "body": "We don't even need that, AFAICT. ... we don't need to strdup() and store that \"preload_thread\" anywhere. It's already a constant string we have hardcoded in the program. We just need to save a pointer to it. Then we just format the \"%s\" or (if \".thread_id\" == 0) or \"th%02d:%s\" (if \".thread_id\" > 0) on-the-fly, the two codepaths that end up using this are already using strbuf_addf(), so just adding to the format there is easy."
+        },
+        {
+          "author": "author",
+          "name": "Jeff Hostetler",
+          "body": "Current callers tend to pass a string literal. There's nothing to say that they will continue to do so in the future. ... But then you'd be formatting this \"th%0d:%s\" on every message printer. Whereas we can format it once in the thread-start and save the extra work -- at the expense of a string buffer in the thread context."
+        }
+      ],
+      "accepts": ["partly", "explained"],
+      "reason": "The flex array is gone: v2 trace2/tr2_tls.h line 20 has 'const char *thread_name;' and tr2_tls.c builds it once with a local strbuf and strbuf_detach (v2 trace2/tr2_tls.c lines 37-38, 51-57), freed in tr2tls_unset_self (line 100). The reviewer's main suggestion, keep only a pointer to the caller's hint and format \"th%02d:\" on the fly, was not done; the author argued against it before v2 (callers may not pass literals; avoid formatting per event). So the FLEX_ARRAY objection is met, the pointer-to-hint ask is explained-away.",
+      "emails": [
+        "1b27de5f5e163a9f9ba6b008189044eff3425a64",
+        "f78ed55a7d9ab8dfe2ff3b21b0f29f9ffca7ede4",
+        "3eb90eff34b4e9edb4fb8b0b0de4a58062743e95",
+        "5e036d57401e3e03f55b1e4fd57a9c01639d6494",
+        "dd6c32418742f2511400a0f30bbfd7fc9c4a2f09"
+      ]
+    },
+    {
+      "name": "trace2-stopwatch/thread-name-truncation",
+      "reviewer": "Ævar Arnfjörð Bjarmason",
+      "path": "trace2/tr2_tls.c",
+      "lineThen": 43,
+      "startLineThen": 41,
+      "lineTextThen": "\tstrbuf_addstr(&buf_name, name_hint);",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "Ævar Arnfjörð Bjarmason",
+          "body": "Okey, so as explained in the commit message we no longer need to worry about this limit, but I think leading with a change to just change that first would help. I.e. wouldn't starting with keeping the strbuf and doing this truncation in tr2_tgt_perf.c give you the functional change first, without the type change? Doing it this way means we're changing the type, and also removing the limit on thread names for non-perf backends."
+        },
+        {
+          "author": "author",
+          "name": "Jeff Hostetler",
+          "body": "And yes, I could split out the truncation into a separate commit. And then revisit the storage change."
+        },
+        {
+          "author": "author",
+          "name": "Jeff Hostetler",
+          "body": "sorry about that. yes, there's a bit of churn here because i needed to reorder the thread-name construction to be before we allocated the context so that we'd know the buffer size. and yes, i accidentally mixed in a function change to move the truncation to the perf backend. i'll redo all of this."
+        }
+      ],
+      "accepts": ["addressed"],
+      "reason": "v2 drops the functional change instead of splitting it: the TR2_MAX_THREAD_NAME limit is back in trace2/tr2_tls.h (v2 lines 14-17), tr2tls_create_self truncates again right after building the name (v2 trace2/tr2_tls.c lines 55-56), so non-perf backends keep the limit, and the perf target uses TR2_MAX_THREAD_NAME instead of its own TR2FMT_PERF_MAX_THREAD_NAME (v2 trace2/tr2_tgt_perf.c line 111). The construction is no longer reordered ahead of allocation (lines 37, 49-57).",
+      "emails": [
+        "1b27de5f5e163a9f9ba6b008189044eff3425a64",
+        "f78ed55a7d9ab8dfe2ff3b21b0f29f9ffca7ede4",
+        "3eb90eff34b4e9edb4fb8b0b0de4a58062743e95"
+      ]
+    },
+    {
+      "name": "trace2-stopwatch/fixed-size-thread-name",
+      "reviewer": "Junio C Hamano",
+      "path": "trace2/tr2_tls.h",
+      "lineThen": 25,
+      "startLineThen": null,
+      "lineTextThen": "\tchar thread_name[FLEX_ARRAY];",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "Junio C Hamano",
+          "body": "Surely, \"const struct strbuf name;\" member would be an oxymoron, and I agree that this should follow \"use strbuf as an easy-to-work-with mechanism to come up with a string, and bake the final value into a struct as a member of type 'const char []'\" pattern. I recall saying why I thought the flex array was overkill, though. You have been storing an up-to-24-byte human readable name by embedding a strbuf that has two size_t plus a pointer (i.e. 24-bytes even on Windows), and as TR2_MAX_THREAD_NAME is capped at 24 bytes anyway, an embedded fixed-size thread_name[TR2_MAX_THREAD_NAME+1] member may be the simplest thing to do, I suspect. If we were to allow arbitrarily long thread_name[], which may not be a bad thing to do, then the flex array is the right direction to go in, though."
+        },
+        {
+          "author": "reviewer",
+          "name": "Junio C Hamano",
+          "body": "[On Ævar's suggestion to just save a pointer to the caller's constant name and format on the fly:] That sounds even simpler."
+        }
+      ],
+      "accepts": ["addressed", "partly"],
+      "reason": "v2 no longer uses a flex array: trace2/tr2_tls.h line 20 is 'const char *thread_name;', a heap string detached from a strbuf (v2 trace2/tr2_tls.c line 57) and still capped at TR2_MAX_THREAD_NAME (lines 55-56, tr2_tls.h line 17). That bakes a const string into the struct as asked, but it is neither the suggested fixed-size thread_name[TR2_MAX_THREAD_NAME+1] nor the pointer-to-hint Junio later called simpler; it still allocates.",
+      "emails": [
+        "71f9b6085d511bfa4849401d11f9e4c8f658789f",
+        "b9d139562d5819406c8dbb3e07c940de8bb7fbfa"
+      ]
+    },
+    {
+      "name": "trace2-stopwatch/size-t-cleanup-separately",
+      "reviewer": "Ævar Arnfjörð Bjarmason",
+      "path": "trace2/tr2_tls.h",
+      "lineThen": 17,
+      "startLineThen": 16,
+      "lineTextThen": "\tsize_t nr_open_regions; /* plays role of \"nr\" in ALLOC_GROW */",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "Ævar Arnfjörð Bjarmason",
+          "body": "This small bit of cleanup also could perhaps be submitted separately? It's unclear (and I read the concern in the initial thread) if this is required by anything that follows."
+        },
+        {
+          "author": "author",
+          "name": "Jeff Hostetler",
+          "body": "Nothing requires this. It was just another \"while I'm here\" fixup. However, those lines are very close to new/changed lines that I added for the timers and counters, so it would probably cause collisions if sent independently. So I'd like to leave them in this series to simplify things."
+        }
+      ],
+      "accepts": ["explained"],
+      "reason": "The size_t alloc/nr_open_regions change stays in the series (it is v2's patch 1/7, 'trace2: use size_t alloc,nr_open_regions in tr2tls_thread_ctx'); the fields are unchanged at v2 trace2/tr2_tls.h lines 22-23. The author argued before v2 that it should stay to avoid conflicts with the timer/counter changes. (Remark was made on the cover letter about patch 3/9; it asks for a series split rather than a code edit.)",
+      "emails": [
+        "5a051f655f89da961f71f5f7ac4b7c1ee5c329d4",
+        "cbe46ba71394d0172cca8bce52c22cb4b2f69af2"
+      ]
+    }
+  ]
+}

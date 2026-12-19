@@ -101,6 +101,8 @@ export interface PreparedRealThread {
   readonly checked: CheckedThread;
   /** The thread's lines at the head now; null when the push changed them (outdated). */
   readonly placed: { readonly start: number; readonly end: number } | null;
+  /** The thread's lines at the reviewed head, which the host still knows when it's outdated. */
+  readonly atReview: readonly string[];
 }
 
 export interface SeriesSize {
@@ -144,12 +146,11 @@ export const prepareRealSeries = (dir: string, series: RealSeries): PreparedReal
     const hunk = hunks.get(hunkId);
     return hunk === undefined || kind === "seen" ? [] : [{ hunk, class: kind, interdiff }];
   });
-  const description = coverLetter(dir, series.series);
+  const description = series.description ?? coverLetter(dir, series.series);
 
   const reviewThreads = series.threads.map((thread, index) => {
-    const lineAt = git(dir, "show", `${series.reviewed}:${thread.path}`).split("\n")[
-      thread.lineThen - 1
-    ];
+    const linesThen = git(dir, "show", `${series.reviewed}:${thread.path}`).split("\n");
+    const lineAt = linesThen[thread.lineThen - 1];
     if (lineAt !== thread.lineTextThen) {
       throw new Error(
         `${thread.name}: line ${thread.lineThen} at the last review is ${JSON.stringify(lineAt)}`,
@@ -182,7 +183,11 @@ export const prepareRealSeries = (dir: string, series: RealSeries): PreparedReal
         originalCommit: series.reviewed,
       })),
     };
-    return { thread, reviewThread, placed };
+    const atReview = linesThen.slice(
+      (thread.startLineThen ?? thread.lineThen) - 1,
+      thread.lineThen,
+    );
+    return { thread, reviewThread, placed, atReview };
   });
 
   // The server's round is one reviewer's threads: its input holds their files, and no one else's.
@@ -221,7 +226,7 @@ export const prepareRealSeries = (dir: string, series: RealSeries): PreparedReal
       ),
       sinceHunks: sinceHunks.length,
     },
-    threads: reviewThreads.map(({ thread, reviewThread, placed }) => ({
+    threads: reviewThreads.map(({ thread, reviewThread, placed, atReview }) => ({
       series,
       thread,
       files,
@@ -230,6 +235,7 @@ export const prepareRealSeries = (dir: string, series: RealSeries): PreparedReal
       input: inputs.get(thread.reviewer) ?? null,
       checked: checkedThread(reviewThread, delta, { files }, `reviewer:${thread.reviewer}`),
       placed,
+      atReview,
     })),
   };
 };

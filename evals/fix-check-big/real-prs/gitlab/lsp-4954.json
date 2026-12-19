@@ -1,0 +1,3092 @@
+{
+  "data": {
+    "project": {
+      "mergeRequest": {
+        "iid": "4954",
+        "title": "feat(web-search): web search setting in /settings, gated by the hidden flag",
+        "description": "## Description\n\nWeb search in the Duo CLI is still behind the hidden `--web-search` flag (`GITLAB_DUO_WEB_SEARCH`), and the flag\nwrites the session's opt-in once at startup. This MR turns it into a persistent setting that users change in\n`/settings`. The hidden flag stays the gate until the rollout blockers on\nhttps://gitlab.com/groups/gitlab-org/editor-extensions/-/work_items/255 clear.\n\n- **Settings.** `webSearch.enabled` is the user's preference, set only in `settings.json`, default `true`.\n  `webSearch.allowed` is the administrator's switch, set only by the managed policy file or remote settings. It can\n  only take web search away: `false` stops Duo CLI from turning web search on, and a managed `true` doesn't override a\n  user's `false`. An unreadable policy fails closed. To turn web search off for every client, use the group or\n  instance setting. Neither key has any effect without the hidden flag yet. The published schemas document both.\n- **One gate.** `webSearchGate` decides whether a run offers web search at all. Without the flag, the CLI offers no\n  web search and never writes the opt-in: no `/settings` row, and a new session starts off. A session that had\n  web search on under the flag keeps it when resumed without it. `--web-search=false` turns it off for a resumed\n  session, as on `main`, with no `/settings` row. With the flag, the settings decide, in the TUI, `duo run` and ACP\n  alike. CI (Rails-owned) workflows are never written.\n  Removing the gate later means changing that one function.\n- **Applied before every message.** `WorkflowWebSearchOptIn` (next to `WorkflowAgentPrivileges`) writes the\n  workflow's opt-in only when it differs from the settings, so a change applies from the next message without a\n  restart. Only messages write it: a tool decision continues its turn with the opt-in that turn started with. A new\n  workflow starts off. A resumed one starts from its stored value, read with a separate status query when the CLI\n  manages web search (`--web-search` or `--web-search=false`); a flagless resume reads and writes nothing. A write\n  that fails leaves the stored value unknown, so the next change is always sent.\n- **Failures.** A server refusal to turn it on (account, instance version) warns once per process; a failed write\n  warns on every message it fails and is retried with the next one. Either way the turn runs without search. With\n  the flag, a failed write to turn it **off** stops the message (\"Couldn't turn off web search, so your message\n  wasn't sent. Try again, or start a new session with /new.\"), the same way a failed agent privilege update does,\n  because the workflow may still have search on. The startup warnings and their plumbing are removed.\n- **`/settings` row.** \"Web search: Let Duo use its web search tool. Applies from your next message.\" When the group\n  or instance doesn't allow it, or the account doesn't have it, the row says the setting isn't in effect and\n  why (\"Not in effect: \u2026\"), and stays editable.\n  `webSearch.allowed: false` makes it read-only (\"Set by your organization\"). `/doctor`'s \"Not on in this session\"\n  now points to `/settings` when the row exists, or says \"Set by your organization.\" when `webSearch.allowed` is\n  false. The reason copy moves to `backend/web_search_copy.ts`, shared by both.\n\nThe commits follow those steps and the three review rounds, so this MR doesn't squash. The placeholder tip that\npointed to `/settings` moved to the wider rollout (https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/work_items/3763).\n\nDecisions to confirm before the gate goes:\n\n- With the flag, resume applies the current setting from the first message, overwriting the workflow's stored\n  value. A session resumed onto a pending tool approval finishes that turn with the stored value. Without the flag,\n  the stored value is left alone. Web Chat keeps the stored value.\n- The default is `true`. It reaches users only through the hidden flag for now.\n\n## Related Issues\n\nCloses https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/work_items/3346\n\n## How has this been tested?\n\nLocal GDK (19.7.0-pre), group and instance web search settings on, `dap_web_search` on.\n\n1. `\"webSearch\": { \"enabled\": false }` in `~/.gitlab/duo/settings.json`, `GITLAB_DUO_WEB_SEARCH=true duo`. Ask for a web\n   search: no search. `/settings` \u2192 **Web search** \u2192 Space. Ask again in the same\n   session: it searches, and Rails logs one `UpdateDuoWorkflowWebSearch`. `/doctor` lists web search as available.\n2. Without the flag, `settings.json` on: `/settings` has no Web search row, and asking for a web search doesn't\n   search.\n3. Turn the instance web search setting off, `duo --web-search`, `/settings`: the row reads \"Not in effect: an\n   administrator must allow web search in the Admin area.\" and still toggles.\n4. Resume with `--existing-session-id`: without the flag, no status query and no write, whatever the workflow\n   stored; with `--web-search`, one `WorkflowWebSearchStatus` and a write only if the stored value differs; with\n   `--web-search=false`, the same, writing off.\n5. `duo run --goal \"\u2026\"` with `settings.json` on: no search. With `--web-search`: searches.\n\n6. `test/e2e/scenarios/web_search_setting.scenario.ts` turns the row on, checks the mutation the next message\n   sends, turns it off with that write dropped, and checks the message is held back.\n\nThe demo videos at the end of this description show steps 1 and 2.\n\n### What CHANGELOG entry will this MR create?\n\n- [ ] `fix: ` Bug fix fixes - a user-facing issue in production - included in changelog\n- [x] `feature: ` New feature - a user-facing change which adds functionality - included in changelog\n- [ ] `BREAKING CHANGE:` (fix or feature that would cause existing functionality to change) - should bump major version, mentioned in the changelog\n- [ ] other non-user-facing changes\n\n## Demo\n\n**Turn web search on in `/settings`, same session.** Hidden flag on, `settings.json` has web search off: the tip\nsuggests `/settings`, the first question doesn't search, the row is toggled on, the same question in the same session\nsearches (`UpdateDuoWorkflowWebSearch` in the Rails caption), and `/doctor` lists web search as available.\n\n![web-search-setting-toggle](/uploads/891762454d2b56e5b186c35566af26ac/web-search-setting-toggle.mp4)\n\nRecorded before the placeholder tip moved to the wider rollout; the tip at the start no longer appears.\n\n**Without the hidden flag.** `settings.json` has web search on, but `/settings` has no Web search row and the\nsession doesn't search.\n\n![web-search-setting-no-flag](/uploads/728b53e826d1aba4523ad15286396f96/web-search-setting-no-flag.mp4)",
+        "author": {
+          "username": "andrei.zubov"
+        },
+        "sourceBranch": "azubov-3346-web-search-setting",
+        "targetBranch": "main",
+        "diffRefs": {
+          "baseSha": "89b9e2acc249230948ea83c1aba42786c009c5fe",
+          "headSha": "775fe9f551808c24ed77f841c02d80cfe4fee5b8",
+          "startSha": "89b9e2acc249230948ea83c1aba42786c009c5fe"
+        },
+        "diffStatsSummary": {
+          "additions": 1418,
+          "deletions": 222,
+          "fileCount": 36
+        },
+        "commits": {
+          "nodes": [
+            {
+              "sha": "775fe9f551808c24ed77f841c02d80cfe4fee5b8",
+              "title": "fix(web-search): turn web search off with --web-search=false again",
+              "authoredDate": "2026-12-02T14:27:48+01:00",
+              "committedDate": "2026-12-02T14:27:48+01:00"
+            },
+            {
+              "sha": "8599fb2a668677e7e3fef5bdabae7409503b7f31",
+              "title": "fix(web-search): address the third review round",
+              "authoredDate": "2026-12-02T12:51:31+01:00",
+              "committedDate": "2026-12-02T13:47:11+01:00"
+            },
+            {
+              "sha": "52a936c2bd00afe159dae7384e1b21386d504e80",
+              "title": "refactor(web-search): defer the web search tip to the wider rollout",
+              "authoredDate": "2026-12-01T12:12:41+01:00",
+              "committedDate": "2026-12-02T13:47:11+01:00"
+            },
+            {
+              "sha": "bdc96cb7c3d65bd3ea0a649372625fdff9fe0337",
+              "title": "fix(web-search): address the second review round",
+              "authoredDate": "2026-12-01T12:12:31+01:00",
+              "committedDate": "2026-12-02T13:47:10+01:00"
+            },
+            {
+              "sha": "0ec74a5c0c5653050fe241492e1713f6e745cb75",
+              "title": "test(web-search): pin the opt-in retry rule, the refused turn-off and the settings panel race",
+              "authoredDate": "2026-11-30T13:03:54+01:00",
+              "committedDate": "2026-12-02T13:47:10+01:00"
+            },
+            {
+              "sha": "6eebf00ddc582f75bf36c59143c160a801a77772",
+              "title": "fix(web-search): address review feedback",
+              "authoredDate": "2026-11-30T13:03:46+01:00",
+              "committedDate": "2026-12-02T13:47:10+01:00"
+            },
+            {
+              "sha": "121ec82139e9620e49007ea442963d6007cd15e1",
+              "title": "feat(web-search): suggest /settings when web search is turned off",
+              "authoredDate": "2026-11-25T16:25:28+01:00",
+              "committedDate": "2026-12-02T13:47:10+01:00"
+            },
+            {
+              "sha": "10e421c4384d3bdc8ef9868a75033b2b7dddbf3d",
+              "title": "feat(web-search): add the Web search row to /settings",
+              "authoredDate": "2026-11-26T03:23:46+01:00",
+              "committedDate": "2026-12-02T13:47:10+01:00"
+            },
+            {
+              "sha": "947e63452cb71f567a41c38b374f9cb9213ebfe0",
+              "title": "feat(web-search): reconcile the web search opt-in before every turn",
+              "authoredDate": "2026-11-25T16:16:51+01:00",
+              "committedDate": "2026-12-02T13:47:10+01:00"
+            },
+            {
+              "sha": "9593bf62d228c87e75b3c8dc2f61161040de7a3c",
+              "title": "feat(web-search): add the web search settings",
+              "authoredDate": "2026-11-26T03:15:11+01:00",
+              "committedDate": "2026-12-02T13:45:54+01:00"
+            }
+          ]
+        },
+        "discussions": {
+          "nodes": [
+            {
+              "id": "gid://gitlab/Discussion/714f7422d5a4eddb7ac2a6752fcbe4df30195874",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4328130732",
+                    "body": "assigned to @andrei.zubov",
+                    "system": true,
+                    "createdAt": "2026-11-26T03:53:12Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/7b5c83394d8cb316f2b900f6e25bdfa6c518ab46",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4328131001",
+                    "body": "started session [12135860](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12135860) triggered by @andrei.zubov",
+                    "system": true,
+                    "createdAt": "2026-11-26T03:53:14Z",
+                    "author": {
+                      "username": "duo-recommend-reviewers-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/074cfa9fd67f60b4f8b8df039b63a2b1d1d48add",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4328131054",
+                    "body": "\u2705 Duo CLI /whatsnew commit message has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12135861\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+                    "system": false,
+                    "createdAt": "2026-11-26T03:53:15Z",
+                    "author": {
+                      "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/c0c1b7f3e98329e0fbd2703dbe59f7bea150c2d1",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4328131183",
+                    "body": "started session [12135861](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12135861) triggered by @andrei.zubov",
+                    "system": true,
+                    "createdAt": "2026-11-26T03:53:16Z",
+                    "author": {
+                      "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/d51c2056250c7b2c6b4263efae2fe3eb36f08c2a",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4328131726",
+                    "body": "completed session [12135860](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12135860)",
+                    "system": true,
+                    "createdAt": "2026-11-26T03:53:20Z",
+                    "author": {
+                      "username": "duo-recommend-reviewers-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/17d59542faccab6e6e23dcb5993b3030be5e28e3",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4328134062",
+                    "body": "changed the description",
+                    "system": true,
+                    "createdAt": "2026-11-26T03:53:32Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/6afe5383513c571278a1d9f5663f3c4ca448b290",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4328137953",
+                    "body": "\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-lsp)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-lsp)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-lsp)\nin the area of the merge request.\n\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@viktomas` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/viktomas) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/viktomas.png){width=12} (UTC+1, same timezone as author) | `@ametke-jimenez` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/ametke-jimenez) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/ametke-jimenez.png){width=12} (UTC-5, 6 hours behind author) |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n<p align=\"right\" data-meta=\"generated_by_b66664\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+                    "system": false,
+                    "createdAt": "2026-11-26T03:54:08Z",
+                    "author": {
+                      "username": "project_46519181_bot_404a72b192875f3e63523aba0a06f408",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/ebc4ec8426574542c913321d8df93110a7c49cf3",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiscussionNote/4328138465",
+                    "body": "## Duo CLI /whatsnew commit message\n\n`/whatsnew` is a Duo CLI command. It shows CLI users the `feat`\nand `fix` entries of each release, as written\n([rules](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/blob/main/docs/developer/commits.md#scopes-for-user-facing-duo-cli-changes)).\nThis is a suggestion only; nothing is blocked.\n\nThis MR doesn't squash, so each commit subject reaches the changelog. `web-search` is not in `CLI_CHANGELOG_SCOPES`, so these entries won't show in `/whatsnew`.\n\n**Reword commit `6f1f03bb` to:**\n\n```plaintext\nfeat(tui): add a Web search toggle to /settings\n```\n\nWhy: the `/settings` row is in the TUI, and `tui` is a listed scope, while `web-search` is not.\n\n**Reword commit `3f30c821` to:**\n\n```plaintext\nfeat(cli): apply web search setting changes from your next message\n```\n\nWhy: `cli` is a listed scope and the subject describes what the user sees, not the \"reconcile\" step in the code.\n\n**Reword commit `3c2c21ea` to:**\n\n```plaintext\nfeat(tui): suggest /settings when web search is turned off\n```\n\nWhy: the tip shows in the TUI input, so `tui` is the listed scope that fits; the wording is already clear.\n\n- Checked: `feat(web-search): add the web search settings`\n- Checked: `feat(web-search): reconcile the web search opt-in before every turn`\n- Checked: `feat(web-search): add the Web search row to /settings`\n- Checked: `feat(web-search): suggest /settings when web search is turned off`\n\nChanged the message? Mention\n`@ai-duo-cli-whatsnew-commit-message-gitlab-org` in a comment to\ncheck it again.",
+                    "system": false,
+                    "createdAt": "2026-11-26T03:54:14Z",
+                    "author": {
+                      "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  },
+                  {
+                    "id": "gid://gitlab/DiscussionNote/4354901682",
+                    "body": "Keeping the `web-search` scope on purpose: the feature is behind a hidden flag, so these commits shouldn't show in `/whatsnew` yet.",
+                    "system": false,
+                    "createdAt": "2026-11-30T12:11:21Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/37abe170544290ef4100e740dfa33690c43aa52b",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4328138957",
+                    "body": "completed session [12135861](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12135861)",
+                    "system": true,
+                    "createdAt": "2026-11-26T03:54:19Z",
+                    "author": {
+                      "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/25bb19760d13df890718f227249946ae9f67f7e7",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4328327596",
+                    "body": "marked this merge request as **ready**",
+                    "system": true,
+                    "createdAt": "2026-11-26T04:42:58Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/678432473aabde8f6fd77f7ff4f8a7976072fe86",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4328327607",
+                    "body": "requested review from @GitLabDuo",
+                    "system": true,
+                    "createdAt": "2026-11-26T04:42:58Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/e2d80750fccec21d4643db878130bd4c2e43953b",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4328327640",
+                    "body": "\u2705 Architecture review flow has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12137261\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+                    "system": false,
+                    "createdAt": "2026-11-26T04:42:59Z",
+                    "author": {
+                      "username": "ai-architecture-review-flow-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/405c9fd4b833d66b7eff281655f1c9eb9f983e5e",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4328327669",
+                    "body": "started session [12137261](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12137261) triggered by @andrei.zubov",
+                    "system": true,
+                    "createdAt": "2026-11-26T04:43:00Z",
+                    "author": {
+                      "username": "ai-architecture-review-flow-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/04addf3c161d484859e5d9a40040cef45735d5cf",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4328327778",
+                    "body": "\u2705 Duo CLI /whatsnew commit message has started. You can view progress <a href=\"https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12137263\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>.",
+                    "system": false,
+                    "createdAt": "2026-11-26T04:43:02Z",
+                    "author": {
+                      "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/54d2e3e9d945c18d8a85d22176af1274adfa68d5",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4328327790",
+                    "body": "started session [12137263](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12137263) triggered by @andrei.zubov",
+                    "system": true,
+                    "createdAt": "2026-11-26T04:43:02Z",
+                    "author": {
+                      "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/6b2c0512deb96c60a66be40337d50287a8a7ebe6",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiscussionNote/4328330356",
+                    "body": "@ohoral @ychen16 Could you please help reviewing this MR?",
+                    "system": false,
+                    "createdAt": "2026-11-26T04:43:36Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": null
+                  },
+                  {
+                    "id": "gid://gitlab/DiscussionNote/4334115154",
+                    "body": "Thank you @andrei.zubov. I have a couple of small comments - all should be straightforward to address. I'll be OO starting tomorrow so you might need to reassign this",
+                    "system": false,
+                    "createdAt": "2026-11-26T17:13:59Z",
+                    "author": {
+                      "username": "ohoral",
+                      "bot": false
+                    },
+                    "position": null
+                  },
+                  {
+                    "id": "gid://gitlab/DiscussionNote/4355030682",
+                    "body": "Thanks @ohoral !\n\n@mltheuser.gitlab could you please take over and help reviewing this MR? I've addressed comments from @ohoral .",
+                    "system": false,
+                    "createdAt": "2026-11-30T12:25:52Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": null
+                  },
+                  {
+                    "id": "gid://gitlab/DiscussionNote/4356229524",
+                    "body": "@andrei.zubov  Done, please check back :bow:",
+                    "system": false,
+                    "createdAt": "2026-11-30T14:32:34Z",
+                    "author": {
+                      "username": "mltheuser.gitlab",
+                      "bot": false
+                    },
+                    "position": null
+                  },
+                  {
+                    "id": "gid://gitlab/DiscussionNote/4362346666",
+                    "body": "@andrei.zubov I left a non-blocking suggestion on the warning message. Approved \u2705",
+                    "system": false,
+                    "createdAt": "2026-12-01T06:23:51Z",
+                    "author": {
+                      "username": "ychen16",
+                      "bot": false
+                    },
+                    "position": null
+                  },
+                  {
+                    "id": "gid://gitlab/DiscussionNote/4374653457",
+                    "body": "@andrei.zubov Done, please check back and sorry for the delay. Most of my gripes are caused by the diff. +1656 \u2212218 is kind of sus for adding a persistent setting to an existing dialog.. It seems it is needed to some degree but clearly hints at a deeper structural problem.",
+                    "system": false,
+                    "createdAt": "2026-12-02T10:37:13Z",
+                    "author": {
+                      "username": "mltheuser.gitlab",
+                      "bot": false
+                    },
+                    "position": null
+                  },
+                  {
+                    "id": "gid://gitlab/DiscussionNote/4375961635",
+                    "body": "@mltheuser.gitlab Thanks, and fair point about the size. 8599fb2a6 addresses the round: reconciling only before a message removed `notSent` and the approval retry in the TUI and ACP, and the tests are trimmed as you suggested. The MR went from +1656 \u2212218 to +1401 \u2212225. Most of what's left is the settings definitions and schemas, the gate and the opt-in with their tests, the `/settings` row, the shared `/doctor` copy, and the scenario.\n\nI also rebased onto `main` to clear the merge conflicts: the generated settings schemas, and the agent mode restore on resume, which now sits next to the web search options in `GitLabBackend`. Every commit builds and passes `schemas:check`.",
+                    "system": false,
+                    "createdAt": "2026-12-02T13:00:55Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": null
+                  },
+                  {
+                    "id": "gid://gitlab/DiscussionNote/4376845048",
+                    "body": "@andrei.zubov  Very good, thanks! Then we are done here :white_check_mark:",
+                    "system": false,
+                    "createdAt": "2026-12-02T14:18:59Z",
+                    "author": {
+                      "username": "mltheuser.gitlab",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/b3a2016f47cf680f0a0969929d0432783904f910",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4328330364",
+                    "body": "requested review from @ohoral and @ychen16",
+                    "system": true,
+                    "createdAt": "2026-11-26T04:43:37Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/2e69837956ff5fd14027bea2e8f23e8aa8a48690",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4328330427",
+                    "body": "completed session [12137263](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12137263)",
+                    "system": true,
+                    "createdAt": "2026-11-26T04:43:38Z",
+                    "author": {
+                      "username": "ai-duo-cli-whatsnew-commit-message-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/62ee35e91f2922c63130f2dc17968b3ecc6636b6",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4328338856",
+                    "body": "## Architecture review - \u2705 No findings\n\nChecked against: `packages/ARCHITECTURE.md`, `packages/cli/ARCHITECTURE.md`, `packages/core/ARCHITECTURE.md`, `packages/core/settings/ARCHITECTURE.md`, `packages/cli/app/src/sessions/ARCHITECTURE.md`\n\nReviewed: 3c2c21ea2\n\n<details><summary>Details</summary>\n\n- **Settings (`packages/core/settings`)**: `webSearch.enabled` and `webSearch.allowed` are each declared once in `src/definitions.ts`, with their schema, default, description and allowed sources, as the doc requires. The committed `schemas/*.json` artifacts are regenerated in the `main` form. The CLI reads the settings from `SettingsResolver` and keeps no copy. The doc allows a copy only for a reader shared with a client that doesn't use the resolver, and none is added.\n- **CLI backend (`packages/cli/app/src/backend/`)**: the web search opt-in logic lives in `app/` behind `CliBackend` and `GitLabBackend`, so the TUI stays free of workflow details. The new `Warning` agent event goes through `ChatSession`'s existing event handling. The CLI doc's rule that CI runs don't touch the opt-in still holds: `webSearchGate` returns `visible: false, desired: undefined` for any non-local source.\n- **One definition per concept**: the web search reason copy now lives once in `backend/web_search_copy.ts`. `/doctor` and `/settings` both use it, which replaces the copy that was in `/doctor`.\n- **CLI-only addition to the identity query**: the `webSearchEnabled` field is added to a CLI-local fragment that extends the shared `FLOW_METADATA_FRAGMENT`. It is not forked into core.\n- **Sessions**: this change doesn't touch the rules in the sessions doc. The ui_chat_log stays the source of truth, elements stay values, and the agent tree is untouched.\n- **Layering**: all changes sit in `cli/app` (L3), apart from the settings definitions. `bun run lint:boundaries` reports no dependency violations.\n\n</details>",
+                    "system": false,
+                    "createdAt": "2026-11-26T04:46:18Z",
+                    "author": {
+                      "username": "ai-architecture-review-flow-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/c961afc8627d46e49ac9aa080fd8cc58063e81dd",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4328339053",
+                    "body": "completed session [12137261](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/automate/agent-sessions/12137261)",
+                    "system": true,
+                    "createdAt": "2026-11-26T04:46:21Z",
+                    "author": {
+                      "username": "ai-architecture-review-flow-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/f6649ce76435d6444815520bcb5aa56062674e00",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4328437351",
+                    "body": "I left a comment on the web search warning logic in `gitlab_backend.ts`, in the part that decides when the warning is shown.",
+                    "system": false,
+                    "createdAt": "2026-11-26T05:11:45Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/288009c4b3b823b752aa8c0bb454aa338cae5489",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4328437332",
+                    "body": "The once-per-process dedupe also covers the transient `failed` status. After one network blip, later turn-on failures in this or any other session show nothing. The setting still reads \"on\" while search silently doesn't run. The warning text promises \"Duo will try again with your next message\", but after the first time the user never hears the retry failed. The MR description says only refusals (account, instance version) warn once. Should `failed` be left out of the dedupe set, so only `unavailable` and `unsupported` warn once?",
+                    "system": false,
+                    "createdAt": "2026-11-26T05:11:45Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 556,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/backend/gitlab/gitlab_backend.ts",
+                      "oldPath": "packages/cli/app/src/backend/gitlab/gitlab_backend.ts",
+                      "diffRefs": {
+                        "baseSha": "de82f0c3ae2e92c8405868f000d753230b59aa34",
+                        "headSha": "3c2c21ea297f120f20f7b68932fba99829958150",
+                        "startSha": "de82f0c3ae2e92c8405868f000d753230b59aa34"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4354838955",
+                    "body": "changed this line in [version 2 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4954/diffs?diff_id=2245174825&start_sha=3c2c21ea297f120f20f7b68932fba99829958150#5cdefe6601386cd0a3e6d5bd8a32e4a985a694bd_556_557)",
+                    "system": true,
+                    "createdAt": "2026-11-30T12:04:17Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 556,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/backend/gitlab/gitlab_backend.ts",
+                      "oldPath": "packages/cli/app/src/backend/gitlab/gitlab_backend.ts",
+                      "diffRefs": {
+                        "baseSha": "de82f0c3ae2e92c8405868f000d753230b59aa34",
+                        "headSha": "3c2c21ea297f120f20f7b68932fba99829958150",
+                        "startSha": "de82f0c3ae2e92c8405868f000d753230b59aa34"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4354901115",
+                    "body": "Agreed, done in fa5e75f53. A failed turn-on now warns on every turn it fails; only `unavailable` and `unsupported` warn once per process. There's a test for two failing turns plus a second session.",
+                    "system": false,
+                    "createdAt": "2026-11-30T12:11:18Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 556,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/backend/gitlab/gitlab_backend.ts",
+                      "oldPath": "packages/cli/app/src/backend/gitlab/gitlab_backend.ts",
+                      "diffRefs": {
+                        "baseSha": "de82f0c3ae2e92c8405868f000d753230b59aa34",
+                        "headSha": "3c2c21ea297f120f20f7b68932fba99829958150",
+                        "startSha": "de82f0c3ae2e92c8405868f000d753230b59aa34"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/e213c6ec8572c33320598f886a5758b2b8a638e7",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4328437360",
+                    "body": "requested changes",
+                    "system": true,
+                    "createdAt": "2026-11-26T05:11:45Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/93389a433f54fb2eebbe4e22933c010d4d72dd2e",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4334093674",
+                    "body": "**issue:** Without the flag this returns `desired: false`, so a resumed workflow whose stored opt-in we couldn't read (`'unknown'`) gets a turn-off write on its first turn, for a user who never used web search. If that write fails, every message and tool approval is refused with \"Couldn't turn off web search\", and there is no `/settings` row for this user to act on.\n\nCould we return `desired: undefined` here, like the non-local case, so a run without the flag never writes? The cost is only for people who turned search on under the flag: it stays on when they resume without it.",
+                    "system": false,
+                    "createdAt": "2026-11-26T17:10:45Z",
+                    "author": {
+                      "username": "ohoral",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 35,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/backend/gitlab/workflow_web_search_opt_in.ts",
+                      "oldPath": "packages/cli/app/src/backend/gitlab/workflow_web_search_opt_in.ts",
+                      "diffRefs": {
+                        "baseSha": "de82f0c3ae2e92c8405868f000d753230b59aa34",
+                        "headSha": "3c2c21ea297f120f20f7b68932fba99829958150",
+                        "startSha": "de82f0c3ae2e92c8405868f000d753230b59aa34"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4354838965",
+                    "body": "changed this line in [version 2 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4954/diffs?diff_id=2245174825&start_sha=3c2c21ea297f120f20f7b68932fba99829958150#e04cb2a26c2f8c45c067acd527869a3b28482820_35_36)",
+                    "system": true,
+                    "createdAt": "2026-11-30T12:04:17Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 35,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/backend/gitlab/workflow_web_search_opt_in.ts",
+                      "oldPath": "packages/cli/app/src/backend/gitlab/workflow_web_search_opt_in.ts",
+                      "diffRefs": {
+                        "baseSha": "de82f0c3ae2e92c8405868f000d753230b59aa34",
+                        "headSha": "3c2c21ea297f120f20f7b68932fba99829958150",
+                        "startSha": "de82f0c3ae2e92c8405868f000d753230b59aa34"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4354901405",
+                    "body": "Done as you suggested in fa5e75f53: without the flag the gate returns `desired: undefined`, so a flagless run never writes, whatever the stored value is, and a failed write can't block it. The trade-off you named is accepted: a session that had search on under the flag keeps it when resumed without it. I updated the tests that pinned the old switch-off, and checked on GDK that a flagless resume sends no `UpdateDuoWorkflowWebSearch`.",
+                    "system": false,
+                    "createdAt": "2026-11-30T12:11:20Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 35,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/backend/gitlab/workflow_web_search_opt_in.ts",
+                      "oldPath": "packages/cli/app/src/backend/gitlab/workflow_web_search_opt_in.ts",
+                      "diffRefs": {
+                        "baseSha": "de82f0c3ae2e92c8405868f000d753230b59aa34",
+                        "headSha": "3c2c21ea297f120f20f7b68932fba99829958150",
+                        "startSha": "de82f0c3ae2e92c8405868f000d753230b59aa34"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/d4cf62f8c40dd8a4d00e2ba888daeb918ebad4b9",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4334094134",
+                    "body": "**issue:** A session that failed to start can still show a tip like \"Try /goal to hand off a task\", even though `tui_controller` clears tips for rejected sessions. The clear runs while this method awaits `#takeNextIndex`; when it resumes, this check passes because the rejected session is still active. Repro: no flag, rotation on the Web search slot, session rejected.\n\nA counter bumped by `showNextTip` and `clearTip` and checked here would also cover `/new` during the status read.",
+                    "system": false,
+                    "createdAt": "2026-11-26T17:10:47Z",
+                    "author": {
+                      "username": "ohoral",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 172,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/commands/tui/input_tip_controller.ts",
+                      "oldPath": "packages/cli/app/src/commands/tui/input_tip_controller.ts",
+                      "diffRefs": {
+                        "baseSha": "39ee8be7a0175be633da26a5051ebd933e012ada",
+                        "headSha": "0bac4a3f3ca67a5c65d261408bec0bb6b1c5ebe7",
+                        "startSha": "39ee8be7a0175be633da26a5051ebd933e012ada"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4354901769",
+                    "body": "Thanks for the repro. Fixed in fa5e75f53 with a generation counter, bumped by `showNextTip` and `clearTip` and checked after the awaits, so a clear or a `/new` during the pick wins. Both cases are tests now (your repro, and `/new` while the status loads).",
+                    "system": false,
+                    "createdAt": "2026-11-30T12:11:22Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 172,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/commands/tui/input_tip_controller.ts",
+                      "oldPath": "packages/cli/app/src/commands/tui/input_tip_controller.ts",
+                      "diffRefs": {
+                        "baseSha": "39ee8be7a0175be633da26a5051ebd933e012ada",
+                        "headSha": "0bac4a3f3ca67a5c65d261408bec0bb6b1c5ebe7",
+                        "startSha": "39ee8be7a0175be633da26a5051ebd933e012ada"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4364556629",
+                    "body": "changed this line in [version 4 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4954/diffs?diff_id=2247787444&start_sha=0bac4a3f3ca67a5c65d261408bec0bb6b1c5ebe7#f59a9378fd89e1ab68ecfc892e35ed83d574f5eb_172_113)",
+                    "system": true,
+                    "createdAt": "2026-12-01T11:13:19Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 172,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/commands/tui/input_tip_controller.ts",
+                      "oldPath": "packages/cli/app/src/commands/tui/input_tip_controller.ts",
+                      "diffRefs": {
+                        "baseSha": "39ee8be7a0175be633da26a5051ebd933e012ada",
+                        "headSha": "0bac4a3f3ca67a5c65d261408bec0bb6b1c5ebe7",
+                        "startSha": "39ee8be7a0175be633da26a5051ebd933e012ada"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4365025119",
+                    "body": "The tip moved to the wider rollout in 0c687978f, so this code is gone; see https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4954#note_4356201793.",
+                    "system": false,
+                    "createdAt": "2026-12-01T12:02:19Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 172,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/commands/tui/input_tip_controller.ts",
+                      "oldPath": "packages/cli/app/src/commands/tui/input_tip_controller.ts",
+                      "diffRefs": {
+                        "baseSha": "39ee8be7a0175be633da26a5051ebd933e012ada",
+                        "headSha": "0bac4a3f3ca67a5c65d261408bec0bb6b1c5ebe7",
+                        "startSha": "39ee8be7a0175be633da26a5051ebd933e012ada"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/95cadbfb8a14cd85ae0a69502be136e204433e4e",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4334094209",
+                    "body": "**suggestion:** With `webSearch.allowed: false` and the flag on, `/doctor` says \"Turn it on in /settings\", but the row there is locked with \"Set by your organization\". Could this case say it was turned off by the organization instead, e.g. by passing `allowed` in the copy context?",
+                    "system": false,
+                    "createdAt": "2026-11-26T17:10:48Z",
+                    "author": {
+                      "username": "ohoral",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 49,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/backend/web_search_copy.ts",
+                      "oldPath": "packages/cli/app/src/backend/web_search_copy.ts",
+                      "diffRefs": {
+                        "baseSha": "89b9e2acc249230948ea83c1aba42786c009c5fe",
+                        "headSha": "775fe9f551808c24ed77f841c02d80cfe4fee5b8",
+                        "startSha": "89b9e2acc249230948ea83c1aba42786c009c5fe"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4354901453",
+                    "body": "Done in fa5e75f53. The copy context takes `webSearch.allowed`; with it false, `/doctor` says \"Not on in this session. Set by your organization.\", the same wording as the locked row. Tested in the reporter.",
+                    "system": false,
+                    "createdAt": "2026-11-30T12:11:20Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 49,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/backend/web_search_copy.ts",
+                      "oldPath": "packages/cli/app/src/backend/web_search_copy.ts",
+                      "diffRefs": {
+                        "baseSha": "89b9e2acc249230948ea83c1aba42786c009c5fe",
+                        "headSha": "775fe9f551808c24ed77f841c02d80cfe4fee5b8",
+                        "startSha": "89b9e2acc249230948ea83c1aba42786c009c5fe"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/8caf66283aff2f485db5c83f6b44fd396a66b43c",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4334094230",
+                    "body": "**suggestion:** After the user toggles Web search on in `/settings`, this tip stays in the input box until the first message is sent. `/whatsnew` calls `revalidateCurrentTip` after it changes state; the settings handler could do the same after the Web search toggle persists.",
+                    "system": false,
+                    "createdAt": "2026-11-26T17:10:48Z",
+                    "author": {
+                      "username": "ohoral",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 42,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/commands/tui/input_tips.ts",
+                      "oldPath": "packages/cli/app/src/commands/tui/input_tips.ts",
+                      "diffRefs": {
+                        "baseSha": "39ee8be7a0175be633da26a5051ebd933e012ada",
+                        "headSha": "0bac4a3f3ca67a5c65d261408bec0bb6b1c5ebe7",
+                        "startSha": "39ee8be7a0175be633da26a5051ebd933e012ada"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4354901507",
+                    "body": "Done in fa5e75f53. The settings handler calls `revalidateCurrentTip` after a change is saved, like `/whatsnew`, so the tip goes as soon as you toggle web search on. Tested, and checked in the TUI.",
+                    "system": false,
+                    "createdAt": "2026-11-30T12:11:20Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 42,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/commands/tui/input_tips.ts",
+                      "oldPath": "packages/cli/app/src/commands/tui/input_tips.ts",
+                      "diffRefs": {
+                        "baseSha": "39ee8be7a0175be633da26a5051ebd933e012ada",
+                        "headSha": "0bac4a3f3ca67a5c65d261408bec0bb6b1c5ebe7",
+                        "startSha": "39ee8be7a0175be633da26a5051ebd933e012ada"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4364556683",
+                    "body": "changed this line in [version 4 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4954/diffs?diff_id=2247787444&start_sha=0bac4a3f3ca67a5c65d261408bec0bb6b1c5ebe7#80fa4e79f2c0eef2c1079c7e67866947b08540ad_42_29)",
+                    "system": true,
+                    "createdAt": "2026-12-01T11:13:19Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 42,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/commands/tui/input_tips.ts",
+                      "oldPath": "packages/cli/app/src/commands/tui/input_tips.ts",
+                      "diffRefs": {
+                        "baseSha": "39ee8be7a0175be633da26a5051ebd933e012ada",
+                        "headSha": "0bac4a3f3ca67a5c65d261408bec0bb6b1c5ebe7",
+                        "startSha": "39ee8be7a0175be633da26a5051ebd933e012ada"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4365025158",
+                    "body": "The tip moved to the wider rollout in 0c687978f, so this code is gone; see https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4954#note_4356201793.",
+                    "system": false,
+                    "createdAt": "2026-12-01T12:02:20Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 42,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/commands/tui/input_tips.ts",
+                      "oldPath": "packages/cli/app/src/commands/tui/input_tips.ts",
+                      "diffRefs": {
+                        "baseSha": "39ee8be7a0175be633da26a5051ebd933e012ada",
+                        "headSha": "0bac4a3f3ca67a5c65d261408bec0bb6b1c5ebe7",
+                        "startSha": "39ee8be7a0175be633da26a5051ebd933e012ada"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/e7dacdab6fc3b8fdf2057300b05b8fa0138ccd94",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4334094259",
+                    "body": "**nitpick(tests):** This only counts calls. Could it also assert the value written and the returned result, and add two cases: a `failed` result followed by a second `reconcile` writes twice, an `unavailable` result followed by a second `reconcile` writes once? That pins the retry rule where it lives rather than only in `gitlab_backend.test.ts`.",
+                    "system": false,
+                    "createdAt": "2026-11-26T17:10:48Z",
+                    "author": {
+                      "username": "ohoral",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 74,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/backend/gitlab/workflow_web_search_opt_in.test.ts",
+                      "oldPath": "packages/cli/app/src/backend/gitlab/workflow_web_search_opt_in.test.ts",
+                      "diffRefs": {
+                        "baseSha": "de82f0c3ae2e92c8405868f000d753230b59aa34",
+                        "headSha": "3c2c21ea297f120f20f7b68932fba99829958150",
+                        "startSha": "de82f0c3ae2e92c8405868f000d753230b59aa34"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4354839010",
+                    "body": "changed this line in [version 2 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4954/diffs?diff_id=2245174825&start_sha=3c2c21ea297f120f20f7b68932fba99829958150#f122c43b34aaef2b55bf9580834521695101945c_74_94)",
+                    "system": true,
+                    "createdAt": "2026-11-30T12:04:18Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 74,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/backend/gitlab/workflow_web_search_opt_in.test.ts",
+                      "oldPath": "packages/cli/app/src/backend/gitlab/workflow_web_search_opt_in.test.ts",
+                      "diffRefs": {
+                        "baseSha": "de82f0c3ae2e92c8405868f000d753230b59aa34",
+                        "headSha": "3c2c21ea297f120f20f7b68932fba99829958150",
+                        "startSha": "de82f0c3ae2e92c8405868f000d753230b59aa34"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4354901572",
+                    "body": "Done in 0bac4a3f3. The table now asserts the written value and the returned result, and there are cases for `failed` then a retry (two writes) and `unavailable` then a retry (one write).",
+                    "system": false,
+                    "createdAt": "2026-11-30T12:11:21Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 74,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/backend/gitlab/workflow_web_search_opt_in.test.ts",
+                      "oldPath": "packages/cli/app/src/backend/gitlab/workflow_web_search_opt_in.test.ts",
+                      "diffRefs": {
+                        "baseSha": "de82f0c3ae2e92c8405868f000d753230b59aa34",
+                        "headSha": "3c2c21ea297f120f20f7b68932fba99829958150",
+                        "startSha": "de82f0c3ae2e92c8405868f000d753230b59aa34"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/153963df38347a522e93d45b04b3a1c80ce88982",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4334094281",
+                    "body": "**nitpick(tests):** Untested, together with the turn-off refused with `unavailable`/`unsupported` in `gitlab_backend.ts` (the old \"not supported ... starts without a warning\" test was removed). Worth a case each: two `execute` calls where the first status resolves after the second open, and a `desired: false` + `unsupported` turn that asserts the turn runs with no event.",
+                    "system": false,
+                    "createdAt": "2026-11-26T17:10:48Z",
+                    "author": {
+                      "username": "ohoral",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 304,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/slash_commands/handlers/settings_command_handler.ts",
+                      "oldPath": "packages/cli/app/src/slash_commands/handlers/settings_command_handler.ts",
+                      "diffRefs": {
+                        "baseSha": "89b9e2acc249230948ea83c1aba42786c009c5fe",
+                        "headSha": "775fe9f551808c24ed77f841c02d80cfe4fee5b8",
+                        "startSha": "89b9e2acc249230948ea83c1aba42786c009c5fe"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4354901624",
+                    "body": "Added both in 0bac4a3f3: two `execute` calls where the first status answers last, and a `desired: false` turn refused with `unavailable` / `unsupported` that runs with no event.",
+                    "system": false,
+                    "createdAt": "2026-11-30T12:11:21Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 304,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/slash_commands/handlers/settings_command_handler.ts",
+                      "oldPath": "packages/cli/app/src/slash_commands/handlers/settings_command_handler.ts",
+                      "diffRefs": {
+                        "baseSha": "89b9e2acc249230948ea83c1aba42786c009c5fe",
+                        "headSha": "775fe9f551808c24ed77f841c02d80cfe4fee5b8",
+                        "startSha": "89b9e2acc249230948ea83c1aba42786c009c5fe"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/d80aba39acfc6d72ddbdf6f152eb51b813644694",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4334094329",
+                    "body": "left review comments",
+                    "system": true,
+                    "createdAt": "2026-11-26T17:10:49Z",
+                    "author": {
+                      "username": "ohoral",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/9f2104c4953f281850bcc2616bd062062eabfea5",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4351137386",
+                    "body": "<!-- triage-ops plan-mr-review-nudge-ychen16 -->\n\u23f3 @ychen16: this merge request was assigned to you for review more than 1 business day ago. Please prioritize it or unassign yourself if you're not the right reviewer.\n\n---\n_[Improve this message](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/lib/mr_reviewer_response_helper.rb)_",
+                    "system": false,
+                    "createdAt": "2026-11-30T00:28:49Z",
+                    "author": {
+                      "username": "gitlab-bot",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/0df767fc57de65f8e3db429ec33a3397a519e611",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4354839074",
+                    "body": "added 2 commits\n\n<ul><li>6e2b0f060e86f325eaa17160582a95951f207778 - fix(web-search): address review feedback</li><li>f6ab9af24767b8f31d6de98685a7863808f3f6cb - test(web-search): pin the opt-in retry rule, the refused turn-off and the settings panel race</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4954/diffs?diff_id=2245174825&start_sha=3c2c21ea297f120f20f7b68932fba99829958150)",
+                    "system": true,
+                    "createdAt": "2026-11-30T12:04:18Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/c7e68a04586ec934dd835276670da91d4d4d81d5",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4354840023",
+                    "body": "changed the description",
+                    "system": true,
+                    "createdAt": "2026-11-30T12:04:26Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/8d593add4c6cce173c28e6aad9d9cb748c03a6cb",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4354901836",
+                    "body": "left review comments",
+                    "system": true,
+                    "createdAt": "2026-11-30T12:11:22Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/e1d1aec72d5991642affc19f518b7f944717a87b",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4354977513",
+                    "body": "added 50 commits\n\n<ul><li>f6ab9af24767b8f31d6de98685a7863808f3f6cb...39ee8be7a0175be633da26a5051ebd933e012ada - 44 commits from branch <code>main</code></li><li>c98479ccab6f4f52e71293aa0e7da3b32e2b3785 - feat(web-search): add the web search settings</li><li>4acc1a3308f9bfff58bcccee46e8d3f091dbe69c - feat(web-search): reconcile the web search opt-in before every turn</li><li>9583f9c8df7a3cec40c6e68ade586af7a953ad6c - feat(web-search): add the Web search row to /settings</li><li>32c9a9bc22c7d48d1341d90e6b4db5cec22b14fa - feat(web-search): suggest /settings when web search is turned off</li><li>fa5e75f534a8105adf9cf976ff22a12ad770fed3 - fix(web-search): address review feedback</li><li>0bac4a3f3ca67a5c65d261408bec0bb6b1c5ebe7 - test(web-search): pin the opt-in retry rule, the refused turn-off and the settings panel race</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4954/diffs?diff_id=2245209256&start_sha=f6ab9af24767b8f31d6de98685a7863808f3f6cb)",
+                    "system": true,
+                    "createdAt": "2026-11-30T12:19:25Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/9918d2471fba079630e0acc29b753ea6043a5673",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4355030718",
+                    "body": "requested review from @mltheuser.gitlab",
+                    "system": true,
+                    "createdAt": "2026-11-30T12:25:53Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/3130401e997e0ba6f3b8b0edd11b59efb306ebb0",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4355238300",
+                    "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- I checked that `failed` turn-on results stay out of the once-per-process warning set, so only refusals warn once.\n- I checked that `markCreated` and `markResumed` run on both fresh and resumed workflow paths, so reconcile never starts unset.\n- I checked that the new Warning event is handled in session, ACP and headless consumers without breaking stream filtering.",
+                    "system": false,
+                    "createdAt": "2026-11-30T12:51:08Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/4bce570e7812960cff73c36f331a57ef75bbacbc",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4355238473",
+                    "body": "approved this merge request",
+                    "system": true,
+                    "createdAt": "2026-11-30T12:51:09Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/e33b28c1bbb819b797bb72d640b92911c9cfb00f",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4356199964",
+                    "body": "blocking: If Rails turns search on but the response is lost, we still remember off. If I then switch it off in /settings, the next turn skips the write and can search against my choice. Could we mark the stored value unknown after an ambiguous write and require a confirmed off before sending that message?",
+                    "system": false,
+                    "createdAt": "2026-11-30T14:29:50Z",
+                    "author": {
+                      "username": "mltheuser.gitlab",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 82,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/backend/gitlab/workflow_web_search_opt_in.ts",
+                      "oldPath": "packages/cli/app/src/backend/gitlab/workflow_web_search_opt_in.ts",
+                      "diffRefs": {
+                        "baseSha": "39ee8be7a0175be633da26a5051ebd933e012ada",
+                        "headSha": "0bac4a3f3ca67a5c65d261408bec0bb6b1c5ebe7",
+                        "startSha": "39ee8be7a0175be633da26a5051ebd933e012ada"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4364556735",
+                    "body": "changed this line in [version 4 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4954/diffs?diff_id=2247787444&start_sha=0bac4a3f3ca67a5c65d261408bec0bb6b1c5ebe7#e04cb2a26c2f8c45c067acd527869a3b28482820_82_83)",
+                    "system": true,
+                    "createdAt": "2026-12-01T11:13:20Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 82,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/backend/gitlab/workflow_web_search_opt_in.ts",
+                      "oldPath": "packages/cli/app/src/backend/gitlab/workflow_web_search_opt_in.ts",
+                      "diffRefs": {
+                        "baseSha": "39ee8be7a0175be633da26a5051ebd933e012ada",
+                        "headSha": "0bac4a3f3ca67a5c65d261408bec0bb6b1c5ebe7",
+                        "startSha": "39ee8be7a0175be633da26a5051ebd933e012ada"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4365024811",
+                    "body": "Agreed, done in c57ac848c. A failed write now leaves the stored value unknown, so the next turn sends whatever the setting says, including off, and a failed turn-off still stops the turn. There are tests for turning on, failing, then turning off in `/settings` (the write is sent), and for that write failing (the turn stops).",
+                    "system": false,
+                    "createdAt": "2026-12-01T12:02:17Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 82,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/backend/gitlab/workflow_web_search_opt_in.ts",
+                      "oldPath": "packages/cli/app/src/backend/gitlab/workflow_web_search_opt_in.ts",
+                      "diffRefs": {
+                        "baseSha": "39ee8be7a0175be633da26a5051ebd933e012ada",
+                        "headSha": "0bac4a3f3ca67a5c65d261408bec0bb6b1c5ebe7",
+                        "startSha": "39ee8be7a0175be633da26a5051ebd933e012ada"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/5698e9773311f2f783d661d5012979a80fbd55a7",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4356200471",
+                    "body": "blocking: As an admin I'd read this as a guarantee. If a workflow already has search on and I set this policy to false, resuming without the hidden flag leaves it on. Could we distinguish an explicit admin deny from the ordinary flagless resume? If the policy is intentionally inactive without the flag, could we say so in the published schema rather than promise it turns search off?",
+                    "system": false,
+                    "createdAt": "2026-11-30T14:29:52Z",
+                    "author": {
+                      "username": "mltheuser.gitlab",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 133,
+                      "oldLine": null,
+                      "newPath": "packages/core/settings/src/definitions.ts",
+                      "oldPath": "packages/core/settings/src/definitions.ts",
+                      "diffRefs": {
+                        "baseSha": "39ee8be7a0175be633da26a5051ebd933e012ada",
+                        "headSha": "0bac4a3f3ca67a5c65d261408bec0bb6b1c5ebe7",
+                        "startSha": "39ee8be7a0175be633da26a5051ebd933e012ada"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4364556774",
+                    "body": "changed this line in [version 4 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4954/diffs?diff_id=2247787444&start_sha=0bac4a3f3ca67a5c65d261408bec0bb6b1c5ebe7#b6fc5580f3939cc830304350dc28456ee31a7f25_133_135)",
+                    "system": true,
+                    "createdAt": "2026-12-01T11:13:20Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 133,
+                      "oldLine": null,
+                      "newPath": "packages/core/settings/src/definitions.ts",
+                      "oldPath": "packages/core/settings/src/definitions.ts",
+                      "diffRefs": {
+                        "baseSha": "39ee8be7a0175be633da26a5051ebd933e012ada",
+                        "headSha": "0bac4a3f3ca67a5c65d261408bec0bb6b1c5ebe7",
+                        "startSha": "39ee8be7a0175be633da26a5051ebd933e012ada"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4365024851",
+                    "body": "Done in c57ac848c: the policy now says only what it does: \"false stops Duo CLI from turning on GitLab Duo web search. To turn it off for every client, use the GitLab Duo settings of the group or instance.\" The schema is regenerated, and the gate's doc says a flagless resume leaves the stored value alone. Making it a guarantee without the flag would bring back writes on flagless resumes, and the gap closes when the flag goes.",
+                    "system": false,
+                    "createdAt": "2026-12-01T12:02:17Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 133,
+                      "oldLine": null,
+                      "newPath": "packages/core/settings/src/definitions.ts",
+                      "oldPath": "packages/core/settings/src/definitions.ts",
+                      "diffRefs": {
+                        "baseSha": "39ee8be7a0175be633da26a5051ebd933e012ada",
+                        "headSha": "0bac4a3f3ca67a5c65d261408bec0bb6b1c5ebe7",
+                        "startSha": "39ee8be7a0175be633da26a5051ebd933e012ada"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/5d828fae16df79ea1156a70f18945861aa22b111",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4356200880",
+                    "body": "blocking: If I resume at a tool approval and turning search off fails, how do I retry that approval? The TUI closes the prompt on submit, and the error becomes the last transcript entry, so pendingApprovalsAtTurnEnd no longer finds the waiting tool. I'd keep the turn blocked but let me retry the same decision without abandoning the session.",
+                    "system": false,
+                    "createdAt": "2026-11-30T14:29:54Z",
+                    "author": {
+                      "username": "mltheuser.gitlab",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 999,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/backend/gitlab/gitlab_backend.ts",
+                      "oldPath": "packages/cli/app/src/backend/gitlab/gitlab_backend.ts",
+                      "diffRefs": {
+                        "baseSha": "39ee8be7a0175be633da26a5051ebd933e012ada",
+                        "headSha": "0c687978f03a0e123820cbabea5853e6a373f6a7",
+                        "startSha": "d21c6bacdff55f9593d908d67496893feee79e30"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4365024891",
+                    "body": "Good catch, fixed in c57ac848c. The two \"your message wasn't sent\" aborts (web search turn-off, and the agent privilege update) now mark their error as not sent, and `pendingApprovalsAtTurnEnd` steps over it. The TUI shows the same approval again, and ACP asks for the same permission again after showing the error, so the decision can be retried without leaving the session. `duo run` still fails on it. There are tests for the helper, the session (pending again, then answered) and ACP.",
+                    "system": false,
+                    "createdAt": "2026-12-01T12:02:17Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 999,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/backend/gitlab/gitlab_backend.ts",
+                      "oldPath": "packages/cli/app/src/backend/gitlab/gitlab_backend.ts",
+                      "diffRefs": {
+                        "baseSha": "39ee8be7a0175be633da26a5051ebd933e012ada",
+                        "headSha": "0c687978f03a0e123820cbabea5853e6a373f6a7",
+                        "startSha": "d21c6bacdff55f9593d908d67496893feee79e30"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4375869539",
+                    "body": "changed this line in [version 5 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4954/diffs?diff_id=2250882486&start_sha=0c687978f03a0e123820cbabea5853e6a373f6a7#5cdefe6601386cd0a3e6d5bd8a32e4a985a694bd_999_1041)",
+                    "system": true,
+                    "createdAt": "2026-12-02T12:50:11Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 999,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/backend/gitlab/gitlab_backend.ts",
+                      "oldPath": "packages/cli/app/src/backend/gitlab/gitlab_backend.ts",
+                      "diffRefs": {
+                        "baseSha": "39ee8be7a0175be633da26a5051ebd933e012ada",
+                        "headSha": "0c687978f03a0e123820cbabea5853e6a373f6a7",
+                        "startSha": "d21c6bacdff55f9593d908d67496893feee79e30"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/7db9481e32623d378793b0c8d6fc60a5361dfdd9",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4356201398",
+                    "body": "non-blocking: I'd replace the overlapping handler and backend mock tests with one CLI scenario for the main promise: toggle Web search in /settings, send the next message, then check settings.json and the mutation GitLab received. That proves the dialog and the running session share the preference without depending on the model choosing to search. I'd keep the pure gate cases as unit tests.",
+                    "system": false,
+                    "createdAt": "2026-11-30T14:29:57Z",
+                    "author": {
+                      "username": "mltheuser.gitlab",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 5073,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/backend/gitlab/gitlab_backend.test.ts",
+                      "oldPath": "packages/cli/app/src/backend/gitlab/gitlab_backend.test.ts",
+                      "diffRefs": {
+                        "baseSha": "39ee8be7a0175be633da26a5051ebd933e012ada",
+                        "headSha": "0bac4a3f3ca67a5c65d261408bec0bb6b1c5ebe7",
+                        "startSha": "39ee8be7a0175be633da26a5051ebd933e012ada"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4364556819",
+                    "body": "changed this line in [version 4 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4954/diffs?diff_id=2247787444&start_sha=0bac4a3f3ca67a5c65d261408bec0bb6b1c5ebe7#c1ffbb735d2162d81428d7c146658f71b9560770_5073_5080)",
+                    "system": true,
+                    "createdAt": "2026-12-01T11:13:20Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 5073,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/backend/gitlab/gitlab_backend.test.ts",
+                      "oldPath": "packages/cli/app/src/backend/gitlab/gitlab_backend.test.ts",
+                      "diffRefs": {
+                        "baseSha": "39ee8be7a0175be633da26a5051ebd933e012ada",
+                        "headSha": "0bac4a3f3ca67a5c65d261408bec0bb6b1c5ebe7",
+                        "startSha": "39ee8be7a0175be633da26a5051ebd933e012ada"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4365024937",
+                    "body": "Added `test/e2e/scenarios/web_search_setting.scenario.ts` in c57ac848c. It turns the row on in `/settings`, sends one message, and checks `settings.json` and the `UpdateDuoWorkflowWebSearch` request the proxy recorded; the mutation is pinned, so no search runs. I removed the two mocked tests it covers (the backend's \"applies a change from the next message\" and the handler's \"saves a toggle\") and kept the gate table, failures and races. It runs in the pipeline's `cli-e2e-test` job.",
+                    "system": false,
+                    "createdAt": "2026-12-01T12:02:18Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 5073,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/backend/gitlab/gitlab_backend.test.ts",
+                      "oldPath": "packages/cli/app/src/backend/gitlab/gitlab_backend.test.ts",
+                      "diffRefs": {
+                        "baseSha": "39ee8be7a0175be633da26a5051ebd933e012ada",
+                        "headSha": "0bac4a3f3ca67a5c65d261408bec0bb6b1c5ebe7",
+                        "startSha": "39ee8be7a0175be633da26a5051ebd933e012ada"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/c4e46c2c7b05e834f13e85f3cae4d899c5733371",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4356201793",
+                    "body": "non-blocking: Could we ship this tip with the wider rollout? I see why #3347 wants it for discovery, but today it only reaches someone who already passed the hidden flag and chose to turn search off. I'd defer making tip rotation wait for session activation and a server response until the tip has that wider audience.",
+                    "system": false,
+                    "createdAt": "2026-11-30T14:29:59Z",
+                    "author": {
+                      "username": "mltheuser.gitlab",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 49,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/commands/tui/input_tips.ts",
+                      "oldPath": "packages/cli/app/src/commands/tui/input_tips.ts",
+                      "diffRefs": {
+                        "baseSha": "39ee8be7a0175be633da26a5051ebd933e012ada",
+                        "headSha": "0bac4a3f3ca67a5c65d261408bec0bb6b1c5ebe7",
+                        "startSha": "39ee8be7a0175be633da26a5051ebd933e012ada"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4364556839",
+                    "body": "changed this line in [version 4 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4954/diffs?diff_id=2247787444&start_sha=0bac4a3f3ca67a5c65d261408bec0bb6b1c5ebe7#80fa4e79f2c0eef2c1079c7e67866947b08540ad_49_29)",
+                    "system": true,
+                    "createdAt": "2026-12-01T11:13:20Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 49,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/commands/tui/input_tips.ts",
+                      "oldPath": "packages/cli/app/src/commands/tui/input_tips.ts",
+                      "diffRefs": {
+                        "baseSha": "39ee8be7a0175be633da26a5051ebd933e012ada",
+                        "headSha": "0bac4a3f3ca67a5c65d261408bec0bb6b1c5ebe7",
+                        "startSha": "39ee8be7a0175be633da26a5051ebd933e012ada"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4365024979",
+                    "body": "Agreed. The tip and everything it needed are removed in 0c687978f: the deferral until the session starts, the server status check, the generation counter, and the `/settings` revalidation. The tip controller is back to `main`. Follow-up for the rollout: https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/work_items/3763",
+                    "system": false,
+                    "createdAt": "2026-12-01T12:02:18Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 49,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/commands/tui/input_tips.ts",
+                      "oldPath": "packages/cli/app/src/commands/tui/input_tips.ts",
+                      "diffRefs": {
+                        "baseSha": "39ee8be7a0175be633da26a5051ebd933e012ada",
+                        "headSha": "0bac4a3f3ca67a5c65d261408bec0bb6b1c5ebe7",
+                        "startSha": "39ee8be7a0175be633da26a5051ebd933e012ada"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/bfa2ad0f09fb55d225666fac6912f1bcc82e67c3",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4356202310",
+                    "body": "non-blocking: I see the value of knowing search is already off: an unnecessary write could fail and block a resumed turn. Could we read that state only for resumes where the CLI will manage search, and leave the flow-identity query alone? I'd trade a separate opt-in read on flagged resumes for not having every resume depend on the spelling of a shared GraphQL fragment.",
+                    "system": false,
+                    "createdAt": "2026-11-30T14:30:01Z",
+                    "author": {
+                      "username": "mltheuser.gitlab",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 315,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/backend/gitlab/workflow_strategy.ts",
+                      "oldPath": "packages/cli/app/src/backend/gitlab/workflow_strategy.ts",
+                      "diffRefs": {
+                        "baseSha": "39ee8be7a0175be633da26a5051ebd933e012ada",
+                        "headSha": "0bac4a3f3ca67a5c65d261408bec0bb6b1c5ebe7",
+                        "startSha": "39ee8be7a0175be633da26a5051ebd933e012ada"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4364556867",
+                    "body": "changed this line in [version 4 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4954/diffs?diff_id=2247787444&start_sha=0bac4a3f3ca67a5c65d261408bec0bb6b1c5ebe7#fd0cd8e2d0d7ba71a99148f554a315328465877a_315_304)",
+                    "system": true,
+                    "createdAt": "2026-12-01T11:13:20Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 315,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/backend/gitlab/workflow_strategy.ts",
+                      "oldPath": "packages/cli/app/src/backend/gitlab/workflow_strategy.ts",
+                      "diffRefs": {
+                        "baseSha": "39ee8be7a0175be633da26a5051ebd933e012ada",
+                        "headSha": "0bac4a3f3ca67a5c65d261408bec0bb6b1c5ebe7",
+                        "startSha": "39ee8be7a0175be633da26a5051ebd933e012ada"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4365025016",
+                    "body": "Done in c57ac848c. The flow-identity query is back to the shared fragment unchanged. A resume that offers web search reads `webSearchEnabled` with the existing status query; an error or an older GitLab means one write. A flagless resume reads nothing and writes nothing. Checked on GDK.",
+                    "system": false,
+                    "createdAt": "2026-12-01T12:02:18Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 315,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/backend/gitlab/workflow_strategy.ts",
+                      "oldPath": "packages/cli/app/src/backend/gitlab/workflow_strategy.ts",
+                      "diffRefs": {
+                        "baseSha": "39ee8be7a0175be633da26a5051ebd933e012ada",
+                        "headSha": "0bac4a3f3ca67a5c65d261408bec0bb6b1c5ebe7",
+                        "startSha": "39ee8be7a0175be633da26a5051ebd933e012ada"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/e297d7c2461d531af9a38554178e0b1755f47d87",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4356202764",
+                    "body": "praise: I like that the row lives in the shared settings handler. OpenTUI can reuse it without reimplementing the toggle.",
+                    "system": false,
+                    "createdAt": "2026-11-30T14:30:04Z",
+                    "author": {
+                      "username": "mltheuser.gitlab",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 171,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/slash_commands/handlers/settings_command_handler.ts",
+                      "oldPath": "packages/cli/app/src/slash_commands/handlers/settings_command_handler.ts",
+                      "diffRefs": {
+                        "baseSha": "89b9e2acc249230948ea83c1aba42786c009c5fe",
+                        "headSha": "775fe9f551808c24ed77f841c02d80cfe4fee5b8",
+                        "startSha": "89b9e2acc249230948ea83c1aba42786c009c5fe"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4365025058",
+                    "body": "Thanks! That was the idea.",
+                    "system": false,
+                    "createdAt": "2026-12-01T12:02:19Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 171,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/slash_commands/handlers/settings_command_handler.ts",
+                      "oldPath": "packages/cli/app/src/slash_commands/handlers/settings_command_handler.ts",
+                      "diffRefs": {
+                        "baseSha": "89b9e2acc249230948ea83c1aba42786c009c5fe",
+                        "headSha": "775fe9f551808c24ed77f841c02d80cfe4fee5b8",
+                        "startSha": "89b9e2acc249230948ea83c1aba42786c009c5fe"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/ce73991ce5a7a045e52437268677a2575f4e0baa",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4356232248",
+                    "body": "requested changes",
+                    "system": true,
+                    "createdAt": "2026-11-30T14:32:47Z",
+                    "author": {
+                      "username": "mltheuser.gitlab",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/24d6aa6b1c6da88e447693f432cf2e3a65cc5e6e",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4361205302",
+                    "body": "<!-- triage-ops plan-mr-review-nudge-ychen16 -->\n\u23f3 @ychen16: this merge request was assigned to you for review more than 1 business day ago. Please prioritize it or unassign yourself if you're not the right reviewer.\n\ncc @andrei.zubov\n\n---\n_[Improve this message](https://gitlab.com/gitlab-org/quality/triage-ops/-/blob/master/lib/mr_reviewer_response_helper.rb)_",
+                    "system": false,
+                    "createdAt": "2026-12-01T01:30:08Z",
+                    "author": {
+                      "username": "gitlab-bot",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/48d8d1be34cda1bcc7e048fb07f314e161782383",
+              "resolved": true,
+              "resolvedBy": {
+                "username": "ychen16"
+              },
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4362329639",
+                    "body": "**suggestion:** Since this row stays editable, I'd point out in the warning that the setting isn't in effect, not just repeat `/doctor`'s diagnosis. Right now, \"on\" next to \"Not available...\" reads like a contradiction.\n\nWhat about starting the text with the effect, then the reason:\n\n- GitLab.com: \"Not in effect: a group Owner must allow web search in the top-level group's Settings > GitLab Duo.\"\n- Self-managed: \"Not in effect: an administrator must allow web search in the Admin area.\"\n- `account_unavailable`: \"Not in effect: web search isn't available for your account.\"\n\nOne string works for both toggle states, so the row text doesn't change on every Space press.\n\n:robot: `/doctor` should keep \"Not available...\", since it reports status rather than describing a control. To keep the wording shared in `web_search_copy.ts`, maybe add something like `surface: 'doctor' | 'settings'` to `WebSearchCopyContext` and change the start of the text in `reasonCopy` for `not_allowed` and `account_unavailable`. What do you think?",
+                    "system": false,
+                    "createdAt": "2026-12-01T06:19:57Z",
+                    "author": {
+                      "username": "ychen16",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 477,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/slash_commands/handlers/settings_command_handler.ts",
+                      "oldPath": "packages/cli/app/src/slash_commands/handlers/settings_command_handler.ts",
+                      "diffRefs": {
+                        "baseSha": "89b9e2acc249230948ea83c1aba42786c009c5fe",
+                        "headSha": "775fe9f551808c24ed77f841c02d80cfe4fee5b8",
+                        "startSha": "89b9e2acc249230948ea83c1aba42786c009c5fe"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4365025088",
+                    "body": "Good point, done in c57ac848c. The copy context has a `surface`. On the row, the three reasons start with \"Not in effect:\", in your wording, and don't depend on the toggle; `/doctor` keeps \"Not available\u2026\". There's a test for both surfaces.",
+                    "system": false,
+                    "createdAt": "2026-12-01T12:02:19Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 477,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/slash_commands/handlers/settings_command_handler.ts",
+                      "oldPath": "packages/cli/app/src/slash_commands/handlers/settings_command_handler.ts",
+                      "diffRefs": {
+                        "baseSha": "89b9e2acc249230948ea83c1aba42786c009c5fe",
+                        "headSha": "775fe9f551808c24ed77f841c02d80cfe4fee5b8",
+                        "startSha": "89b9e2acc249230948ea83c1aba42786c009c5fe"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/2f59cbe557442380bb880bd3f94d47dfc10a04df",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4362337082",
+                    "body": "approved this merge request",
+                    "system": true,
+                    "createdAt": "2026-12-01T06:21:39Z",
+                    "author": {
+                      "username": "ychen16",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/fd7d206e437151e22cb8498d5cbca3b1c1bf9b66",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4364556948",
+                    "body": "mentioned in issue #3763",
+                    "system": true,
+                    "createdAt": "2026-12-01T11:13:21Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/647cadd0197e5b2fa17531bf3fe66b91a18a2370",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4364557010",
+                    "body": "added 2 commits\n\n<ul><li>c57ac848cd45f8e0f176c9ccddb2e71b70379ce6 - fix(web-search): address the second review round</li><li>0c687978f03a0e123820cbabea5853e6a373f6a7 - refactor(web-search): defer the web search tip to the wider rollout</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4954/diffs?diff_id=2247787444&start_sha=0bac4a3f3ca67a5c65d261408bec0bb6b1c5ebe7)",
+                    "system": true,
+                    "createdAt": "2026-12-01T11:13:21Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/d17d4eb8a8887c3f9320cb3c3c5ec942ccfabe8d",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4364559580",
+                    "body": "reset approvals from @ychen16 by pushing to the branch",
+                    "system": true,
+                    "createdAt": "2026-12-01T11:13:32Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/825edc68e10b53ac7164c7384acb0df2cc19ee80",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4364561819",
+                    "body": "changed the description",
+                    "system": true,
+                    "createdAt": "2026-12-01T11:13:41Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/6d42c2300cd3c18d2877c4ac107646b318a40842",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4364775884",
+                    "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- I checked that `reconcile` marks the opt-in unknown after a failed write, so a later turn-off is always sent.\n- I checked that `notSent` reaches the TUI, ACP and `duo run` consumers, and `pendingApprovalsAtTurnEnd` keeps the approval.\n- I checked that the settings and DI wiring is consistent: `webSearch.allowed` fails closed, and constructor order matches each dependency list.",
+                    "system": false,
+                    "createdAt": "2026-12-01T11:32:07Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/4463dae55ade10bd43c8c93c6581fb130d3f7ee4",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4364775959",
+                    "body": "approved this merge request",
+                    "system": true,
+                    "createdAt": "2026-12-01T11:32:08Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/9124c45e73faa3a8a2e8842b11f6d87607217a61",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4365025185",
+                    "body": "left review comments",
+                    "system": true,
+                    "createdAt": "2026-12-01T12:02:20Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/01034d147cc314af6f5aebac8d340ac6dc23930c",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4365026064",
+                    "body": "requested review from @mltheuser.gitlab",
+                    "system": true,
+                    "createdAt": "2026-12-01T12:02:28Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/bfd20231e05a3efdda78bd4647c815321e9e3e5c",
+              "resolved": true,
+              "resolvedBy": {
+                "username": "mltheuser.gitlab"
+              },
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4374583326",
+                    "body": "blocking: This removes the only guard against re-asking forever. If the turn-off write keeps failing and the ACP client answers allow automatically, every pass sends one mutation, one notice and one permission request, with no cap or backoff. Our own e2e ACP client picks the first option by default. Could we re-ask once and then fail the turn? The comment on `decided` above also says \"Presented once each\", which no longer holds.",
+                    "system": false,
+                    "createdAt": "2026-12-02T10:29:33Z",
+                    "author": {
+                      "username": "mltheuser.gitlab",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 131,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/commands/acp/acp_prompt_runner.ts",
+                      "oldPath": "packages/cli/app/src/commands/acp/acp_prompt_runner.ts",
+                      "diffRefs": {
+                        "baseSha": "39ee8be7a0175be633da26a5051ebd933e012ada",
+                        "headSha": "0c687978f03a0e123820cbabea5853e6a373f6a7",
+                        "startSha": "d21c6bacdff55f9593d908d67496893feee79e30"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4375869591",
+                    "body": "changed this line in [version 5 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4954/diffs?diff_id=2250882486&start_sha=0c687978f03a0e123820cbabea5853e6a373f6a7#34b9b85e409d50fde471a12b56e793d24ea61853_131_130)",
+                    "system": true,
+                    "createdAt": "2026-12-02T12:50:12Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 131,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/commands/acp/acp_prompt_runner.ts",
+                      "oldPath": "packages/cli/app/src/commands/acp/acp_prompt_runner.ts",
+                      "diffRefs": {
+                        "baseSha": "39ee8be7a0175be633da26a5051ebd933e012ada",
+                        "headSha": "0c687978f03a0e123820cbabea5853e6a373f6a7",
+                        "startSha": "d21c6bacdff55f9593d908d67496893feee79e30"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4375961776",
+                    "body": "Gone in 8599fb2a6: I took your suggestion in https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4954#note_4374584503 and reconcile only before a message, so the re-ask branch is removed and the runner is back to `main`, including \"Presented once each\". A failed turn-off on a prompt fails that prompt; there is no pending approval to ask again. The bound goes into the follow-up issue for the agent privilege abort.",
+                    "system": false,
+                    "createdAt": "2026-12-02T13:00:56Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 131,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/commands/acp/acp_prompt_runner.ts",
+                      "oldPath": "packages/cli/app/src/commands/acp/acp_prompt_runner.ts",
+                      "diffRefs": {
+                        "baseSha": "39ee8be7a0175be633da26a5051ebd933e012ada",
+                        "headSha": "0c687978f03a0e123820cbabea5853e6a373f6a7",
+                        "startSha": "d21c6bacdff55f9593d908d67496893feee79e30"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/71e0973b85c89999c47f1561b2d256462bec21b6",
+              "resolved": true,
+              "resolvedBy": {
+                "username": "mltheuser.gitlab"
+              },
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4374583817",
+                    "body": "non-blocking: The stranded approval is still there when a PreToolUse hook decides. The hook path adds an info line (\"Hook approved ...\") before sending, so the transcript ends card, info, error and the walk stops at the info line. I ran the helper on that shape and it returns nothing. Stepping over info lines too would turn this into the endless loop from my ACP comment, since the hook answers again each time, so it needs the same bound.",
+                    "system": false,
+                    "createdAt": "2026-12-02T10:29:35Z",
+                    "author": {
+                      "username": "mltheuser.gitlab",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 20,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/sessions/pending_approvals.ts",
+                      "oldPath": "packages/cli/app/src/sessions/pending_approvals.ts",
+                      "diffRefs": {
+                        "baseSha": "39ee8be7a0175be633da26a5051ebd933e012ada",
+                        "headSha": "0c687978f03a0e123820cbabea5853e6a373f6a7",
+                        "startSha": "d21c6bacdff55f9593d908d67496893feee79e30"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4375869609",
+                    "body": "changed this line in [version 5 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4954/diffs?diff_id=2250882486&start_sha=0c687978f03a0e123820cbabea5853e6a373f6a7#d046d5e8993847949a6c205763d08024056c0ea9_20_16)",
+                    "system": true,
+                    "createdAt": "2026-12-02T12:50:12Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 20,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/sessions/pending_approvals.ts",
+                      "oldPath": "packages/cli/app/src/sessions/pending_approvals.ts",
+                      "diffRefs": {
+                        "baseSha": "39ee8be7a0175be633da26a5051ebd933e012ada",
+                        "headSha": "0c687978f03a0e123820cbabea5853e6a373f6a7",
+                        "startSha": "d21c6bacdff55f9593d908d67496893feee79e30"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4375961678",
+                    "body": "Thanks for running it. Removed with the rest of `notSent` in 8599fb2a6 (see the reconcile thread), so this MR no longer touches `pending_approvals.ts`. The hook shape, and the bound it needs, go into the follow-up issue for the agent privilege abort, which strands the approval the same way on `main`.",
+                    "system": false,
+                    "createdAt": "2026-12-02T13:00:56Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 20,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/sessions/pending_approvals.ts",
+                      "oldPath": "packages/cli/app/src/sessions/pending_approvals.ts",
+                      "diffRefs": {
+                        "baseSha": "39ee8be7a0175be633da26a5051ebd933e012ada",
+                        "headSha": "0c687978f03a0e123820cbabea5853e6a373f6a7",
+                        "startSha": "d21c6bacdff55f9593d908d67496893feee79e30"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/3ac1871502ffe4613201d46abc9e50469d877af7",
+              "resolved": true,
+              "resolvedBy": {
+                "username": "mltheuser.gitlab"
+              },
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4374584150",
+                    "body": "question: Can a blocked prompt re-ask an older approval here? ACP adds no user message to the transcript, so after a prompt that wasn't sent the error sits right behind any card that was left unanswered, and the helper counts that card as pending again. The prompt is then dropped and the client gets a permission request for the old tool. I didn't confirm ACP can leave a card unanswered at the tail (cancelled permission, session/load), so tell me if that can't happen.",
+                    "system": false,
+                    "createdAt": "2026-12-02T10:29:38Z",
+                    "author": {
+                      "username": "mltheuser.gitlab",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 127,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/commands/acp/acp_prompt_runner.ts",
+                      "oldPath": "packages/cli/app/src/commands/acp/acp_prompt_runner.ts",
+                      "diffRefs": {
+                        "baseSha": "39ee8be7a0175be633da26a5051ebd933e012ada",
+                        "headSha": "0c687978f03a0e123820cbabea5853e6a373f6a7",
+                        "startSha": "d21c6bacdff55f9593d908d67496893feee79e30"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4375869626",
+                    "body": "changed this line in [version 5 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4954/diffs?diff_id=2250882486&start_sha=0c687978f03a0e123820cbabea5853e6a373f6a7#34b9b85e409d50fde471a12b56e793d24ea61853_127_130)",
+                    "system": true,
+                    "createdAt": "2026-12-02T12:50:12Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 127,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/commands/acp/acp_prompt_runner.ts",
+                      "oldPath": "packages/cli/app/src/commands/acp/acp_prompt_runner.ts",
+                      "diffRefs": {
+                        "baseSha": "39ee8be7a0175be633da26a5051ebd933e012ada",
+                        "headSha": "0c687978f03a0e123820cbabea5853e6a373f6a7",
+                        "startSha": "d21c6bacdff55f9593d908d67496893feee79e30"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4375961408",
+                    "body": "I didn't confirm it either, but it no longer matters here: with 8599fb2a6 a `notSent` error doesn't exist, so the helper stops at any error and a blocked prompt can't revive an older card. I'll put the case in the follow-up issue for the agent privilege abort, so that fix only counts the card whose decision wasn't sent.",
+                    "system": false,
+                    "createdAt": "2026-12-02T13:00:53Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 127,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/commands/acp/acp_prompt_runner.ts",
+                      "oldPath": "packages/cli/app/src/commands/acp/acp_prompt_runner.ts",
+                      "diffRefs": {
+                        "baseSha": "39ee8be7a0175be633da26a5051ebd933e012ada",
+                        "headSha": "0c687978f03a0e123820cbabea5853e6a373f6a7",
+                        "startSha": "d21c6bacdff55f9593d908d67496893feee79e30"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/b93a51d0404c0ab8254ea32c18284c2d5611fe5c",
+              "resolved": true,
+              "resolvedBy": {
+                "username": "mltheuser.gitlab"
+              },
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4374584503",
+                    "body": "suggestion: Feel free to reject this one. The three approval comments all come from running this write on tool approvals as well as prompts. The row says \"Applies from your next message\", and an approval isn't a message. If we only reconciled on a prompt, the retry problem goes away for web search and `notSent` isn't needed for it. The cost: a session resumed onto a pending approval finishes that approval with the old value. The agent mode abort has the same stranding on main and could get `notSent` in its own MR.",
+                    "system": false,
+                    "createdAt": "2026-12-02T10:29:40Z",
+                    "author": {
+                      "username": "mltheuser.gitlab",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 997,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/backend/gitlab/gitlab_backend.ts",
+                      "oldPath": "packages/cli/app/src/backend/gitlab/gitlab_backend.ts",
+                      "diffRefs": {
+                        "baseSha": "39ee8be7a0175be633da26a5051ebd933e012ada",
+                        "headSha": "0c687978f03a0e123820cbabea5853e6a373f6a7",
+                        "startSha": "d21c6bacdff55f9593d908d67496893feee79e30"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4375869649",
+                    "body": "changed this line in [version 5 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4954/diffs?diff_id=2250882486&start_sha=0c687978f03a0e123820cbabea5853e6a373f6a7#5cdefe6601386cd0a3e6d5bd8a32e4a985a694bd_997_1041)",
+                    "system": true,
+                    "createdAt": "2026-12-02T12:50:12Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 997,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/backend/gitlab/gitlab_backend.ts",
+                      "oldPath": "packages/cli/app/src/backend/gitlab/gitlab_backend.ts",
+                      "diffRefs": {
+                        "baseSha": "39ee8be7a0175be633da26a5051ebd933e012ada",
+                        "headSha": "0c687978f03a0e123820cbabea5853e6a373f6a7",
+                        "startSha": "d21c6bacdff55f9593d908d67496893feee79e30"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4375961723",
+                    "body": "Taken, thanks. Done in 8599fb2a6: the opt-in is reconciled before a message only, so a tool decision continues its turn with the opt-in that turn started with, and a web search write can't block an approval. The row's \"Applies from your next message\" is now exact.\n\nWith that, `notSent` is gone: the error flag, the step-over in `pendingApprovalsAtTurnEnd`, the ACP re-ask and the session test. The agent privilege abort is back to `main`. The cost you named is accepted and in the description: a session resumed onto a pending approval finishes that turn with the stored value, and the next message applies the setting. I'll open an issue for the agent privilege stranding, with your three findings as the things to handle, so it gets `notSent` with a bound in its own MR.\n\nChecked on GDK: with the setting turned off, I resumed a session waiting on a tool approval with `--web-search`. The approval went through with no web search write, and the workflow still had web search on. The next message wrote it off. A resume without the flag read and wrote nothing.",
+                    "system": false,
+                    "createdAt": "2026-12-02T13:00:56Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 997,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/backend/gitlab/gitlab_backend.ts",
+                      "oldPath": "packages/cli/app/src/backend/gitlab/gitlab_backend.ts",
+                      "diffRefs": {
+                        "baseSha": "39ee8be7a0175be633da26a5051ebd933e012ada",
+                        "headSha": "0c687978f03a0e123820cbabea5853e6a373f6a7",
+                        "startSha": "d21c6bacdff55f9593d908d67496893feee79e30"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/d1eb75b3f8cde9988d42d55b5e515c46facbcab1",
+              "resolved": true,
+              "resolvedBy": {
+                "username": "mltheuser.gitlab"
+              },
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4374584924",
+                    "body": "non-blocking: I'd trim the cases in this block that a mock-free test already pins. The flagless group is 12 cases, all following from the gate returning `desired: undefined`, so one would do. The resume table, the retry after a failure and the no re-ask after a refusal repeat workflow_web_search_opt_in.test.ts. The two status cases at the end repeat the combineWebSearchStatus test. \"Reads the stored opt-in once\" only counts calls on a mock. I'd keep what only the backend can show: warn once per process, the stopped turn, the rails run.",
+                    "system": false,
+                    "createdAt": "2026-12-02T10:29:42Z",
+                    "author": {
+                      "username": "mltheuser.gitlab",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 5193,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/backend/gitlab/gitlab_backend.test.ts",
+                      "oldPath": "packages/cli/app/src/backend/gitlab/gitlab_backend.test.ts",
+                      "diffRefs": {
+                        "baseSha": "39ee8be7a0175be633da26a5051ebd933e012ada",
+                        "headSha": "0c687978f03a0e123820cbabea5853e6a373f6a7",
+                        "startSha": "d21c6bacdff55f9593d908d67496893feee79e30"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4375869683",
+                    "body": "changed this line in [version 5 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4954/diffs?diff_id=2250882486&start_sha=0c687978f03a0e123820cbabea5853e6a373f6a7#c1ffbb735d2162d81428d7c146658f71b9560770_5193_5340)",
+                    "system": true,
+                    "createdAt": "2026-12-02T12:50:12Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 5193,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/backend/gitlab/gitlab_backend.test.ts",
+                      "oldPath": "packages/cli/app/src/backend/gitlab/gitlab_backend.test.ts",
+                      "diffRefs": {
+                        "baseSha": "39ee8be7a0175be633da26a5051ebd933e012ada",
+                        "headSha": "0c687978f03a0e123820cbabea5853e6a373f6a7",
+                        "startSha": "d21c6bacdff55f9593d908d67496893feee79e30"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4375961880",
+                    "body": "Agreed, trimmed in 8599fb2a6. Removed: the flagless group (now one test: settings on, a stored value, a write that would fail; no read, no write, the turn runs), the resume table (one row stays, to show the read at resume seeds the opt-in), \"reads the stored opt-in once\", the retry after one failure, the no re-ask after a refusal, and the two status cases. Kept: warn once per process, warn on every failed message (now also checks each message runs), the stopped message, the refused turn-off, the admin policy, rails. One new case: a tool decision doesn't write.",
+                    "system": false,
+                    "createdAt": "2026-12-02T13:00:57Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 5193,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/backend/gitlab/gitlab_backend.test.ts",
+                      "oldPath": "packages/cli/app/src/backend/gitlab/gitlab_backend.test.ts",
+                      "diffRefs": {
+                        "baseSha": "39ee8be7a0175be633da26a5051ebd933e012ada",
+                        "headSha": "0c687978f03a0e123820cbabea5853e6a373f6a7",
+                        "startSha": "d21c6bacdff55f9593d908d67496893feee79e30"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/c70fa144fa8d23e882908f4c675cd38c8eb1752d",
+              "resolved": true,
+              "resolvedBy": {
+                "username": "mltheuser.gitlab"
+              },
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4374585238",
+                    "body": "nit: The gate never looks at the command, only at the run's source, so these 16 rows are 4 cases repeated. I'd keep the 4 flag and preference rows for one local run plus the rails case below.",
+                    "system": false,
+                    "createdAt": "2026-12-02T10:29:45Z",
+                    "author": {
+                      "username": "mltheuser.gitlab",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 32,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/backend/gitlab/workflow_web_search_opt_in.test.ts",
+                      "oldPath": "packages/cli/app/src/backend/gitlab/workflow_web_search_opt_in.test.ts",
+                      "diffRefs": {
+                        "baseSha": "39ee8be7a0175be633da26a5051ebd933e012ada",
+                        "headSha": "0c687978f03a0e123820cbabea5853e6a373f6a7",
+                        "startSha": "d21c6bacdff55f9593d908d67496893feee79e30"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4375869715",
+                    "body": "changed this line in [version 5 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4954/diffs?diff_id=2250882486&start_sha=0c687978f03a0e123820cbabea5853e6a373f6a7#f122c43b34aaef2b55bf9580834521695101945c_32_29)",
+                    "system": true,
+                    "createdAt": "2026-12-02T12:50:13Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 32,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/backend/gitlab/workflow_web_search_opt_in.test.ts",
+                      "oldPath": "packages/cli/app/src/backend/gitlab/workflow_web_search_opt_in.test.ts",
+                      "diffRefs": {
+                        "baseSha": "39ee8be7a0175be633da26a5051ebd933e012ada",
+                        "headSha": "0c687978f03a0e123820cbabea5853e6a373f6a7",
+                        "startSha": "d21c6bacdff55f9593d908d67496893feee79e30"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4375961819",
+                    "body": "Right, done in 8599fb2a6: four rows for one local run, plus the admin and rails cases.",
+                    "system": false,
+                    "createdAt": "2026-12-02T13:00:57Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 32,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/backend/gitlab/workflow_web_search_opt_in.test.ts",
+                      "oldPath": "packages/cli/app/src/backend/gitlab/workflow_web_search_opt_in.test.ts",
+                      "diffRefs": {
+                        "baseSha": "39ee8be7a0175be633da26a5051ebd933e012ada",
+                        "headSha": "0c687978f03a0e123820cbabea5853e6a373f6a7",
+                        "startSha": "d21c6bacdff55f9593d908d67496893feee79e30"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/413493f2207278b8d8388e8237c7147d56c6df57",
+              "resolved": true,
+              "resolvedBy": {
+                "username": "mltheuser.gitlab"
+              },
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4374585617",
+                    "body": "non-blocking: The same strings are now asserted here, in the settings handler test, in the diagnostics reporter test and in doctor/sections/web_search.test.ts, so a wording change means four edits. This file is the pure one, so I'd keep the wording here (and move the three off_for_session rows from the reporter test into it). The handler tests then only need to check that a warning shows and the row stays editable. I'd also drop the session.test.ts case for notSent: the helper test and the ACP test already cover it.",
+                    "system": false,
+                    "createdAt": "2026-12-02T10:29:47Z",
+                    "author": {
+                      "username": "mltheuser.gitlab",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 23,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/backend/web_search_copy.test.ts",
+                      "oldPath": "packages/cli/app/src/backend/web_search_copy.test.ts",
+                      "diffRefs": {
+                        "baseSha": "89b9e2acc249230948ea83c1aba42786c009c5fe",
+                        "headSha": "775fe9f551808c24ed77f841c02d80cfe4fee5b8",
+                        "startSha": "89b9e2acc249230948ea83c1aba42786c009c5fe"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4375961558",
+                    "body": "Done in 8599fb2a6. The wording lives in `web_search_copy.test.ts`, which now has the three `off_for_session` rows. The reporter test checks it passes the session's offer and the policy, comparing with `webSearchReasonsCopy` rather than a string. The handler tests check that a warning shows and the row stays editable; the race test now tells the answers apart by warning versus none. I dropped the duplicate per-host rows in `doctor/sections/web_search.test.ts`; its renderer table predates this MR and checks the badges, so I left it. The `session.test.ts` case went with `notSent`.",
+                    "system": false,
+                    "createdAt": "2026-12-02T13:00:55Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 23,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/backend/web_search_copy.test.ts",
+                      "oldPath": "packages/cli/app/src/backend/web_search_copy.test.ts",
+                      "diffRefs": {
+                        "baseSha": "89b9e2acc249230948ea83c1aba42786c009c5fe",
+                        "headSha": "775fe9f551808c24ed77f841c02d80cfe4fee5b8",
+                        "startSha": "89b9e2acc249230948ea83c1aba42786c009c5fe"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/683fd5acc7e1bd32d3e938f2f16ee3306dfbcecb",
+              "resolved": true,
+              "resolvedBy": {
+                "username": "mltheuser.gitlab"
+              },
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4374585931",
+                    "body": "suggestion: Nice scenario. Two more steps in the same flow would give back what the removed mock test covered and replace most of the \"stops the turn\" mocks: turn Web search off again, send a message, and expect the recorded mutations to be on then off. If the proxy can script that second reply as `drop`, the step can instead assert the \"wasn't sent\" message, which is the promise I care most about. The first read of the row also races the status request, hence the `off*?` regex; fine by me, just noting it.",
+                    "system": false,
+                    "createdAt": "2026-12-02T10:29:50Z",
+                    "author": {
+                      "username": "mltheuser.gitlab",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 19,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/test/e2e/scenarios/web_search_setting.scenario.ts",
+                      "oldPath": "packages/cli/app/test/e2e/scenarios/web_search_setting.scenario.ts",
+                      "diffRefs": {
+                        "baseSha": "89b9e2acc249230948ea83c1aba42786c009c5fe",
+                        "headSha": "775fe9f551808c24ed77f841c02d80cfe4fee5b8",
+                        "startSha": "89b9e2acc249230948ea83c1aba42786c009c5fe"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4375961600",
+                    "body": "Added in 8599fb2a6. The scenario turns the row off again; the proxy answers the first `UpdateDuoWorkflowWebSearch` and drops the second (`gitlab.script(\u2026, 'drop')`, with a 503 pin behind it so nothing reaches GitLab). It checks the recorded mutations are on then off, `settings.json`, and the \"Couldn't turn off web search\" error, so the message isn't sent. Passes locally. I replaced the \"stops the turn after the setting is turned off mid-session\" mock with it. The `off*?` read is still there for the reason you gave.",
+                    "system": false,
+                    "createdAt": "2026-12-02T13:00:55Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 19,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/test/e2e/scenarios/web_search_setting.scenario.ts",
+                      "oldPath": "packages/cli/app/test/e2e/scenarios/web_search_setting.scenario.ts",
+                      "diffRefs": {
+                        "baseSha": "89b9e2acc249230948ea83c1aba42786c009c5fe",
+                        "headSha": "775fe9f551808c24ed77f841c02d80cfe4fee5b8",
+                        "startSha": "89b9e2acc249230948ea83c1aba42786c009c5fe"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/30d0f92d7b8ff95e66e06df1b70e374e0163145d",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4374662703",
+                    "body": "requested changes",
+                    "system": true,
+                    "createdAt": "2026-12-02T10:38:21Z",
+                    "author": {
+                      "username": "mltheuser.gitlab",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/f8a7c906e9a47136f2f26934a088ff99001dabea",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4375869815",
+                    "body": "added 42 commits\n\n<ul><li>0c687978f03a0e123820cbabea5853e6a373f6a7...89b9e2acc249230948ea83c1aba42786c009c5fe - 33 commits from branch <code>main</code></li><li>9593bf62d228c87e75b3c8dc2f61161040de7a3c - feat(web-search): add the web search settings</li><li>947e63452cb71f567a41c38b374f9cb9213ebfe0 - feat(web-search): reconcile the web search opt-in before every turn</li><li>10e421c4384d3bdc8ef9868a75033b2b7dddbf3d - feat(web-search): add the Web search row to /settings</li><li>121ec82139e9620e49007ea442963d6007cd15e1 - feat(web-search): suggest /settings when web search is turned off</li><li>6eebf00ddc582f75bf36c59143c160a801a77772 - fix(web-search): address review feedback</li><li>0ec74a5c0c5653050fe241492e1713f6e745cb75 - test(web-search): pin the opt-in retry rule, the refused turn-off and the settings panel race</li><li>bdc96cb7c3d65bd3ea0a649372625fdff9fe0337 - fix(web-search): address the second review round</li><li>52a936c2bd00afe159dae7384e1b21386d504e80 - refactor(web-search): defer the web search tip to the wider rollout</li><li>8599fb2a668677e7e3fef5bdabae7409503b7f31 - fix(web-search): address the third review round</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4954/diffs?diff_id=2250882486&start_sha=0c687978f03a0e123820cbabea5853e6a373f6a7)",
+                    "system": true,
+                    "createdAt": "2026-12-02T12:50:13Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/1a3d8282c61537530f412b00c03c322bd50f818e",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4375877647",
+                    "body": "changed the description",
+                    "system": true,
+                    "createdAt": "2026-12-02T12:51:11Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/a5e4d82f3e19fbddc445ac46f7f7480dfa7417a6",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4375961940",
+                    "body": "left review comments",
+                    "system": true,
+                    "createdAt": "2026-12-02T13:00:58Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/5489ebb004ebea33270a5c701e524fdbd61ab9df",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4375963491",
+                    "body": "requested review from @mltheuser.gitlab",
+                    "system": true,
+                    "createdAt": "2026-12-02T13:01:08Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/1ddeba5b56cf486cac7a993b32b5c743924e4c1d",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4376136515",
+                    "body": "I left a comment on how the web search opt-in flag is handled in `workflow_web_search_opt_in.ts`. Since my last review, the warning dedupe in `gitlab_backend.ts` has been fixed, and the one new comment still stands.",
+                    "system": false,
+                    "createdAt": "2026-12-02T13:20:36Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/a26fcc91983729c696cc928ddf866fc7a36dcf2f",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4376136417",
+                    "body": "An explicit `--web-search=false` is now ignored: `flag !== true` treats it like an unset flag, so nothing is read or written. A resumed session that stored web search as on keeps it, and the search tool stays available. The flag's help text in `backend_option_defs.ts` (unchanged, so not in this diff) still says \"Set to `false` to turn it off for a resumed session\", and its comment says unset leaves the opt-in untouched. Is dropping the explicit-off behavior intended? If so, please update that help text. If not, `flag === false` on a local run could return `desired: false`.",
+                    "system": false,
+                    "createdAt": "2026-12-02T13:20:36Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 39,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/backend/gitlab/workflow_web_search_opt_in.ts",
+                      "oldPath": "packages/cli/app/src/backend/gitlab/workflow_web_search_opt_in.ts",
+                      "diffRefs": {
+                        "baseSha": "89b9e2acc249230948ea83c1aba42786c009c5fe",
+                        "headSha": "8599fb2a668677e7e3fef5bdabae7409503b7f31",
+                        "startSha": "89b9e2acc249230948ea83c1aba42786c009c5fe"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4376282761",
+                    "body": "changed this line in [version 6 of the diff](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4954/diffs?diff_id=2251002151&start_sha=8599fb2a668677e7e3fef5bdabae7409503b7f31#e04cb2a26c2f8c45c067acd527869a3b28482820_39_40)",
+                    "system": true,
+                    "createdAt": "2026-12-02T13:35:23Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 39,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/backend/gitlab/workflow_web_search_opt_in.ts",
+                      "oldPath": "packages/cli/app/src/backend/gitlab/workflow_web_search_opt_in.ts",
+                      "diffRefs": {
+                        "baseSha": "89b9e2acc249230948ea83c1aba42786c009c5fe",
+                        "headSha": "8599fb2a668677e7e3fef5bdabae7409503b7f31",
+                        "startSha": "89b9e2acc249230948ea83c1aba42786c009c5fe"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4377021312",
+                    "body": "Not intended, thanks. `main` turns the opt-in off for `--web-search=false`, and the help text still promises it; the gate started treating it like an unset flag when I stopped flagless runs from writing. Fixed in 775fe9f55: on a local run `--web-search=false` gives `desired: false` with no `/settings` row, and a resume reads the stored value, so it writes off only when the workflow has search on. There's a test for both stored values, and the gate table's `false` row now expects `desired: false`.",
+                    "system": false,
+                    "createdAt": "2026-12-02T14:34:25Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 39,
+                      "oldLine": null,
+                      "newPath": "packages/cli/app/src/backend/gitlab/workflow_web_search_opt_in.ts",
+                      "oldPath": "packages/cli/app/src/backend/gitlab/workflow_web_search_opt_in.ts",
+                      "diffRefs": {
+                        "baseSha": "89b9e2acc249230948ea83c1aba42786c009c5fe",
+                        "headSha": "8599fb2a668677e7e3fef5bdabae7409503b7f31",
+                        "startSha": "89b9e2acc249230948ea83c1aba42786c009c5fe"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/950fd2ab8ef784b9e33c817a450ef0f16cd85944",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4376136546",
+                    "body": "requested changes",
+                    "system": true,
+                    "createdAt": "2026-12-02T13:20:37Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/b86064bebdfc56aab29490a2318bb67644d9d946",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4376282862",
+                    "body": "added 1 commit\n\n<ul><li>775fe9f551808c24ed77f841c02d80cfe4fee5b8 - fix(web-search): turn web search off with --web-search=false again</li></ul>\n\n[Compare with previous version](/gitlab-org/editor-extensions/gitlab-lsp/-/merge_requests/4954/diffs?diff_id=2251002151&start_sha=8599fb2a668677e7e3fef5bdabae7409503b7f31)",
+                    "system": true,
+                    "createdAt": "2026-12-02T13:35:24Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/61cfdeb8ed50872fe391c0dae91f10eee516c19e",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4376283862",
+                    "body": "changed the description",
+                    "system": true,
+                    "createdAt": "2026-12-02T13:35:29Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/e229b396e12705d01b8a48e1759898b4dde5b168",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4376323900",
+                    "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- I checked that `webSearchGate` now returns `desired: false` for `--web-search=false`, so an explicit off is no longer ignored.\n- I checked that `coerceOptionalBoolean` maps `false`, `0` and the env var to `false`, so the new gate branch is reachable.\n- I checked that `#reconcileWebSearch` dedupes only `unavailable` and `unsupported`, so a failed turn-on warns on every message.",
+                    "system": false,
+                    "createdAt": "2026-12-02T13:39:14Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/27e9b247fa550c11435f2760279a7641f002b44c",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4376324078",
+                    "body": "approved this merge request",
+                    "system": true,
+                    "createdAt": "2026-12-02T13:39:15Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/41e0b284c692a005011734172a243fde3f84c22e",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4376846148",
+                    "body": "approved this merge request",
+                    "system": true,
+                    "createdAt": "2026-12-02T14:19:06Z",
+                    "author": {
+                      "username": "mltheuser.gitlab",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/38dece3307791c423530ba1a0ea85e09d5b869cc",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4376847120",
+                    "body": "started a [merge train](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/merge_trains)",
+                    "system": true,
+                    "createdAt": "2026-12-02T14:19:12Z",
+                    "author": {
+                      "username": "mltheuser.gitlab",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/8c7de09a45aeabad20b42736dbcd347f2d36c8a4",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4377021357",
+                    "body": "left review comments",
+                    "system": true,
+                    "createdAt": "2026-12-02T14:34:26Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/b6bdf6890b62c0ab450fcd96aefedb77d244f4ce",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4377060547",
+                    "body": "mentioned in commit 57479263db8f2a4ff4743332123f38de3397315e",
+                    "system": true,
+                    "createdAt": "2026-12-02T14:38:15Z",
+                    "author": {
+                      "username": "mltheuser.gitlab",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/c877b1e704c33cbed4a4bd44dcdac73538eccc14",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4400130648",
+                    "body": ":tada: This MR is included in version 10.7.0 :tada:\n\nThe release is available on [GitLab release](https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp/-/releases/v10.7.0).\n\nYour **[semantic-release](https://github.com/semantic-release/semantic-release)** bot :package: :rocket:",
+                    "system": false,
+                    "createdAt": "2026-12-04T20:26:52Z",
+                    "author": {
+                      "username": "project_46519181_bot_ff7bba38e0eaf05d8bda03ad4a40d049",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/721347b45d6b50825496e95cf42a545b5f0e6e3e",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4478708471",
+                    "body": "mentioned in merge request !5203",
+                    "system": true,
+                    "createdAt": "2026-12-14T15:13:28Z",
+                    "author": {
+                      "username": "andrei.zubov",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

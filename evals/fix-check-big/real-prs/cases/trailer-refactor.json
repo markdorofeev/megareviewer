@@ -1,0 +1,90 @@
+{
+  "slug": "trailer-refactor",
+  "series": "pr-1632/listx/trailer-api-refactor-part-1",
+  "author": "Linus Arver",
+  "base": "a54a84b333adbecf7bc4483c0e36ed5878cac17b",
+  "reviewed": "243eee730e4aae48fd53ba066c829a65cd5546f3",
+  "now": "ed67ebf8647bf7ed7d3effb65b4759cde0ebf759",
+  "baseNow": "a54a84b333adbecf7bc4483c0e36ed5878cac17b",
+  "title": "Enrich Trailer API",
+  "threads": [
+    {
+      "name": "trailer-refactor/opts-first-parameter",
+      "reviewer": "Junio C Hamano",
+      "path": "pretty.c",
+      "lineThen": 1762,
+      "startLineThen": null,
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "Junio C Hamano",
+          "body": "I am curious (read: no objection---merely wondering if there is a guiding principle behind the choice of the new order) why this new parameter ordering.  I suspect it was originally written with a strbuf-centric worldview and having sb at the beginning may have made sense, but if we are moving them around, wouldn't it make more sense to have &opts as the first parameter, as this is primarily a \"trailers\" function?"
+        },
+        {
+          "author": "author",
+          "name": "Linus Arver",
+          "body": "Glen Choo told me a while ago that we usually put \"out parameters\" at the end, and somehow that stuck with me. [...] I simply (mechanically) moved \"sb\" from the beginning of the parameters to the end, and didn't think much beyond that adjustment.\n\nYour ordering seems fine to me. Noted for the next reroll, but I will wait until you're done reviewing the other patches before going with the new ordering (in case you change your mind)."
+        }
+      ],
+      "accepts": ["addressed"],
+      "reason": "v2 puts opts first: format_trailers_from_commit(&opts, msg + c->subject_off, sb) at pretty.c v2 line 1762, with the prototype in trailer.h v2 lines 97-99 and definition in trailer.c v2 lines 1165-1167; the same ordering is applied to format_trailers (trailer.h v2 line 88), parse_trailers and ref-filter.c v2 line 1988.",
+      "emails": [
+        "6748d9de188b8a74cceb813faddec11161144112",
+        "3a2556af5fac5275fef8efcd3e8f3146fcf5296b"
+      ],
+      "lineTextThen": "\t\t\tformat_trailers_from_commit(msg + c->subject_off, &opts, sb);"
+    },
+    {
+      "name": "trailer-refactor/format-trailers-deep-nesting",
+      "reviewer": "Junio C Hamano",
+      "path": "trailer.c",
+      "lineThen": 1002,
+      "startLineThen": 993,
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "Junio C Hamano",
+          "body": "That's an overly deep nesting.  I wonder if a small file-scope helper function is in order?\n\n\tstatic add_separator(struct process_trailer_options *opts,\n\t\t\t     const char *token\n\t\t\t     struct strbuf *out)\n\t{\n\t\tif (opts->key_value_separator)\n\t\t\tstrbuf_addbuf(out, opts->key_value_separator);\n\t\telse\n\t\t\tstrbuf_addstr(out, \": \");\n\t}\n\nOr perhaps inside the context of the loop to go over the list of trailer items, one iteration of the list_for_each() loop can become one call to a small helper function format_one_trailer() and that may make the result easier to follow?"
+        },
+        {
+          "author": "author",
+          "name": "Linus Arver",
+          "body": "This is actually what I've already done (introducing helper functions to make this more readable and reduce nesting), but in the larger series (not in this patch series). I think in this patch I tried to avoid introducing new functions in order to keep the original \"shape\" of the existing refactored functions, including all of the nesting that they originally had. I wanted to keep the original shape because I thought that would make review simpler."
+        }
+      ],
+      "accepts": ["explained", "not-addressed"],
+      "reason": "The author argued to keep the original shape in this series and do the helpers in a later one; the nesting in format_trailers() is unchanged at trailer.c v2 lines 993-1003 (no add_separator or format_one_trailer helper in v2).",
+      "emails": [
+        "6748d9de188b8a74cceb813faddec11161144112",
+        "3a2556af5fac5275fef8efcd3e8f3146fcf5296b"
+      ],
+      "lineTextThen": "\t\t\t\t\t}"
+    },
+    {
+      "name": "trailer-refactor/iterator-non-trailer-tests",
+      "reviewer": "Junio C Hamano",
+      "path": "trailer.c",
+      "lineThen": 1203,
+      "startLineThen": null,
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "Junio C Hamano",
+          "body": "OK.  This would change behaviour, wouldn't it, in the sense that we used to yield a non-trailer line from the old iterator but the new one skips them?  Is that something we can demonstrate and protect in tests (presumably once we conclude these refactoring, we would be able to call into this machinery from unit-testing framework)?"
+        },
+        {
+          "author": "author",
+          "name": "Linus Arver",
+          "body": "I think it's the other way; the old iterator only iterated over trailer lines, skipping over non-trailer lines (see the \"not a real trailer\" deleted bit for trailer_iterator_advance()). The new one iterates over all lines found in the trailer block, whether they are trailer or non-trailer lines.\n\nThe function insert_records_from_trailers() from shortlog.c uses the new iterator, but has to be careful because the new iterator goes over non-trailer lines too. That's why it now does\n\n    if (!iter.is_trailer)\n            continue;\n\nto do the skipping itself.\n\nYup, that is exactly what I want to do once the dust around the trailer API settles down after this series (and also the larger series). :)"
+        }
+      ],
+      "accepts": ["not-addressed", "explained"],
+      "reason": "No test was added in v1..v2 (no t/ file changes); the iterator still yields non-trailer lines with is_trailer (trailer.c v2 line 1202) and only the raw field became a const char * (v2 line 1204). The author deferred tests to after the larger series.",
+      "emails": [
+        "7897f92cd185119ee11b710a0d9db425f819b063",
+        "fd5f7e83a36e5a427a93fa80fd449411c141e0d8"
+      ],
+      "lineTextThen": "\t\titer->is_trailer = (separator_pos > 0);"
+    }
+  ]
+}

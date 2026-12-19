@@ -1,6 +1,6 @@
 // Runs the fix check on real reviewed patch series through a signed-in Claude Code, as the server
 // would, and scores it against the hand labels:
-// node evals/fix-check-big/real-prs/run.ts [--yes] [--repo <clone>] [--runs <n>] [--model <id>]
+// node evals/fix-check-big/real-prs/run.ts [--yes] [--clone <url>=<dir>]... [--runs <n>] [--model <id>]
 //   [--effort <low|medium|high>] [--series <slug>]... [--arm <name>]
 // Each thread is one call with the server's input, prompt and transport, then the server's line
 // check; a reviewer's threads share one input, the first call writing it to the cache. Without
@@ -30,12 +30,15 @@ import { type PreparedRealThread, prepareRealSeries } from "./load.ts";
 const { values } = parseArgs({
   options: {
     yes: { type: "boolean", default: false },
-    repo: { type: "string", default: "/home/user/data/ggg.git" },
+    /** `<repository URL>=<clone>`, for each repository the cases name. */
+    clone: { type: "string", multiple: true, default: [] },
     runs: { type: "string", default: "2" },
     model: { type: "string", default: "claude-sonnet-5-5" },
     effort: { type: "string", default: FIX_CHECK_EFFORT },
     series: { type: "string", multiple: true, default: [] },
     arm: { type: "string", default: "" },
+    /** An arm: an outdated thread's call gets its lines as the reviewer saw them. */
+    "then-lines": { type: "boolean", default: false },
   },
 });
 const effort = Effort.parse(values.effort);
@@ -46,7 +49,19 @@ const arm = values.arm === "" ? `${model}-${effort}` : values.arm;
 const chosen = realSeries.filter(
   (one) => values.series.length === 0 || values.series.includes(one.slug),
 );
-const prepared = chosen.map((series) => prepareRealSeries(values.repo, series));
+const clones = new Map(
+  [
+    "https://github.com/gitgitgadget/git=/home/user/data/ggg.git",
+    "https://gitlab.com/gitlab-org/editor-extensions/gitlab-lsp=/home/user/data/lsp.git",
+    "https://gitlab.com/gitlab-org/gitlab-vscode-extension=/home/user/data/vscode.git",
+    ...values.clone,
+  ].map((pair) => [pair.slice(0, pair.indexOf("=")), pair.slice(pair.indexOf("=") + 1)] as const),
+);
+const prepared = chosen.map((series) => {
+  const dir = clones.get(series.repository);
+  if (dir === undefined) throw new Error(`No clone of ${series.repository}: pass --clone`);
+  return prepareRealSeries(dir, series);
+});
 
 /** Bytes a token of this mix of C, shell and English takes, near enough for an estimate. */
 const CHARS_PER_TOKEN = 3.3;
@@ -171,7 +186,11 @@ for (let round = 1; round <= runs; round += 1) {
       continue;
     }
     const started = Date.now();
-    const called = await checker.check(one.input, one.checked);
+    const thread =
+      values["then-lines"] && one.checked.linesThen === null
+        ? { ...one.checked, linesThen: one.atReview }
+        : one.checked;
+    const called = await checker.check(one.input, thread);
     const seconds = (Date.now() - started) / 1000;
     if (!called.ok) {
       console.log(`${one.thread.name} #${round}: failed, ${called.error.message}`);

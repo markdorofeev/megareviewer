@@ -1,0 +1,152 @@
+{
+  "slug": "vscode-drafts-overview",
+  "series": "gitlab-org/gitlab-vscode-extension!3530",
+  "repository": "https://gitlab.com/gitlab-org/gitlab-vscode-extension",
+  "author": "hreysenbach",
+  "base": "cdab1ad75220838eb239c50000ba112fc5e9bef1",
+  "reviewed": "1c64187b194c772e24b0a29c759df67636b81347",
+  "now": "ba5fd1380d0c91d58d3c4408160e21aca96a0f6e",
+  "baseNow": "cdab1ad75220838eb239c50000ba112fc5e9bef1",
+  "title": "feat: Add drafts to MR overviews",
+  "description": "## Description\n\nThis MR is the first of three MRs to tackle #526. \nThis first MR starts by adding draft notes into the overview for an MR. Drafts can be viewed, added, modified or deleted from the overview interface.\n\n## Related Issues\n\nRelated to #526 \n\n## How has this been tested?\n\nUnit tests have been added for testing the new features, aligning with the existing test.\nSince this MR introduces new code with limited changes to existing code, testing has focused on testing the feature in VSCode. I have run VSCode with this feature on Windows, Linux and MacOS with Gitlab.com and a self-hosted instance.\n\n- [ ] If `src/browser` or `src/common` has been modified, please consider interoperability with the Web IDE. See [Running the Extension in WebIDE.](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/blob/main/CONTRIBUTING.md?ref_type=heads#step---5--running-the-extension-in-webide)\n- [ ] Consider an [end-to-end test](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/blob/main/test/e2e/README.md) for significant new features that aren't covered by integration tests.\n\nI did have a question for the maintainers, I've ported the DeleteRequest from the web-ide-interop and I have also added a PutRequest to the desktop. Since there was already some differences between the two, I am assuming that I don't need to port the PutRequest to web-ide right now and this can be done at a later stage. If you disagree then I can open an MR to align the two next :slight_smile: \n\n## Screenshots (if appropriate)\n\nDark mode:\n\n![image](/uploads/700fd26060dfdc002260b09293c8adef/image.png){width=900 height=122}\n\nLight mode:\n\n![image](/uploads/177bb35471431dbb8c6d2a5d83cf625d/image.png){width=900 height=122}\n\n### What CHANGELOG entry will this MR create?\n\n- [ ] `fix: ` Bug fix fixes - a user-facing issue in production - included in changelog\n- [x] `feat: ` New feature - a user-facing change which adds functionality - included in changelog\n- [ ] `BREAKING CHANGE:` (fix or feature that would cause existing functionality to change) - should bump major version, mentioned in the changelog\n- [ ] None - other non-user-facing changes",
+  "threads": [
+    {
+      "name": "vscode-drafts-overview/put-keeps-diff-position",
+      "reviewer": "kjamoralin",
+      "path": "src/desktop/gitlab/api/update_draft_note.ts",
+      "lineThen": 11,
+      "startLineThen": null,
+      "lineTextThen": "  body: { note },",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "kjamoralin",
+          "body": "**issue (non-blocking):** on self-managed before 19.5, editing a pending diff comment turns it into a general one, since the PUT only sends `note`. Could we send the draft's `position` back when it has one, or hide Edit for those drafts?\n\n<details><summary>🤖 generated</summary>\n\n- Through v19.4.8-ee the endpoint runs `draft_note.update!(note: params[:note], position: params[:position])` ([draft_notes.rb#L226](https://gitlab.com/gitlab-org/gitlab/-/blob/v19.4.8-ee/lib/api/draft_notes.rb#L226)), so omitting `position` sets it to nil. [70de6ece](https://gitlab.com/gitlab-org/gitlab/-/commit/70de6ece) keeps it from v19.5.0-ee, so GitLab.com and 19.5+ are fine.\n- Diff drafts have `discussion_id: null`, so they land in \"Pending comments\" with an Edit button.\n- A general draft comes back with `position: {}`, not null, so only send `position` when it's non-empty.\n- `update_draft_note.test.ts` only checks the `{ note }` body.\n\n</details>"
+        },
+        {
+          "author": "author",
+          "name": "hreysenbach",
+          "body": "Fixed in 918389be: the PUT now sends the draft's `position` back when it has a diff position. One change that I made: on gitlab.com a general draft comes back as a `text` position with every field `null` (not `{}`), and sending that back fails the `requires :base_sha` validation, so the check is \"has `base_sha`\" rather than \"non-empty\". Tests cover a diff position, `{}` and the null-filled one."
+        }
+      ],
+      "accepts": ["addressed"],
+      "reason": "update_draft_note.ts now takes the draft (id + position) and sends `position` back when it has a diff position: hasDiffPosition checks `position?.base_sha` (line 6) and the body is `{ note, position }` for those, `{ note }` otherwise (line 16). The position is carried end to end: DraftNote.vue posts `position: toRaw(this.draft.position)` with updateDraft, issuable_controller.ts line 197 passes `{ id, position }` to editDraftNote, and update_draft_note.test.ts line 38 plus the integration test 'updates a draft and keeps its diff position' cover it. Checking base_sha instead of non-empty is a different but complete way to do the ask.",
+      "emails": ["gid://gitlab/Discussion/f36633f37c8e7e214595961d0f2f7415fbbd0b35"]
+    },
+    {
+      "name": "vscode-drafts-overview/refetch-failure-not-save-failure",
+      "reviewer": "kjamoralin",
+      "path": "src/desktop/draft_note_actions.ts",
+      "lineThen": 21,
+      "startLineThen": null,
+      "lineTextThen": "  return refetchDraftNotes(issuable, gitlabService);",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "kjamoralin",
+          "body": "**suggestion (non-blocking):** if the POST works but the refetch fails, the form says \"Failed to save\" and a retry creates a duplicate top-level draft. maybe report success after the mutation and keep the old list when the refetch fails?\n\n<details><summary>🤖 generated</summary>\n\n- `mutateAndRefetch` throws on the refetch, and the controller turns that into `noteSaved` with `status: false`. `draft_note_actions.test.ts` pins this behaviour (\"throws when the draft is created but the refetch fails\").\n\n</details>"
+        },
+        {
+          "author": "author",
+          "name": "hreysenbach",
+          "body": "Agreed. Fixed in 458c3c6d: only a failed change counts as a failure now. If the refetch fails afterwards, the form reports success, the old list stays, and an error says to reopen the MR to see the pending comments."
+        }
+      ],
+      "accepts": ["addressed"],
+      "reason": "mutateAndRefetch (draft_note_actions.ts lines 19-37) now awaits the mutation outside the try, and only the refetch is wrapped: on refetch failure it shows a UserFriendlyError ('Saved, but couldn't refresh...') and returns undefined. issuable_controller.ts lines 165/186/200 post draftsFetch only when drafts is defined, then noteSaved/draftUpdated as success, so the form no longer says 'Failed to save' and the old list stays (App.vue keeps drafts when none arrive, line 51).",
+      "emails": ["gid://gitlab/Discussion/55b848d7035aeb7da1fec34cfa67b9ff6f9a4fe6"]
+    },
+    {
+      "name": "vscode-drafts-overview/ctrl-enter-during-review",
+      "reviewer": "kjamoralin",
+      "path": "webviews/vue3/issuable/src/components/CommentForm.vue",
+      "lineThen": 52,
+      "startLineThen": null,
+      "lineTextThen": "    addToReview() {",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "kjamoralin",
+          "body": "**question:** Ctrl/Cmd+Enter in this form (`handleKeydown`) still publishes the comment right away, even with pending drafts. is that intended? wondering if someone mid-review could post publicly by accident"
+        },
+        {
+          "author": "author",
+          "name": "hreysenbach",
+          "body": "This was not intended, thanks. Fixed in 79dbf2a5 to match the web UI: while you have pending drafts, Ctrl/Cmd+Enter adds to the review and Shift+Ctrl/Cmd+Enter publishes right away. With no drafts it still publishes."
+        }
+      ],
+      "accepts": ["addressed"],
+      "reason": "handleKeydown (CommentForm.vue lines 69-76) now adds to the review on Ctrl/Cmd+Enter when draft notes are on and there are pending drafts (line 71-73), so it no longer publishes mid-review; Shift+Ctrl/Cmd+Enter or no drafts still publish (line 75). CommentForm.test.js gains cases for it. The question named a real problem and the change removes it.",
+      "emails": ["gid://gitlab/Discussion/2c0f6e3c39ffffaba78a0f8046906889063492d6"]
+    },
+    {
+      "name": "vscode-drafts-overview/app-test-draftsfetch",
+      "reviewer": "kjamoralin",
+      "path": "webviews/vue3/issuable/src/App.vue",
+      "lineThen": 54,
+      "startLineThen": null,
+      "lineTextThen": "      if (event.data.type === 'draftsFetch') {",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "kjamoralin",
+          "body": "**suggestion (non-blocking):** could we add a test for the `draftsFetch` message in `App.test.js`? it's the only thing refreshing the list after a draft is saved, edited or deleted, and the suite stays green without it\n\n<details><summary>🤖 generated</summary>\n\n- Removing any of these left every test green at the head: the `draftsFetch` handler, the `draftNotesEnabled` assignment from `issuableFetch`, and the `draft-notes-enabled` / `has-drafts` passthrough in `App.vue`, `IssuableDiscussions.vue` and `Discussion.vue`.\n- One `App` test that sends `issuableFetch` with `draftNotesEnabled: true` and checks the \"Start a review\" button would cover most of that, plus a `draftsFetch` case.\n\n</details>"
+        },
+        {
+          "author": "author",
+          "name": "hreysenbach",
+          "body": "Added in 61c562c8: `issuableFetch` with the flag on and off, then `draftsFetch`. I checked it by removing each piece you listed (the `draftsFetch` handler, the `draftNotesEnabled` assignment, and the passthroughs in App, IssuableDiscussions and Discussion); each removal now fails a test."
+        }
+      ],
+      "accepts": ["addressed"],
+      "reason": "App.test.js gains a 'draft notes' block (lines 54-118): 'hides review buttons when draft notes are off' (line 57), issuableFetch with draftNotesEnabled true showing drafts and 'Add to review' (line 85), and 'replaces the drafts on draftsFetch' (line 111), which is the test asked for, plus the flag/has-drafts passthrough.",
+      "emails": ["gid://gitlab/Discussion/b5a12a50066d7bd169af2f907d352a6ccf5882b1"]
+    },
+    {
+      "name": "vscode-drafts-overview/integration-tests-draft-commands",
+      "reviewer": "kjamoralin",
+      "path": "src/desktop/issuable_controller.ts",
+      "lineThen": 169,
+      "startLineThen": null,
+      "lineTextThen": "      if (message.command === 'deleteDraft') {",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "kjamoralin",
+          "body": "**suggestion (non-blocking):** can we cover `saveDraft`, `updateDraft` and `deleteDraft` in `test/integration/issuable_webview.test.js`, like the `saveNote` cases there? the \"Delete\" confirmation isn't exercised anywhere\n\n<details><summary>🤖 generated</summary>\n\n- There is no unit test for `issuable_controller`; the integration suite only has `saveNote` cases (lines 69 and 79 at the head).\n\n</details>"
+        },
+        {
+          "author": "author",
+          "name": "hreysenbach",
+          "body": "Added in 161b3e83: `saveDraft`, `updateDraft` (checks the PUT body, including the position) and `deleteDraft` with the confirmation answered \"Delete\" (DELETE sent) and cancelled (nothing sent)."
+        }
+      ],
+      "accepts": ["addressed"],
+      "reason": "test/integration/issuable_webview.test.js gains 'GitLab MR webview with draft notes' (line 142) with saveDraft ('saves a draft and sends the refetched drafts', line 204), updateDraft (line 228, checks the PUT body) and deleteDraft with the confirmation answered 'Delete' (line 242) and cancelled (line 254), covering all three commands and the confirmation.",
+      "emails": ["gid://gitlab/Discussion/aa6b1f69922b997910480d13ea8e70ab494fea52"]
+    },
+    {
+      "name": "vscode-drafts-overview/upstream-put-request",
+      "reviewer": "kjamoralin",
+      "path": "src/common/platform/web_ide.ts",
+      "lineThen": 56,
+      "startLineThen": null,
+      "lineTextThen": "export interface PutRequest<TReturnType> {",
+      "comments": [
+        {
+          "author": "reviewer",
+          "name": "kjamoralin",
+          "body": "**suggestion (non-blocking):** to answer your question in the description: the header here says changes get mirrored in web-ide-interop, and upstream has `DeleteRequest` but no `PutRequest`. Could we open a small MR in gitlab-web-ide for it so the two stay in sync?\n\n<details><summary>🤖 generated</summary>\n\n- Upstream `ApiRequest` is GET | POST | DELETE | GraphQL ([index.ts](https://gitlab.com/gitlab-org/gitlab-web-ide/-/blob/176e47f300ebb1d843fab8e6dcb1e32565e102e5/packages/web-ide-interop/src/index.ts)); the `DeleteRequest` there matches the one added here.\n- Nothing in `src/browser` sends PUT, so this is only the shared contract.\n\n</details>"
+        },
+        {
+          "author": "author",
+          "name": "hreysenbach",
+          "body": "Opened gitlab-org/gitlab-web-ide!666. Besides the type, it adds a PUT branch to `DefaultGitLabClient.fetchFromApi`, since that throws on methods it doesn't know, so the type alone wouldn't make PUT work in the Web IDE."
+        }
+      ],
+      "accepts": ["explained", "unclear"],
+      "reason": "The ask is an MR in a different repository (gitlab-web-ide's web-ide-interop), not a change here: web_ide.ts is unchanged between the heads (PutRequest still at line 56). The author replied before the final head that he opened gitlab-org/gitlab-web-ide!666; nothing in this MR's code can show that, so a fix check on this MR can only take the reply's word or say it can't tell.",
+      "emails": ["gid://gitlab/Discussion/728329b1f29a08532e575203b485fc3129f20001"]
+    }
+  ]
+}

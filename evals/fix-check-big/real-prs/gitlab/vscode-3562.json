@@ -1,0 +1,1464 @@
+{
+  "data": {
+    "project": {
+      "mergeRequest": {
+        "iid": "3562",
+        "title": "fix: show actionable messages for 401/403 auth errors",
+        "description": "## Description\n\nAuth failures (401/403) produced generic, misleading or missing error messages. This MR makes them specific and actionable.\n\n* `FetchError`:\n  * Added\u00a0`isUnauthorized()`\u00a0(401),\u00a0`isForbidden()`\u00a0(403) and\u00a0`getGitLabMessage()`.\u00a0`getGitLabMessage()`\u00a0returns GitLab's reason from the response body, such as\u00a0`403 Forbidden - Your account has been blocked.`. It ignores a bare\u00a0`403 Forbidden`, which GitLab sends when it has no reason.\n  * New messages, replacing \"Fetching resource from \u2026 failed\":\n    * An invalid token now says \"Your GitLab token is expired or revoked.\"\n    * A bare 401 says \"Your GitLab token is invalid or has expired (401 Unauthorized).\"\n    * A 403 shows GitLab's reason when there is one. Otherwise it says \"Your GitLab token is missing a required scope or you lack permission (403 Forbidden).\"\n  * Auth messages no longer include internal resource names such as \"issuables\".\u00a0`details.response.url`\u00a0now records the failing endpoint in the log.\n* Add account (`getUserForCredentialsOrFail`):\n  * It now shares the\u00a0`api`\u00a0scope check (`checkTokenScopes`) with Validate Accounts.\n  * A 403 shows GitLab's reason when it gives one, and otherwise the existing \"Check your instance URL and network connection\" message.\n  * A token that isn't a personal access token (400 from the scope check) skips the check.\n* Remote file system: 401/403 now throw\u00a0`FileSystemError.NoPermissions`\u00a0instead of being swallowed into\u00a0`FileNotFound`\u00a0(`nullIf40x`\u00a0is renamed\u00a0`nullIf404`). 404 still maps to\u00a0`FileNotFound`.\n* Validate Accounts:\n  * The stored-account message now reads \"is invalid, expired or revoked\", consistent with the env-var account message. The old \"has expired or been revoked\" was wrong for a mistyped token.\n  * Env-var accounts (`GITLAB_WORKFLOW_TOKEN`,\u00a0`GITLAB_TOKEN`) now get the same\u00a0`api`\u00a0scope check as the add-account flow. A missing scope is reported once, naming the variable to fix.\n  * The check is skipped only when\u00a0`/personal_access_tokens/self`\u00a0returns 400 (not a personal access token).\n  * An env-var 403 with a GitLab reason is reported with that reason and the variable name. Any other 403 is reported as a connection problem.\n  * The variable-naming logic is shared in one helper.\n* Sidebar\u00a0`ErrorItem`: the current branch view and custom query items now show the actual error message instead of the generic \"Error occurred, please try to refresh.\" Non-`Error`\u00a0throwables still fall back to the generic message.\n* `handleError`:\n  * A 401\u00a0`FetchError`\u00a0now adds a\u00a0**Validate Accounts**\u00a0action, which runs\u00a0`gl.validateAccounts`\u00a0and offers\u00a0**Re-authenticate**\u00a0for the broken account.\n  * The action is shown only when that command is registered, so it never appears in the Web IDE.\n  * 403s and other errors are unchanged.\n\n<!---\nThis MR needs to produce conventional commit(s) in the main branch.\nEnsure one of the following:\n- the MR title is a conventional commit message and the MR is set to squash\n- the MR is not set to squash and all MR commits have valid conventional commit messages\n\nDocs: https://gitlab.com/gitlab-org/gitlab-vscode-extension/blob/main/docs/developer/commits.md?plain=0#commit-conventions-->\n\n<!--- Describe your changes in detail-->\n\n## Related Issues\n\n<!--- This project only accepts merge requests related to open issues\nIf suggesting a new feature or change, please discuss it in an issue first\nIf fixing a bug, there should be an issue describing it with steps to reproduce-->\n\nResolves #2362\n\n## How has this been tested?\n\n### **Manual (Extension Development Host, local GitLab instance):**\n\nrun\u00a0`npm run watch:desktop`, then press F5 with\u00a0**Run Extension (without build)**, against a local GitLab instance. Create these personal access tokens first:\n\n* A:\u00a0`api`\u00a0scope. (will need to recreate after revoking)\n* B:\u00a0`read_api`\u00a0scope only.\n* C: will just be a made-up string,\u00a0`glpat-garbage`. It is never created on the instance.\n\n### **Extension Development Host (stored accounts and remote file system)**\n\nStart the Development Host normally with F5.\n\n1. Add an account with token C.\n   * Should still show \"API Unauthorized: \u2026 Is your token valid?\".\n\n     ![Screenshot 2026-11-25 at 5.32.11\u202fPM.png](/uploads/d27d0992fc8d666d555f7ae1585ba374/Screenshot_2026-11-25_at_5.32.11_PM.png){width=\"451\" height=\"97\"}\n2. Add an account with token B.\n   * Should still show the \"missing 'api' scope\" error.\n\n     ![Screenshot 2026-11-25 at 4.49.38\u202fPM.png](/uploads/216036b1487bd616259e2f6993c30520/Screenshot_2026-11-25_at_4.49.38_PM.png){width=\"503\" height=\"109\"}\n3. Add an account with token A, revoke it in GitLab, then run\u00a0`GitLab: Validate Accounts`.\n   * Shows \"\u2026is invalid, expired or revoked\" with\u00a0**Re-authenticate**\u00a0and\u00a0**Ignore Error**.\n\n     | Before | After |\n     |--------|-------|\n     | ![Screenshot 2026-11-25 at 5.50.19\u202fPM.png](/uploads/48bd9cca8fab85c1dd0b3f49c84cde3b/Screenshot_2026-11-25_at_5.50.19_PM.png){width=\"465\" height=\"101\"} | ![Screenshot 2026-11-25 at 6.17.08\u202fPM.png](/uploads/5f1b96098b058ddcb40d10221e4573a3/Screenshot_2026-11-25_at_6.17.08_PM.png){width=\"471\" height=\"108\"} |\n\n4. Add an account with token A, run\u00a0`GitLab: Open Remote Repository`\u00a0and open a project. Before expanding a folder, revoke the token, then go back to the window and expand a folder.\n   * Shows an access-denied error, not a non existent file error.\n\n     | Before | After |\n     |--------|-------|\n     | ![Screen Recording 2026-11-25 at 6.38.33\u202fPM.mov](/uploads/d886df56dfd6c753b6f01ddb8720e334/Screen_Recording_2026-11-25_at_6.38.33_PM.mov){width=\"900\" height=\"544\"} | ![Screen Recording 2026-11-25 at 6.34.57\u202fPM.mov](/uploads/e048cf79c486e4b640832c363026bce2/Screen_Recording_2026-11-25_at_6.34.57_PM.mov){width=\"900\" height=\"544\"} |\n\n5. Add an account with token `A`. Revoke the token, then trigger an error popup from\u00a0`handleError`, for example by expanding a custom query.\n   * The popup has a\u00a0**Validate Accounts**\u00a0button, and clicking it opens the validate flow with\u00a0**Re-authenticate**.\n\n     ![Screen Recording 2026-11-25 at 7.06.25\u202fPM.mov](/uploads/538cae658647374f6125ec326fc4db30/Screen_Recording_2026-11-25_at_7.06.25_PM.mov){width=\"900\" height=\"544\"}\n\n### **Environment variables**\n\nIn\u00a0`.vscode/launch.json`, add an\u00a0`env`\u00a0block to the\u00a0**Run Extension**\u00a0configuration. Don't commit this change, this is only for testing env-var only workspaces.\n\n```\n\"env\": {\n  \"GITLAB_WORKFLOW_INSTANCE_URL\": \"<instance_url>\", // for example http://gitlab.caproni.test\n  \"GITLAB_WORKFLOW_TOKEN\": \"<token>\"\n}\n```\n\nSet\u00a0`GITLAB_WORKFLOW_TOKEN`\u00a0as each step says, press F5 and wait for the Extension Development Host to start. Change the value and restart the debug session between steps.\n\n1. Set\u00a0`GITLAB_WORKFLOW_TOKEN`\u00a0to token C.\n   * Shows a message naming\u00a0`GITLAB_WORKFLOW_TOKEN`\u00a0as invalid, expired or revoked, with only\u00a0**Ignore Error**.\n\n   ![Screenshot 2026-11-26 at 10.44.47\u202fAM.png](/uploads/04a514f2ba61b29fe2ea48aa18fe9529/Screenshot_2026-11-26_at_10.44.47_AM.png){width=\"469\" height=\"135\"}\n2. Set `GITLAB_WORKFLOW_TOKEN` to token B.\n\n* Shows a missing api scope message, with only **Ignore Error**.\n\n  ![Screenshot 2026-11-26 at 11.40.54\u202fAM.png](/uploads/b3ab34c734c8bebe47d96357c59a9070/Screenshot_2026-11-26_at_11.40.54_AM.png){width=\"459\" height=\"143\"}\n\n### **Sidebar**\n\nOpen a clone of a project from the local instance, with a stored account using token A. Revoke the token.\n\n1. In the\u00a0**Issues and merge requests**\u00a0panel, expand a custom query, for example \"Issues assigned to me\".\n\n* The query shows the same real error message under it, plus the usual error popup.\n\n  ![Screenshot 2026-11-25 at 6.01.24\u202fPM.png](/uploads/89d7de7bdb5b2c1175aab8dd20418b90/Screenshot_2026-11-25_at_6.01.24_PM.png){width=\"295\" height=\"411\"}\n\n  ![Screen Recording 2026-11-25 at 5.40.58\u202fPM.mov](/uploads/83253be69a28478b5adf192d180a6f38/Screen_Recording_2026-11-25_at_5.40.58_PM.mov){width=\"900\" height=\"544\"}\n\n<!--- Please describe in detail how you tested your changes.-->\n\n<!--- Include details of your testing environment, and the tests you ran to-->\n\n<!--- see how your change affects other areas of the code, etc.-->\n\n- [ ] If `src/browser` or `src/common` has been modified, please consider interoperability with the Web IDE. See [Running the Extension in WebIDE.](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/blob/main/CONTRIBUTING.md?ref_type=heads#step---5--running-the-extension-in-webide)\n- [ ] Consider an [end-to-end test](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/blob/main/test/e2e/README.md) for significant new features that aren't covered by integration tests.\n\n### What CHANGELOG entry will this MR create?\n\n<!--- What types of changes does your code introduce? Put an `x` in all the boxes that apply:-->\n\n- [x] `fix: `Bug fix fixes - a user-facing issue in production - included in changelog\n- [ ] `feat: `New feature - a user-facing change which adds functionality - included in changelog\n- [ ] `BREAKING CHANGE:` (fix or feature that would cause existing functionality to change) - should bump major version, mentioned in the changelog\n- [ ] None - other non-user-facing changes",
+        "author": {
+          "username": "mosumah"
+        },
+        "sourceBranch": "2362-better-auth-errors",
+        "targetBranch": "main",
+        "diffRefs": {
+          "baseSha": "1ece121607a59315b9f0886961af847f0a3b8073",
+          "headSha": "3dc733e5c066d7646246696f931902cf3077057b",
+          "startSha": "0c039f9152bbe439bae01b62280e145bb3cb4d90"
+        },
+        "diffStatsSummary": {
+          "additions": 948,
+          "deletions": 54,
+          "fileCount": 18
+        },
+        "commits": {
+          "nodes": [
+            {
+              "sha": "3dc733e5c066d7646246696f931902cf3077057b",
+              "title": "test: remove redundant tests",
+              "authoredDate": "2026-11-30T22:51:18-05:00",
+              "committedDate": "2026-11-30T22:51:18-05:00"
+            },
+            {
+              "sha": "fa49e69e93d991791d40911aea723d2c039fe8ce",
+              "title": "fix: ignore bare \"403 Forbidden\" body message in auth errors",
+              "authoredDate": "2026-11-30T12:44:26-05:00",
+              "committedDate": "2026-11-30T12:44:26-05:00"
+            },
+            {
+              "sha": "6a20bc3a25c692a77d34d8ea30b62ef71157f306",
+              "title": "refactor: address review on 403 handling and auth error messages",
+              "authoredDate": "2026-11-30T12:21:35-05:00",
+              "committedDate": "2026-11-30T12:21:35-05:00"
+            },
+            {
+              "sha": "079a2b7f313c07ab7011338900cee5de65c5d07c",
+              "title": "refactor: address duo comments",
+              "authoredDate": "2026-11-27T10:56:13-05:00",
+              "committedDate": "2026-11-27T10:56:13-05:00"
+            },
+            {
+              "sha": "01c4f7e50eef6e66eeaa16e61264ef02fd376397",
+              "title": "feat: offer Validate Accounts action on 401 errors",
+              "authoredDate": "2026-11-25T19:03:50-05:00",
+              "committedDate": "2026-11-25T19:03:50-05:00"
+            },
+            {
+              "sha": "92c8ebc88af14c67bde0a884809c2b8971dd89ae",
+              "title": "refactor: change wording",
+              "authoredDate": "2026-11-25T18:18:43-05:00",
+              "committedDate": "2026-11-25T18:18:43-05:00"
+            },
+            {
+              "sha": "cfe8e24031184d95bca3ef29a5b977c453ae06b3",
+              "title": "fix: surface actionable auth errors for 401/403, remote FS, and env-var token scope",
+              "authoredDate": "2026-11-25T17:05:36-05:00",
+              "committedDate": "2026-11-25T17:05:36-05:00"
+            }
+          ]
+        },
+        "discussions": {
+          "nodes": [
+            {
+              "id": "gid://gitlab/Discussion/e69546ba9a6b51455fd3a6fcc73598a74c255d56",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4326747745",
+                    "body": "assigned to @mosumah",
+                    "system": true,
+                    "createdAt": "2026-11-25T22:23:17Z",
+                    "author": {
+                      "username": "mosumah",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/10663a7fc09159e484ddeeadddf6e574d614fb31",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4326747857",
+                    "body": "started session [12125663](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/12125663) triggered by @mosumah",
+                    "system": true,
+                    "createdAt": "2026-11-25T22:23:19Z",
+                    "author": {
+                      "username": "duo-recommend-reviewers-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/c173a72cb847c4ab49e7b0919efeb787091c614a",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4326748322",
+                    "body": "completed session [12125663](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/automate/agent-sessions/12125663)",
+                    "system": true,
+                    "createdAt": "2026-11-25T22:23:26Z",
+                    "author": {
+                      "username": "duo-recommend-reviewers-gitlab-org",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/2b8ec499d5a51b2e2bd469234fb851b6d4119eb6",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4326752332",
+                    "body": "\n## Reviewer roulette\n\nChanges that require review have been detected! A merge request is normally\nreviewed by both a reviewer and a maintainer in its primary category and by a\nmaintainer in all other categories.\n\nTo spread load more evenly across eligible reviewers, Danger has picked a candidate for each\nreview slot. Feel free to\n[override these selections](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nif you think someone else would be better-suited\nor use the [GitLab Review Workload Dashboard](https://gitlab-org.gitlab.io/gitlab-roulette/?currentProject=gitlab-vscode-extension)\nto find other available reviewers.\n\nTo read more on how to use the reviewer roulette, please take a look at the\n[Engineering workflow](https://about.gitlab.com/handbook/engineering/workflow/#basics)\nand [code review guidelines](https://docs.gitlab.com/ee/development/code_review.html).\nPlease consider assigning a reviewer or maintainer who is a\n[domain expert](https://about.gitlab.com/handbook/engineering/projects/#gitlab-vscode-extension)\nin the area of the merge request.\n\n\n\n| Reviewer | Maintainer |\n| -------- | ---------- |\n| `@kjamoralin` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/kjamoralin) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/kjamoralin.png){width=12} (UTC-7, 2 hours behind author) | `@andrei.zubov` [![profile link](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/_user.png){width=12}](https://gitlab.com/andrei.zubov) ![current availability](https://gitlab-org.gitlab.io/gitlab-roulette/status-png/andrei.zubov.png){width=12} (UTC+7, 12 hours ahead of author) |\n\nOnce you've decided who will review this merge request, mention them as you\nnormally would! Danger does not automatically notify them for you.\n\n\n**If needed, you can retry the [\ud83d\udd01 `danger-review` job](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/jobs/18532177245) that generated this comment.**\n\n<p align=\"right\" data-meta=\"generated_by_2103af\">\n  Generated by :no_entry_sign: <a href=\"https://github.com/danger/danger/\">Danger</a>\n</p>",
+                    "system": false,
+                    "createdAt": "2026-11-25T22:24:20Z",
+                    "author": {
+                      "username": "project_5261717_bot_59560e41cd0a4ba97938776cdeb1c38a",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/e783e4b79c587a96c2715c651cdcdd85addd34b3",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4326857684",
+                    "body": "changed the description",
+                    "system": true,
+                    "createdAt": "2026-11-25T22:43:42Z",
+                    "author": {
+                      "username": "mosumah",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/627da4bde79b43e6d2b42c254926ed3fcba086c7",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4327081535",
+                    "body": "added 1 commit\n\n<ul><li>92c8ebc88af14c67bde0a884809c2b8971dd89ae - refactor: change wording</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3562/diffs?diff_id=2238163438&start_sha=cfe8e24031184d95bca3ef29a5b977c453ae06b3)",
+                    "system": true,
+                    "createdAt": "2026-11-25T23:18:52Z",
+                    "author": {
+                      "username": "mosumah",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/e23938c552a1c84df2cba03b2eb10ee076b4a9ff",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4327165188",
+                    "body": "changed the description",
+                    "system": true,
+                    "createdAt": "2026-11-25T23:40:17Z",
+                    "author": {
+                      "username": "mosumah",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/3b9d41810a66e6854799af0bcb73f711448a1ad4",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4327172974",
+                    "body": "changed the description",
+                    "system": true,
+                    "createdAt": "2026-11-25T23:41:46Z",
+                    "author": {
+                      "username": "mosumah",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/98d9541a8b86588a0e7ffbb6641fcceaebf5ace9",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4327179219",
+                    "body": "changed the description",
+                    "system": true,
+                    "createdAt": "2026-11-25T23:43:22Z",
+                    "author": {
+                      "username": "mosumah",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/6ccafc6534d4b32c8a96b442f8ecbcca46ed12dd",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4327187650",
+                    "body": "changed the description",
+                    "system": true,
+                    "createdAt": "2026-11-25T23:45:27Z",
+                    "author": {
+                      "username": "mosumah",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/8e615c0dcca882124b8b40b1b6399522fc404acb",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4327253075",
+                    "body": "added 1 commit\n\n<ul><li>01c4f7e50eef6e66eeaa16e61264ef02fd376397 - feat: offer Validate Accounts action on 401 errors</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3562/diffs?diff_id=2238211665&start_sha=92c8ebc88af14c67bde0a884809c2b8971dd89ae)",
+                    "system": true,
+                    "createdAt": "2026-11-26T00:03:57Z",
+                    "author": {
+                      "username": "mosumah",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/f887d711afbb5d30bcc4781ec613218d25b94903",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4327271378",
+                    "body": "changed the description",
+                    "system": true,
+                    "createdAt": "2026-11-26T00:08:14Z",
+                    "author": {
+                      "username": "mosumah",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/88f3de7e39deaeded10d81e0d2235c4f1b0e5b3f",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4327307205",
+                    "body": "changed the description",
+                    "system": true,
+                    "createdAt": "2026-11-26T00:16:34Z",
+                    "author": {
+                      "username": "mosumah",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/9a9046bfe44ffc7701c4b075f758b5bd09307888",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4333707786",
+                    "body": "changed the description",
+                    "system": true,
+                    "createdAt": "2026-11-26T16:19:01Z",
+                    "author": {
+                      "username": "mosumah",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/ae1bc02715aeb08d5707a9b37ca6b50cb6896adb",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4333936820",
+                    "body": "changed the description",
+                    "system": true,
+                    "createdAt": "2026-11-26T16:47:20Z",
+                    "author": {
+                      "username": "mosumah",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/a53ffab04634c3669316455f11e440b7692081e0",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4333940132",
+                    "body": "marked this merge request as **ready**",
+                    "system": true,
+                    "createdAt": "2026-11-26T16:47:52Z",
+                    "author": {
+                      "username": "mosumah",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/44a8275e9a6be15ed844368c7bfaad1a6fdfacda",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4333940149",
+                    "body": "requested review from @GitLabDuo",
+                    "system": true,
+                    "createdAt": "2026-11-26T16:47:52Z",
+                    "author": {
+                      "username": "mosumah",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/80dc9a2f276461c65fe69b04eb3ff4e189aaed96",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4333950386",
+                    "body": "changed the description",
+                    "system": true,
+                    "createdAt": "2026-11-26T16:49:23Z",
+                    "author": {
+                      "username": "mosumah",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/d71ab64aaa37323ae37c6462826a958bf4acb0ec",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4334050240",
+                    "body": "My comments cover the token scope check, the account validation command, and a remote file system test.",
+                    "system": false,
+                    "createdAt": "2026-11-26T17:04:06Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/abaa0bde08a7276b732642542f9734e737071c9e",
+              "resolved": true,
+              "resolvedBy": {
+                "username": "mosumah"
+              },
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4334050089",
+                    "body": "The same 403 from `/personal_access_tokens/self` is read two opposite ways. Here it means \"token type that can't introspect itself\", so the scope check is skipped. In `getUserForCredentialsOrFail` (line 48) it means \"Your token is missing the `api` scope\". GitLab also returns 403 `insufficient_scope` when a token's scopes don't allow an endpoint. If that happens for an env-var token, this check passes silently. The next `/user` call then likely fails with 403 too. That lands in the generic \"can't connect to the instance\" branch, which offers Delete Account. Did you confirm which cases produce 403 on this endpoint? Should the two flows share one interpretation?",
+                    "system": false,
+                    "createdAt": "2026-11-26T17:04:06Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 24,
+                      "oldLine": null,
+                      "newPath": "src/desktop/accounts/check_token_scopes.ts",
+                      "oldPath": "src/desktop/accounts/check_token_scopes.ts",
+                      "diffRefs": {
+                        "baseSha": "1ece121607a59315b9f0886961af847f0a3b8073",
+                        "headSha": "01c4f7e50eef6e66eeaa16e61264ef02fd376397",
+                        "startSha": "f98af24fa1418fdcd601ce76f7a14b3a6564678f"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4341463209",
+                    "body": "changed this line in [version 4 of the diff](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3562/diffs?diff_id=2241905974&start_sha=01c4f7e50eef6e66eeaa16e61264ef02fd376397#90d2ff63f724bff0001a3334f7eab02d0f6bb48b_24_25)",
+                    "system": true,
+                    "createdAt": "2026-11-27T15:56:19Z",
+                    "author": {
+                      "username": "mosumah",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 24,
+                      "oldLine": null,
+                      "newPath": "src/desktop/accounts/check_token_scopes.ts",
+                      "oldPath": "src/desktop/accounts/check_token_scopes.ts",
+                      "diffRefs": {
+                        "baseSha": "1ece121607a59315b9f0886961af847f0a3b8073",
+                        "headSha": "01c4f7e50eef6e66eeaa16e61264ef02fd376397",
+                        "startSha": "f98af24fa1418fdcd601ce76f7a14b3a6564678f"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/3be69a6d406d29d229bd3baac7c7b33b9a1beeae",
+              "resolved": true,
+              "resolvedBy": {
+                "username": "mosumah"
+              },
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4334050114",
+                    "body": "This block works out which env variable to name (`GITLAB_WORKFLOW_TOKEN` / `_FILE` / `GITLAB_TOKEN`). It is copied almost line for line from the invalid-token branch further down (around line 88). The two can drift apart if the variable rules change, for example a new variable. A small helper such as `getEnvTokenVariableName()` would keep them in sync.",
+                    "system": false,
+                    "createdAt": "2026-11-26T17:04:06Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 64,
+                      "oldLine": null,
+                      "newPath": "src/desktop/commands/validate_accounts.ts",
+                      "oldPath": "src/desktop/commands/validate_accounts.ts",
+                      "diffRefs": {
+                        "baseSha": "1ece121607a59315b9f0886961af847f0a3b8073",
+                        "headSha": "01c4f7e50eef6e66eeaa16e61264ef02fd376397",
+                        "startSha": "f98af24fa1418fdcd601ce76f7a14b3a6564678f"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4341463222",
+                    "body": "changed this line in [version 4 of the diff](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3562/diffs?diff_id=2241905974&start_sha=01c4f7e50eef6e66eeaa16e61264ef02fd376397#1c19f062d405cf77424b32dbaef98f821a5dad87_64_97)",
+                    "system": true,
+                    "createdAt": "2026-11-27T15:56:19Z",
+                    "author": {
+                      "username": "mosumah",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 64,
+                      "oldLine": null,
+                      "newPath": "src/desktop/commands/validate_accounts.ts",
+                      "oldPath": "src/desktop/commands/validate_accounts.ts",
+                      "diffRefs": {
+                        "baseSha": "1ece121607a59315b9f0886961af847f0a3b8073",
+                        "headSha": "01c4f7e50eef6e66eeaa16e61264ef02fd376397",
+                        "startSha": "f98af24fa1418fdcd601ce76f7a14b3a6564678f"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/8e39aebe01b3e7ccc2b6e7c6e8d0c73ebda645af",
+              "resolved": true,
+              "resolvedBy": {
+                "username": "mosumah"
+              },
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4334050146",
+                    "body": "This line has no effect. The test replaces the `GitLabService` mock on the next lines, so `projectInfo` is never read. The comment suggests a 404 path is being exercised, which is misleading. Remove the line and the comment.",
+                    "system": false,
+                    "createdAt": "2026-11-26T17:04:06Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 250,
+                      "oldLine": null,
+                      "newPath": "src/desktop/remotefs/gitlab_remote_file_system.test.ts",
+                      "oldPath": "src/desktop/remotefs/gitlab_remote_file_system.test.ts",
+                      "diffRefs": {
+                        "baseSha": "1ece121607a59315b9f0886961af847f0a3b8073",
+                        "headSha": "01c4f7e50eef6e66eeaa16e61264ef02fd376397",
+                        "startSha": "f98af24fa1418fdcd601ce76f7a14b3a6564678f"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4341463262",
+                    "body": "changed this line in [version 4 of the diff](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3562/diffs?diff_id=2241905974&start_sha=01c4f7e50eef6e66eeaa16e61264ef02fd376397#40e1147764fd65e78fa81825da16c5b9c7180be6_250_250)",
+                    "system": true,
+                    "createdAt": "2026-11-27T15:56:19Z",
+                    "author": {
+                      "username": "mosumah",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 250,
+                      "oldLine": null,
+                      "newPath": "src/desktop/remotefs/gitlab_remote_file_system.test.ts",
+                      "oldPath": "src/desktop/remotefs/gitlab_remote_file_system.test.ts",
+                      "diffRefs": {
+                        "baseSha": "1ece121607a59315b9f0886961af847f0a3b8073",
+                        "headSha": "01c4f7e50eef6e66eeaa16e61264ef02fd376397",
+                        "startSha": "f98af24fa1418fdcd601ce76f7a14b3a6564678f"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/0fdea652fd953be999a1ab5a37a0c056b32bda48",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4334050250",
+                    "body": "requested changes",
+                    "system": true,
+                    "createdAt": "2026-11-26T17:04:07Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/e0ffffad7c39d21d8ac4378e9f03634ddf60e33d",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4341462883",
+                    "body": "resolved all threads",
+                    "system": true,
+                    "createdAt": "2026-11-27T15:56:18Z",
+                    "author": {
+                      "username": "mosumah",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/eabc55d256d5d20b230b27de51a0f7b3b6c1ac44",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4341463320",
+                    "body": "added 1 commit\n\n<ul><li>079a2b7f313c07ab7011338900cee5de65c5d07c - refactor: address duo comments</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3562/diffs?diff_id=2241905974&start_sha=01c4f7e50eef6e66eeaa16e61264ef02fd376397)",
+                    "system": true,
+                    "createdAt": "2026-11-27T15:56:19Z",
+                    "author": {
+                      "username": "mosumah",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/ceff2a5169ff80a1cb454d36e2481d842320d978",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4341499781",
+                    "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- I confirmed `/personal_access_tokens/self` returns 400 for non-PAT tokens, matching the new 400 skip comment.\n- I checked that 401 and 403 from the scope check now reach `validate_accounts`, which reports env-var accounts once.\n- I checked that `getEnvTokenVariableName` covers the `GITLAB_TOKEN`, `GITLAB_WORKFLOW_TOKEN` and `_FILE` cases on both env error paths.",
+                    "system": false,
+                    "createdAt": "2026-11-27T16:01:41Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/45045b2b0c090305e17b5e38d200b07521f18ffe",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4341499842",
+                    "body": "approved this merge request",
+                    "system": true,
+                    "createdAt": "2026-11-27T16:01:42Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/93722781a92a3fb17507ba910888b55ce8a33e9f",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4341528280",
+                    "body": "requested review from @juhee.lee",
+                    "system": true,
+                    "createdAt": "2026-11-27T16:05:42Z",
+                    "author": {
+                      "username": "mosumah",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/1e3e20b540e9ca52ca58815e16ca9e0adb78f167",
+              "resolved": true,
+              "resolvedBy": {
+                "username": "mosumah"
+              },
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiscussionNote/4341529996",
+                    "body": "@juhee.lee when you have time, can I get a review for this MR? :pray:",
+                    "system": false,
+                    "createdAt": "2026-11-27T16:05:59Z",
+                    "author": {
+                      "username": "mosumah",
+                      "bot": false
+                    },
+                    "position": null
+                  },
+                  {
+                    "id": "gid://gitlab/DiscussionNote/4343703016",
+                    "body": "@mosumah thank you for the changes! Verified all of the test cases locally.\n\nI left one blocking comment to avoid a misleading message, otherwise the rest are non-blocking/followups.\n\nPlease take a look and let me know :ping_pong:",
+                    "system": false,
+                    "createdAt": "2026-11-27T22:41:04Z",
+                    "author": {
+                      "username": "juhee.lee",
+                      "bot": false
+                    },
+                    "position": null
+                  },
+                  {
+                    "id": "gid://gitlab/DiscussionNote/4358014922",
+                    "body": "@juhee.lee thanks for the review :slight_smile: :pray: \n\nI've updated the MR after going through your review comments and addressed all the changes you suggested :ping_pong:",
+                    "system": false,
+                    "createdAt": "2026-11-30T17:23:19Z",
+                    "author": {
+                      "username": "mosumah",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/c1e2724198deacef184d95265eeb663b556ad0d8",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4341550767",
+                    "body": "changed the description",
+                    "system": true,
+                    "createdAt": "2026-11-27T16:09:05Z",
+                    "author": {
+                      "username": "mosumah",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/cfa4fc871cba648d0e81959d7f3271ad731eb22e",
+              "resolved": true,
+              "resolvedBy": {
+                "username": "mosumah"
+              },
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4343698609",
+                    "body": "**blocking: Misleading error message for 403**\n\nBased on the flow, scope can't really be the cause for 403 here.\n\n- `/personal_access_tokens/self` accepts a token with any scope ([`allow_access_with_scope(all_available_scopes)`](https://gitlab.com/gitlab-org/gitlab/-/blob/master/lib/api/personal_access_tokens/self_information.rb?ref_type=heads#L16)).\n- `/user` only runs after the `api` scope check above has passed.\n\nCould we drop the 403 branch, or show GitLab's `message` from the [body](https://gitlab.com/gitlab-org/gitlab/-/blob/master/lib/gitlab/auth/user_access_denied_reason.rb?ref_type=heads#L10) when there is one (e.g. `403 Forbidden - Your account has been blocked.`) and fall back to the network message otherwise?",
+                    "system": false,
+                    "createdAt": "2026-11-27T22:39:30Z",
+                    "author": {
+                      "username": "juhee.lee",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 48,
+                      "oldLine": null,
+                      "newPath": "src/desktop/accounts/get_user_for_credentials_or_fail.ts",
+                      "oldPath": "src/desktop/accounts/get_user_for_credentials_or_fail.ts",
+                      "diffRefs": {
+                        "baseSha": "1ece121607a59315b9f0886961af847f0a3b8073",
+                        "headSha": "079a2b7f313c07ab7011338900cee5de65c5d07c",
+                        "startSha": "cb5b7979fec1901c235fb0740d291d0905f77d37"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4357999825",
+                    "body": "changed this line in [version 5 of the diff](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3562/diffs?diff_id=2246005344&start_sha=079a2b7f313c07ab7011338900cee5de65c5d07c#f0d8f9b37c9bbacac871b3c436c709f9550525dd_48_42)",
+                    "system": true,
+                    "createdAt": "2026-11-30T17:21:48Z",
+                    "author": {
+                      "username": "mosumah",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 48,
+                      "oldLine": null,
+                      "newPath": "src/desktop/accounts/get_user_for_credentials_or_fail.ts",
+                      "oldPath": "src/desktop/accounts/get_user_for_credentials_or_fail.ts",
+                      "diffRefs": {
+                        "baseSha": "1ece121607a59315b9f0886961af847f0a3b8073",
+                        "headSha": "079a2b7f313c07ab7011338900cee5de65c5d07c",
+                        "startSha": "cb5b7979fec1901c235fb0740d291d0905f77d37"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/ca8af2867667b1065358a3852976edbdf04b2ba7",
+              "resolved": true,
+              "resolvedBy": {
+                "username": "mosumah"
+              },
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4343698653",
+                    "body": "**suggestion:** The 401 and 403 messages drop `response.url`, and `details` doesn't carry it either, so the log no longer says which endpoint failed. In #1342, the URL in the log was what showed the 403 came from `/personal_access_tokens/self`. Could we add `url: this.response.url` to `details.response`? The popup stays short and the log keeps the endpoint.",
+                    "system": false,
+                    "createdAt": "2026-11-27T22:39:31Z",
+                    "author": {
+                      "username": "juhee.lee",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 35,
+                      "oldLine": null,
+                      "newPath": "src/common/errors/fetch_error.ts",
+                      "oldPath": "src/common/errors/fetch_error.ts",
+                      "diffRefs": {
+                        "baseSha": "1ece121607a59315b9f0886961af847f0a3b8073",
+                        "headSha": "079a2b7f313c07ab7011338900cee5de65c5d07c",
+                        "startSha": "cb5b7979fec1901c235fb0740d291d0905f77d37"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4357999856",
+                    "body": "changed this line in [version 5 of the diff](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3562/diffs?diff_id=2246005344&start_sha=079a2b7f313c07ab7011338900cee5de65c5d07c#391870a98dbae8703e8b3803bd165ff728440676_35_46)",
+                    "system": true,
+                    "createdAt": "2026-11-30T17:21:48Z",
+                    "author": {
+                      "username": "mosumah",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 35,
+                      "oldLine": null,
+                      "newPath": "src/common/errors/fetch_error.ts",
+                      "oldPath": "src/common/errors/fetch_error.ts",
+                      "diffRefs": {
+                        "baseSha": "1ece121607a59315b9f0886961af847f0a3b8073",
+                        "headSha": "079a2b7f313c07ab7011338900cee5de65c5d07c",
+                        "startSha": "cb5b7979fec1901c235fb0740d291d0905f77d37"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/b9d324a581a8127fca1488139adb4be71268bcba",
+              "resolved": true,
+              "resolvedBy": {
+                "username": "mosumah"
+              },
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4343698666",
+                    "body": "**suggestion:** `getUserForCredentialsOrFail` still has its own copy of these lines (`REQUIRED_SCOPES`, the `find`, the `throw`). Could it call `checkTokenScopes(gitlabService)` so both flows share one check?\n\n**nice-to-have (dead code):** the 404 skip on line 25 only helps on GitLab \\< 15.5, below our `MINIMUM_VERSION` of 16.1, so it and its test could go.",
+                    "system": false,
+                    "createdAt": "2026-11-27T22:39:31Z",
+                    "author": {
+                      "username": "juhee.lee",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 33,
+                      "oldLine": null,
+                      "newPath": "src/desktop/accounts/check_token_scopes.ts",
+                      "oldPath": "src/desktop/accounts/check_token_scopes.ts",
+                      "diffRefs": {
+                        "baseSha": "1ece121607a59315b9f0886961af847f0a3b8073",
+                        "headSha": "3dc733e5c066d7646246696f931902cf3077057b",
+                        "startSha": "0c039f9152bbe439bae01b62280e145bb3cb4d90"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/75816383dd887b35ecee73635209df1316906390",
+              "resolved": true,
+              "resolvedBy": {
+                "username": "mosumah"
+              },
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4343698679",
+                    "body": "**follow-up:** `resourceName` may be unclear to the users\n\nWhen the token is revoked, these error messages show up when we try to open issues and merge requests. We are using raw `resourceName` which isn't user friendly.\n\nNot blocking but I think we should either address it in this MR or as a follow-up to map to more user-friendly name for the error notification.\n\n![image.png](/uploads/f3b063c4943cd8747c91bba9fa926523/image.png){width=466 height=297}",
+                    "system": false,
+                    "createdAt": "2026-11-27T22:39:31Z",
+                    "author": {
+                      "username": "juhee.lee",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 35,
+                      "oldLine": null,
+                      "newPath": "src/common/errors/fetch_error.ts",
+                      "oldPath": "src/common/errors/fetch_error.ts",
+                      "diffRefs": {
+                        "baseSha": "1ece121607a59315b9f0886961af847f0a3b8073",
+                        "headSha": "079a2b7f313c07ab7011338900cee5de65c5d07c",
+                        "startSha": "cb5b7979fec1901c235fb0740d291d0905f77d37"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4357999903",
+                    "body": "changed this line in [version 5 of the diff](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3562/diffs?diff_id=2246005344&start_sha=079a2b7f313c07ab7011338900cee5de65c5d07c#391870a98dbae8703e8b3803bd165ff728440676_35_46)",
+                    "system": true,
+                    "createdAt": "2026-11-30T17:21:48Z",
+                    "author": {
+                      "username": "mosumah",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 35,
+                      "oldLine": null,
+                      "newPath": "src/common/errors/fetch_error.ts",
+                      "oldPath": "src/common/errors/fetch_error.ts",
+                      "diffRefs": {
+                        "baseSha": "1ece121607a59315b9f0886961af847f0a3b8073",
+                        "headSha": "079a2b7f313c07ab7011338900cee5de65c5d07c",
+                        "startSha": "cb5b7979fec1901c235fb0740d291d0905f77d37"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/7a868d6c532da606d4dd5d122abe65edc9fe9032",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4343698698",
+                    "body": "requested changes",
+                    "system": true,
+                    "createdAt": "2026-11-27T22:39:32Z",
+                    "author": {
+                      "username": "juhee.lee",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/199d7a52df369c9c704cd54b6dd63f7cb7e7ce24",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4358000066",
+                    "body": "added 1 commit\n\n<ul><li>6a20bc3a25c692a77d34d8ea30b62ef71157f306 - refactor: address review on 403 handling and auth error messages</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3562/diffs?diff_id=2246005344&start_sha=079a2b7f313c07ab7011338900cee5de65c5d07c)",
+                    "system": true,
+                    "createdAt": "2026-11-30T17:21:49Z",
+                    "author": {
+                      "username": "mosumah",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/cd5cac48c16bf5c69e3eb3a33285a238d1bd8436",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4358122800",
+                    "body": "I focused my comments on how `FetchError` builds its message for 403 responses in `src/common/errors/fetch_error.ts`. I checked how that message reaches users in the error handler and the account flows.\n\nSince my last review, all three earlier threads are fixed: the scope check, the shared env-variable helpers, and the test cleanup. The new comment on the 403 message is the one point that still stands.",
+                    "system": false,
+                    "createdAt": "2026-11-30T17:33:42Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/3ebc86765c6f45c5a92421f4ee52d2a865329d4e",
+              "resolved": true,
+              "resolvedBy": {
+                "username": "mosumah"
+              },
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4358122751",
+                    "body": "A plain 403 loses the actionable message. GitLab's `forbidden!` helper returns `{\"message\":\"403 Forbidden\"}` unless it has a reason. That body now wins over the fallback, so `FetchError.message` is just \"403 Forbidden\". `handleError` then shows only \"403 Forbidden\". The add-account and env-var flows show \"GitLab responded: 403 Forbidden\" and \"rejected by GitLab (403 Forbidden)\". The MR description promises that any 403 says the token lacks a scope or permission. Only the `insufficient_scope` body, which has no `message`, still gets that text. Should the body message be used only when it adds a reason beyond the bare \"403 Forbidden\"?",
+                    "system": false,
+                    "createdAt": "2026-11-30T17:33:43Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 59,
+                      "oldLine": null,
+                      "newPath": "src/common/errors/fetch_error.ts",
+                      "oldPath": "src/common/errors/fetch_error.ts",
+                      "diffRefs": {
+                        "baseSha": "1ece121607a59315b9f0886961af847f0a3b8073",
+                        "headSha": "3dc733e5c066d7646246696f931902cf3077057b",
+                        "startSha": "0c039f9152bbe439bae01b62280e145bb3cb4d90"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/7b403b21c3ba891473f6fa8ac2b2c2e20a0b3f50",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4358122812",
+                    "body": "requested changes",
+                    "system": true,
+                    "createdAt": "2026-11-30T17:33:43Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/4835cd29172e9bfa43a596ce6f64bc2e432b1419",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4358222725",
+                    "body": "added 1 commit\n\n<ul><li>fa49e69e93d991791d40911aea723d2c039fe8ce - fix: ignore bare &quot;403 Forbidden&quot; body message in auth errors</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3562/diffs?diff_id=2246055737&start_sha=6a20bc3a25c692a77d34d8ea30b62ef71157f306)",
+                    "system": true,
+                    "createdAt": "2026-11-30T17:44:35Z",
+                    "author": {
+                      "username": "mosumah",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/dbf606a4ece2066a5bb0e9f1eabe72c7f5216209",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4358252687",
+                    "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- I checked that the new bare-status filter returns the actionable 403 fallback in `FetchError` and keeps GitLab's reason when one exists.\n- I checked the env-var 403 branch in `validate_accounts`: a bare 403 reaches the generic path, and a reasoned 403 gets the variable-named message.\n- I checked that `handle_error` awaits `getCommands` only for 401 `FetchError`s, so other errors keep the old synchronous flow.",
+                    "system": false,
+                    "createdAt": "2026-11-30T17:47:52Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/89c6616b7af628bf4fbda6258c3f5171fbf7a1aa",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4358252850",
+                    "body": "approved this merge request",
+                    "system": true,
+                    "createdAt": "2026-11-30T17:47:53Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/eeb1d60ef9b68f1b6073aec076807506c1525f82",
+              "resolved": true,
+              "resolvedBy": {
+                "username": "mosumah"
+              },
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiffNote/4358625540",
+                    "body": "**nice-to-have:** This test repeats the `undefined` case of the `it.each` above: same setup, and the `Account validation .* failed` assertion already rules out a scope message. Same for `does not blame the token scope` in `get_user_for_credentials_or_fail.test.ts`, where the `undefined` case already pins the network message. Both could go. Not blocking.",
+                    "system": false,
+                    "createdAt": "2026-11-30T18:32:34Z",
+                    "author": {
+                      "username": "juhee.lee",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 372,
+                      "oldLine": null,
+                      "newPath": "src/desktop/commands/validate_accounts.test.ts",
+                      "oldPath": "src/desktop/commands/validate_accounts.test.ts",
+                      "diffRefs": {
+                        "baseSha": "1ece121607a59315b9f0886961af847f0a3b8073",
+                        "headSha": "fa49e69e93d991791d40911aea723d2c039fe8ce",
+                        "startSha": "6bf0d0a6c028ba8fa77c7c659a054ac1e5900478"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://gitlab/DiffNote/4361739473",
+                    "body": "changed this line in [version 7 of the diff](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3562/diffs?diff_id=2247026811&start_sha=fa49e69e93d991791d40911aea723d2c039fe8ce#1664862a2b26c44c2f7be0545e7979b06e959f4b_372_372)",
+                    "system": true,
+                    "createdAt": "2026-12-01T03:51:26Z",
+                    "author": {
+                      "username": "mosumah",
+                      "bot": false
+                    },
+                    "position": {
+                      "positionType": "text",
+                      "newLine": 372,
+                      "oldLine": null,
+                      "newPath": "src/desktop/commands/validate_accounts.test.ts",
+                      "oldPath": "src/desktop/commands/validate_accounts.test.ts",
+                      "diffRefs": {
+                        "baseSha": "1ece121607a59315b9f0886961af847f0a3b8073",
+                        "headSha": "fa49e69e93d991791d40911aea723d2c039fe8ce",
+                        "startSha": "6bf0d0a6c028ba8fa77c7c659a054ac1e5900478"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/0eb7f1d91917d010da5478338de8bc306217063c",
+              "resolved": true,
+              "resolvedBy": {
+                "username": "mosumah"
+              },
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/DiscussionNote/4358625624",
+                    "body": "@mosumah Thank you for addressing the changes. Left one minor comment on the tests but nothing blocking. \n\nCould you update the description to match the latest changes? A few bullets still describe the earlier 403 handling :thank_you:",
+                    "system": false,
+                    "createdAt": "2026-11-30T18:32:35Z",
+                    "author": {
+                      "username": "juhee.lee",
+                      "bot": false
+                    },
+                    "position": null
+                  },
+                  {
+                    "id": "gid://gitlab/DiscussionNote/4361748628",
+                    "body": "@juhee.lee thanks, I've removed the redundant tests and updated the MR description to match. The pipeline seems to be failing, I'll take a look at the reason why tomorrow",
+                    "system": false,
+                    "createdAt": "2026-12-01T03:54:03Z",
+                    "author": {
+                      "username": "mosumah",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/e9060485c1de106bc895fed05d237848e9a53ce7",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4358625728",
+                    "body": "approved this merge request",
+                    "system": true,
+                    "createdAt": "2026-11-30T18:32:36Z",
+                    "author": {
+                      "username": "juhee.lee",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/cf85371966810993065c37856f0d526f39b57a10",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4361733166",
+                    "body": "changed the description",
+                    "system": true,
+                    "createdAt": "2026-12-01T03:49:44Z",
+                    "author": {
+                      "username": "mosumah",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/eaf4b0a71df1bb8e258df060a70baf8b0f8d3b41",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4361739495",
+                    "body": "added 1 commit\n\n<ul><li>3dc733e5c066d7646246696f931902cf3077057b - test: remove redundant tests</li></ul>\n\n[Compare with previous version](/gitlab-org/gitlab-vscode-extension/-/merge_requests/3562/diffs?diff_id=2247026811&start_sha=fa49e69e93d991791d40911aea723d2c039fe8ce)",
+                    "system": true,
+                    "createdAt": "2026-12-01T03:51:27Z",
+                    "author": {
+                      "username": "mosumah",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/9b8743c7f70240de09b25d28134e6a5937f18f40",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4361741318",
+                    "body": "changed the description",
+                    "system": true,
+                    "createdAt": "2026-12-01T03:51:54Z",
+                    "author": {
+                      "username": "mosumah",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/11194d6145503a921b102e8ce21b7e5aa3bbdfa7",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4361751772",
+                    "body": "I finished my review and found nothing to comment on. Nice work! :tada:\n\n- The bare-status regex ignores `403 Forbidden` but keeps `403 Forbidden - <reason>`, matching GitLab's `forbidden!` helper format.\n- The new 403 tests give no reason, so env-var accounts take the generic offline path, not the \"rejected by GitLab\" path.\n- `getGitLabMessage()` and the constructor share one `getBodyMessage`, so the 403 message and the add-account and validate flows agree.",
+                    "system": false,
+                    "createdAt": "2026-12-01T03:54:57Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/7d7dd6285063fbafffdf8a40390e330c7447dc4a",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4361751794",
+                    "body": "approved this merge request",
+                    "system": true,
+                    "createdAt": "2026-12-01T03:54:58Z",
+                    "author": {
+                      "username": "GitLabDuo",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/ed51f2038bee177261f132d386337b40aa0b7b7c",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4366521132",
+                    "body": "resolved all threads",
+                    "system": true,
+                    "createdAt": "2026-12-01T14:36:13Z",
+                    "author": {
+                      "username": "mosumah",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/37f73a0ce1a34d1fe3d58cbaef7229c401c15336",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4366522690",
+                    "body": "started a [merge train](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/merge_trains)",
+                    "system": true,
+                    "createdAt": "2026-12-01T14:36:24Z",
+                    "author": {
+                      "username": "mosumah",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/5dc79b5bf10d6f5b714d395c76e7ed4d95bf654f",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4366986377",
+                    "body": "mentioned in commit acb560c06f37c976ef7e39234d00dc6d6a29df54",
+                    "system": true,
+                    "createdAt": "2026-12-01T15:20:06Z",
+                    "author": {
+                      "username": "mosumah",
+                      "bot": false
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            },
+            {
+              "id": "gid://gitlab/Discussion/8d8dcc15f672659bf85655d08788a8975dd885f1",
+              "resolved": false,
+              "resolvedBy": null,
+              "notes": {
+                "nodes": [
+                  {
+                    "id": "gid://gitlab/Note/4374922588",
+                    "body": ":tada: This MR is included in version 7.10.4 :tada:\n\nThe release is available on [GitLab release](https://gitlab.com/gitlab-org/gitlab-vscode-extension/-/releases/v7.10.4).\n\nYour **[semantic-release](https://github.com/semantic-release/semantic-release)** bot :package: :rocket:",
+                    "system": false,
+                    "createdAt": "2026-12-02T11:05:44Z",
+                    "author": {
+                      "username": "project_5261717_bot_f2d536c610247c20bf43799289fac78a",
+                      "bot": true
+                    },
+                    "position": null
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}
