@@ -220,7 +220,11 @@ for (const arm of arms) {
             ? round.mechanicalOut
             : arm === "own-file"
               ? one.ownFileInput
-              : round.input;
+              : arm === "push-diff"
+                ? round.push.input
+                : arm === "push-diff-pr"
+                  ? round.pushPrFiles.input
+                  : round.input;
         const ownFileOut =
           input?.files.find((file) => file.path === one.thread.path)?.leftOut === "too-large";
         const withoutCall =
@@ -244,7 +248,7 @@ for (const arm of arms) {
             error: null,
           });
           console.log(
-            `${arm} #${run} ${round.scenario.name}/${one.spec.id}: no call, ${one.failsWithoutCall}`,
+            `${arm} #${run} ${round.scenario.name}/${one.spec.id}: no call, ${withoutCall}`,
           );
           continue;
         }
@@ -280,7 +284,12 @@ for (const arm of arms) {
           continue;
         }
         const answer = called.value.answer;
-        const kept = checkAnswer(answer, one.thread, round.delta, round.files);
+        const kept =
+          arm === "push-diff"
+            ? checkAnswer(answer, one.thread, round.push.delta, round.push.files)
+            : arm === "push-diff-pr"
+              ? checkAnswer(answer, one.thread, round.pushPrFiles.delta, round.pushPrFiles.files)
+              : checkAnswer(answer, one.thread, round.delta, round.files);
         const score = scoreFixCheck(kept.verdict, one.spec.accepts);
         const lineCheck =
           kept.verdict !== answer.verdict

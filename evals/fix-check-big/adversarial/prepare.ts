@@ -43,6 +43,12 @@ export interface PreparedThread {
   readonly ownFileInput: FixCheckInput | null;
 }
 
+export interface PushArm {
+  readonly input: FixCheckInput | null;
+  readonly delta: SinceLastReview;
+  readonly files: readonly FileChange[];
+}
+
 export interface PreparedRound {
   readonly scenario: Scenario;
   readonly files: readonly FileChange[];
@@ -57,6 +63,14 @@ export interface PreparedRound {
    * against the last review's head) are left out, and the description says which files'.
    */
   readonly mechanicalOut: FixCheckInput | null;
+  /**
+   * The push-diff arm: the changes as the push's own diff, the last review's head to now, each
+   * hunk "changed" with its lines as the diff has them, and the delta and files the line check
+   * reads for it.
+   */
+  readonly push: PushArm;
+  /** The push-diff-pr arm: as push-diff, with only the files the PR changes, then or now. */
+  readonly pushPrFiles: PushArm;
   readonly threads: readonly PreparedThread[];
   readonly sizes: {
     readonly prChangedLines: number;
@@ -160,6 +174,31 @@ const mechanicalOutInput = (
   });
 };
 
+/** The changes as the push's own diff, each hunk "changed", with the delta the line check reads. */
+const pushArm = (
+  unfitted: FixCheckInput,
+  delta: SinceLastReview,
+  pushDiff: readonly FileChange[],
+): PushArm => {
+  const pushHunks = pushDiff.flatMap((file) => file.hunks);
+  return {
+    input: fitFixCheckInput({
+      ...unfitted,
+      hunks: pushHunks.map((hunk) => ({ hunk, class: "changed" as const, interdiff: null })),
+    }),
+    delta: {
+      lastReview: delta.lastReview,
+      hunks: pushHunks.map((hunk) => ({
+        hunkId: hunk.id,
+        class: "changed" as const,
+        interdiff: null,
+      })),
+      gone: [],
+    },
+    files: pushDiff,
+  };
+};
+
 export const prepareRound = (scenario: Scenario): PreparedRound => {
   const { base, reviewed, baseNow, now } = scenario.build();
   const then = parsed(gitDiff(base, reviewed));
@@ -189,6 +228,16 @@ export const prepareRound = (scenario: Scenario): PreparedRound => {
   };
   const input = fitFixCheckInput(unfitted);
   return {
+    push: pushArm(unfitted, delta, pushDiff),
+    pushPrFiles: pushArm(
+      unfitted,
+      delta,
+      pushDiff.filter((file) =>
+        [...then, ...files].some(
+          (one) => one.path === file.path || (file.oldPath !== null && one.path === file.oldPath),
+        ),
+      ),
+    ),
     mechanicalOut: input === null ? mechanicalOutInput(unfitted, pushDiff, reviewed, now) : input,
     scenario,
     files,
