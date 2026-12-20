@@ -1,0 +1,124 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Avery Author <avery@example.com>
+Date: Sat, 19 Dec 2026 10:01:47 +0000
+Subject: [PATCH 1/8] fix(rate-limit): end fixed windows on time with an atomic
+ increment
+
+---
+ src/middleware/rate-limit/algorithms.test.ts |  7 +++++++
+ src/middleware/rate-limit/algorithms.ts      |  4 +---
+ src/middleware/rate-limit/index.test.ts      |  5 +++++
+ src/middleware/rate-limit/store.test.ts      | 16 ++++++++++++++++
+ src/middleware/rate-limit/store.ts           | 16 ++++++++++++++++
+ 5 files changed, 45 insertions(+), 3 deletions(-)
+
+diff --git a/src/middleware/rate-limit/algorithms.test.ts b/src/middleware/rate-limit/algorithms.test.ts
+index dd5086f..6583606 100644
+--- a/src/middleware/rate-limit/algorithms.test.ts
++++ b/src/middleware/rate-limit/algorithms.test.ts
+@@ -35,6 +35,13 @@ describe('fixedWindow', () => {
+     expect(result.resetAt).toBe(now + 45_000)
+   })
+ 
++  it('Should start a new count in each window under steady traffic', async () => {
++    for (let i = 0; i < 5; i++) {
++      expect((await fixedWindow(store, 'k', 1, 60_000, now)).allowed).toBe(true)
++      now += 60_000
++    }
++  })
++
+   it('Should count keys apart', async () => {
+     await fixedWindow(store, 'a', 1, 60_000, now)
+     expect((await fixedWindow(store, 'b', 1, 60_000, now)).allowed).toBe(true)
+diff --git a/src/middleware/rate-limit/algorithms.ts b/src/middleware/rate-limit/algorithms.ts
+index b7e876a..adc1f87 100644
+--- a/src/middleware/rate-limit/algorithms.ts
++++ b/src/middleware/rate-limit/algorithms.ts
+@@ -44,9 +44,7 @@ export type AlgorithmFunction = (
+ export const fixedWindow: AlgorithmFunction = async (store, key, limit, windowMs, now) => {
+   const windowStart = Math.floor(now / windowMs) * windowMs
+   const resetAt = windowStart + windowMs
+-  const state = await store.get(key)
+-  const count = state ? state.count + 1 : 1
+-  await store.set(key, { count, resetAt }, windowMs)
++  const count = await store.increment(key, resetAt - now)
+   return {
+     allowed: count <= limit,
+     limit,
+diff --git a/src/middleware/rate-limit/index.test.ts b/src/middleware/rate-limit/index.test.ts
+index 9d8238a..77c48cc 100644
+--- a/src/middleware/rate-limit/index.test.ts
++++ b/src/middleware/rate-limit/index.test.ts
+@@ -247,6 +247,11 @@ describe('Rate Limit Middleware', () => {
+         delete: async (key) => {
+           data.delete(key)
+         },
++        increment: async (key) => {
++          const count = ((data.get(key) as { count: number } | undefined)?.count ?? 0) + 1
++          data.set(key, { count })
++          return count
++        },
+       }
+       const app = new Hono()
+       app.use(rateLimiter({ limit: 1, windowMs: '1m', store }))
+diff --git a/src/middleware/rate-limit/store.test.ts b/src/middleware/rate-limit/store.test.ts
+index a3480ab..7912427 100644
+--- a/src/middleware/rate-limit/store.test.ts
++++ b/src/middleware/rate-limit/store.test.ts
+@@ -53,6 +53,22 @@ describe('MemoryStore', () => {
+     expect(store.size).toBe(2)
+   })
+ 
++  it('Should increment a new key from one', () => {
++    const store = new MemoryStore({ now: clock })
++    expect(store.increment('a', 1000)).toBe(1)
++    expect(store.increment('a', 1000)).toBe(2)
++    expect(store.get('a')?.count).toBe(2)
++  })
++
++  it('Should not extend the TTL on increment', () => {
++    const store = new MemoryStore({ now: clock })
++    store.increment('a', 1000)
++    now += 900
++    store.increment('a', 1000)
++    now += 100
++    expect(store.increment('a', 1000)).toBe(1)
++  })
++
+   it('Should clear every key', () => {
+     const store = new MemoryStore({ now: clock })
+     store.set('a', { count: 1, resetAt: now + 1000 }, 1000)
+diff --git a/src/middleware/rate-limit/store.ts b/src/middleware/rate-limit/store.ts
+index b80f652..4472baa 100644
+--- a/src/middleware/rate-limit/store.ts
++++ b/src/middleware/rate-limit/store.ts
+@@ -46,6 +46,11 @@ export interface RateLimitStore {
+    * Forget `key`.
+    */
+   delete(key: string): void | Promise<void>
++  /**
++   * Add one to the count kept for `key` and return the new count, in one atomic step.
++   * A new count expires after `ttlMs` milliseconds; incrementing doesn't extend it.
++   */
++  increment(key: string, ttlMs: number): number | Promise<number>
+ }
+ 
+ type Entry = {
+@@ -94,6 +99,17 @@ export class MemoryStore implements RateLimitStore {
+     this.#entries.delete(key)
+   }
+ 
++  increment(key: string, ttlMs: number): number {
++    const now = this.#now()
++    const entry = this.#entries.get(key)
++    if (entry && entry.expiresAt > now) {
++      entry.state = { ...entry.state, count: entry.state.count + 1 }
++      return entry.state.count
++    }
++    this.#entries.set(key, { state: { count: 1, resetAt: now + ttlMs }, expiresAt: now + ttlMs })
++    return 1
++  }
++
+   /**
+    * The number of keys held, including expired ones not yet removed.
+    */

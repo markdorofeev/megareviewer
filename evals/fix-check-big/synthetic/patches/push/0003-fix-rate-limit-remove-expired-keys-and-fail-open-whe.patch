@@ -1,0 +1,175 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Avery Author <avery@example.com>
+Date: Sat, 19 Dec 2026 10:02:07 +0000
+Subject: [PATCH 3/8] fix(rate-limit): remove expired keys and fail open when
+ the store fails
+
+---
+ src/middleware/rate-limit/index.test.ts | 26 ++++++++++++++++++++++++
+ src/middleware/rate-limit/index.ts      | 17 +++++++++++++++-
+ src/middleware/rate-limit/store.test.ts | 17 ++++++++++++++++
+ src/middleware/rate-limit/store.ts      | 27 ++++++++++++++++++++++++-
+ 4 files changed, 85 insertions(+), 2 deletions(-)
+
+diff --git a/src/middleware/rate-limit/index.test.ts b/src/middleware/rate-limit/index.test.ts
+index 77c48cc..c0d59a4 100644
+--- a/src/middleware/rate-limit/index.test.ts
++++ b/src/middleware/rate-limit/index.test.ts
+@@ -261,6 +261,32 @@ describe('Rate Limit Middleware', () => {
+       expect(data.size).toBe(1)
+     })
+ 
++    it('Should let requests through when the store fails', async () => {
++      const failing = new MemoryStore()
++      failing.increment = () => {
++        throw new Error('down')
++      }
++      vi.spyOn(console, 'error').mockImplementation(() => {})
++      const app = new Hono()
++      app.use(rateLimiter({ limit: 1, windowMs: '1m', store: failing }))
++      app.get('/', (c) => c.text('ok'))
++
++      expect((await request(app)).status).toBe(200)
++      expect((await request(app)).status).toBe(200)
++    })
++
++    it('Should fail requests when the store fails and failOpen is false', async () => {
++      const failing = new MemoryStore()
++      failing.increment = () => {
++        throw new Error('down')
++      }
++      const app = new Hono()
++      app.use(rateLimiter({ limit: 1, windowMs: '1m', store: failing, failOpen: false }))
++      app.get('/', (c) => c.text('ok'))
++
++      expect((await request(app)).status).toBe(500)
++    })
++
+     it('Should let app.onError see errors from the key generator', async () => {
+       const app = new Hono()
+       app.use(
+diff --git a/src/middleware/rate-limit/index.ts b/src/middleware/rate-limit/index.ts
+index 44a62a8..5fef989 100644
+--- a/src/middleware/rate-limit/index.ts
++++ b/src/middleware/rate-limit/index.ts
+@@ -67,6 +67,12 @@ export type RateLimitOptions<E extends Env = Env> = {
+    * Called when a request is limited, before the response is sent.
+    */
+   onLimitReached?: (c: Context<E>, result: RateLimitResult) => MaybePromise<void>
++  /**
++   * Let requests through when the store fails, instead of failing them.
++   * An outage of the store then turns limiting off rather than taking the app down.
++   * @default true
++   */
++  failOpen?: boolean
+ }
+ 
+ const DEFAULT_MESSAGE = 'Too Many Requests'
+@@ -130,7 +136,16 @@ export const rateLimiter = <E extends Env = Env>(
+ 
+     const limit = await getLimit(c, options.limit)
+     const now = Date.now()
+-    const result = await algorithm(store, key, limit, windowMs, now)
++    let result: RateLimitResult
++    try {
++      result = await algorithm(store, key, limit, windowMs, now)
++    } catch (error) {
++      if (options.failOpen === false) {
++        throw error
++      }
++      console.error('Rate limiter: the store failed, letting the request through', error)
++      return next()
++    }
+ 
+     if (format) {
+       setRateLimitHeaders(c, format, result, windowMs, now)
+diff --git a/src/middleware/rate-limit/store.test.ts b/src/middleware/rate-limit/store.test.ts
+index 7912427..23be229 100644
+--- a/src/middleware/rate-limit/store.test.ts
++++ b/src/middleware/rate-limit/store.test.ts
+@@ -69,6 +69,23 @@ describe('MemoryStore', () => {
+     expect(store.increment('a', 1000)).toBe(1)
+   })
+ 
++  it('Should remove expired keys on a later write', () => {
++    const store = new MemoryStore({ now: clock, sweepIntervalMs: 5000 })
++    store.set('a', { count: 1, resetAt: now + 1000 }, 1000)
++    store.set('b', { count: 1, resetAt: now + 1000 }, 1000)
++    now += 5000
++    store.set('c', { count: 1, resetAt: now + 1000 }, 1000)
++    expect(store.size).toBe(1)
++  })
++
++  it('Should not sweep more often than the interval', () => {
++    const store = new MemoryStore({ now: clock, sweepIntervalMs: 5000 })
++    store.set('a', { count: 1, resetAt: now + 1000 }, 1000)
++    now += 2000
++    store.set('b', { count: 1, resetAt: now + 1000 }, 1000)
++    expect(store.size).toBe(2)
++  })
++
+   it('Should clear every key', () => {
+     const store = new MemoryStore({ now: clock })
+     store.set('a', { count: 1, resetAt: now + 1000 }, 1000)
+diff --git a/src/middleware/rate-limit/store.ts b/src/middleware/rate-limit/store.ts
+index 4472baa..6742a30 100644
+--- a/src/middleware/rate-limit/store.ts
++++ b/src/middleware/rate-limit/store.ts
+@@ -64,6 +64,12 @@ export type MemoryStoreOptions = {
+    * @default Date.now
+    */
+   now?: () => number
++  /**
++   * How often to remove expired keys, in milliseconds. Removal runs on a write, at most this
++   * often, so the store needs no timer.
++   * @default 60_000
++   */
++  sweepIntervalMs?: number
+ }
+ 
+ /**
+@@ -75,9 +81,25 @@ export type MemoryStoreOptions = {
+ export class MemoryStore implements RateLimitStore {
+   #entries = new Map<string, Entry>()
+   #now: () => number
++  #sweepIntervalMs: number
++  #lastSweep: number
+ 
+   constructor(options: MemoryStoreOptions = {}) {
+     this.#now = options.now ?? Date.now
++    this.#sweepIntervalMs = options.sweepIntervalMs ?? 60_000
++    this.#lastSweep = this.#now()
++  }
++
++  #sweep(now: number): void {
++    if (now - this.#lastSweep < this.#sweepIntervalMs) {
++      return
++    }
++    this.#lastSweep = now
++    for (const [key, entry] of this.#entries) {
++      if (entry.expiresAt <= now) {
++        this.#entries.delete(key)
++      }
++    }
+   }
+ 
+   get(key: string): RateLimitState | undefined {
+@@ -92,7 +114,9 @@ export class MemoryStore implements RateLimitStore {
+   }
+ 
+   set(key: string, state: RateLimitState, ttlMs: number): void {
+-    this.#entries.set(key, { state, expiresAt: this.#now() + ttlMs })
++    const now = this.#now()
++    this.#sweep(now)
++    this.#entries.set(key, { state, expiresAt: now + ttlMs })
+   }
+ 
+   delete(key: string): void {
+@@ -101,6 +125,7 @@ export class MemoryStore implements RateLimitStore {
+ 
+   increment(key: string, ttlMs: number): number {
+     const now = this.#now()
++    this.#sweep(now)
+     const entry = this.#entries.get(key)
+     if (entry && entry.expiresAt > now) {
+       entry.state = { ...entry.state, count: entry.state.count + 1 }

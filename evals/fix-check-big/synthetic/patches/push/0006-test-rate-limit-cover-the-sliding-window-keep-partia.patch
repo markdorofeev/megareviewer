@@ -1,0 +1,144 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Avery Author <avery@example.com>
+Date: Sat, 19 Dec 2026 10:02:39 +0000
+Subject: [PATCH 6/8] test(rate-limit): cover the sliding window; keep partial
+ token refills
+
+---
+ src/middleware/rate-limit/algorithms.test.ts | 69 +++++++++++++++++++-
+ src/middleware/rate-limit/algorithms.ts      | 22 +++----
+ 2 files changed, 77 insertions(+), 14 deletions(-)
+
+diff --git a/src/middleware/rate-limit/algorithms.test.ts b/src/middleware/rate-limit/algorithms.test.ts
+index 6583606..92dcb2c 100644
+--- a/src/middleware/rate-limit/algorithms.test.ts
++++ b/src/middleware/rate-limit/algorithms.test.ts
+@@ -1,4 +1,4 @@
+-import { fixedWindow, tokenBucket } from './algorithms'
++import { fixedWindow, slidingWindow, tokenBucket } from './algorithms'
+ import { MemoryStore } from './store'
+ 
+ describe('fixedWindow', () => {
+@@ -48,6 +48,61 @@ describe('fixedWindow', () => {
+   })
+ })
+ 
++describe('slidingWindow', () => {
++  let now = 0
++  let store: MemoryStore
++
++  beforeEach(() => {
++    now = 1_000_000
++    store = new MemoryStore({ now: () => now })
++  })
++
++  it('Should allow up to the limit in any window', async () => {
++    for (let i = 0; i < 3; i++) {
++      expect((await slidingWindow(store, 'k', 3, 10_000, now)).allowed).toBe(true)
++      now += 1000
++    }
++    expect((await slidingWindow(store, 'k', 3, 10_000, now)).allowed).toBe(false)
++  })
++
++  it('Should allow a request once the oldest leaves the window', async () => {
++    await slidingWindow(store, 'k', 2, 10_000, now)
++    now += 4000
++    await slidingWindow(store, 'k', 2, 10_000, now)
++    now += 5999
++    expect((await slidingWindow(store, 'k', 2, 10_000, now)).allowed).toBe(false)
++    now += 1
++    expect((await slidingWindow(store, 'k', 2, 10_000, now)).allowed).toBe(true)
++  })
++
++  it('Should not count denied requests', async () => {
++    await slidingWindow(store, 'k', 1, 10_000, now)
++    for (let i = 0; i < 5; i++) {
++      now += 1000
++      await slidingWindow(store, 'k', 1, 10_000, now)
++    }
++    now += 5000
++    expect((await slidingWindow(store, 'k', 1, 10_000, now)).allowed).toBe(true)
++  })
++
++  it('Should reset when the oldest request leaves the window', async () => {
++    const first = await slidingWindow(store, 'k', 2, 10_000, now)
++    expect(first.resetAt).toBe(now + 10_000)
++    now += 3000
++    const second = await slidingWindow(store, 'k', 2, 10_000, now)
++    expect(second.resetAt).toBe(now - 3000 + 10_000)
++    expect(second.remaining).toBe(0)
++  })
++
++  it('Should not allow a burst across a window edge', async () => {
++    now = 59_000
++    await slidingWindow(store, 'k', 2, 60_000, now)
++    await slidingWindow(store, 'k', 2, 60_000, now)
++    now = 61_000
++    expect((await slidingWindow(store, 'k', 2, 60_000, now)).allowed).toBe(false)
++  })
++})
++
+ describe('tokenBucket', () => {
+   let now = 0
+   let store: MemoryStore
+@@ -81,6 +136,18 @@ describe('tokenBucket', () => {
+     expect((await tokenBucket(store, 'k', 5, 5000, now)).remaining).toBe(4)
+   })
+ 
++  it('Should keep partial refills between requests', async () => {
++    for (let i = 0; i < 5; i++) {
++      await tokenBucket(store, 'k', 5, 5000, now)
++    }
++    // A request every 1.5 intervals: 1.5 tokens each time, so the half tokens add up.
++    now += 1500
++    expect((await tokenBucket(store, 'k', 5, 5000, now)).allowed).toBe(true)
++    now += 1500
++    expect((await tokenBucket(store, 'k', 5, 5000, now)).allowed).toBe(true)
++    expect((await tokenBucket(store, 'k', 5, 5000, now)).allowed).toBe(true)
++  })
++
+   it('Should say when the next token comes', async () => {
+     await tokenBucket(store, 'k', 1, 1000, now)
+     const result = await tokenBucket(store, 'k', 1, 1000, now)
+diff --git a/src/middleware/rate-limit/algorithms.ts b/src/middleware/rate-limit/algorithms.ts
+index 53bd05e..87ee2cc 100644
+--- a/src/middleware/rate-limit/algorithms.ts
++++ b/src/middleware/rate-limit/algorithms.ts
+@@ -80,28 +80,24 @@ export const slidingWindow: AlgorithmFunction = async (store, key, limit, window
+  * Allows bursts up to `limit`, then a steady rate.
+  */
+ export const tokenBucket: AlgorithmFunction = async (store, key, limit, windowMs, now) => {
+-  const refillInterval = windowMs / limit
++  // Tokens are kept as a fraction, so time between requests is never lost to rounding.
++  const refillPerMs = limit / windowMs
+   const state = await store.get(key)
+-  let tokens = state?.tokens ?? limit
+-  let updatedAt = state?.updatedAt ?? now
++  const updatedAt = state?.updatedAt ?? now
++  let tokens = Math.min(limit, (state?.tokens ?? limit) + (now - updatedAt) * refillPerMs)
+ 
+-  const refill = Math.floor((now - updatedAt) / refillInterval)
+-  if (refill > 0) {
+-    tokens = Math.min(limit, tokens + refill)
+-    updatedAt = now
+-  }
+-
+-  const allowed = tokens > 0
++  const allowed = tokens >= 1
+   if (allowed) {
+     tokens -= 1
+   }
+ 
+-  const resetAt = tokens > 0 ? now : updatedAt + refillInterval
+-  await store.set(key, { count: limit - tokens, resetAt, tokens, updatedAt }, windowMs)
++  const remaining = Math.floor(tokens)
++  const resetAt = tokens >= 1 ? now : now + Math.ceil((1 - tokens) / refillPerMs)
++  await store.set(key, { count: limit - remaining, resetAt, tokens, updatedAt: now }, windowMs)
+   return {
+     allowed,
+     limit,
+-    remaining: tokens,
++    remaining,
+     resetAt,
+   }
+ }

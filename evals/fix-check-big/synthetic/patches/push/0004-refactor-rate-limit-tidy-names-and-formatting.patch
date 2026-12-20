@@ -1,0 +1,148 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Avery Author <avery@example.com>
+Date: Sat, 19 Dec 2026 10:02:18 +0000
+Subject: [PATCH 4/8] refactor(rate-limit): tidy names and formatting
+
+---
+ src/middleware/rate-limit/algorithms.ts |  2 +-
+ src/middleware/rate-limit/headers.ts    |  9 ++++++---
+ src/middleware/rate-limit/index.ts      | 16 ++++++++--------
+ src/middleware/rate-limit/key.ts        |  7 +++++--
+ 4 files changed, 20 insertions(+), 14 deletions(-)
+
+diff --git a/src/middleware/rate-limit/algorithms.ts b/src/middleware/rate-limit/algorithms.ts
+index adc1f87..53bd05e 100644
+--- a/src/middleware/rate-limit/algorithms.ts
++++ b/src/middleware/rate-limit/algorithms.ts
+@@ -106,7 +106,7 @@ export const tokenBucket: AlgorithmFunction = async (store, key, limit, windowMs
+   }
+ }
+ 
+-export const algorithms: Record<Algorithm, AlgorithmFunction> = {
++export const ALGORITHMS: Readonly<Record<Algorithm, AlgorithmFunction>> = {
+   'fixed-window': fixedWindow,
+   'sliding-window': slidingWindow,
+   'token-bucket': tokenBucket,
+diff --git a/src/middleware/rate-limit/headers.ts b/src/middleware/rate-limit/headers.ts
+index 17a3d28..d6db77f 100644
+--- a/src/middleware/rate-limit/headers.ts
++++ b/src/middleware/rate-limit/headers.ts
+@@ -16,7 +16,10 @@ import type { RateLimitResult } from './algorithms'
+  */
+ export type HeaderFormat = 'draft-6' | 'draft-7' | 'legacy' | false
+ 
+-const policy = (result: RateLimitResult, windowMs: number): string =>
++/**
++ * The `RateLimit-Policy` value: the limit and the window in seconds.
++ */
++const policyOf = (result: RateLimitResult, windowMs: number): string =>
+   `${result.limit};w=${toSeconds(windowMs)}`
+ 
+ /**
+@@ -41,12 +44,12 @@ export const setRateLimitHeaders = (
+       c.header('RateLimit-Limit', String(result.limit))
+       c.header('RateLimit-Remaining', String(result.remaining))
+       c.header('RateLimit-Reset', String(toSeconds(result.resetAt - now)))
+-      c.header('RateLimit-Policy', policy(result, windowMs))
++      c.header('RateLimit-Policy', policyOf(result, windowMs))
+       break
+     case 'draft-7': {
+       const reset = toSeconds(result.resetAt - now)
+       c.header('RateLimit', `limit=${result.limit}, remaining=${result.remaining}, reset=${reset}`)
+-      c.header('RateLimit-Policy', policy(result, windowMs))
++      c.header('RateLimit-Policy', policyOf(result, windowMs))
+       break
+     }
+     case 'legacy':
+diff --git a/src/middleware/rate-limit/index.ts b/src/middleware/rate-limit/index.ts
+index 5fef989..b82361f 100644
+--- a/src/middleware/rate-limit/index.ts
++++ b/src/middleware/rate-limit/index.ts
+@@ -7,7 +7,7 @@ import type { Context } from '../../context'
+ import type { Env, MiddlewareHandler } from '../../types'
+ import { parseDuration } from '../../utils/duration'
+ import type { Duration } from '../../utils/duration'
+-import { algorithms } from './algorithms'
++import { ALGORITHMS } from './algorithms'
+ import type { Algorithm, RateLimitResult } from './algorithms'
+ import { setRateLimitHeaders } from './headers'
+ import type { HeaderFormat } from './headers'
+@@ -25,6 +25,8 @@ export type { HeaderFormat } from './headers'
+ 
+ type MaybePromise<T> = T | Promise<T>
+ 
++const DEFAULT_MESSAGE = 'Too Many Requests'
++
+ export type RateLimitOptions<E extends Env = Env> = {
+   /**
+    * The most requests allowed in a window, or a function returning it for the request.
+@@ -75,15 +77,13 @@ export type RateLimitOptions<E extends Env = Env> = {
+   failOpen?: boolean
+ }
+ 
+-const DEFAULT_MESSAGE = 'Too Many Requests'
+-
+-const getLimit = async <E extends Env>(
++const resolveLimit = async <E extends Env>(
+   c: Context<E>,
+   limit: RateLimitOptions<E>['limit']
+ ): Promise<number> => {
+   const value = typeof limit === 'function' ? await limit(c) : limit
+   if (!Number.isInteger(value) || value < 1) {
+-    throw new RangeError(`Rate limiter: limit must be a positive integer, got ${value}`)
++    throw new RangeError(`Rate limiter: \`limit\` must be a positive integer, got ${value}`)
+   }
+   return value
+ }
+@@ -120,7 +120,7 @@ export const rateLimiter = <E extends Env = Env>(
+   options: RateLimitOptions<E>
+ ): MiddlewareHandler<E> => {
+   const windowMs = parseDuration(options.windowMs)
+-  const algorithm = algorithms[options.algorithm ?? 'fixed-window']
++  const algorithm = ALGORITHMS[options.algorithm ?? 'fixed-window']
+   if (!algorithm) {
+     throw new TypeError(`Rate limiter: unknown algorithm ${options.algorithm}`)
+   }
+@@ -134,7 +134,7 @@ export const rateLimiter = <E extends Env = Env>(
+       return next()
+     }
+ 
+-    const limit = await getLimit(c, options.limit)
++    const limit = await resolveLimit(c, options.limit)
+     const now = Date.now()
+     let result: RateLimitResult
+     try {
+@@ -158,7 +158,7 @@ export const rateLimiter = <E extends Env = Env>(
+       const message =
+         typeof options.message === 'function'
+           ? await options.message(c, result)
+-          : options.message ?? DEFAULT_MESSAGE
++          : (options.message ?? DEFAULT_MESSAGE)
+       return c.text(message, 429)
+     }
+ 
+diff --git a/src/middleware/rate-limit/key.ts b/src/middleware/rate-limit/key.ts
+index 58a1b95..8af833e 100644
+--- a/src/middleware/rate-limit/key.ts
++++ b/src/middleware/rate-limit/key.ts
+@@ -36,7 +36,10 @@ export type KeyByIpOptions = {
+   ipv6Subnet?: number | false
+ }
+ 
+-const maskIPv6 = (ip: string, prefix: number): string => {
++/**
++ * The IPv6 subnet `ip` is in, as `address/prefix`.
++ */
++const toSubnet = (ip: string, prefix: number): string => {
+   const shift = BigInt(128 - prefix)
+   const masked = (convertIPv6ToBinary(ip) >> shift) << shift
+   return `${convertIPv6BinaryToString(masked)}/${prefix}`
+@@ -60,7 +63,7 @@ export const keyByIp = (options: KeyByIpOptions = {}): KeyGenerator => {
+       )
+     }
+     if (subnet !== false && distinctRemoteAddr(ip) === 'IPv6') {
+-      return `ip:${maskIPv6(ip, subnet)}`
++      return `ip:${toSubnet(ip, subnet)}`
+     }
+     return `ip:${ip}`
+   }
