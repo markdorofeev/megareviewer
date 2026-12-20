@@ -220,11 +220,11 @@ describe("checkAnswer", () => {
     expect(checked.verdict).toBe("partly");
     expect(checked.lines).toEqual(answer().lines);
     expect(checked.problems).toEqual([
-      "Dropped src/charge.ts:22-25 (new): not in the changes since the last review",
+      "Dropped src/charge.ts:22-25 (new): outside the lines the changes since the last review added or removed",
     ]);
   });
 
-  it("drops a range that runs out of a hunk, or names another file or side", () => {
+  it("clips a range that runs out of a hunk, and drops one that names another file or side", () => {
     const checked = checkAnswer(
       answer({
         verdict: "not-addressed",
@@ -238,15 +238,116 @@ describe("checkAnswer", () => {
       delta(),
       NOW,
     );
-    expect(checked.lines).toEqual([]);
-    expect(checked.problems).toHaveLength(3);
+    expect(checked.lines).toEqual([{ path: "src/charge.ts", side: "new", startLine: 4, line: 5 }]);
+    expect(checked.problems).toEqual([
+      "Clipped src/charge.ts:4-9 (new) to src/charge.ts:4-5 (new): the rest is not in the changes since the last review",
+      "Dropped src/other.ts:2 (new): not in the changes since the last review",
+      "Dropped src/charge.ts:40 (old): not in the changes since the last review",
+    ]);
     expect(checked.verdict).toBe("not-addressed");
   });
 
-  it("keeps the thread's own lines on a seen hunk", () => {
+  it("clips a range one line past a hunk to the hunk", () => {
+    const past = { path: "src/charge.ts", side: "new" as const, startLine: 1, line: 6 };
+    const checked = checkAnswer(
+      answer({ verdict: "not-addressed", lines: [past] }),
+      thread(),
+      delta(),
+      NOW,
+    );
+    expect(checked.lines).toEqual([{ ...past, line: 5 }]);
+    expect(checked.problems).toHaveLength(1);
+  });
+
+  it("keeps a range across two hunks as its piece in each", () => {
+    const since: SinceLastReview = {
+      ...delta(),
+      hunks: [
+        { hunkId: charge.id, class: "new", interdiff: null },
+        { hunkId: refund.id, class: "new", interdiff: null },
+      ],
+    };
+    const across = { path: "src/charge.ts", side: "new" as const, startLine: 3, line: 24 };
+    const checked = checkAnswer(
+      answer({ verdict: "not-addressed", lines: [across] }),
+      thread(),
+      since,
+      NOW,
+    );
+    expect(checked.lines).toEqual([
+      { ...across, startLine: 3, line: 5 },
+      { ...across, startLine: 22, line: 24 },
+    ]);
+    expect(checked.problems).toEqual([
+      "Clipped src/charge.ts:3-24 (new) to src/charge.ts:3-5 (new), src/charge.ts:22-24 (new): the rest is not in the changes since the last review",
+    ]);
+  });
+
+  it("rests an addressed on the lines the push changed, even in a hunk that's a whole new file", () => {
+    const fileThen = parse(`diff --git a/src/limit.ts b/src/limit.ts
+new file mode 100644
+--- /dev/null
++++ b/src/limit.ts
+@@ -0,0 +1,3 @@
++export const limit = (n) => {
++  return n;
++};
+`);
+    const fileNow = parse(`diff --git a/src/limit.ts b/src/limit.ts
+new file mode 100644
+--- /dev/null
++++ b/src/limit.ts
+@@ -0,0 +1,4 @@
++export const limit = (n) => {
++  if (n < 0) throw new Error("n");
++  return n;
++};
+`);
+    const since = sinceLastReview(LAST_REVIEW, fileThen, fileNow);
+    if (since === null) throw new Error("No delta");
+    const on = (startLine: number, line: number) => ({
+      path: "src/limit.ts",
+      side: "new" as const,
+      startLine,
+      line,
+    });
+    const unchanged = checkAnswer(
+      answer({ lines: [on(3, 4)] }),
+      thread({ path: "src/limit.ts", line: 3 }),
+      since,
+      fileNow,
+    );
+    expect(unchanged.verdict).toBe("unclear");
+    expect(unchanged.lines).toEqual([]);
+    const around = checkAnswer(
+      answer({ lines: [on(1, 3)] }),
+      thread({ path: "src/limit.ts", line: 3 }),
+      since,
+      fileNow,
+    );
+    expect(around).toMatchObject({ verdict: "addressed", lines: [on(2, 2)] });
+    // Not addressed rests on the hunk's whole range, the thread's own code included.
+    const notAddressed = checkAnswer(
+      answer({ verdict: "not-addressed", lines: [on(3, 4)] }),
+      thread({ path: "src/limit.ts", line: 3 }),
+      since,
+      fileNow,
+    );
+    expect(notAddressed).toMatchObject({ lines: [on(3, 4)], problems: [] });
+  });
+
+  it("keeps the thread's own lines on a seen hunk, for a verdict that says nothing changed", () => {
     const own = { path: "src/charge.ts", side: "new" as const, startLine: 23, line: 23 };
-    const checked = checkAnswer(answer({ lines: [own] }), thread({ line: 23 }), delta(), NOW);
-    expect(checked).toMatchObject({ verdict: "addressed", lines: [own], problems: [] });
+    const checked = checkAnswer(
+      answer({ verdict: "not-addressed", lines: [own] }),
+      thread({ line: 23 }),
+      delta(),
+      NOW,
+    );
+    expect(checked).toMatchObject({ verdict: "not-addressed", lines: [own], problems: [] });
+    expect(checkAnswer(answer({ lines: [own] }), thread({ line: 23 }), delta(), NOW).verdict).toBe(
+      "unclear",
+    );
   });
 
   it("makes an addressed with no line left unclear", () => {
@@ -255,7 +356,7 @@ describe("checkAnswer", () => {
     expect(checked.verdict).toBe("unclear");
     expect(checked.lines).toEqual([]);
     expect(checked.problems).toEqual([
-      "Dropped src/charge.ts:23 (new): not in the changes since the last review",
+      "Dropped src/charge.ts:23 (new): outside the lines the changes since the last review added or removed",
       "Addressed with no line in the changes since the last review: made unclear",
     ]);
   });

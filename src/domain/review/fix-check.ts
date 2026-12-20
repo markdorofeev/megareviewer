@@ -286,22 +286,54 @@ export const linesThen = (
   return then.length === 0 ? null : then;
 };
 
-/** A verdict once its lines are checked: what's kept, and what was dropped and why. */
+/** A verdict once its lines are checked: what's kept, and what was clipped or dropped and why. */
 export interface CheckedAnswer {
   readonly verdict: FixVerdict;
   readonly reason: string;
   readonly lines: readonly FixLines[];
-  /** For the call's record: each line range dropped, and an addressed made unclear. */
+  /** For the call's record: each line range clipped or dropped, and an addressed made unclear. */
   readonly problems: readonly string[];
 }
 
 const named = (lines: FixLines): string =>
   `${lines.path}:${lines.startLine === lines.line ? lines.line : `${lines.startLine}-${lines.line}`} (${lines.side})`;
 
+/** Lines a citation may rest on, by file and side: `${side} ${path}`. */
+type Allowed = Map<string, Set<number>>;
+
+const allow = (allowed: Allowed, path: string, side: "new" | "old", from: number, to = from) => {
+  const key = `${side} ${path}`;
+  const lines = allowed.get(key) ?? new Set<number>();
+  for (let line = from; line <= to; line += 1) lines.add(line);
+  allowed.set(key, lines);
+};
+
+/** A cited range as its overlap with the allowed lines: the runs of it that are allowed, in order. */
+const clip = (lines: FixLines, allowed: Allowed): FixLines[] => {
+  const ok = allowed.get(`${lines.side} ${lines.path}`);
+  if (ok === undefined) return [];
+  const last = Math.min(lines.line, Math.max(...ok));
+  const pieces: FixLines[] = [];
+  let start: number | null = null;
+  for (let line = lines.startLine; line <= last + 1; line += 1) {
+    if (line <= last && ok.has(line)) start ??= line;
+    else if (start !== null) {
+      pieces.push({ ...lines, startLine: start, line: line - 1 });
+      start = null;
+    }
+  }
+  return pieces;
+};
+
 /**
- * Keeps the lines a verdict cites that are in the delta's changed or new hunks, or on the thread's
- * own lines at the head; the others are dropped and said. An *addressed* left with no line rests on
- * nothing the server can show, so it's *unclear*: a false addressed hides an open problem.
+ * Keeps the lines a verdict cites as their overlap with the lines it may rest on, in pieces where a
+ * range spans gaps; a range that overlaps nothing is dropped. Each clip and drop is said.
+ *
+ * *Addressed* and *partly* say something changed, so they rest on the lines the changes since the
+ * last review added or removed, a removed line at the head's line beside it. The others rest on the
+ * changed and new hunks' whole ranges, on either side, under a renamed file's old name too, and the
+ * thread's own lines at the head. An *addressed* left with no line rests on nothing the server can
+ * show, so it's *unclear*: a false addressed hides an open problem.
  */
 export const checkAnswer = (
   answer: FixAnswer,
@@ -309,39 +341,56 @@ export const checkAnswer = (
   delta: SinceLastReview,
   files: readonly FileChange[],
 ): CheckedAnswer => {
-  const moved = new Set(delta.hunks.flatMap((one) => (one.class === "seen" ? [] : [one.hunkId])));
-  const allowed: { path: string; side: "new" | "old"; start: number; end: number }[] = [];
+  const moved = new Map(
+    delta.hunks.flatMap((one) => (one.class === "seen" ? [] : [[one.hunkId, one] as const])),
+  );
+  const changes = answer.verdict === "addressed" || answer.verdict === "partly";
+  const allowed: Allowed = new Map();
   for (const file of files) {
+    const oldPaths = [...new Set([file.oldPath ?? file.path, file.path])];
     for (const hunk of file.hunks) {
-      if (!moved.has(hunk.id)) continue;
+      const since = moved.get(hunk.id);
+      if (since === undefined) continue;
+      if (changes) {
+        for (const place of changedSince(hunk, since.interdiff, [])) {
+          if (place.newLine !== null) allow(allowed, hunk.path, "new", place.newLine);
+          if (place.oldLine !== null) {
+            for (const path of oldPaths) allow(allowed, path, "old", place.oldLine);
+          }
+        }
+        continue;
+      }
       if (hunk.newLines > 0) {
-        const end = hunk.newStart + hunk.newLines - 1;
-        allowed.push({ path: hunk.path, side: "new", start: hunk.newStart, end });
+        allow(allowed, hunk.path, "new", hunk.newStart, hunk.newStart + hunk.newLines - 1);
       }
       if (hunk.oldLines > 0) {
-        const end = hunk.oldStart + hunk.oldLines - 1;
-        allowed.push({ path: file.oldPath ?? hunk.path, side: "old", start: hunk.oldStart, end });
-        if (file.oldPath !== null && file.oldPath !== hunk.path) {
-          allowed.push({ path: hunk.path, side: "old", start: hunk.oldStart, end });
+        for (const path of oldPaths) {
+          allow(allowed, path, "old", hunk.oldStart, hunk.oldStart + hunk.oldLines - 1);
         }
       }
     }
   }
   const own = threadLines(thread);
-  if (own !== null) allowed.push({ path: thread.path, side: thread.side, ...own });
+  if (own !== null && !changes) allow(allowed, thread.path, thread.side, own.start, own.end);
 
+  const outside = changes
+    ? "outside the lines the changes since the last review added or removed"
+    : "not in the changes since the last review";
   const kept: FixLines[] = [];
   const problems: string[] = [];
   for (const lines of answer.lines) {
-    const inside = allowed.some(
-      (range) =>
-        range.path === lines.path &&
-        range.side === lines.side &&
-        range.start <= lines.startLine &&
-        lines.line <= range.end,
-    );
-    if (inside) kept.push(lines);
-    else problems.push(`Dropped ${named(lines)}: not in the changes since the last review`);
+    const pieces = clip(lines, allowed);
+    kept.push(...pieces);
+    if (pieces.length === 0) problems.push(`Dropped ${named(lines)}: ${outside}`);
+    else if (
+      pieces.length > 1 ||
+      pieces[0]?.startLine !== lines.startLine ||
+      pieces[0]?.line !== lines.line
+    ) {
+      problems.push(
+        `Clipped ${named(lines)} to ${pieces.map(named).join(", ")}: the rest is ${outside}`,
+      );
+    }
   }
   if (answer.verdict === "addressed" && kept.length === 0) {
     problems.push("Addressed with no line in the changes since the last review: made unclear");
