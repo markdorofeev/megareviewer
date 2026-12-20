@@ -4,9 +4,10 @@ import {
   type DiffLine,
   type FileChange,
   type Hunk,
-  type HunkId,
+  HunkId,
   type HunkPart,
   hunkIdOf,
+  interdiff,
   isTestFile,
   type PartId,
 } from "../diff/index.ts";
@@ -30,6 +31,11 @@ export const FixLines = z
     side: z.enum(["new", "old"]),
     startLine: z.number().int().positive(),
     line: z.number().int().positive(),
+    /**
+     * The gone hunk the lines are in the place of: the head's lines where the push took back what
+     * the reviewer saw, which Since your review shows as that hunk. Set by the server, never the model.
+     */
+    gone: HunkId.optional(),
   })
   .readonly()
   .refine((lines) => lines.startLine <= lines.line, "startLine is after line");
@@ -286,6 +292,50 @@ export const linesThen = (
   return then.length === 0 ? null : then;
 };
 
+/**
+ * A hunk of the last review that's gone, as the check reads it: what the reviewer saw there, as
+ * "-" lines with the last review's numbers, against the head's lines in its place now, as "+" and
+ * context lines with the head's numbers. A fix that puts the base's code back leaves no hunk, so
+ * this is where the model and the line check see it.
+ */
+export interface GoneSince {
+  readonly hunk: Hunk;
+  readonly lines: readonly DiffLine[];
+}
+
+/** A base line's number at the head, by the PR's diff of its file now: unchanged lines only. */
+const headLineOf = (line: number, file: FileChange | undefined): number =>
+  line +
+  (file?.hunks ?? [])
+    .filter((hunk) => hunk.oldStart + Math.max(hunk.oldLines, 1) - 1 < line)
+    .reduce((sum, hunk) => sum + hunk.newLines - hunk.oldLines, 0);
+
+/**
+ * A gone hunk read against the head: the base's lines it covered, where the PR's diff now puts them
+ * at the head, read from the head's content of its file; none when the file isn't at the head.
+ */
+export const goneSince = (
+  hunk: Hunk,
+  file: FileChange | undefined,
+  headContent: string | null,
+): GoneSince => {
+  const lines = headContent?.split("\n") ?? [];
+  if (lines.at(-1) === "") lines.pop();
+  const from = headLineOf(hunk.oldLines === 0 ? hunk.oldStart + 1 : hunk.oldStart, file);
+  const head: Hunk = {
+    ...hunk,
+    newStart: from,
+    lines: lines.slice(from - 1, from - 1 + hunk.oldLines).map((text, at) => ({
+      kind: "context",
+      oldLine: from + at,
+      newLine: from + at,
+      text,
+      noNewlineAtEnd: false,
+    })),
+  };
+  return { hunk, lines: interdiff(head, [hunk]) };
+};
+
 /** A verdict once its lines are checked: what's kept, and what was clipped or dropped and why. */
 export interface CheckedAnswer {
   readonly verdict: FixVerdict;
@@ -298,30 +348,62 @@ export interface CheckedAnswer {
 const named = (lines: FixLines): string =>
   `${lines.path}:${lines.startLine === lines.line ? lines.line : `${lines.startLine}-${lines.line}`} (${lines.side})`;
 
-/** Lines a citation may rest on, by file and side: `${side} ${path}`. */
-type Allowed = Map<string, Set<number>>;
+/**
+ * Lines a citation may rest on, by file and side, `${side} ${path}`, each with the gone hunk it's
+ * in the place of, or null for the PR's own hunks and the thread's lines.
+ */
+type Allowed = Map<string, Map<number, HunkId | null>>;
 
-const allow = (allowed: Allowed, path: string, side: "new" | "old", from: number, to = from) => {
+const allow = (
+  allowed: Allowed,
+  path: string,
+  side: "new" | "old",
+  from: number,
+  to = from,
+  gone: HunkId | null = null,
+) => {
   const key = `${side} ${path}`;
-  const lines = allowed.get(key) ?? new Set<number>();
-  for (let line = from; line <= to; line += 1) lines.add(line);
+  const lines = allowed.get(key) ?? new Map<number, HunkId | null>();
+  // A line of the PR's own hunks stays theirs: a gone hunk only adds lines.
+  for (let line = from; line <= to; line += 1) if (!lines.has(line)) lines.set(line, gone);
   allowed.set(key, lines);
 };
 
-/** A cited range as its overlap with the allowed lines: the runs of it that are allowed, in order. */
+/**
+ * A cited range as its overlap with the allowed lines: the runs of it that are allowed, in order,
+ * split where they pass from a gone hunk's lines to others, each marked with its gone hunk.
+ */
 const clip = (lines: FixLines, allowed: Allowed): FixLines[] => {
   const ok = allowed.get(`${lines.side} ${lines.path}`);
   if (ok === undefined) return [];
-  const last = Math.min(lines.line, Math.max(...ok));
+  const last = Math.min(lines.line, Math.max(...ok.keys()));
+  const { gone: _, ...cited } = lines;
   const pieces: FixLines[] = [];
   let start: number | null = null;
-  for (let line = lines.startLine; line <= last + 1; line += 1) {
-    if (line <= last && ok.has(line)) start ??= line;
-    else if (start !== null) {
-      pieces.push({ ...lines, startLine: start, line: line - 1 });
-      start = null;
+  let owner: HunkId | null = null;
+  const close = (end: number) => {
+    if (start === null) return;
+    pieces.push({
+      ...cited,
+      startLine: start,
+      line: end,
+      ...(owner === null ? {} : { gone: owner }),
+    });
+    start = null;
+  };
+  for (let line = lines.startLine; line <= last; line += 1) {
+    const here = ok.get(line);
+    if (here === undefined) close(line - 1);
+    else if (start !== null && here !== owner) {
+      close(line - 1);
+      start = line;
+      owner = here;
+    } else if (start === null) {
+      start = line;
+      owner = here;
     }
   }
+  close(last);
   return pieces;
 };
 
@@ -340,6 +422,8 @@ export const checkAnswer = (
   thread: ReviewThread,
   delta: SinceLastReview,
   files: readonly FileChange[],
+  /** The delta's gone hunks read against the head: their head lines count as a changed hunk's. */
+  gone: readonly GoneSince[] = [],
 ): CheckedAnswer => {
   const moved = new Map(
     delta.hunks.flatMap((one) => (one.class === "seen" ? [] : [[one.hunkId, one] as const])),
@@ -372,6 +456,13 @@ export const checkAnswer = (
   }
   const own = threadLines(thread);
   if (own !== null && !changes) allow(allowed, thread.path, thread.side, own.start, own.end);
+  for (const { hunk, lines } of gone) {
+    const heads = changes
+      ? changedSince(hunk, lines, []).map((place) => place.newLine)
+      : lines.map((line) => (line.kind === "del" ? null : line.newLine));
+    for (const line of heads)
+      if (line !== null) allow(allowed, hunk.path, "new", line, line, hunk.id);
+  }
 
   const outside = changes
     ? "outside the lines the changes since the last review added or removed"

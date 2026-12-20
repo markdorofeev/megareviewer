@@ -1,3 +1,4 @@
+import type { FileChange } from "../../domain/diff/index.ts";
 import {
   type Analysis,
   type AnalysisId,
@@ -5,6 +6,8 @@ import {
   checkAnswer,
   codeFacts,
   type FixCheck,
+  type GoneSince,
+  goneSince,
   linesThen,
   type ModelCall,
   type ModelOption,
@@ -138,6 +141,47 @@ interface Started {
   readonly plan: FixCheckPlan;
 }
 
+/**
+ * What every thread's call reads, before it's planned: the PR's words, the delta's changed and new
+ * hunks, its gone hunks read against the head, and the threads' files at the head; and the gone
+ * hunks again, for the line check. `headContent` has each of those files, null when it can't be read.
+ */
+export const fixCheckInputOf = (
+  pullRequest: FixCheckInput["pullRequest"],
+  files: readonly FileChange[],
+  delta: SinceLastReview,
+  threadPaths: readonly string[],
+  headContent: ReadonlyMap<string, string | null>,
+): { readonly input: FixCheckInput; readonly gone: readonly GoneSince[] } => {
+  const hunks = new Map(
+    files.flatMap((file) => file.hunks.map((hunk) => [hunk.id, hunk] as const)),
+  );
+  const gone = delta.gone.map((hunk) =>
+    goneSince(
+      hunk,
+      files.find((file) => file.path === hunk.path),
+      headContent.get(hunk.path) ?? null,
+    ),
+  );
+  return {
+    input: {
+      pullRequest,
+      hunks: [
+        ...delta.hunks.flatMap(({ hunkId, class: kind, interdiff }) => {
+          const hunk = hunks.get(hunkId);
+          return hunk === undefined || kind === "seen" ? [] : [{ hunk, class: kind, interdiff }];
+        }),
+        ...gone.map(({ hunk, lines }) => ({ hunk, class: "gone" as const, interdiff: lines })),
+      ],
+      files: [...new Set(threadPaths)].map((path) => {
+        const content = headContent.get(path) ?? null;
+        return { path, content, leftOut: content === null ? ("unreadable" as const) : null };
+      }),
+    },
+    gone,
+  };
+};
+
 /** A thread of the reviewer's in Since your review: what the code shows, and Claude's check. */
 export interface ThreadFixCheck {
   readonly threadId: ThreadId;
@@ -163,6 +207,8 @@ interface Round {
   readonly option: ModelOption;
   readonly checker: FixChecker;
   readonly reviewerId: string | null;
+  /** The delta's gone hunks read against the head, whose head lines the line check accepts. */
+  readonly gone: readonly GoneSince[];
 }
 
 /** The thread as the call reads it: its words are data, whoever wrote them. */
@@ -302,34 +348,31 @@ export const createFixCheckUseCases = (
     return checker === null ? err(`${name} can't check fixes`) : ok({ option, checker });
   };
 
-  /** What every thread's call shares: the PR's words, the delta's hunks, the threads' files. */
+  /** What every thread's call shares, and the gone hunks for the line check, from the head's files. */
   const inputOf = async (
     analysis: Analysis,
     delta: SinceLastReview,
     threads: readonly ReviewThread[],
-  ): Promise<FixCheckInput> => {
-    const hunks = new Map(
-      analysis.files.flatMap((file) => file.hunks.map((hunk) => [hunk.id, hunk] as const)),
-    );
-    const paths = [...new Set(threads.map((thread) => thread.path))];
-    const files = await Promise.all(
+  ): Promise<{ readonly input: FixCheckInput; readonly gone: readonly GoneSince[] }> => {
+    const paths = [
+      ...new Set([...threads.map((thread) => thread.path), ...delta.gone.map((hunk) => hunk.path)]),
+    ];
+    const contents = await Promise.all(
       paths.map(async (path) => {
         const read = await since.getFileContent(analysis.id, "head", path);
-        const content = read.ok ? read.value.content : null;
-        return { path, content, leftOut: content === null ? ("unreadable" as const) : null };
+        return [path, read.ok ? read.value.content : null] as const;
       }),
     );
-    return {
-      pullRequest: {
+    return fixCheckInputOf(
+      {
         title: analysis.pullRequest?.title ?? "",
         description: analysis.pullRequest?.description ?? "",
       },
-      hunks: delta.hunks.flatMap(({ hunkId, class: kind, interdiff }) => {
-        const hunk = hunks.get(hunkId);
-        return hunk === undefined || kind === "seen" ? [] : [{ hunk, class: kind, interdiff }];
-      }),
-      files,
-    };
+      analysis.files,
+      delta,
+      threads.map((thread) => thread.path),
+      new Map(contents),
+    );
   };
 
   /** Checks one thread and writes what came of it. */
@@ -350,7 +393,7 @@ export const createFixCheckUseCases = (
     });
     const endedAt = deps.clock.now();
     const checked = called.ok
-      ? checkAnswer(called.value.answer, thread, delta, analysis.files)
+      ? checkAnswer(called.value.answer, thread, delta, analysis.files, round.gone)
       : null;
     const error = called.ok ? null : called.error;
     const session = called.ok ? called.value.session : error?.session;
@@ -454,13 +497,13 @@ export const createFixCheckUseCases = (
 
   /** Writes the threads down as checking and starts them; none already stored or running. */
   const begin = async (
-    round: Round,
+    given: Omit<Round, "gone">,
     threads: readonly ReviewThread[],
     /** Every thread of the reviewer's, whose files the input has, so each round's is the same. */
     all: readonly ReviewThread[],
   ): Promise<readonly FixCheck[]> => {
-    const { id } = round.analysis;
-    const head = round.delta.lastReview.headSha;
+    const { id } = given.analysis;
+    const head = given.delta.lastReview.headSha;
     const startedAt = deps.clock.now();
     const pairs = threads.map((thread) => ({
       thread,
@@ -480,7 +523,8 @@ export const createFixCheckUseCases = (
     }));
     for (const { check } of pairs) await deps.store.saveFixCheck(id, check);
     for (const { check } of pairs) runningOn(id).add(`${head} ${check.threadId}`);
-    const whole = await inputOf(round.analysis, round.delta, all);
+    const { input: whole, gone } = await inputOf(given.analysis, given.delta, all);
+    const round: Round = { ...given, gone };
     const asked = threads.map((thread) =>
       checkedThread(thread, round.delta, round.analysis, round.reviewerId),
     );

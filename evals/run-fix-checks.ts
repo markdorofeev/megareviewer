@@ -126,6 +126,7 @@ for (let round = 1; round <= runs; round += 1) {
       prepared.thread,
       prepared.delta,
       prepared.files,
+      prepared.gone,
     );
     const score = scoreFixCheck(checked.verdict, evalCase.accepts);
     console.log(

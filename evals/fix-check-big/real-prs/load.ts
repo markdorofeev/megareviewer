@@ -5,9 +5,10 @@
 
 import { execFileSync } from "node:child_process";
 import type { CheckedThread, FixCheckInput } from "../../../src/application/ports/index.ts";
-import { checkedThread } from "../../../src/application/use-cases/fix-checks.ts";
+import { checkedThread, fixCheckInputOf } from "../../../src/application/use-cases/fix-checks.ts";
 import { type FileChange, parseUnifiedDiff } from "../../../src/domain/diff/index.ts";
 import {
+  type GoneSince,
   type ReviewThread,
   type SinceLastReview,
   sinceLastReview,
@@ -99,6 +100,8 @@ export interface PreparedRealThread {
   readonly delta: SinceLastReview;
   readonly reviewThread: ReviewThread;
   readonly input: FixCheckInput | null;
+  /** The delta's gone hunks read against the head, for the line check. */
+  readonly gone: readonly GoneSince[];
   readonly checked: CheckedThread;
   /** The thread's lines at the head now; null when the push changed them (outdated). */
   readonly placed: { readonly start: number; readonly end: number } | null;
@@ -192,24 +195,29 @@ export const prepareRealSeries = (dir: string, series: RealSeries): PreparedReal
   });
 
   // The server's round is one reviewer's threads: its input holds their files, and no one else's.
-  const inputs = new Map<string, FixCheckInput>();
+  const contentAt = (path: string): string | null => {
+    try {
+      return git(dir, "show", `${series.now}:${path}`);
+    } catch {
+      return null;
+    }
+  };
+  const inputs = new Map<string, { input: FixCheckInput; gone: readonly GoneSince[] }>();
   for (const reviewer of new Set(series.threads.map((thread) => thread.reviewer))) {
     const paths = [
       ...new Set(series.threads.filter((one) => one.reviewer === reviewer).map((one) => one.path)),
     ];
-    inputs.set(reviewer, {
-      pullRequest: { title: series.title, description },
-      hunks: sinceHunks,
-      files: paths.map((path) => {
-        let content: string | null;
-        try {
-          content = git(dir, "show", `${series.now}:${path}`);
-        } catch {
-          content = null;
-        }
-        return { path, content, leftOut: content === null ? "unreadable" : null };
-      }),
-    });
+    const read = [...new Set([...paths, ...delta.gone.map((hunk) => hunk.path)])];
+    inputs.set(
+      reviewer,
+      fixCheckInputOf(
+        { title: series.title, description },
+        files,
+        delta,
+        paths,
+        new Map(read.map((path) => [path, contentAt(path)])),
+      ),
+    );
   }
 
   return {
@@ -230,8 +238,9 @@ export const prepareRealSeries = (dir: string, series: RealSeries): PreparedReal
       files,
       delta,
       reviewThread,
+      gone: inputs.get(thread.reviewer)?.gone ?? [],
       input: (() => {
-        const whole = inputs.get(thread.reviewer);
+        const whole = inputs.get(thread.reviewer)?.input;
         const checked = checkedThread(
           reviewThread,
           delta,

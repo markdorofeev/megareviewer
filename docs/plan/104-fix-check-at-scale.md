@@ -148,7 +148,9 @@ Keep the spend under $40 at API prices, and print the estimate before each run. 
 - [ ] Each transport's checker sizes the rendered prompt in tokens against its model's window, with tests. No character budget is left.
 - [ ] Scale's PRs at about 4k, 5k and 6k changed lines check every thread, through the shared input or the fallback; none fails as too large.
 - [ ] The adversarial re-indent and generated-file PRs check their threads, with no false *addressed*.
-- [ ] The line check clips. Scale's T10 at 10k lines is *addressed* with its lines, and the 32 lost citations are kept, clipped.
+- [ ] The line check clips. The 32 lost citations are kept, clipped. Scale's T10 at 10k lines:
+  - on the shared input with the window raised, as 2026-12-19 ran it, is *addressed* with its lines;
+  - on the product's path, where it gets an input of its own, is *unclear*, and its reason names the file left out.
 - [ ] A fix that restores the base is *addressed* with lines: adversarial A13, B1 and D1; real-prs defer-web-search-tip; reviewer-signals gitlab!280228.
 - [ ] An outdated GitHub thread's call has `lines_then` from its original commit. A Bitbucket one has none, and still answers.
 - [ ] A deleted file reads as deleted.
@@ -180,5 +182,12 @@ Keep the spend under $40 at API prices, and print the estimate before each run. 
 - **Step 3, the line check.**
   - **Replayed for free on 2026-12-19's scale answers** (`evals/fix-check-big/scale/replay-lines.ts`): a result keeps the ranges the check kept and names each it dropped, so the model's own lines are both together, and today's check runs on them against the same delta. 297 answers, every arm: right 294 → **297**, no false *addressed*; ranges dropped 35 → 2 (both a *not addressed* citing cookie.ts:104, a line in no changed hunk). **T10 at 10k** (shared input, the limit raised to 1M as then) is *addressed* in all three answers that cited hono-base.ts:35-42, clipped to 35 and 37-38, the lines the push changed. This stands in for re-running 10k on the shared input, which no longer fits the product's window (step 2's Notes).
   - The tighter lines for *addressed* and *partly* clip often: 96 ranges in the 297 answers, mostly a fix's range with its unchanged neighbours, each named in the call's problems, so those calls' outcome is *problems*. No verdict changed for it.
+- **Step 2's known limit, and an idea for later.** Under the fallback, a fix in a file the cap leaves out comes back *unclear*, its reason saying so: the safe direction, as T10 at 10k shows. Not this stage: order the extras by their relation to the thread's file, imports either way, then the same folder, before size, so a fix in a neighbouring file is more likely to fit under the cap.
+- **Step 4, gone hunks.**
+  - `goneSince` (domain) reads a gone hunk against the head: the base's lines it covered, placed at the head by the PR's diff of the file now, read from the head's content; then `interdiff` of those against what the reviewer saw. So the input's `<hunk class="gone">` reads as a changed hunk does: "-" what the reviewer saw, with the last review's numbers, "+" and context the head's lines, with the head's. On adversarial mechanical, B1's restored fix is `+152 | throw blockError(c)`.
+  - `fixCheckInputOf` (exported from the use case) builds the round's input, gone hunks included, from the head's contents of the threads' and gone hunks' files; the evals build theirs through it, so they no longer copy the use case's ten lines.
+  - `checkAnswer` takes the gone hunks: their head lines count as a changed hunk's, the changed ones for *addressed* and *partly*. A kept range on them carries `gone`, the gone hunk's ID, which the server sets and the model never writes; a range that runs from the PR's own hunk onto a gone hunk's lines is split there.
+  - The reason's chip for such lines goes to the gone hunk in Since your review (`goneAnchor`), switching the view to it when the page shows All.
+  - A deleted file's whole content is a gone hunk too, all "-" lines: step 6 says so in the file's place.
 
 ## Open issues

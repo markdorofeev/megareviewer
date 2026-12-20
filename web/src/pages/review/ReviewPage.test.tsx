@@ -4091,6 +4091,46 @@ describe("since your review", () => {
     await waitFor(() => expect(fixCheckFollowers(id)).toBe(0));
   });
 
+  it("takes a check's lines in the place of a gone hunk to that hunk", async () => {
+    const user = userEvent.setup();
+    window.history.replaceState(null, "", "/?view=since");
+    const gone = analysis.files.find((file) => file.path === "package.json")?.hunks[0];
+    if (gone === undefined) throw new Error("no hunk");
+    const fixChecksPath = `/api/analyses/${id}/fix-checks`;
+    const check = {
+      threadId: "PRRT_tax",
+      lastReviewHead: lastReview.headSha,
+      state: "done",
+      verdict: "not-addressed",
+      reason: "The base's line is back.",
+      lines: [{ path: "package.json", side: "new", startLine: 3, line: 3, gone: gone.id }],
+      error: null,
+      startedAt: "2026-12-18T10:00:00Z",
+      endedAt: "2026-12-18T10:00:02Z",
+      call: null,
+      usage: null,
+    } as const;
+    renderReview({
+      respond: (request) =>
+        request.url === fixChecksPath
+          ? jsonResponse(200, {
+              lastReviewHead: lastReview.headSha,
+              threads: [{ threadId: "PRRT_tax", facts: { touched: true, tested: null }, check }],
+              unchecked: null,
+            })
+          : withDelta({ ...delta, gone: [gone] })(request),
+    });
+    await loaded();
+    const card = await waitFor(() => {
+      const found = document.getElementById("thread-PRRT_tax");
+      if (found === null) throw new Error("No thread card");
+      return found;
+    });
+    await user.click(await within(card).findByRole("button", { name: "package.json R3" }));
+    expect(scrolledTo().at(-1)).toBe(`gone-${gone.id}`);
+    expect(document.getElementById(`gone-${gone.id}`)).not.toBeNull();
+  });
+
   it("reads a changed hunk against the last review, and against the base on asking", async () => {
     const user = userEvent.setup();
     window.history.replaceState(null, "", "/?view=since");

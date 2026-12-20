@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { HunkId } from "../../domain/diff/index.ts";
+import { HunkId, parseUnifiedDiff } from "../../domain/diff/index.ts";
 import {
   type Analysis,
   analysisId,
   type FixCheck,
   type ReviewThread,
+  sinceLastReview,
 } from "../../domain/review/index.ts";
 import { err, ok } from "../../domain/shared/index.ts";
 import {
@@ -46,6 +47,7 @@ import {
 } from "../testing/index.ts";
 import { createUseCases } from "./create-use-cases.ts";
 import {
+  fixCheckInputOf,
   INTERRUPTED_CHECK,
   NO_MODEL,
   OWN_INPUT,
@@ -482,6 +484,63 @@ describe("planFixChecks", () => {
     const whole = input([file("a.ts", 10)], [change("a.ts", 500), change("b.ts", 1)]);
     expect(planFixChecks(whole, [thread], holding(100))).toEqual([
       { kind: "failed", error: ownChangesTooLarge("a.ts") },
+    ]);
+  });
+});
+
+describe("fixCheckInputOf", () => {
+  const parsed = (diff: string) => {
+    const files = parseUnifiedDiff(diff);
+    if (!files.ok) throw new Error("Bad diff");
+    return files.value;
+  };
+  const then = parsed(`diff --git a/src/charge.ts b/src/charge.ts
+--- a/src/charge.ts
++++ b/src/charge.ts
+@@ -1,3 +1,3 @@
+ export function charge(amount) {
+-  return pay(amount);
++  return pay(amount * 2);
+ }
+`);
+  const now = parsed(`diff --git a/src/other.ts b/src/other.ts
+--- a/src/other.ts
++++ b/src/other.ts
+@@ -1,1 +1,2 @@
+ a
++b
+`);
+  const delta = sinceLastReview(
+    { headSha: "a".repeat(40), at: "2026-12-10T10:00:00Z", source: "host" },
+    then,
+    now,
+  );
+
+  it("reads the delta's hunks, its gone hunks against the head, and the threads' files", () => {
+    if (delta === null) throw new Error("No delta");
+    const contents = new Map([
+      ["src/charge.ts", "export function charge(amount) {\n  return pay(amount);\n}\n"],
+      ["src/other.ts", "a\nb\n"],
+    ]);
+    const { input, gone } = fixCheckInputOf(
+      { title: "T", description: "D" },
+      now,
+      delta,
+      ["src/charge.ts", "src/charge.ts", "src/gone.ts"],
+      contents,
+    );
+    expect(input.hunks.map((one) => [one.hunk.path, one.class])).toEqual([
+      ["src/other.ts", "new"],
+      ["src/charge.ts", "gone"],
+    ]);
+    expect(input.hunks[1]?.interdiff?.filter((line) => line.kind !== "context")).toEqual([
+      expect.objectContaining({ kind: "del", text: "  return pay(amount * 2);" }),
+      expect.objectContaining({ kind: "add", newLine: 2, text: "  return pay(amount);" }),
+    ]);
+    expect(gone.map((one) => one.hunk.id)).toEqual(delta.gone.map((hunk) => hunk.id));
+    expect(input.files).toEqual([
+      { path: "src/charge.ts", content: contents.get("src/charge.ts"), leftOut: null },
+      { path: "src/gone.ts", content: null, leftOut: "unreadable" },
     ]);
   });
 });

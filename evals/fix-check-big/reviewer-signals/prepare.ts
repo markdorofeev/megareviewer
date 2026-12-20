@@ -9,9 +9,10 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { z } from "zod";
 import type { CheckedThread, FixCheckInput } from "../../../src/application/ports/index.ts";
-import { checkedThread } from "../../../src/application/use-cases/fix-checks.ts";
+import { checkedThread, fixCheckInputOf } from "../../../src/application/use-cases/fix-checks.ts";
 import { type FileChange, parseUnifiedDiff } from "../../../src/domain/diff/index.ts";
 import {
+  type GoneSince,
   type ReviewThread,
   type SinceLastReview,
   sinceLastReview,
@@ -113,6 +114,8 @@ export interface PreparedThread {
   readonly delta: SinceLastReview | null;
   readonly reviewThread: ReviewThread;
   readonly input: FixCheckInput | null;
+  /** The delta's gone hunks read against the head, for the line check. */
+  readonly gone: readonly GoneSince[];
   readonly checked: CheckedThread;
   /** The round's key: one reviewer, one MR, one last review and head. */
   readonly round: string;
@@ -141,7 +144,7 @@ export const prepareThreads = (threads: readonly LabeledThread[]): PreparedThrea
     diffs.set(key, made);
     return made;
   };
-  const inputs = new Map<string, FixCheckInput | null>();
+  const inputs = new Map<string, { input: FixCheckInput; gone: readonly GoneSince[] }>();
 
   return threads.map((thread, index) => {
     const dir = CLONES[thread.project];
@@ -182,11 +185,8 @@ export const prepareThreads = (threads: readonly LabeledThread[]): PreparedThrea
       })),
     };
     const round = roundOf(thread);
-    let input = inputs.get(round);
-    if (input === undefined && delta !== null) {
-      const hunks = new Map(
-        files.flatMap((file) => file.hunks.map((hunk) => [hunk.id, hunk] as const)),
-      );
+    let whole = inputs.get(round);
+    if (whole === undefined && delta !== null) {
       // The server's input holds the files of every thread of the reviewer's on the MR, labeled or not.
       const paths = [
         ...new Set(
@@ -196,32 +196,31 @@ export const prepareThreads = (threads: readonly LabeledThread[]): PreparedThrea
             .concat(thread.path),
         ),
       ];
-      input = inputOfPlan(
-        plannedOnClaudeCode(
-          {
-            pullRequest: { title: mr.title, description: mr.description ?? "" },
-            hunks: delta.hunks.flatMap(({ hunkId, class: kind, interdiff }) => {
-              const hunk = hunks.get(hunkId);
-              return hunk === undefined || kind === "seen"
-                ? []
-                : [{ hunk, class: kind, interdiff }];
-            }),
-            files: paths.map((path) => {
-              let content: string | null;
-              try {
-                content = git(dir, "show", `${thread.now}:${path}`);
-              } catch {
-                content = null;
-              }
-              return { path, content, leftOut: content === null ? ("unreadable" as const) : null };
-            }),
-          },
-          // The round's other threads plan the same: a thread is a few hundred bytes of the call.
-          [checkedThread(reviewThread, delta, { files }, reviewerId)],
-        )[0],
+      const contentAt = (path: string): string | null => {
+        try {
+          return git(dir, "show", `${thread.now}:${path}`);
+        } catch {
+          return null;
+        }
+      };
+      const read = [...new Set([...paths, ...delta.gone.map((hunk) => hunk.path)])];
+      whole = fixCheckInputOf(
+        { title: mr.title, description: mr.description ?? "" },
+        files,
+        delta,
+        paths,
+        new Map(read.map((path) => [path, contentAt(path)])),
       );
-      inputs.set(round, input);
+      inputs.set(round, whole);
     }
+    const input =
+      whole === undefined || delta === null
+        ? null
+        : inputOfPlan(
+            plannedOnClaudeCode(whole.input, [
+              checkedThread(reviewThread, delta, { files }, reviewerId),
+            ])[0],
+          );
     const problem =
       delta === null
         ? "nothing changed since the review"
@@ -237,6 +236,7 @@ export const prepareThreads = (threads: readonly LabeledThread[]): PreparedThrea
       delta,
       reviewThread,
       input: fitted,
+      gone: whole?.gone ?? [],
       checked: checkedThread(
         reviewThread,
         delta ?? {

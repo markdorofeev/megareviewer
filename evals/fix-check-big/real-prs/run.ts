@@ -212,7 +212,13 @@ for (let round = 1; round <= runs; round += 1) {
       });
       continue;
     }
-    const checked = checkAnswer(called.value.answer, one.reviewThread, one.delta, one.files);
+    const checked = checkAnswer(
+      called.value.answer,
+      one.reviewThread,
+      one.delta,
+      one.files,
+      one.gone,
+    );
     const score = scoreFixCheck(checked.verdict, one.thread.accepts);
     const { usage } = called.value;
     console.log(

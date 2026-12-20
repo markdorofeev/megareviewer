@@ -1,10 +1,11 @@
 // Builds a fix check case into what the server would send, and scores what it keeps.
 
 import type { CheckedThread, FixCheckInput } from "../src/application/ports/index.ts";
-import { checkedThread } from "../src/application/use-cases/fix-checks.ts";
+import { checkedThread, fixCheckInputOf } from "../src/application/use-cases/fix-checks.ts";
 import { type FileChange, parseUnifiedDiff } from "../src/domain/diff/index.ts";
 import {
   type FixVerdict,
+  type GoneSince,
   type ReviewThread,
   type SinceLastReview,
   sinceLastReview,
@@ -19,6 +20,8 @@ const AUTHOR = { id: "author", name: "Avery Author" };
 export interface PreparedFixCheck {
   readonly files: readonly FileChange[];
   readonly delta: SinceLastReview;
+  /** The delta's gone hunks read against the head, for the line check. */
+  readonly gone: readonly GoneSince[];
   readonly thread: ReviewThread;
   readonly input: FixCheckInput;
   readonly checked: CheckedThread;
@@ -65,33 +68,21 @@ export const prepareFixCheck = (evalCase: FixCheckCase): PreparedFixCheck => {
       originalCommit: null,
     })),
   };
-  const hunks = new Map(
-    files.flatMap((file) => file.hunks.map((hunk) => [hunk.id, hunk] as const)),
-  );
   const checked = checkedThread(thread, delta, { files }, REVIEWER.id);
-  const input = inputOfPlan(
-    plannedOnClaudeCode(
-      {
-        pullRequest: { title: evalCase.title, description: evalCase.prDescription },
-        hunks: delta.hunks.flatMap(({ hunkId, class: kind, interdiff }) => {
-          const hunk = hunks.get(hunkId);
-          return hunk === undefined || kind === "seen" ? [] : [{ hunk, class: kind, interdiff }];
-        }),
-        files: [
-          {
-            path: thread.path,
-            content: content ?? null,
-            leftOut: content === undefined ? "unreadable" : null,
-          },
-        ],
-      },
-      [checked],
-    )[0],
+  const read = [...new Set([thread.path, ...delta.gone.map((hunk) => hunk.path)])];
+  const { input: whole, gone } = fixCheckInputOf(
+    { title: evalCase.title, description: evalCase.prDescription },
+    files,
+    delta,
+    [thread.path],
+    new Map(read.map((path) => [path, evalCase.now[path] ?? null])),
   );
+  const input = inputOfPlan(plannedOnClaudeCode(whole, [checked])[0]);
   if (input === null) throw new Error(`${evalCase.name}: too large`);
   return {
     files,
     delta,
+    gone,
     thread,
     input,
     checked,

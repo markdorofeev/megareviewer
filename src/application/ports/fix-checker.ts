@@ -3,11 +3,18 @@ import type { FixAnswer, ModelSession, ModelUsage } from "../../domain/review/in
 import type { Result } from "../../domain/shared/index.ts";
 import type { CallOptions, PassError } from "./analysis-model.ts";
 
-/** A hunk the commits since the last review changed or added, as the check reads it. */
+/**
+ * A hunk the commits since the last review changed, added or took back, as the check reads it. A
+ * *gone* hunk is the last review's, none of whose lines is in the PR now: a fix that puts the base's
+ * code back leaves no hunk of the PR's, so the check reads it here.
+ */
 export interface FixCheckHunk {
   readonly hunk: Hunk;
-  readonly class: "changed" | "new";
-  /** A changed hunk against the lines the reviewer saw; null for a new one. */
+  readonly class: "changed" | "new" | "gone";
+  /**
+   * A changed hunk against the lines the reviewer saw; a gone one, what the reviewer saw against
+   * the head's lines in its place now; null for a new one.
+   */
   readonly interdiff: readonly DiffLine[] | null;
 }
 

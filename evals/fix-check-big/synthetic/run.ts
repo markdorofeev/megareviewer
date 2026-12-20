@@ -28,9 +28,9 @@ import {
   fixCheckMessage,
   fixCheckPrefix,
 } from "../../../src/adapters/model/shared/prompts/fix-check.ts";
-import type { FixCheckInput } from "../../../src/application/ports/index.ts";
 import {
   checkedThread,
+  fixCheckInputOf,
   MAX_CHECKS_AT_ONCE,
 } from "../../../src/application/use-cases/fix-checks.ts";
 import { type FileChange, parseUnifiedDiff } from "../../../src/domain/diff/index.ts";
@@ -184,18 +184,23 @@ const delta = sinceLastReview(
 if (delta === null) throw new Error("Nothing changed since the review");
 const threads = selected.map(toThread);
 
-// The round's input, as inputOf in src/application/use-cases/fix-checks.ts builds it: the delta's
-// changed and new hunks, and every thread's file at the head, fitted to the budget.
-const hunks = new Map(files.flatMap((file) => file.hunks.map((hunk) => [hunk.id, hunk] as const)));
+// The round's input, as checkFixes builds it, through fixCheckInputOf.
 const paths = [...new Set(threads.map((thread) => thread.path))];
-const unfitted: FixCheckInput = {
-  pullRequest: { title: TITLE, description: DESCRIPTION },
-  hunks: delta.hunks.flatMap(({ hunkId, class: kind, interdiff }) => {
-    const hunk = hunks.get(hunkId);
-    return hunk === undefined || kind === "seen" ? [] : [{ hunk, class: kind, interdiff }];
-  }),
-  files: paths.map((path) => ({ path, content: show("now", path), leftOut: null })),
+const showOrNull = (path: string): string | null => {
+  try {
+    return show("now", path);
+  } catch {
+    return null;
+  }
 };
+const read = [...new Set([...paths, ...delta.gone.map((hunk) => hunk.path)])];
+const { input: unfitted, gone } = fixCheckInputOf(
+  { title: TITLE, description: DESCRIPTION },
+  files,
+  delta,
+  paths,
+  new Map(read.map((path) => [path, showOrNull(path)])),
+);
 const plans = plannedOnClaudeCode(
   unfitted,
   threads.map((thread) => checkedThread(thread, delta, { files }, REVIEWER.id)),
@@ -350,7 +355,7 @@ for (let round = 1; round <= runs; round += 1) {
           });
           return;
         }
-        const kept = checkAnswer(called.value.answer, thread, delta, files);
+        const kept = checkAnswer(called.value.answer, thread, delta, files, gone);
         const right = big.accepts.includes(kept.verdict);
         const falseAddressed = kept.verdict === "addressed" && !big.accepts.includes("addressed");
         const { usage } = called.value;

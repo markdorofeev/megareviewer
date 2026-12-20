@@ -86,7 +86,7 @@ import { FlowBowTie } from "./FlowBowTie.tsx";
 import { FlowLanes } from "./FlowLanes.tsx";
 import { FlowRows } from "./FlowRows.tsx";
 import { flowPaths } from "./flow-paths.ts";
-import { GoneHunks } from "./GoneHunks.tsx";
+import { GoneHunks, goneAnchor } from "./GoneHunks.tsx";
 import { DraftGuardrail } from "./Guardrail.tsx";
 import { type HunkDeps, hunkAnchor, type SincePart } from "./HunkView.tsx";
 import { barButtons, submittedLabel, verdictAfter } from "./header-buttons.ts";
@@ -865,6 +865,23 @@ const Review = ({
             {check.lines.map((lines) => {
               const part = partOfLines(lines);
               const ref = `${lines.path.split("/").at(-1)} ${lineRef(lines.side, lines.startLine, lines.line)}`;
+              const { gone } = lines;
+              // Lines in the place of a gone hunk go to it, as Since your review shows it.
+              if (gone !== undefined && delta?.gone.some((hunk) => hunk.id === gone) === true) {
+                return (
+                  <button
+                    key={ref}
+                    type="button"
+                    className="ml-1.5 rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
+                    onClick={() => {
+                      if (viewChoice !== "since") setViewChoice("since");
+                      scrollTo(goneAnchor(gone));
+                    }}
+                  >
+                    <RefChip>{ref}</RefChip>
+                  </button>
+                );
+              }
               return part === null ? (
                 <span key={ref} className="ml-1.5">
                   <RefChip>{ref}</RefChip>

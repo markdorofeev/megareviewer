@@ -4,6 +4,7 @@ import {
   checkAnswer,
   codeFacts,
   type FixAnswer,
+  goneSince,
   type LastReview,
   linesThen,
   type ReviewThread,
@@ -400,6 +401,125 @@ rename to new.ts
     ];
     const checked = checkAnswer(answer({ lines }), thread(), since, renamed);
     expect(checked.lines).toEqual(lines);
+  });
+});
+
+describe("a fix that puts the base's code back", () => {
+  const BASE = "export function charge(amount) {\n  return pay(amount);\n}\n";
+  /** The PR doubled the charge; the push put the base's line back, so the PR has no hunk there. */
+  const doubled = parse(`diff --git a/src/charge.ts b/src/charge.ts
+--- a/src/charge.ts
++++ b/src/charge.ts
+@@ -1,3 +1,3 @@
+ export function charge(amount) {
+-  return pay(amount);
++  return pay(amount * 2);
+ }
+`);
+  const restored = parse(`diff --git a/src/other.ts b/src/other.ts
+--- a/src/other.ts
++++ b/src/other.ts
+@@ -1,1 +1,2 @@
+ a
++b
+`);
+  const since = () => {
+    const found = sinceLastReview(LAST_REVIEW, doubled, restored);
+    if (found === null) throw new Error("No delta");
+    return found;
+  };
+  const gone = () => {
+    const [hunk] = since().gone;
+    if (hunk === undefined) throw new Error("Nothing gone");
+    return goneSince(hunk, undefined, BASE);
+  };
+  const onCharge = (startLine: number, line: number) => ({
+    path: "src/charge.ts",
+    side: "new" as const,
+    startLine,
+    line,
+  });
+
+  it("reads the gone hunk against the head: what the reviewer saw, and the base's line back", () => {
+    expect(gone().lines.map((line) => [line.kind, line.oldLine, line.newLine, line.text])).toEqual([
+      ["context", 1, 1, "export function charge(amount) {"],
+      ["del", 2, null, "  return pay(amount * 2);"],
+      ["add", null, 2, "  return pay(amount);"],
+      ["context", 3, 3, "}"],
+    ]);
+  });
+
+  it("finds the head's lines past the PR's hunks above them", () => {
+    const [hunk] = since().gone;
+    if (hunk === undefined) throw new Error("Nothing gone");
+    const above = parse(`diff --git a/src/charge.ts b/src/charge.ts
+--- a/src/charge.ts
++++ b/src/charge.ts
+@@ -0,0 +1,2 @@
++import { pay } from "./pay";
++
+`)[0];
+    const read = goneSince(hunk, above, `import { pay } from "./pay";\n\n${BASE}`);
+    expect(read.lines.find((line) => line.kind === "add")).toMatchObject({
+      newLine: 4,
+      text: "  return pay(amount);",
+    });
+  });
+
+  it("is all the reviewer saw when the file isn't at the head", () => {
+    expect(new Set(goneSince(gone().hunk, undefined, null).lines.map((line) => line.kind))).toEqual(
+      new Set(["del"]),
+    );
+  });
+
+  it("keeps an addressed on the restored line, marked with its gone hunk", () => {
+    const answer: FixAnswer = {
+      verdict: "addressed",
+      reason: "The charge isn't doubled any more.",
+      lines: [onCharge(1, 3)],
+    };
+    const checked = checkAnswer(answer, thread({ line: null, outdated: true }), since(), restored, [
+      gone(),
+    ]);
+    expect(checked.verdict).toBe("addressed");
+    expect(checked.lines).toEqual([{ ...onCharge(2, 2), gone: gone().hunk.id }]);
+    // Without the gone hunk, nothing there counts: the restore is invisible.
+    expect(
+      checkAnswer(answer, thread({ line: null, outdated: true }), since(), restored).verdict,
+    ).toBe("unclear");
+  });
+
+  it("lets a verdict that says nothing changed rest on the gone hunk's head lines", () => {
+    const checked = checkAnswer(
+      { verdict: "not-addressed", reason: "Still doubled.", lines: [onCharge(1, 3)] },
+      thread({ line: null, outdated: true }),
+      since(),
+      restored,
+      [gone()],
+    );
+    expect(checked.lines).toEqual([{ ...onCharge(1, 3), gone: gone().hunk.id }]);
+  });
+
+  it("splits a range where it passes from the PR's own hunk to a gone hunk's lines", () => {
+    const pushedDown = parse(`diff --git a/src/charge.ts b/src/charge.ts
+--- a/src/charge.ts
++++ b/src/charge.ts
+@@ -0,0 +1,5 @@
++a
++b
++c
++d
++e
+`)[0];
+    const below = goneSince(gone().hunk, pushedDown, `a\nb\nc\nd\ne\n${BASE}`);
+    const checked = checkAnswer(
+      { verdict: "not-addressed", reason: "Still doubled.", lines: [onCharge(4, 7)] },
+      thread({ line: null, outdated: true }),
+      { ...since(), hunks: [{ hunkId: charge.id, class: "new", interdiff: null }] },
+      NOW,
+      [below],
+    );
+    expect(checked.lines).toEqual([onCharge(4, 5), { ...onCharge(6, 7), gone: below.hunk.id }]);
   });
 });
 

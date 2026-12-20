@@ -11,11 +11,13 @@ import type {
 import {
   checkedThread,
   type FixCheckPlan,
+  fixCheckInputOf,
   planFixChecks,
 } from "../../../src/application/use-cases/fix-checks.ts";
 import { type FileChange, parseUnifiedDiff } from "../../../src/domain/diff/index.ts";
 import {
   type FixVerdict,
+  type GoneSince,
   type ReviewThread,
   type SinceLastReview,
   sinceLastReview,
@@ -83,6 +85,8 @@ export interface PreparedRound {
   readonly head: string;
   readonly files: readonly FileChange[];
   readonly delta: SinceLastReview;
+  /** The delta's gone hunks read against the head, for the line check. */
+  readonly gone: readonly GoneSince[];
   /** The round's shared input, which a thread gets when the model holds it. */
   readonly whole: FixCheckInput;
   readonly threads: readonly PreparedThread[];
@@ -141,9 +145,6 @@ export const prepareRound = (
     files,
   );
   if (delta === null) throw new Error(`${head}: nothing changed since the review`);
-  const hunks = new Map(
-    files.flatMap((file) => file.hunks.map((hunk) => [hunk.id, hunk] as const)),
-  );
   const threads = THREADS.map((spec, index) => {
     const content = fileAt(repo, head, spec.path);
     if (content === null) throw new Error(`${spec.id}: ${spec.path} isn't at ${head}`);
@@ -158,14 +159,14 @@ export const prepareRound = (
     };
   });
   const paths = [...new Set(THREADS.map((spec) => spec.path))];
-  const whole: FixCheckInput = {
-    pullRequest: pullRequestOf(repo, head),
-    hunks: delta.hunks.flatMap(({ hunkId, class: kind, interdiff }) => {
-      const hunk = hunks.get(hunkId);
-      return hunk === undefined || kind === "seen" ? [] : [{ hunk, class: kind, interdiff }];
-    }),
-    files: paths.map((path) => ({ path, content: fileAt(repo, head, path), leftOut: null })),
-  };
+  const read = [...new Set([...paths, ...delta.gone.map((hunk) => hunk.path)])];
+  const { input: whole, gone } = fixCheckInputOf(
+    pullRequestOf(repo, head),
+    files,
+    delta,
+    paths,
+    new Map(read.map((path) => [path, fileAt(repo, head, path)])),
+  );
   const plans = planFixChecks(
     whole,
     threads.map((one) => one.checked),
@@ -175,6 +176,7 @@ export const prepareRound = (
     head,
     files,
     delta,
+    gone,
     whole,
     threads: threads.map((one, at) => ({
       ...one,

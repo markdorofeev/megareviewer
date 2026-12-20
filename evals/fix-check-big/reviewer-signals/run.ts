@@ -145,7 +145,13 @@ for (let round = 1; round <= runs; round += 1) {
       save();
       continue;
     }
-    const checked = checkAnswer(called.value.answer, one.reviewThread, one.delta, one.files);
+    const checked = checkAnswer(
+      called.value.answer,
+      one.reviewThread,
+      one.delta,
+      one.files,
+      one.gone,
+    );
     const lineCheck =
       checked.verdict !== called.value.answer.verdict
         ? "mended-verdict"

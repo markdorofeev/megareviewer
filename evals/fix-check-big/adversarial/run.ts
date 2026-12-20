@@ -304,7 +304,7 @@ for (const arm of arms) {
             ? checkAnswer(answer, one.thread, round.push.delta, round.push.files)
             : arm === "push-diff-pr"
               ? checkAnswer(answer, one.thread, round.pushPrFiles.delta, round.pushPrFiles.files)
-              : checkAnswer(answer, one.thread, round.delta, round.files);
+              : checkAnswer(answer, one.thread, round.delta, round.files, round.gone);
         const score = scoreFixCheck(kept.verdict, one.spec.accepts);
         const lineCheck =
           kept.verdict !== answer.verdict

@@ -343,7 +343,13 @@ const roundOf = async (number: number): Promise<{ calls: CallResult[]; wallSecon
             ...common,
           };
         }
-        const checked = checkAnswer(called.value.answer, one.thread, round.delta, round.files);
+        const checked = checkAnswer(
+          called.value.answer,
+          one.thread,
+          round.delta,
+          round.files,
+          round.gone,
+        );
         const score = scoreFixCheck(checked.verdict, one.accepts);
         const { usage } = called.value;
         return {

@@ -3,13 +3,18 @@
 // (`sinceLastReview`, `planFixChecks`, `checkedThread`), as `checkFixes` does.
 
 import type { CheckedThread, FixCheckInput } from "../../../src/application/ports/index.ts";
-import { checkedThread, type FixCheckPlan } from "../../../src/application/use-cases/fix-checks.ts";
+import {
+  checkedThread,
+  type FixCheckPlan,
+  fixCheckInputOf,
+} from "../../../src/application/use-cases/fix-checks.ts";
 import {
   type FileChange,
   findMechanicalProofs,
   parseUnifiedDiff,
 } from "../../../src/domain/diff/index.ts";
 import {
+  type GoneSince,
   type ReviewThread,
   type SinceLastReview,
   sinceLastReview,
@@ -49,6 +54,8 @@ export interface PreparedRound {
   readonly scenario: Scenario;
   readonly files: readonly FileChange[];
   readonly delta: SinceLastReview;
+  /** The delta's gone hunks read against the head, for the line check. */
+  readonly gone: readonly GoneSince[];
   /** The shared input when every thread gets it, else null: some get their own, or none. */
   readonly input: FixCheckInput | null;
   /** The input before it was fitted, to say what was left out. */
@@ -218,21 +225,15 @@ export const prepareRound = (scenario: Scenario): PreparedRound => {
   // The arms that aren't the product take an input whole or not at all.
   const fitted = (input: FixCheckInput) =>
     checkedThreads.every((thread) => sized.fits(input, thread)) ? input : null;
-  const hunks = new Map(
-    files.flatMap((file) => file.hunks.map((hunk) => [hunk.id, hunk] as const)),
-  );
   const paths = [...new Set(threads.map((thread) => thread.path))];
-  const unfitted: FixCheckInput = {
-    pullRequest: { title: scenario.title, description: scenario.prDescription },
-    hunks: delta.hunks.flatMap(({ hunkId, class: kind, interdiff }) => {
-      const hunk = hunks.get(hunkId);
-      return hunk === undefined || kind === "seen" ? [] : [{ hunk, class: kind, interdiff }];
-    }),
-    files: paths.map((path) => {
-      const content = now[path] ?? null;
-      return { path, content, leftOut: content === null ? ("unreadable" as const) : null };
-    }),
-  };
+  const read = [...new Set([...paths, ...delta.gone.map((hunk) => hunk.path)])];
+  const { input: unfitted, gone } = fixCheckInputOf(
+    { title: scenario.title, description: scenario.prDescription },
+    files,
+    delta,
+    paths,
+    new Map(read.map((path) => [path, now[path] ?? null])),
+  );
   const plans = plannedOnClaudeCode(unfitted, checkedThreads);
   const input = plans.every((plan) => plan.kind === "shared") ? unfitted : null;
   return {
@@ -252,6 +253,7 @@ export const prepareRound = (scenario: Scenario): PreparedRound => {
     scenario,
     files,
     delta,
+    gone,
     input,
     unfitted,
     threads: threads.map((thread, at) => {

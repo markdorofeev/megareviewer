@@ -1,4 +1,4 @@
-import type { FileChange, Hunk } from "../../../../src/domain/diff/index.ts";
+import type { FileChange, Hunk, HunkId } from "../../../../src/domain/diff/index.ts";
 import { FilePath, HunkCard, languageOf } from "../../review/index.ts";
 
 /** A gone hunk's file as the card needs it: its path, the one hunk, nothing to open around it. */
@@ -15,6 +15,9 @@ const fileOf = (hunk: Hunk): FileChange => ({
   deletions: hunk.lines.filter((line) => line.kind === "del").length,
 });
 
+/** Where a gone hunk is on the page, for a fix check that rests on the lines in its place. */
+export const goneAnchor = (id: HunkId): string => `gone-${id}`;
+
 /**
  * What closes Since your review: the hunks of the last review none of whose lines is in the PR
  * now, each its file and the lines it had, read-only. The author took them back.
@@ -30,6 +33,7 @@ export const GoneHunks = ({ hunks }: { readonly hunks: readonly Hunk[] }) =>
         return (
           <section
             key={hunk.id}
+            id={goneAnchor(hunk.id)}
             aria-label={hunk.path}
             data-slot="gone-hunk"
             className="rounded-lg border bg-card"
