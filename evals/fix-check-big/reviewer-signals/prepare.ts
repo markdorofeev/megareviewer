@@ -75,7 +75,7 @@ const zeroContextHunks = (diff: string): ZeroContextHunk[] =>
   }));
 
 /** Where a line of `from` is in `to`, or null when the diff between them changed it. */
-const placeLine = (
+export const placeLine = (
   dir: string,
   from: string,
   to: string,

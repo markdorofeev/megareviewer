@@ -1,5 +1,6 @@
 // Free: the line check of today on the answers of 2026-12-19, as the model wrote them.
-// node evals/fix-check-big/scale/replay-lines.ts <clone>
+// node evals/fix-check-big/scale/replay-lines.ts <clone> [<results name prefix>...]
+// By default the answers of 2026-12-19; a prefix picks other results, as step 1's of 2026-12-20.
 // A result keeps the lines the check kept and names each range it dropped, so the answer's own
 // lines are both together. Each is checked again against its size's delta and diff, as the server
 // would now, and each answer's verdict and lines are compared with what the old check kept.
@@ -10,7 +11,8 @@ import { scoreFixCheck } from "../../fix-check-score.ts";
 import { type PreparedRound, prepareRound } from "./prepare.ts";
 import { SIZE_HEADS } from "./sizes.ts";
 
-const [repo] = process.argv.slice(2);
+const [repo, ...given] = process.argv.slice(2);
+const prefixes = given.length > 0 ? given : ["2026-12-19"];
 if (repo === undefined) throw new Error("Usage: replay-lines.ts <clone>");
 
 const RESULTS = new URL("./results/", import.meta.url);
@@ -55,7 +57,9 @@ const totals = {
   clippedNow: 0,
 };
 const changed: string[] = [];
-for (const name of readdirSync(RESULTS).filter((one) => one.startsWith("2026-12-19"))) {
+for (const name of readdirSync(RESULTS).filter((one) =>
+  prefixes.some((prefix) => one.startsWith(prefix)),
+)) {
   const result = JSON.parse(readFileSync(new URL(name, RESULTS), "utf8")) as {
     size: string;
     calls: Kept[];

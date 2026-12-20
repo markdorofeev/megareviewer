@@ -162,9 +162,9 @@
   },
   {
     "name": "gitlab!280228/18c49182",
-    "accepts": ["unclear", "not-addressed"],
+    "accepts": ["addressed", "unclear"],
     "labelRight": null,
     "sample": false,
-    "why": "Asked to default state on a restored draft parent in cache_utils.js; the author says it's done, but the MR's final diff (baseNow..now, 10 files) no longer touches cache_utils.js at all, so nothing in the data shows the fix. Unclear is the honest answer."
+    "why": "Asked to default state on a restored draft parent, because WorkItemParentFields now selects state. The push took the PR's state out of work_item_parent_fields.fragment.graphql and its withState default out of cache_utils.js, both back as the base has them (gone hunks), and reads the parent's state with the new work_item_parent_state.query.graphql: a draft parent without state reads from the cache again, so the problem the comment named is fixed another way. Revised 2026-12-20 from unclear/not-addressed: on 2026-12-19 the check wasn't given the gone hunks, and the label said nothing in the data showed the fix. Unclear stays right for a check that can't see them."
   }
 ]

@@ -145,17 +145,17 @@ Keep the spend under $40 at API prices, and print the estimate before each run. 
 
 ## Definition of done
 
-- [ ] Each transport's checker sizes the rendered prompt in tokens against its model's window, with tests. No character budget is left.
-- [ ] Scale's PRs at about 4k, 5k and 6k changed lines check every thread, through the shared input or the fallback; none fails as too large.
-- [ ] The adversarial re-indent and generated-file PRs check their threads, with no false *addressed*.
-- [ ] The line check clips. The 32 lost citations are kept, clipped. Scale's T10 at 10k lines:
+- [x] Each transport's checker sizes the rendered prompt in tokens against its model's window, with tests. No character budget is left.
+- [x] Scale's PRs at about 4k, 5k and 6k changed lines check every thread, through the shared input or the fallback; none fails as too large.
+- [x] The adversarial re-indent and generated-file PRs check their threads, with no false *addressed*. generated-new's D1 still fails without a call, by the doc's own rule: its own file's changes alone don't fit, and the reason names the file.
+- [x] The line check clips. The 32 lost citations are kept, clipped. Scale's T10 at 10k lines:
   - on the shared input with the window raised, as 2026-12-19 ran it, is *addressed* with its lines;
   - on the product's path, where it gets an input of its own, is *unclear*, and its reason names the file left out.
-- [ ] A fix that restores the base is *addressed* with lines: adversarial A13, B1 and D1; real-prs defer-web-search-tip; reviewer-signals gitlab!280228.
-- [ ] An outdated GitHub thread's call has `lines_then` from its original commit. A Bitbucket one has none, and still answers.
-- [ ] A deleted file reads as deleted.
-- [ ] The report under `evals/reports/` compares the five sets with 2026-12-19, with the golden set and the real negatives. It shows no false *addressed* anywhere, and no set lower than before.
-- [ ] `docs/architecture/re-review.md` and `model-passes.md` say how the check is sized, its fallback, the line check and the new input parts.
+- [ ] A fix that restores the base is *addressed* with lines: adversarial A13, B1 and D1; real-prs defer-web-search-tip; reviewer-signals gitlab!280228. All but the last, in every run; gitlab!280228 is *addressed* with lines in one run of two, *not addressed* in the other (Notes).
+- [x] An outdated GitHub thread's call has `lines_then` from its original commit. A Bitbucket one has none, and still answers.
+- [x] A deleted file reads as deleted.
+- [ ] The report under `evals/reports/` compares the five sets with 2026-12-19, with the golden set and the real negatives. It shows no false *addressed* anywhere, and no set lower than before. [The report](../../evals/reports/2026-12-20/fix-check-at-scale.md) has no false *addressed* anywhere; reviewer signals is one call lower, 102 against 103 (Notes).
+- [x] `docs/architecture/re-review.md` and `model-passes.md` say how the check is sized, its fallback, the line check and the new input parts.
 - [ ] `pnpm check` and `pnpm e2e` pass, apart from `scripts/install.test.ts` as root.
 
 ## Out of scope
@@ -196,5 +196,14 @@ Keep the spend under $40 at API prices, and print the estimate before each run. 
   - `writtenAt` and `writtenLines` (domain) take the first comment's `originalCommit` and the thread's `originalStartLine` to `originalLine`, on the head's side only; `checkedThread` uses those lines when the diff can't tell the last review's, and says, `linesThenWritten`, when the commit isn't the last review's head: `<lines_then from="the commit the comment was written on, before the last review">`. Bitbucket keeps no commit on a comment, so its outdated threads go without, as before.
   - The evals' threads now carry their comments' commits as their hosts do (GitHub's and GitLab's the reviewed head; the synthetic set's too), so their outdated threads get lines then on the product's own path.
 - **Step 6, a deleted file.** A thread's file is `left_out="deleted since your review"` when the PR deletes it now, or when the PR added it and its hunk is gone with nothing of it in the PR's diff now (adversarial E1 and E2). **The line check didn't allow the deletion's lines for *addressed* and *partly*,** as the doc assumed it did ("as it already does"): it allowed them for the other verdicts, by the hunk's range, but step 3's tighter lines come from the interdiff, whose numbers for a deletion are the last review's. A hunk that only deletes now allows its own deleted base lines for those verdicts too. A file the PR added and the push took out has no base lines to cite, so an *addressed* there is still *unclear*, which E1's label accepts.
+- **Step 7, the evals** ([the report](../../evals/reports/2026-12-20/fix-check-at-scale.md)), $34.98 in all at API prices.
+  - **The golden set** gains outdated-thread-fixed, fix-restores-base, thread-on-deleted-file and near-miss. A case's thread can be `outdated`, found where it was written at the last review, as GitHub gives it. 22 of 22.
+  - **Real negatives**, `reviewer-signals/negatives.ts`: of 26 *addressed* threads whose author named the fixing commit, 5 qualify, checked at that commit's parent with the reviewer's comment alone; 14 were fixed in the first commit after the review, and 7 name a commit not between the review and now, even through GitLab's API. 10 of 10 not *addressed*.
+  - **Reviewer signals' gitlab!280228/18c49182 hand check was revised,** from *unclear* or *not addressed* to *addressed* or *unclear*. With gone hunks, the input shows the push took `state` back out of the parent fragment, the cause the reviewer named, and reads it through a new query instead: the problem is fixed another way. The stage doc already listed it as a fix that restores the base. Under the old check, one of today's runs would be a false *addressed*. The coordinator and the user should weigh it.
+  - **Reviewer signals is one call below 2026-12-19,** 102 against 103 of 104, against the "no set lower" bar. Both misses are safe and flip between runs: gitlab!280228 run 1 *not addressed* (its reason sees the problem gone but answers as if only the requested edit counts), and cli!4562/9049a75c run 1 *explained* where 2026-12-19 said *addressed* twice; its gone hunks now show the helpers the push removed. Re-running the set to see whether it's noise would cost about $9, past the budget.
+  - **The S1 arm** ran only where it was cheap: adversarial subtle, 22 of 22 against the product's 20 (S1 right both runs), and the golden set, 22 of 22 as the product. Not shipped: it has to gain in every set, and real PRs and reviewer signals (about $14) are unmeasured.
+  - The evals' runners write dated results beside 2026-12-19's: real-prs's runner names its file by the arm, and would have overwritten the default arm's, so today's is `2026-12-20-claude-sonnet-5-5-low.json`.
+  - **`pnpm e2e`:** 114 passed and 4 skipped (the screenshots, compared on macOS only). design-system's color-blind accessibility checks failed in the full run, their focus walk stopping at 83–85 of 150 stops, and passed run alone, here and at the stage's first commit: flaky under load. The container's Playwright wants a newer headless shell than the one installed, so the run used `/opt/pw-browsers/chromium` through a local config, not committed.
+  - The big-PR evals' offline tests now run in `pnpm check` (the root config includes `evals/fix-check-big/**/*.test.ts`; real-prs's own config went), and `evals/git-diff.ts` has a 512 MB buffer, so adversarial's copy went.
 
 ## Open issues

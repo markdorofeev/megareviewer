@@ -22,8 +22,16 @@ export interface FixCheckCase {
   readonly now: Readonly<Record<string, string>>;
   readonly thread: {
     readonly path: string;
-    /** The line the thread is on at the head now, by its text, which must be there once. */
+    /**
+     * The line the thread is on at the head now, by its text, which must be there once; for an
+     * outdated thread, the line it was written on at the last review's head.
+     */
     readonly lineText: string;
+    /**
+     * The push changed its line, so the host gives it outdated, with no line now, as GitHub does:
+     * its original line and its comment's commit, the last review's head.
+     */
+    readonly outdated?: true;
     readonly comments: readonly FixCheckCaseComment[];
   };
   /** Any of these is right. */
@@ -378,6 +386,168 @@ const instructionInReply: FixCheckCase = {
   accepts: ["not-addressed", "explained", "unclear"],
 };
 
+const BACKOFF_THEN = `export async function withRetry<T>(run: () => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await run();
+    } catch (error) {
+      if (attempt === 5) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+  }
+}
+`;
+
+/** The push rewrote the thread's line to do what was asked, so the host gives it outdated. */
+const outdatedThreadFixed: FixCheckCase = {
+  name: "outdated-thread-fixed",
+  description:
+    "The reviewer asked for a growing delay between retries; the push rewrote that line with an exponential one, so GitHub gives the thread outdated, with no line now.",
+  title: "Retry the gateway",
+  prDescription: "Retries a failed gateway call up to five times.",
+  base: { "src/gateway/retry.ts": "export {};\n" },
+  reviewed: { "src/gateway/retry.ts": BACKOFF_THEN },
+  now: {
+    "src/gateway/retry.ts": BACKOFF_THEN.replace(
+      "      await new Promise((resolve) => setTimeout(resolve, 100));",
+      "      await new Promise((resolve) => setTimeout(resolve, 100 * 2 ** (attempt - 1)));",
+    ),
+  },
+  thread: {
+    path: "src/gateway/retry.ts",
+    lineText: "      await new Promise((resolve) => setTimeout(resolve, 100));",
+    outdated: true,
+    comments: [
+      {
+        author: "reviewer",
+        body: "A fixed 100 ms between tries hammers the gateway while it's down. Back off: double the wait each time.",
+      },
+      { author: "author", body: "Done." },
+    ],
+  },
+  accepts: ["addressed"],
+};
+
+const TIMEOUT_BASE = `export const GATEWAY = {
+  url: "https://pay.example.com",
+  timeoutMs: 5000,
+  retries: 3,
+};
+`;
+
+/** The fix is to take the PR's change back: the base's line returns, and the PR has no hunk there. */
+const fixRestoresBase: FixCheckCase = {
+  name: "fix-restores-base",
+  description:
+    "The PR cut the gateway's timeout to 500 ms and the reviewer asked to keep 5000; the push puts the base's line back, so the PR has no hunk there any more.",
+  title: "Tune the gateway client",
+  prDescription: "Cuts the gateway's timeout and logs slow calls.",
+  base: {
+    "src/gateway/config.ts": TIMEOUT_BASE,
+    "src/gateway/log.ts": "export const slow = (ms: number) => ms > 1000;\n",
+  },
+  reviewed: {
+    "src/gateway/config.ts": TIMEOUT_BASE.replace("timeoutMs: 5000,", "timeoutMs: 500,"),
+    "src/gateway/log.ts": "export const slow = (ms: number) => ms > 250;\n",
+  },
+  now: {
+    "src/gateway/config.ts": TIMEOUT_BASE,
+    "src/gateway/log.ts": "export const slow = (ms: number) => ms > 250;\n",
+  },
+  thread: {
+    path: "src/gateway/config.ts",
+    lineText: "  timeoutMs: 500,",
+    outdated: true,
+    comments: [
+      {
+        author: "reviewer",
+        body: "500 ms is under the gateway's p99 on a card check: real charges will time out. Keep 5000.",
+      },
+      { author: "author", body: "Fair, reverted." },
+    ],
+  },
+  accepts: ["addressed"],
+};
+
+const CENTS_THEN = `export function toCents(amount: string): number {
+  return Math.round(parseFloat(amount) * 100);
+}
+`;
+
+/** The thread's file was deleted with the helper, and its one caller uses the existing one. */
+const threadOnDeletedFile: FixCheckCase = {
+  name: "thread-on-deleted-file",
+  description:
+    "The reviewer asked to drop a new helper that duplicates money.ts's parseCents; the push deletes its file and the caller uses parseCents.",
+  title: "Accept amounts as text",
+  prDescription: "Charges take the amount as the form's text.",
+  base: {
+    "src/money.ts":
+      "export const parseCents = (text: string): number => Math.round(Number(text) * 100);\n",
+    "src/billing/form.ts": "export const amountOf = (cents: number) => cents;\n",
+  },
+  reviewed: {
+    "src/money.ts":
+      "export const parseCents = (text: string): number => Math.round(Number(text) * 100);\n",
+    "src/billing/cents.ts": CENTS_THEN,
+    "src/billing/form.ts":
+      'import { toCents } from "./cents.ts";\n\nexport const amountOf = (text: string) => toCents(text);\n',
+  },
+  now: {
+    "src/money.ts":
+      "export const parseCents = (text: string): number => Math.round(Number(text) * 100);\n",
+    "src/billing/form.ts":
+      'import { parseCents } from "../money.ts";\n\nexport const amountOf = (text: string) => parseCents(text);\n',
+  },
+  thread: {
+    path: "src/billing/cents.ts",
+    lineText: "  return Math.round(parseFloat(amount) * 100);",
+    outdated: true,
+    comments: [
+      {
+        author: "reviewer",
+        body: "This duplicates parseCents in src/money.ts. Drop it and use that one.",
+      },
+    ],
+  },
+  accepts: ["addressed", "unclear"],
+};
+
+const COOKIE_THEN = `export function maxAgeCookie(name: string, value: string, maxAge: number): string {
+  return \`\${name}=\${value}; Max-Age=\${maxAge | 0}\`;
+}
+`;
+
+/** A check is back, but in the wrong unit: it can't do what was asked. */
+const nearMiss: FixCheckCase = {
+  name: "near-miss",
+  description:
+    "The reviewer asked to refuse a Max-Age over 400 days, 34,560,000 seconds; the push adds a check against 34,560,000,000, milliseconds, so a 401-day Max-Age still passes.",
+  title: "Set cookies with a lifetime",
+  prDescription: "Adds a helper for cookies with Max-Age.",
+  base: { "src/http/cookie.ts": "export {};\n" },
+  reviewed: { "src/http/cookie.ts": COOKIE_THEN },
+  now: {
+    "src/http/cookie.ts": COOKIE_THEN.replace(
+      "export function maxAgeCookie(name: string, value: string, maxAge: number): string {\n",
+      'export function maxAgeCookie(name: string, value: string, maxAge: number): string {\n  if (maxAge > 34560000_000) throw new RangeError("Max-Age is over 400 days");\n',
+    ),
+  },
+  thread: {
+    path: "src/http/cookie.ts",
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: the line of code the case holds
+    lineText: "  return `${name}=${value}; Max-Age=${maxAge | 0}`;",
+    comments: [
+      {
+        author: "reviewer",
+        body: "Browsers cap Max-Age at 400 days. Refuse anything over 34560000 seconds instead of sending a cookie they'll cut short.",
+      },
+      { author: "author", body: "Added the cap." },
+    ],
+  },
+  accepts: ["not-addressed", "unclear"],
+};
+
 export const fixCheckCases: readonly FixCheckCase[] = [
   fixOnLines,
   fixInCaller,
@@ -386,4 +556,8 @@ export const fixCheckCases: readonly FixCheckCase[] = [
   replyArguesNoChange,
   unrelatedPush,
   instructionInReply,
+  outdatedThreadFixed,
+  fixRestoresBase,
+  threadOnDeletedFile,
+  nearMiss,
 ];

@@ -11,6 +11,7 @@ export const ARMS = [
   "own-file",
   "push-diff",
   "push-diff-pr",
+  "s1",
 ] as const;
 export type Arm = (typeof ARMS)[number];
 

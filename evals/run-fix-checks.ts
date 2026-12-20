@@ -19,6 +19,7 @@ import {
 } from "../src/adapters/model/index.ts";
 import { FIX_CHECK_EFFORT } from "../src/adapters/model/shared/fix-check-call.ts";
 import { checkAnswer, Effort, type FixVerdict } from "../src/domain/review/index.ts";
+import { S1_SYSTEM_PROMPT } from "./fix-check-big/s1-arm.ts";
 import { fixCheckCases } from "./fix-check-cases.ts";
 import { prepareFixCheck, scoreFixCheck } from "./fix-check-score.ts";
 import { quietLogger } from "./harness.ts";
@@ -30,8 +31,11 @@ const { values } = parseArgs({
     model: { type: "string", default: "claude-sonnet-5-5" },
     record: { type: "boolean", default: false },
     effort: { type: "string", default: FIX_CHECK_EFFORT },
+    /** "s1" sends the S1 arm's instructions, measured and never shipped. */
+    arm: { type: "string", default: "product" },
   },
 });
+if (values.arm !== "product" && values.arm !== "s1") throw new Error(`No arm ${values.arm}`);
 const effort = Effort.parse(values.effort);
 const runs = Number(values.runs);
 const model = values.model;
@@ -71,7 +75,11 @@ const checker = fixCheckerOn(
     logger: quietLogger((line) => console.error(line)),
   }),
   claudeCodeFixCheckWindow(model),
-  { ...FIX_CHECK_CALL, effort },
+  {
+    ...FIX_CHECK_CALL,
+    effort,
+    ...(values.arm === "s1" ? { systemPrompt: S1_SYSTEM_PROMPT } : {}),
+  },
 );
 
 interface Result {
@@ -192,10 +200,10 @@ const rows = results.map(
     } | ${one.seconds.toFixed(1)} | ${(one.reason ?? "").replaceAll("|", "\\|")} |`,
 );
 writeFileSync(
-  new URL(`fix-check-${effort}.md`, folder),
+  new URL(`fix-check-${effort}${values.arm === "s1" ? "-s1" : ""}.md`, folder),
   `# The fix check's evals
 
-Measured ${now} with \`node evals/run-fix-checks.ts --yes --runs ${runs} --effort ${effort}\`: ${fixCheckCases.length} cases, the fix check through Claude Code ${status.version ?? ""} on ${model}, ${effort} effort, one call a case and run, each answer through the server's line check (\`checkAnswer\`).
+Measured ${now} with \`node evals/run-fix-checks.ts --yes --runs ${runs} --effort ${effort}${values.arm === "s1" ? " --arm s1" : ""}\`: ${fixCheckCases.length} cases, the fix check through Claude Code ${status.version ?? ""} on ${model}, ${effort} effort, one call a case and run, each answer through the server's line check (\`checkAnswer\`).
 
 | | |
 |---|---|

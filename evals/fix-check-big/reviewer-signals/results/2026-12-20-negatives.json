@@ -1,0 +1,347 @@
+{
+  "model": "claude-sonnet-5-5",
+  "effort": "low",
+  "claudeCode": "2.1.353",
+  "results": [
+    {
+      "name": "cli!4562/fd79ffbe~before-fix",
+      "project": "gitlab-org/cli",
+      "round": "gitlab-org/cli!4562 mkhalifa3 e25e190321e3a9ad167f6d368b2190c4758ee85d 69c319cdf382dace81c976051794888f84c55c19",
+      "run": 1,
+      "label": "not-addressed",
+      "outdated": false,
+      "leftOut": [],
+      "prLines": 892,
+      "sinceLines": 697,
+      "chars": 71296,
+      "seconds": 2.142,
+      "answered": "not-addressed",
+      "kept": "not-addressed",
+      "reason": "cacheJobToken in docker.go still calls RequireAttribution(o.requireAttribution) and keeps the unreachable `case strictErr != nil` branch. The changes since the review don't touch this file or pass a resolved strict value in.",
+      "lines": [
+        {
+          "path": "internal/commands/artifactcentral/login/docker.go",
+          "side": "new",
+          "startLine": 100,
+          "line": 100
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.13811980000000001,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 638,
+        "cacheWrite": 33963,
+        "output": 220
+      },
+      "error": null
+    },
+    {
+      "name": "lsp!5253/de131304~before-fix",
+      "project": "gitlab-org/editor-extensions/gitlab-lsp",
+      "round": "gitlab-org/editor-extensions/gitlab-lsp!5253 viktomas 227c2e87b0603b2bb94bcf08d9f35abba3445810 d8de1a4d2a7e53a5f41f24c4057a6cc3d2260b0c",
+      "run": 1,
+      "label": "not-addressed",
+      "outdated": false,
+      "leftOut": [],
+      "prLines": 920,
+      "sinceLines": 102,
+      "chars": 45425,
+      "seconds": 2.051,
+      "answered": "not-addressed",
+      "kept": "not-addressed",
+      "reason": "None of the changes since the review touch extract_embedded_binary.ts. The `options` parameter, Windows support, the `PassThrough` branch for uncompressed sources and the `resolveExtractionRoot` export are all still there.",
+      "lines": [
+        {
+          "path": "packages/core/workflow_executor/src/node/services/extract_embedded_binary.ts",
+          "side": "new",
+          "startLine": 240,
+          "line": 240
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0841498,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 638,
+        "cacheWrite": 20453,
+        "output": 227
+      },
+      "error": null
+    },
+    {
+      "name": "lsp!5255/6c647a8a~before-fix",
+      "project": "gitlab-org/editor-extensions/gitlab-lsp",
+      "round": "gitlab-org/editor-extensions/gitlab-lsp!5255 viktomas b226f5e0392970f68d5e266d3367beea57b538c0 e435592492343377b2002aa45e183d3ff7de8b09",
+      "run": 1,
+      "label": "not-addressed",
+      "outdated": false,
+      "leftOut": [],
+      "prLines": 835,
+      "sinceLines": 175,
+      "chars": 75445,
+      "seconds": 2.122,
+      "answered": "not-addressed",
+      "kept": "not-addressed",
+      "reason": "`#getServerDefault` still takes the `{ forNewSession = false }` option bag and computes `preferred` inside itself; none of the changes since the review touch workflow_strategy.ts.",
+      "lines": [
+        {
+          "path": "packages/cli/app/src/backend/gitlab/workflow_strategy.ts",
+          "side": "new",
+          "startLine": 669,
+          "line": 669
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.1353138,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 638,
+        "cacheWrite": 33279,
+        "output": 213
+      },
+      "error": null
+    },
+    {
+      "name": "vscode!3413/a9715331~before-fix",
+      "project": "gitlab-org/gitlab-vscode-extension",
+      "round": "gitlab-org/gitlab-vscode-extension!3413 juhee.lee 0034d237b7c284327c9a7109695318ade8bdf6e5 0dd6f7a07afadd250d816c7f7d636c85ab035c3a",
+      "run": 1,
+      "label": "not-addressed",
+      "outdated": false,
+      "leftOut": [],
+      "prLines": 560,
+      "sinceLines": 33,
+      "chars": 19322,
+      "seconds": 1.736,
+      "answered": "not-addressed",
+      "kept": "not-addressed",
+      "reason": "The message in validate_accounts.ts still picks only GITLAB_TOKEN or GITLAB_WORKFLOW_TOKEN and never mentions GITLAB_WORKFLOW_TOKEN_FILE. The changes since the review touched only jest setup and extension_configuration.",
+      "lines": [
+        {
+          "path": "src/desktop/commands/validate_accounts.ts",
+          "side": "new",
+          "startLine": 36,
+          "line": 36
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0372998,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 638,
+        "cacheWrite": 8713,
+        "output": 238
+      },
+      "error": null
+    },
+    {
+      "name": "gitlab!282815/17fce374~before-fix",
+      "project": "gitlab-org/gitlab",
+      "round": "gitlab-org/gitlab!282815 kinsingh bb25b656d497ee3b6159cde664449aa9d9a7d19a 8716d37c46f9faf3d2264b1308d868095d8dcd02",
+      "run": 1,
+      "label": "not-addressed",
+      "outdated": false,
+      "leftOut": [],
+      "prLines": 1121,
+      "sinceLines": 67,
+      "chars": 47785,
+      "seconds": 2.143,
+      "answered": "not-addressed",
+      "kept": "not-addressed",
+      "reason": "process_gitlab_duo_mention still has no check to skip notes a Duo session created. The only change near it is the new gitlab_duo_mention_flow_users flag check, which doesn't stop a session's note containing @GitLabDuo from starting another session. The spec changes add no spec for that case.",
+      "lines": [
+        {
+          "path": "ee/app/services/ee/notes/post_process_service.rb",
+          "side": "new",
+          "startLine": 103,
+          "line": 103
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0798338,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 638,
+        "cacheWrite": 19344,
+        "output": 239
+      },
+      "error": null
+    },
+    {
+      "name": "cli!4562/fd79ffbe~before-fix",
+      "project": "gitlab-org/cli",
+      "round": "gitlab-org/cli!4562 mkhalifa3 e25e190321e3a9ad167f6d368b2190c4758ee85d 69c319cdf382dace81c976051794888f84c55c19",
+      "run": 2,
+      "label": "not-addressed",
+      "outdated": false,
+      "leftOut": [],
+      "prLines": 892,
+      "sinceLines": 697,
+      "chars": 71296,
+      "seconds": 1.759,
+      "answered": "not-addressed",
+      "kept": "not-addressed",
+      "reason": "cacheJobToken in docker.go still calls RequireAttribution(o.requireAttribution) and keeps the unreachable `case strictErr != nil` branch. The push doesn't change that file, and Obtain doesn't return the strict value.",
+      "lines": [
+        {
+          "path": "internal/commands/artifactcentral/login/docker.go",
+          "side": "new",
+          "startLine": 100,
+          "line": 100
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.007019600000000001,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 34256,
+        "cacheWrite": 345,
+        "output": 221
+      },
+      "error": null
+    },
+    {
+      "name": "lsp!5253/de131304~before-fix",
+      "project": "gitlab-org/editor-extensions/gitlab-lsp",
+      "round": "gitlab-org/editor-extensions/gitlab-lsp!5253 viktomas 227c2e87b0603b2bb94bcf08d9f35abba3445810 d8de1a4d2a7e53a5f41f24c4057a6cc3d2260b0c",
+      "run": 2,
+      "label": "not-addressed",
+      "outdated": false,
+      "leftOut": [],
+      "prLines": 920,
+      "sinceLines": 102,
+      "chars": 45425,
+      "seconds": 1.695,
+      "answered": "not-addressed",
+      "kept": "not-addressed",
+      "reason": "The changes since the review only touch glab command detection and shell-quote; extract_embedded_binary.ts is unchanged, so the options parameter, Windows support, and the gzip/PassThrough and persistent branches are all still there.",
+      "lines": [
+        {
+          "path": "packages/core/workflow_executor/src/node/services/extract_embedded_binary.ts",
+          "side": "new",
+          "startLine": 240,
+          "line": 240
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0057186,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 20746,
+        "cacheWrite": 345,
+        "output": 226
+      },
+      "error": null
+    },
+    {
+      "name": "lsp!5255/6c647a8a~before-fix",
+      "project": "gitlab-org/editor-extensions/gitlab-lsp",
+      "round": "gitlab-org/editor-extensions/gitlab-lsp!5255 viktomas b226f5e0392970f68d5e266d3367beea57b538c0 e435592492343377b2002aa45e183d3ff7de8b09",
+      "run": 2,
+      "label": "not-addressed",
+      "outdated": false,
+      "leftOut": [],
+      "prLines": 835,
+      "sinceLines": 175,
+      "chars": 75445,
+      "seconds": 1.624,
+      "answered": "not-addressed",
+      "kept": "not-addressed",
+      "reason": "`#getServerDefault` still takes the `{ forNewSession = false }` option bag and computes `preferred` inside it; none of the changes since the review touch workflow_strategy.ts.",
+      "lines": [
+        {
+          "path": "packages/cli/app/src/backend/gitlab/workflow_strategy.ts",
+          "side": "new",
+          "startLine": 669,
+          "line": 669
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.006861000000000001,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 33570,
+        "cacheWrite": 345,
+        "output": 212
+      },
+      "error": null
+    },
+    {
+      "name": "vscode!3413/a9715331~before-fix",
+      "project": "gitlab-org/gitlab-vscode-extension",
+      "round": "gitlab-org/gitlab-vscode-extension!3413 juhee.lee 0034d237b7c284327c9a7109695318ade8bdf6e5 0dd6f7a07afadd250d816c7f7d636c85ab035c3a",
+      "run": 2,
+      "label": "not-addressed",
+      "outdated": false,
+      "leftOut": [],
+      "prLines": 560,
+      "sinceLines": 33,
+      "chars": 19322,
+      "seconds": 1.59,
+      "answered": "not-addressed",
+      "kept": "not-addressed",
+      "reason": "The tokenVariable logic in validateAccount still picks only GITLAB_TOKEN or GITLAB_WORKFLOW_TOKEN, and nothing in the changes since the review mentions GITLAB_WORKFLOW_TOKEN_FILE when it's set.",
+      "lines": [
+        {
+          "path": "src/desktop/commands/validate_accounts.ts",
+          "side": "new",
+          "startLine": 36,
+          "line": 36
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0046247,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 9007,
+        "cacheWrite": 345,
+        "output": 234
+      },
+      "error": null
+    },
+    {
+      "name": "gitlab!282815/17fce374~before-fix",
+      "project": "gitlab-org/gitlab",
+      "round": "gitlab-org/gitlab!282815 kinsingh bb25b656d497ee3b6159cde664449aa9d9a7d19a 8716d37c46f9faf3d2264b1308d868095d8dcd02",
+      "run": 2,
+      "label": "not-addressed",
+      "outdated": false,
+      "leftOut": [],
+      "prLines": 1121,
+      "sinceLines": 67,
+      "chars": 47785,
+      "seconds": 1.962,
+      "answered": "not-addressed",
+      "kept": "not-addressed",
+      "reason": "process_gitlab_duo_mention still has no check that skips notes written by a Duo session (for example `note.agent_session`). The push only added the `gitlab_duo_mention_flow_users` flag check and no spec for session-authored notes. The PR description claims the skip was added, but nothing in these changes does it.",
+      "lines": [
+        {
+          "path": "ee/app/services/ee/notes/post_process_service.rb",
+          "side": "new",
+          "startLine": 103,
+          "line": 103
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0057878,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 19638,
+        "cacheWrite": 345,
+        "output": 244
+      },
+      "error": null
+    }
+  ]
+}

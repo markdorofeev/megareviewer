@@ -7,6 +7,8 @@ const git = (cwd: string, ...args: string[]): string =>
   execFileSync("git", ["-c", "user.name=eval", "-c", "user.email=eval@example.com", ...args], {
     cwd,
     encoding: "utf8",
+    // A diff of a whole codebase, a re-indent say, runs past the default 1 MB.
+    maxBuffer: 512 * 1024 * 1024,
     env: { PATH: process.env.PATH, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" },
   });
 

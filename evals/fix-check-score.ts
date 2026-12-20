@@ -9,12 +9,14 @@ import {
   type ReviewThread,
   type SinceLastReview,
   sinceLastReview,
+  writtenLines,
 } from "../src/domain/review/index.ts";
 import { inputOfPlan, plannedOnClaudeCode } from "./fix-check-big/sized.ts";
 import type { FixCheckCase } from "./fix-check-cases.ts";
 import { gitDiff } from "./git-diff.ts";
 
 const REVIEWER = { id: "reviewer", name: "Riley Reviewer" };
+const LAST_REVIEW_HEAD = "1".repeat(40);
 const AUTHOR = { id: "author", name: "Avery Author" };
 
 export interface PreparedFixCheck {
@@ -38,13 +40,15 @@ export const prepareFixCheck = (evalCase: FixCheckCase): PreparedFixCheck => {
   const then = parsed(gitDiff(evalCase.base, evalCase.reviewed));
   const files = parsed(gitDiff(evalCase.base, evalCase.now));
   const delta = sinceLastReview(
-    { headSha: "1".repeat(40), at: "2026-12-01T10:00:00Z", source: "host" },
+    { headSha: LAST_REVIEW_HEAD, at: "2026-12-01T10:00:00Z", source: "host" },
     then,
     files,
   );
   if (delta === null) throw new Error(`${evalCase.name}: nothing changed since the review`);
-  const content = evalCase.now[evalCase.thread.path];
-  const lines = content?.split("\n") ?? [];
+  const { outdated } = evalCase.thread;
+  // An outdated thread is found where it was written, at the last review; a placed one, now.
+  const placedIn = outdated === true ? evalCase.reviewed : evalCase.now;
+  const lines = placedIn[evalCase.thread.path]?.split("\n") ?? [];
   const at = lines.indexOf(evalCase.thread.lineText);
   if (at === -1 || lines.lastIndexOf(evalCase.thread.lineText) !== at) {
     throw new Error(`${evalCase.name}: the thread's line isn't in its file once`);
@@ -53,22 +57,29 @@ export const prepareFixCheck = (evalCase: FixCheckCase): PreparedFixCheck => {
     id: "T1",
     path: evalCase.thread.path,
     side: "new",
-    line: at + 1,
+    line: outdated === true ? null : at + 1,
     startLine: null,
-    originalLine: null,
+    originalLine: at + 1,
     resolved: false,
     resolvedBy: null,
-    outdated: false,
+    outdated: outdated === true,
     can: { reply: true, resolve: true },
     comments: evalCase.thread.comments.map((comment, index) => ({
       id: `C${index + 1}`,
       author: comment.author === "reviewer" ? REVIEWER : AUTHOR,
       body: comment.body,
       createdAt: `2026-11-30T1${index}:00:00Z`,
-      originalCommit: null,
+      // GitHub keeps the commit a comment was written on: the last review's head.
+      originalCommit: LAST_REVIEW_HEAD,
     })),
   };
-  const checked = checkedThread(thread, delta, { files }, REVIEWER.id);
+  const checked = checkedThread(
+    thread,
+    delta,
+    { files },
+    REVIEWER.id,
+    writtenLines(thread, evalCase.reviewed[thread.path] ?? null),
+  );
   const read = [...new Set([thread.path, ...delta.gone.map((hunk) => hunk.path)])];
   const { input: whole, gone } = fixCheckInputOf(
     { title: evalCase.title, description: evalCase.prDescription },

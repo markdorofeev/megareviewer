@@ -1,0 +1,5203 @@
+{
+  "model": "claude-sonnet-5-5",
+  "effort": "low",
+  "claudeCode": "2.1.353",
+  "results": [
+    {
+      "name": "cli!4439/456d7a50",
+      "project": "gitlab-org/cli",
+      "round": "gitlab-org/cli!4439 ahmed.hemdan 5d4624f14aa21e86b86ad2ac43055afa8ecfc76f 13d237a8adc9afccd6bae783d7de0172675446e4",
+      "run": 1,
+      "label": "unknown",
+      "outdated": false,
+      "leftOut": [],
+      "prLines": 524,
+      "sinceLines": 169,
+      "chars": 84376,
+      "seconds": 3.081,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "TestCheckUpdate_withinThrottleWindow now calls cmdtest.UnsetEnv(t, \"GLAB_CHECK_UPDATE\") at line 731, and the same helper was added to Test_checkLastUpdate, Test_isEnvForcingUpdate and TestMain_isUpdateCheckEnabled, so the env leak is closed in every test the comment named.",
+      "lines": [
+        {
+          "path": "internal/commands/update/check_update_test.go",
+          "side": "new",
+          "startLine": 731,
+          "line": 731
+        },
+        {
+          "path": "internal/commands/update/check_update_test.go",
+          "side": "new",
+          "startLine": 441,
+          "line": 442
+        },
+        {
+          "path": "cmd/glab/main_test.go",
+          "side": "new",
+          "startLine": 216,
+          "line": 217
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.1687398,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 638,
+        "cacheWrite": 41328,
+        "output": 336
+      },
+      "error": null
+    },
+    {
+      "name": "cli!4439/eb984ae1",
+      "project": "gitlab-org/cli",
+      "round": "gitlab-org/cli!4439 ahmed.hemdan 5d4624f14aa21e86b86ad2ac43055afa8ecfc76f 13d237a8adc9afccd6bae783d7de0172675446e4",
+      "run": 1,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 524,
+      "sinceLines": 169,
+      "chars": 84395,
+      "seconds": 1.686,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "In checkUpdate, `discover := sync.OnceValues(opts.discoverSkills)` (line 159) now sits above the throttle comment (lines 163-166), which sits directly above the `if localOnly && ...` branch it describes.",
+      "lines": [
+        {
+          "path": "internal/commands/update/check_update.go",
+          "side": "new",
+          "startLine": 159,
+          "line": 162
+        },
+        {
+          "path": "internal/commands/update/check_update.go",
+          "side": "new",
+          "startLine": 165,
+          "line": 167
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0097673,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 41033,
+        "cacheWrite": 885,
+        "output": 212
+      },
+      "error": null
+    },
+    {
+      "name": "cli!4439/7d359632",
+      "project": "gitlab-org/cli",
+      "round": "gitlab-org/cli!4439 ahmed.hemdan 5d4624f14aa21e86b86ad2ac43055afa8ecfc76f 13d237a8adc9afccd6bae783d7de0172675446e4",
+      "run": 1,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 524,
+      "sinceLines": 169,
+      "chars": 84578,
+      "seconds": 1.865,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "checkLatestRelease now takes only `detectInstallMethod func() InstallMethod` (line 194), and the call in checkUpdate passes `opts.installMethodDetector` (line 172), as the reviewer suggested.",
+      "lines": [
+        {
+          "path": "internal/commands/update/check_update.go",
+          "side": "new",
+          "startLine": 194,
+          "line": 194
+        },
+        {
+          "path": "internal/commands/update/check_update.go",
+          "side": "new",
+          "startLine": 172,
+          "line": 172
+        },
+        {
+          "path": "internal/commands/update/check_update.go",
+          "side": "new",
+          "startLine": 226,
+          "line": 226
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0109353,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 41033,
+        "cacheWrite": 1012,
+        "output": 278
+      },
+      "error": null
+    },
+    {
+      "name": "cli!4475/2280acf7",
+      "project": "gitlab-org/cli",
+      "round": "gitlab-org/cli!4475 andrew.jung 9171686539a8195f9be7d78292e5ecf11a2c3dd2 aa4abfdc9986d0944221e39ec7bf15fc5994801d",
+      "run": 1,
+      "label": "unknown",
+      "outdated": false,
+      "leftOut": [],
+      "prLines": 907,
+      "sinceLines": 194,
+      "chars": 59505,
+      "seconds": 3.913,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "Claim now only takes over claims older than staleClaimAge (via claimTime and the age check in claimAt), takes them over by an atomic rename, and returns only the claims it made itself (`mine`), so a claim another sync is uploading is left alone.",
+      "lines": [
+        {
+          "path": "internal/commands/govern/internal/policydecisions/policydecisions.go",
+          "side": "new",
+          "startLine": 210,
+          "line": 226
+        },
+        {
+          "path": "internal/commands/govern/internal/policydecisions/policydecisions.go",
+          "side": "new",
+          "startLine": 39,
+          "line": 44
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.1169978,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 638,
+        "cacheWrite": 28550,
+        "output": 273
+      },
+      "error": null
+    },
+    {
+      "name": "cli!4491/eb422057",
+      "project": "gitlab-org/cli",
+      "round": "gitlab-org/cli!4491 z_painter 32c8b1ba21df582cae61ca787caa3162955b5081 9cc7abc047d1e58fc87f2a77856b341b4573eda1",
+      "run": 1,
+      "label": "unknown",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 2536,
+      "sinceLines": 973,
+      "chars": 205617,
+      "seconds": 3.516,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "login.go's Long help now reads \"authenticate against / GitLab Artifact Central\" (lines 346-347) and \"from the / Artifact Central API\" (lines 422-423), and login.md was regenerated to match (lines 17-19, 93-94).",
+      "lines": [
+        {
+          "path": "internal/commands/artifactcentral/login/login.go",
+          "side": "new",
+          "startLine": 346,
+          "line": 348
+        },
+        {
+          "path": "internal/commands/artifactcentral/login/login.go",
+          "side": "new",
+          "startLine": 422,
+          "line": 423
+        },
+        {
+          "path": "docs/source/artifact-central/login.md",
+          "side": "new",
+          "startLine": 17,
+          "line": 19
+        },
+        {
+          "path": "docs/source/artifact-central/login.md",
+          "side": "new",
+          "startLine": 93,
+          "line": 94
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.3806558,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 638,
+        "cacheWrite": 94317,
+        "output": 332
+      },
+      "error": null
+    },
+    {
+      "name": "cli!4562/9049a75c",
+      "project": "gitlab-org/cli",
+      "round": "gitlab-org/cli!4562 mkhalifa3 84c99ca6ed5f55b50f8fff20450220e3abd189b4 6660b587ece70be01e50a532e6f1c791ddaec177",
+      "run": 1,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 1160,
+      "sinceLines": 1181,
+      "chars": 119142,
+      "seconds": 3.007,
+      "answered": "explained",
+      "kept": "explained",
+      "reason": "The push removed FreshTokenMargin and withinReuseMargin, so the helper no longer skips an attributed token for an unattributed exchange. reusableToken in artifact_central.go now reuses any token until CacheReuseMargin before expiry. Nothing in the code warns, but the downgrade the comment asked about no longer happens.",
+      "lines": [],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.2288338,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 638,
+        "cacheWrite": 56674,
+        "output": 207
+      },
+      "error": null
+    },
+    {
+      "name": "cli!4562/96200cb0",
+      "project": "gitlab-org/cli",
+      "round": "gitlab-org/cli!4562 mkhalifa3 cf1995e67676a593c28454d96271809886d103af 6660b587ece70be01e50a532e6f1c791ddaec177",
+      "run": 1,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 1160,
+      "sinceLines": 1461,
+      "chars": 111640,
+      "seconds": 2.579,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "The choice is now the pure `pick(env, cached, strict)` over two `*ExchangeResult` values, `cachedToken` returns `*ExchangeResult` (since `GetAttributed` does too), and `TestPick` covers it as a table with no server or files.",
+      "lines": [
+        {
+          "path": "internal/commands/auth/docker/artifact_central.go",
+          "side": "new",
+          "startLine": 233,
+          "line": 233
+        },
+        {
+          "path": "internal/commands/auth/docker/artifact_central.go",
+          "side": "new",
+          "startLine": 238,
+          "line": 238
+        },
+        {
+          "path": "internal/commands/auth/docker/artifact_central_reuse_test.go",
+          "side": "new",
+          "startLine": 27,
+          "line": 69
+        }
+      ],
+      "problems": [
+        "Dropped internal/commands/auth/docker/artifact_central.go:183-201 (new): outside the lines the changes since the last review added or removed"
+      ],
+      "lineCheck": "mended-lines",
+      "costUsd": 0.2177838,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 638,
+        "cacheWrite": 53644,
+        "output": 314
+      },
+      "error": null
+    },
+    {
+      "name": "cli!4562/fd79ffbe",
+      "project": "gitlab-org/cli",
+      "round": "gitlab-org/cli!4562 mkhalifa3 e25e190321e3a9ad167f6d368b2190c4758ee85d 6660b587ece70be01e50a532e6f1c791ddaec177",
+      "run": 1,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 1160,
+      "sinceLines": 1516,
+      "chars": 158826,
+      "seconds": 2.883,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "runDocker now resolves strict once via RequireAttribution and passes it to cacheJobToken(out, strict), which uses a plain `if strict` plus the warning; the unreachable error branch and its test are removed.",
+      "lines": [
+        {
+          "path": "internal/commands/artifactcentral/login/docker.go",
+          "side": "new",
+          "startLine": 73,
+          "line": 75
+        },
+        {
+          "path": "internal/commands/artifactcentral/login/docker.go",
+          "side": "new",
+          "startLine": 93,
+          "line": 93
+        },
+        {
+          "path": "internal/commands/artifactcentral/login/docker.go",
+          "side": "new",
+          "startLine": 107,
+          "line": 107
+        },
+        {
+          "path": "internal/commands/artifactcentral/login/docker.go",
+          "side": "new",
+          "startLine": 109,
+          "line": 111
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.30401779999999995,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 638,
+        "cacheWrite": 75260,
+        "output": 291
+      },
+      "error": null
+    },
+    {
+      "name": "cli!4562/ce6247aa",
+      "project": "gitlab-org/cli",
+      "round": "gitlab-org/cli!4562 viktomas 9021c1cfb3efff7c361a912555d7cd1222143652 6660b587ece70be01e50a532e6f1c791ddaec177",
+      "run": 1,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 1160,
+      "sinceLines": 621,
+      "chars": 109483,
+      "seconds": 2.841,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "The helper no longer uses a 10-minute margin: FreshTokenMargin, withinReuseMargin, the fallback and droppedAttributed results and both warnings are gone, and reusableToken now returns the env or cached token, which are already refused only within CacheReuseMargin (1 minute), in both modes.",
+      "lines": [
+        {
+          "path": "internal/commands/auth/docker/artifact_central.go",
+          "side": "new",
+          "startLine": 156,
+          "line": 162
+        },
+        {
+          "path": "internal/commands/auth/docker/artifact_central.go",
+          "side": "new",
+          "startLine": 164,
+          "line": 164
+        },
+        {
+          "path": "internal/commands/auth/docker/artifact_central.go",
+          "side": "new",
+          "startLine": 166,
+          "line": 166
+        },
+        {
+          "path": "internal/commands/auth/docker/artifact_central.go",
+          "side": "new",
+          "startLine": 168,
+          "line": 168
+        },
+        {
+          "path": "internal/commands/auth/docker/artifact_central.go",
+          "side": "new",
+          "startLine": 170,
+          "line": 172
+        },
+        {
+          "path": "internal/commands/auth/docker/artifact_central.go",
+          "side": "new",
+          "startLine": 179,
+          "line": 180
+        },
+        {
+          "path": "internal/commands/auth/docker/artifact_central.go",
+          "side": "new",
+          "startLine": 106,
+          "line": 107
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.2079758,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 638,
+        "cacheWrite": 51272,
+        "output": 282
+      },
+      "error": null
+    },
+    {
+      "name": "cli!4581/3bc49e22",
+      "project": "gitlab-org/cli",
+      "round": "gitlab-org/cli!4581 mkhalifa3 9f42292dee230a33c8d7d5c8bd232fd7177a289f d8419f5e34bc0e4ae85853dd36c59aeef14eb522",
+      "run": 1,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 1005,
+      "sinceLines": 1161,
+      "chars": 139925,
+      "seconds": 2.696,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "The CI order sentence in login.go (line 487) now reads \"every login except `--dnf` picks the first of these that applies\", and the regenerated login.md (line 157) matches, as the reviewer asked.",
+      "lines": [
+        {
+          "path": "internal/commands/artifactregistry/login/login.go",
+          "side": "new",
+          "startLine": 487,
+          "line": 487
+        },
+        {
+          "path": "docs/source/artifact-registry/login.md",
+          "side": "new",
+          "startLine": 157,
+          "line": 157
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.27134179999999997,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 638,
+        "cacheWrite": 67216,
+        "output": 241
+      },
+      "error": null
+    },
+    {
+      "name": "cli!4581/26331741",
+      "project": "gitlab-org/cli",
+      "round": "gitlab-org/cli!4581 mkhalifa3 9f42292dee230a33c8d7d5c8bd232fd7177a289f d8419f5e34bc0e4ae85853dd36c59aeef14eb522",
+      "run": 1,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 1005,
+      "sinceLines": 1161,
+      "chars": 139679,
+      "seconds": 1.986,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "validate() now calls o.validateDockerDuration() right after rejectRequiredAttribution and before o.supportedOS() and dockercredhelper.Locate(), and TestLogin_Docker_DurationIsReportedBeforeThePlatformCheck checks that the duration FlagError wins over the platform error.",
+      "lines": [
+        {
+          "path": "internal/commands/artifactregistry/login/login.go",
+          "side": "new",
+          "startLine": 759,
+          "line": 761
+        },
+        {
+          "path": "internal/commands/artifactregistry/login/docker_test.go",
+          "side": "new",
+          "startLine": 790,
+          "line": 806
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.013684100000000001,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 66701,
+        "cacheWrite": 1040,
+        "output": 285
+      },
+      "error": null
+    },
+    {
+      "name": "cli!4603/0c1a72f4",
+      "project": "gitlab-org/cli",
+      "round": "gitlab-org/cli!4603 phikai 014925a294b0f1677d757ff005e5eedebfed529c 40074d9b54565ca8e9b149f2b1288e54feac6024",
+      "run": 1,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 592,
+      "sinceLines": 62,
+      "chars": 41957,
+      "seconds": 2.612,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "instanceVersion now calls client.Metadata.GetMetadata (line 86) instead of Version.GetVersion, and the test handler in telemetry_test.go serves /api/v4/metadata instead of /api/v4/version.",
+      "lines": [
+        {
+          "path": "cmd/glab/telemetry_version.go",
+          "side": "new",
+          "startLine": 86,
+          "line": 89
+        },
+        {
+          "path": "cmd/glab/telemetry_test.go",
+          "side": "new",
+          "startLine": 95,
+          "line": 95
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0830478,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 638,
+        "cacheWrite": 20125,
+        "output": 248
+      },
+      "error": null
+    },
+    {
+      "name": "cli!4715/48098eb2",
+      "project": "gitlab-org/cli",
+      "round": "gitlab-org/cli!4715 bala.kumar 8765ca8a11d1950b0f2d0571e662ac0b506ebfdb 52196a343f9a047a73f102adb7ae7ef97708c9da",
+      "run": 1,
+      "label": "addressed",
+      "outdated": false,
+      "leftOut": [],
+      "prLines": 1015,
+      "sinceLines": 255,
+      "chars": 106026,
+      "seconds": 2.632,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "relay() now calls dbg.Debugf(\"...relaying the tunnel to %s without checking it\") after dialing, and relayServerFirst logs a similar line when the server spoke first, so every relayed tunnel leaves a debug trace.",
+      "lines": [
+        {
+          "path": "internal/dependencyfirewall/proxy/tunnel.go",
+          "side": "new",
+          "startLine": 169,
+          "line": 175
+        },
+        {
+          "path": "internal/dependencyfirewall/proxy/tunnel.go",
+          "side": "new",
+          "startLine": 200,
+          "line": 204
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.2114318,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 638,
+        "cacheWrite": 52181,
+        "output": 264
+      },
+      "error": null
+    },
+    {
+      "name": "cli!4715/49321d63",
+      "project": "gitlab-org/cli",
+      "round": "gitlab-org/cli!4715 bala.kumar 8765ca8a11d1950b0f2d0571e662ac0b506ebfdb 52196a343f9a047a73f102adb7ae7ef97708c9da",
+      "run": 1,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 1015,
+      "sinceLines": 255,
+      "chars": 107776,
+      "seconds": 2.086,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "startsWithMethod now takes the bufio.Reader and peeks byte by byte until the method ends (space), so a request line split across writes is classified as HTTP. The separate PRI check is folded in, and TestTunnelChecksARequestLineSplitAcrossWrites covers the \"GE\" then \"T ...\" case.",
+      "lines": [
+        {
+          "path": "internal/dependencyfirewall/proxy/tunnel.go",
+          "side": "new",
+          "startLine": 91,
+          "line": 91
+        },
+        {
+          "path": "internal/dependencyfirewall/proxy/tunnel.go",
+          "side": "new",
+          "startLine": 97,
+          "line": 115
+        },
+        {
+          "path": "internal/dependencyfirewall/proxy/tunnel.go",
+          "side": "new",
+          "startLine": 119,
+          "line": 119
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0152119,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 51899,
+        "cacheWrite": 1777,
+        "output": 291
+      },
+      "error": null
+    },
+    {
+      "name": "cli!4716/7501345c",
+      "project": "gitlab-org/cli",
+      "round": "gitlab-org/cli!4716 bala.kumar f0909a8f052d4691983b5edbf16fbc6d51839d9b 76aee8c45b34093ab21437eb1e0d65388b7775fc",
+      "run": 1,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 708,
+      "sinceLines": 256,
+      "chars": 62638,
+      "seconds": 2.214,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "The wrapper script's final echo in `script` now reads \"%[1]s: command not found (looked up by the Dependency Firewall wrapper $0)\", exactly as suggested, and the test asserts the wrapper's path.",
+      "lines": [
+        {
+          "path": "internal/dependencyfirewall/session/wrappers.go",
+          "side": "new",
+          "startLine": 139,
+          "line": 139
+        },
+        {
+          "path": "internal/dependencyfirewall/session/wrappers_test.go",
+          "side": "new",
+          "startLine": 124,
+          "line": 124
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.1237678,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 638,
+        "cacheWrite": 30285,
+        "output": 256
+      },
+      "error": null
+    },
+    {
+      "name": "lsp!5092/8bb296d7",
+      "project": "gitlab-org/editor-extensions/gitlab-lsp",
+      "round": "gitlab-org/editor-extensions/gitlab-lsp!5092 mltheuser.gitlab bb7de79a3dd25ccc9f29500c6d5a071607c994f4 73c3a5a6fb0f05a21271f376247e528a64b06f9e",
+      "run": 1,
+      "label": "unknown",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 558,
+      "sinceLines": 268,
+      "chars": 88693,
+      "seconds": 2.873,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "The exit 1, timeout, wrong event and invalid decision cases now sit in one `it.each` table with a single `allow` expectation, and the silent-hook-then-block test reuses the hoisted `withTwoHooks` helper.",
+      "lines": [
+        {
+          "path": "packages/core/hooks/src/node/hook_service.test.ts",
+          "side": "new",
+          "startLine": 758,
+          "line": 787
+        },
+        {
+          "path": "packages/core/hooks/src/node/hook_service.test.ts",
+          "side": "new",
+          "startLine": 789,
+          "line": 790
+        },
+        {
+          "path": "packages/core/hooks/src/node/hook_service.test.ts",
+          "side": "new",
+          "startLine": 793,
+          "line": 797
+        },
+        {
+          "path": "packages/core/hooks/src/node/hook_service.test.ts",
+          "side": "new",
+          "startLine": 799,
+          "line": 800
+        },
+        {
+          "path": "packages/core/hooks/src/node/hook_service.test.ts",
+          "side": "new",
+          "startLine": 636,
+          "line": 654
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.1535258,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 638,
+        "cacheWrite": 37597,
+        "output": 307
+      },
+      "error": null
+    },
+    {
+      "name": "lsp!5177/318c8567",
+      "project": "gitlab-org/editor-extensions/gitlab-lsp",
+      "round": "gitlab-org/editor-extensions/gitlab-lsp!5177 alexandergolubev c5f84a151d9f77d73fa6a706775c81198a0131cc e04e3f4b26b89c9f421f44c30b849fbfdd45c646",
+      "run": 1,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 822,
+      "sinceLines": 11,
+      "chars": 18530,
+      "seconds": 2.394,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "The push renamed `howTheChildEnded` to `getChildExitResult` (line 30, used at line 76) and `signalsSentWhileTheChildRanAreHandled` to `processPendingSignals` (line 36, used at line 78), as the comment suggested.",
+      "lines": [
+        {
+          "path": "packages/cli/app/src/utils/terminal_handover.ts",
+          "side": "new",
+          "startLine": 30,
+          "line": 30
+        },
+        {
+          "path": "packages/cli/app/src/utils/terminal_handover.ts",
+          "side": "new",
+          "startLine": 36,
+          "line": 36
+        },
+        {
+          "path": "packages/cli/app/src/utils/terminal_handover.ts",
+          "side": "new",
+          "startLine": 76,
+          "line": 76
+        },
+        {
+          "path": "packages/cli/app/src/utils/terminal_handover.ts",
+          "side": "new",
+          "startLine": 78,
+          "line": 78
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0363758,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 638,
+        "cacheWrite": 8282,
+        "output": 318
+      },
+      "error": null
+    },
+    {
+      "name": "lsp!5181/bec844db",
+      "project": "gitlab-org/editor-extensions/gitlab-lsp",
+      "round": "gitlab-org/editor-extensions/gitlab-lsp!5181 viktomas 2478949310c4e9c80b516b9079a6b63610b870aa 2211fb4ab8b48fda13cbc5125ed7d3a71757d368",
+      "run": 1,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 1127,
+      "sinceLines": 85,
+      "chars": 71040,
+      "seconds": 3.235,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "FLUSH_INTERVAL_MS in duo_workflow_instance_tracker.ts is now 60_000, with a comment giving the 5 s vs 60 s reduction. The tests and SKILL.md were updated to match. The exit flush still covers normal exits, which was the reviewer's reasoning. Sending on finish was left out, and the author explained why.",
+      "lines": [
+        {
+          "path": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+          "side": "new",
+          "startLine": 24,
+          "line": 30
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.13128379999999998,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 638,
+        "cacheWrite": 32129,
+        "output": 270
+      },
+      "error": null
+    },
+    {
+      "name": "lsp!5194/5925dba9",
+      "project": "gitlab-org/editor-extensions/gitlab-lsp",
+      "round": "gitlab-org/editor-extensions/gitlab-lsp!5194 ametke-jimenez ff97a376ba7037a97314b6daa18034e724f73c7e 16a9079ea52e07afd64e0efcc5121c3de680ff96",
+      "run": 1,
+      "label": "unknown",
+      "outdated": false,
+      "leftOut": [],
+      "prLines": 1482,
+      "sinceLines": 95,
+      "chars": 85151,
+      "seconds": 2.633,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "The author kept the must-be-relative behaviour and added a list_directory test, 'keeps the \"must be relative\" message for an absolute path that escapes through a symlink', which pins that text for an absolute path whose realpath leaves every folder. That is the first option the reviewer suggested; the description correction is not visible in this data.",
+      "lines": [
+        {
+          "path": "packages/core/workflow_executor/src/node/executors/actions/list_directory.test.ts",
+          "side": "new",
+          "startLine": 225,
+          "line": 242
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.1484998,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 638,
+        "cacheWrite": 36473,
+        "output": 254
+      },
+      "error": null
+    },
+    {
+      "name": "lsp!5195/9de181a3",
+      "project": "gitlab-org/editor-extensions/gitlab-lsp",
+      "round": "gitlab-org/editor-extensions/gitlab-lsp!5195 dbernardi 668398649760488bb6d366b56281ec2b4b3c5ed1 7412a529a558ef9bc988992c5b95eb0ee95b31c8",
+      "run": 1,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 1539,
+      "sinceLines": 2,
+      "chars": 17611,
+      "seconds": 1.736,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "The test was renamed to \"still merges other keys when an older client sends the retired knowledgeGraph setting\", which matches its only assertion (baseUrl merges). That is the rename the reviewer offered as one of two options.",
+      "lines": [
+        {
+          "path": "packages/core/config/src/config_service.test.ts",
+          "side": "new",
+          "startLine": 64,
+          "line": 64
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0322978,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 638,
+        "cacheWrite": 7540,
+        "output": 207
+      },
+      "error": null
+    },
+    {
+      "name": "lsp!5198/24e9209c",
+      "project": "gitlab-org/editor-extensions/gitlab-lsp",
+      "round": "gitlab-org/editor-extensions/gitlab-lsp!5198 mltheuser.gitlab 816929957088c3672ca1469a64939476eee9fcd8 cf029ad0f3ea04c84197d91649236cb00335690b",
+      "run": 1,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 597,
+      "sinceLines": 167,
+      "chars": 46355,
+      "seconds": 3.211,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "The comparison in builtCapsuleRepeatsRestoredState now checks each restored branch against the real local branches (capsule.localBranches, read in CapsuleBuilder), so a deleted branch like `topic` returns false and the capsule is stored; the reviewer's scenario is now a test. The reviewer's other suggestion, deciding before the bundle and tar are built, was declined with a stated reason.",
+      "lines": [
+        {
+          "path": "packages/cli/app/src/session_capsule/restored_capsule_state.ts",
+          "side": "new",
+          "startLine": 53,
+          "line": 53
+        },
+        {
+          "path": "packages/cli/app/src/session_capsule/restored_capsule_state.ts",
+          "side": "new",
+          "startLine": 57,
+          "line": 57
+        },
+        {
+          "path": "packages/cli/app/src/session_capsule/capsule_builder.ts",
+          "side": "new",
+          "startLine": 88,
+          "line": 89
+        },
+        {
+          "path": "packages/cli/app/src/session_capsule/restored_capsule_state.test.ts",
+          "side": "new",
+          "startLine": 296,
+          "line": 304
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0832118,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 638,
+        "cacheWrite": 19841,
+        "output": 378
+      },
+      "error": null
+    },
+    {
+      "name": "lsp!5198/ff8b805a",
+      "project": "gitlab-org/editor-extensions/gitlab-lsp",
+      "round": "gitlab-org/editor-extensions/gitlab-lsp!5198 mltheuser.gitlab d5974075d47875cab370e5f1370f24e24c77c58c cf029ad0f3ea04c84197d91649236cb00335690b",
+      "run": 1,
+      "label": "unknown",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 597,
+      "sinceLines": 71,
+      "chars": 57004,
+      "seconds": 2.182,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "The debug message in restoreLatest now says the restored state is not remembered and no capture of this run is compared with it, and the ARCHITECTURE.md note now says a skip needs a matching patch and that different Git diff settings can still store a capsule.",
+      "lines": [
+        {
+          "path": "packages/cli/app/src/session_capsule/session_capsule_service.ts",
+          "side": "new",
+          "startLine": 88,
+          "line": 88
+        },
+        {
+          "path": "packages/cli/ARCHITECTURE.md",
+          "side": "new",
+          "startLine": 124,
+          "line": 128
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.1007438,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 638,
+        "cacheWrite": 24509,
+        "output": 264
+      },
+      "error": null
+    },
+    {
+      "name": "lsp!5214/f9b3083d",
+      "project": "gitlab-org/editor-extensions/gitlab-lsp",
+      "round": "gitlab-org/editor-extensions/gitlab-lsp!5214 mltheuser.gitlab 8a61644c2666ef9b94a4350616c26d1fc30e6644 6d938ede91d5f790cfd9b8b8efe654d54d54306f",
+      "run": 1,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 817,
+      "sinceLines": 635,
+      "chars": 117350,
+      "seconds": 2.988,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "`#withSubsessionOfStreamedCall` now does a `#subsessionOfLatestDelegationTo.get(agent)` Map lookup with no filter or array allocation, and `#replaceChatLogTail` rebuilds the map from the retained `#delegationOpenings` only when the replaced tail removed an opening.",
+      "lines": [
+        {
+          "path": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.ts",
+          "side": "new",
+          "startLine": 474,
+          "line": 474
+        },
+        {
+          "path": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.ts",
+          "side": "new",
+          "startLine": 478,
+          "line": 483
+        },
+        {
+          "path": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.ts",
+          "side": "new",
+          "startLine": 492,
+          "line": 496
+        },
+        {
+          "path": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.ts",
+          "side": "new",
+          "startLine": 508,
+          "line": 508
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.2041518,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 638,
+        "cacheWrite": 50116,
+        "output": 362
+      },
+      "error": null
+    },
+    {
+      "name": "lsp!5214/5622d660",
+      "project": "gitlab-org/editor-extensions/gitlab-lsp",
+      "round": "gitlab-org/editor-extensions/gitlab-lsp!5214 mltheuser.gitlab bd6b627a41ccca2bcbae8fb97a523203d277d752 6d938ede91d5f790cfd9b8b8efe654d54d54306f",
+      "run": 1,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 817,
+      "sinceLines": 588,
+      "chars": 284628,
+      "seconds": 3.894,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "The incremental-checkpoints block now imports and uses chatLogMessage, chatLogToolRequest and chatLogToolResult, and the JSON.stringify spy tests are gone. The benchmark ('keeps streamed update cost independent of retained history') builds 1,000 unrelated requests plus a fresh-id result, and the rollback and invalid-checkpoint cases are kept. The test ratio is 1.6:1 against the 1.5:1 target, but the comment was non-blocking.",
+      "lines": [
+        {
+          "path": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.test.ts",
+          "side": "new",
+          "startLine": 32,
+          "line": 36
+        },
+        {
+          "path": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.test.ts",
+          "side": "new",
+          "startLine": 215,
+          "line": 216
+        },
+        {
+          "path": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.test.ts",
+          "side": "new",
+          "startLine": 220,
+          "line": 220
+        },
+        {
+          "path": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.test.ts",
+          "side": "new",
+          "startLine": 222,
+          "line": 226
+        },
+        {
+          "path": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.test.ts",
+          "side": "new",
+          "startLine": 228,
+          "line": 238
+        },
+        {
+          "path": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.test.ts",
+          "side": "new",
+          "startLine": 240,
+          "line": 240
+        },
+        {
+          "path": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.test.ts",
+          "side": "new",
+          "startLine": 243,
+          "line": 247
+        },
+        {
+          "path": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.test.ts",
+          "side": "new",
+          "startLine": 249,
+          "line": 256
+        },
+        {
+          "path": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.test.ts",
+          "side": "new",
+          "startLine": 258,
+          "line": 260
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.4739158,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 638,
+        "cacheWrite": 117537,
+        "output": 370
+      },
+      "error": null
+    },
+    {
+      "name": "lsp!5238/bec6e1b9",
+      "project": "gitlab-org/editor-extensions/gitlab-lsp",
+      "round": "gitlab-org/editor-extensions/gitlab-lsp!5238 viktomas 87b244f9a5d287f869e6af1c84ef6235d6f20eb6 a92176d2b305613683de2a2724865864cc244a66",
+      "run": 1,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 1780,
+      "sinceLines": 194,
+      "chars": 78018,
+      "seconds": 2.995,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "`#planUpdate` now returns a tagged `ServerUpdate` (invalid/refresh/start/reconfigure/awaitApproval/reject), and the loop in `#applyConfiguration` is a `switch` where only `start` and `reconfigure` push to `connections`, while `refresh` uses the new synchronous `refreshConfig`.",
+      "lines": [
+        {
+          "path": "packages/core/ai_configuration/src/node/mcp/manager.ts",
+          "side": "new",
+          "startLine": 37,
+          "line": 43
+        },
+        {
+          "path": "packages/core/ai_configuration/src/node/mcp/manager.ts",
+          "side": "new",
+          "startLine": 330,
+          "line": 348
+        },
+        {
+          "path": "packages/core/ai_configuration/src/node/mcp/manager.ts",
+          "side": "new",
+          "startLine": 350,
+          "line": 357
+        },
+        {
+          "path": "packages/core/ai_configuration/src/node/mcp/manager.ts",
+          "side": "new",
+          "startLine": 371,
+          "line": 374
+        },
+        {
+          "path": "packages/core/ai_configuration/src/node/mcp/manager.ts",
+          "side": "new",
+          "startLine": 377,
+          "line": 377
+        },
+        {
+          "path": "packages/core/ai_configuration/src/node/mcp/manager.ts",
+          "side": "new",
+          "startLine": 383,
+          "line": 388
+        },
+        {
+          "path": "packages/core/ai_configuration/src/node/mcp/manager.ts",
+          "side": "new",
+          "startLine": 400,
+          "line": 403
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.1373538,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 638,
+        "cacheWrite": 33434,
+        "output": 355
+      },
+      "error": null
+    },
+    {
+      "name": "lsp!5238/76ee9f62",
+      "project": "gitlab-org/editor-extensions/gitlab-lsp",
+      "round": "gitlab-org/editor-extensions/gitlab-lsp!5238 viktomas 91f982add3e45451270db3dccb93950f6b545ea0 a92176d2b305613683de2a2724865864cc244a66",
+      "run": 1,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 1780,
+      "sinceLines": 1222,
+      "chars": 133449,
+      "seconds": 3.246,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "The `isReloading` gate is gone from the Enter binding in `ServerList`, so server details open at any time. `#editConfigFile` now calls `reloadAllServers(cwd, { waitForConnections: false })`, so `onSelectItem` no longer stays pending while servers connect. The manager's edit queue also lets a later edit cancel an obsolete connection attempt.",
+      "lines": [
+        {
+          "path": "packages/cli/tui_opentui/src/dialogs/mcp_panel.tsx",
+          "side": "new",
+          "startLine": 96,
+          "line": 104
+        },
+        {
+          "path": "packages/cli/app/src/slash_commands/handlers/mcp_command_handler.ts",
+          "side": "new",
+          "startLine": 198,
+          "line": 199
+        },
+        {
+          "path": "packages/cli/app/src/slash_commands/handlers/mcp_command_handler.ts",
+          "side": "new",
+          "startLine": 202,
+          "line": 203
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.2327338,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 638,
+        "cacheWrite": 57349,
+        "output": 327
+      },
+      "error": null
+    },
+    {
+      "name": "lsp!5253/d769e565",
+      "project": "gitlab-org/editor-extensions/gitlab-lsp",
+      "round": "gitlab-org/editor-extensions/gitlab-lsp!5253 viktomas 227c2e87b0603b2bb94bcf08d9f35abba3445810 09aae5d5d855b63eb875b90fe43ade068510d8c2",
+      "run": 1,
+      "label": "not-addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 982,
+      "sinceLines": 342,
+      "chars": 105583,
+      "seconds": 3.417,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "The raw-text `inlineShellScripts` regex is gone; `shellCommandWords` now tokenizes with `shell-quote`, so quoted text stays one argument. `sh -c` is only followed when it is a real command word (`argvCommandWords`). Both of the reviewer's examples are now tests in the \"gives nothing\" list.",
+      "lines": [
+        {
+          "path": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+          "side": "new",
+          "startLine": 157,
+          "line": 158
+        },
+        {
+          "path": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+          "side": "new",
+          "startLine": 160,
+          "line": 175
+        },
+        {
+          "path": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+          "side": "new",
+          "startLine": 178,
+          "line": 178
+        },
+        {
+          "path": "packages/core/workflow_executor/src/api/session_env_for_command.test.ts",
+          "side": "new",
+          "startLine": 79,
+          "line": 80
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.1913578,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 638,
+        "cacheWrite": 47055,
+        "output": 307
+      },
+      "error": null
+    },
+    {
+      "name": "lsp!5253/d5f8ad28",
+      "project": "gitlab-org/editor-extensions/gitlab-lsp",
+      "round": "gitlab-org/editor-extensions/gitlab-lsp!5253 viktomas 227c2e87b0603b2bb94bcf08d9f35abba3445810 09aae5d5d855b63eb875b90fe43ade068510d8c2",
+      "run": 1,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 982,
+      "sinceLines": 342,
+      "chars": 104960,
+      "seconds": 1.825,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "`#run` in run_command_as_process.ts now checks `if (sessionEnv)` instead of calling `commandRunsGlab` again, so detection runs once. `commandRunsGlab` is no longer exported from session_env_for_command.ts or index.ts.",
+      "lines": [
+        {
+          "path": "packages/core/workflow_executor/src/node/services/run_command_as_process.ts",
+          "side": "new",
+          "startLine": 187,
+          "line": 189
+        },
+        {
+          "path": "packages/core/workflow_executor/src/index.ts",
+          "side": "new",
+          "startLine": 33,
+          "line": 33
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0114036,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 46456,
+        "cacheWrite": 1001,
+        "output": 275
+      },
+      "error": null
+    },
+    {
+      "name": "lsp!5253/de131304",
+      "project": "gitlab-org/editor-extensions/gitlab-lsp",
+      "round": "gitlab-org/editor-extensions/gitlab-lsp!5253 viktomas 227c2e87b0603b2bb94bcf08d9f35abba3445810 09aae5d5d855b63eb875b90fe43ade068510d8c2",
+      "run": 1,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 982,
+      "sinceLines": 342,
+      "chars": 105246,
+      "seconds": 2.633,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "The sync extractEmbeddedBinary is POSIX-only again with no options, extractEmbeddedBinaryAsync always uses createGunzip() and persistent=true (the PassThrough, gzip option and uncompressed test are gone), the Windows tests of the sync function were removed, and resolveExtractionRoot is no longer exported from node/index.ts.",
+      "lines": [
+        {
+          "path": "packages/core/workflow_executor/src/node/services/extract_embedded_binary.ts",
+          "side": "new",
+          "startLine": 377,
+          "line": 377
+        },
+        {
+          "path": "packages/core/workflow_executor/src/node/services/extract_embedded_binary.ts",
+          "side": "new",
+          "startLine": 393,
+          "line": 393
+        },
+        {
+          "path": "packages/core/workflow_executor/src/node/index.ts",
+          "side": "new",
+          "startLine": 29,
+          "line": 29
+        }
+      ],
+      "problems": [
+        "Dropped packages/core/workflow_executor/src/node/services/extract_embedded_binary.ts:292-301 (new): outside the lines the changes since the last review added or removed"
+      ],
+      "lineCheck": "mended-lines",
+      "costUsd": 0.013201599999999999,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 46456,
+        "cacheWrite": 1098,
+        "output": 416
+      },
+      "error": null
+    },
+    {
+      "name": "lsp!5255/6c647a8a",
+      "project": "gitlab-org/editor-extensions/gitlab-lsp",
+      "round": "gitlab-org/editor-extensions/gitlab-lsp!5255 viktomas b226f5e0392970f68d5e266d3367beea57b538c0 9982f4ef4b7ebf4d8e39b7f37d9c45afdbf4a4aa",
+      "run": 1,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 935,
+      "sinceLines": 318,
+      "chars": 102602,
+      "seconds": 2.764,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "`#getServerDefault(ctx, preferred = [])` no longer takes a `forNewSession` bag; `#resolveFlow` computes `preferred` (only when not resuming) and passes it in, while `#resumeDeveloperFlow` calls it with no argument.",
+      "lines": [
+        {
+          "path": "packages/cli/app/src/backend/gitlab/workflow_strategy.ts",
+          "side": "new",
+          "startLine": 630,
+          "line": 631
+        },
+        {
+          "path": "packages/cli/app/src/backend/gitlab/workflow_strategy.ts",
+          "side": "new",
+          "startLine": 633,
+          "line": 633
+        },
+        {
+          "path": "packages/cli/app/src/backend/gitlab/workflow_strategy.ts",
+          "side": "new",
+          "startLine": 636,
+          "line": 636
+        },
+        {
+          "path": "packages/cli/app/src/backend/gitlab/workflow_strategy.ts",
+          "side": "new",
+          "startLine": 638,
+          "line": 638
+        },
+        {
+          "path": "packages/cli/app/src/backend/gitlab/workflow_strategy.ts",
+          "side": "new",
+          "startLine": 675,
+          "line": 675
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.1845878,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 638,
+        "cacheWrite": 45410,
+        "output": 288
+      },
+      "error": null
+    },
+    {
+      "name": "vscode!3281/fe9c9efb",
+      "project": "gitlab-org/gitlab-vscode-extension",
+      "round": "gitlab-org/gitlab-vscode-extension!3281 ohoral 4517ecd384fe4421b630295ed0767c867148e799 3fc901732b86a2358854c6f973030321f63ddf79",
+      "run": 1,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": ["src/common/code_suggestions/code_suggestions_provider.ts (deleted)"],
+      "prLines": 3656,
+      "sinceLines": 1812,
+      "chars": 129908,
+      "seconds": 3.494,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "The legacy CodeSuggestions/CodeSuggestionsProvider path was removed, including the DUO_CODE_SUGGESTIONS_LANGUAGES gate and constant, along with the legacy state-manager branch, token manager and LegacyApiFallbackConfig.",
+      "lines": [
+        {
+          "path": "src/common/code_suggestions/constants.ts",
+          "side": "new",
+          "startLine": 2,
+          "line": 5
+        },
+        {
+          "path": "src/common/code_suggestions/code_suggestions_state_manager.ts",
+          "side": "new",
+          "startLine": 107,
+          "line": 114
+        },
+        {
+          "path": "src/common/code_suggestions/code_suggestions_state_manager.ts",
+          "side": "new",
+          "startLine": 118,
+          "line": 118
+        }
+      ],
+      "problems": [
+        "Dropped src/common/code_suggestions/code_suggestions.ts:1-104 (new): outside the lines the changes since the last review added or removed"
+      ],
+      "lineCheck": "mended-lines",
+      "costUsd": 0.2593278,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 638,
+        "cacheWrite": 64015,
+        "output": 320
+      },
+      "error": null
+    },
+    {
+      "name": "vscode!3281/6c9d2b4a",
+      "project": "gitlab-org/gitlab-vscode-extension",
+      "round": "gitlab-org/gitlab-vscode-extension!3281 ohoral de8b0c6b2ba436712011eecbd3b1120b736b93fc 3fc901732b86a2358854c6f973030321f63ddf79",
+      "run": 1,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 3656,
+      "sinceLines": 380,
+      "chars": 76464,
+      "seconds": 2.51,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "A new shared helper, `isLanguageDisabled` in `disabled_languages.ts`, trims and lowercases both sides. `LanguagePolicy.#update` and `isLanguageEnabled` in `duo_quick_pick/utils.ts` now use it, and the toggle command uses it too.",
+      "lines": [
+        {
+          "path": "src/common/code_suggestions/disabled_languages.ts",
+          "side": "new",
+          "startLine": 1,
+          "line": 6
+        },
+        {
+          "path": "src/common/code_suggestions/state_policy/language_policy.ts",
+          "side": "new",
+          "startLine": 45,
+          "line": 45
+        },
+        {
+          "path": "src/common/duo_quick_pick/utils.ts",
+          "side": "new",
+          "startLine": 41,
+          "line": 41
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.1551018,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 638,
+        "cacheWrite": 37946,
+        "output": 325
+      },
+      "error": null
+    },
+    {
+      "name": "vscode!3355/6e1882f6",
+      "project": "gitlab-org/gitlab-vscode-extension",
+      "round": "gitlab-org/gitlab-vscode-extension!3355 juhee.lee 9638347b17af4867bd9b47a14cd26f6fdf56d22e c7a4b1773d13ade5f14413d081de14231d816a1b",
+      "run": 1,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 618,
+      "sinceLines": 593,
+      "chars": 131142,
+      "seconds": 2.893,
+      "answered": "explained",
+      "kept": "explained",
+      "reason": "The reviewer asked for the proxy contract to be documented in a separate gitlab-org/gitlab MR, and the author replied with that MR (!265525). Nothing in this repo's changes needed to change for it, and the only code change here is a refactor to getOAuthClient and viaProxy, so I can't check the docs MR itself.",
+      "lines": [],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.2395218,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 638,
+        "cacheWrite": 59351,
+        "output": 205
+      },
+      "error": null
+    },
+    {
+      "name": "vscode!3368/dae3f621",
+      "project": "gitlab-org/gitlab-vscode-extension",
+      "round": "gitlab-org/gitlab-vscode-extension!3368 juhee.lee 70d7235bf409d8d110ecd7cbbee6a70d0fc83798 be2b1f12e1ee1ab3bc31ef5bfa2f7a764e2d8b93",
+      "run": 1,
+      "label": "unknown",
+      "outdated": false,
+      "leftOut": [],
+      "prLines": 6018,
+      "sinceLines": 10,
+      "chars": 22170,
+      "seconds": 2.217,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "The `**/*.ts` block now sets `settings: importTsSettings` and `rules: importTsRules`, taken from `importPlugin.flatConfigs.typescript` (lines 5, 50-51). This is the reviewer's suggested fix, and the redundant `explicit-member-accessibility` rule was removed.",
+      "lines": [
+        {
+          "path": "eslint.config.js",
+          "side": "new",
+          "startLine": 50,
+          "line": 51
+        },
+        {
+          "path": "eslint.config.js",
+          "side": "new",
+          "startLine": 2,
+          "line": 2
+        },
+        {
+          "path": "eslint.config.js",
+          "side": "new",
+          "startLine": 5,
+          "line": 5
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.042087799999999995,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 638,
+        "cacheWrite": 9850,
+        "output": 262
+      },
+      "error": null
+    },
+    {
+      "name": "vscode!3368/6458d28f",
+      "project": "gitlab-org/gitlab-vscode-extension",
+      "round": "gitlab-org/gitlab-vscode-extension!3368 juhee.lee 70d7235bf409d8d110ecd7cbbee6a70d0fc83798 be2b1f12e1ee1ab3bc31ef5bfa2f7a764e2d8b93",
+      "run": 1,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 6018,
+      "sinceLines": 10,
+      "chars": 21678,
+      "seconds": 1.95,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "The ignores entry at line 8 of eslint.config.js now starts with '**/.*/', exactly the suggested change, so dot-directories like .yalc/, .vscode-test/ and test/e2e/.wdio-vscode-service/ are no longer linted.",
+      "lines": [
+        {
+          "path": "eslint.config.js",
+          "side": "new",
+          "startLine": 8,
+          "line": 8
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0072926,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 9286,
+        "cacheWrite": 1055,
+        "output": 214
+      },
+      "error": null
+    },
+    {
+      "name": "vscode!3375/7da4a84d",
+      "project": "gitlab-org/gitlab-vscode-extension",
+      "round": "gitlab-org/gitlab-vscode-extension!3375 kjamoralin 333ef59690b4fbe8f6788891ef54730914b5e679 d3c927dd5a1bc26929ffc99ae65a58d5ce397718",
+      "run": 1,
+      "label": "unknown",
+      "outdated": false,
+      "leftOut": [],
+      "prLines": 696,
+      "sinceLines": 727,
+      "chars": 132780,
+      "seconds": 2.229,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "The 'send editor selection' describe now has a beforeEach that replaces the default onDidChangeState mock with one that only records listeners, so both on-start tests exercise the explicit send in initAndStart rather than the Running-state resend.",
+      "lines": [
+        {
+          "path": "src/common/language_server/language_client_wrapper.test.ts",
+          "side": "new",
+          "startLine": 484,
+          "line": 500
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.2414658,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 638,
+        "cacheWrite": 59807,
+        "output": 217
+      },
+      "error": null
+    },
+    {
+      "name": "vscode!3375/923ed414",
+      "project": "gitlab-org/gitlab-vscode-extension",
+      "round": "gitlab-org/gitlab-vscode-extension!3375 kjamoralin be3f86c200330611875f9d135edbb4e6e4ef38b7 d3c927dd5a1bc26929ffc99ae65a58d5ce397718",
+      "run": 1,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 696,
+      "sinceLines": 143,
+      "chars": 49457,
+      "seconds": 1.759,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "The test was renamed to 'uses Selection.start/end (not anchor/active), so a backwards selection starts before it ends', which is one of the two options the reviewer offered (rename to state it relies on start/end).",
+      "lines": [
+        {
+          "path": "src/common/language_server/editor_selection.test.ts",
+          "side": "new",
+          "startLine": 135,
+          "line": 135
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0901518,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 638,
+        "cacheWrite": 22006,
+        "output": 206
+      },
+      "error": null
+    },
+    {
+      "name": "vscode!3386/b187a522",
+      "project": "gitlab-org/gitlab-vscode-extension",
+      "round": "gitlab-org/gitlab-vscode-extension!3386 dbernardi 5052aed2f2e4e8b3dc907cf0558008e9f6b6753b 0d09592756746c79b0d9f81d1e576ecd69195f8d",
+      "run": 1,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 930,
+      "sinceLines": 300,
+      "chars": 80908,
+      "seconds": 3.006,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "registerDuoAgentPlatformNotice now re-checks isDuoAgentPlatformAvailable on every InstanceFeatureFlagService.onChange (fired after account-change flag refetch), so the notice appears after a later sign-in. LS-failure skipping is kept, as the author explained.",
+      "lines": [
+        {
+          "path": "src/desktop/duo_agent_platform_notice.ts",
+          "side": "new",
+          "startLine": 21,
+          "line": 29
+        },
+        {
+          "path": "src/common/feature_flags/instance_feature_flag_service.ts",
+          "side": "new",
+          "startLine": 86,
+          "line": 86
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.1519158,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 638,
+        "cacheWrite": 37252,
+        "output": 284
+      },
+      "error": null
+    },
+    {
+      "name": "vscode!3386/7b9f0efc",
+      "project": "gitlab-org/gitlab-vscode-extension",
+      "round": "gitlab-org/gitlab-vscode-extension!3386 dbernardi d80fafcf4f4097e5f7a4efea35932a9e9c67c79e 0d09592756746c79b0d9f81d1e576ecd69195f8d",
+      "run": 1,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 930,
+      "sinceLines": 501,
+      "chars": 66019,
+      "seconds": 2.845,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "isRecentChat in duo_agent_platform_data_provider.ts now also requires dayjs(chat.updatedAt).isValid(), and the tests add '' and 'yesterday' as malformed responses that show only the open item.",
+      "lines": [
+        {
+          "path": "src/desktop/tree_view/duo_agent_platform_data_provider.ts",
+          "side": "new",
+          "startLine": 23,
+          "line": 24
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.1264118,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 638,
+        "cacheWrite": 31031,
+        "output": 222
+      },
+      "error": null
+    },
+    {
+      "name": "vscode!3413/648ee744",
+      "project": "gitlab-org/gitlab-vscode-extension",
+      "round": "gitlab-org/gitlab-vscode-extension!3413 juhee.lee 0034d237b7c284327c9a7109695318ade8bdf6e5 b579d00575bf5cd86a723bc4491af71d6cfdc69f",
+      "run": 1,
+      "label": "explained",
+      "outdated": false,
+      "leftOut": [],
+      "prLines": 580,
+      "sinceLines": 62,
+      "chars": 57790,
+      "seconds": 3.169,
+      "answered": "explained",
+      "kept": "explained",
+      "reason": "The author replied that both side effects are intended and deferred the proxy-401 distinction and wording to #2362. The condition `e.isInvalidToken() || e.status === 401` in validate_accounts.ts is unchanged, and the new changes only add env-var handling around it.",
+      "lines": [],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.1013058,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 638,
+        "cacheWrite": 24847,
+        "output": 185
+      },
+      "error": null
+    },
+    {
+      "name": "vscode!3413/5e96937b",
+      "project": "gitlab-org/gitlab-vscode-extension",
+      "round": "gitlab-org/gitlab-vscode-extension!3413 juhee.lee 0034d237b7c284327c9a7109695318ade8bdf6e5 b579d00575bf5cd86a723bc4491af71d6cfdc69f",
+      "run": 1,
+      "label": "addressed",
+      "outdated": false,
+      "leftOut": [],
+      "prLines": 580,
+      "sinceLines": 62,
+      "chars": 59096,
+      "seconds": 1.712,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "jest.config.js now has a setupFiles entry for the new jest_clear_gitlab_env.js, which deletes the same six GITLAB_* variables as wdio.conf.js before each test file runs, as the reviewer suggested.",
+      "lines": [
+        {
+          "path": "jest.config.js",
+          "side": "new",
+          "startLine": 11,
+          "line": 11
+        },
+        {
+          "path": "jest_clear_gitlab_env.js",
+          "side": "new",
+          "startLine": 1,
+          "line": 10
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0122082,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 24302,
+        "cacheWrite": 1846,
+        "output": 239
+      },
+      "error": null
+    },
+    {
+      "name": "vscode!3413/a9715331",
+      "project": "gitlab-org/gitlab-vscode-extension",
+      "round": "gitlab-org/gitlab-vscode-extension!3413 juhee.lee 0034d237b7c284327c9a7109695318ade8bdf6e5 b579d00575bf5cd86a723bc4491af71d6cfdc69f",
+      "run": 1,
+      "label": "addressed",
+      "outdated": false,
+      "leftOut": [],
+      "prLines": 580,
+      "sinceLines": 62,
+      "chars": 57081,
+      "seconds": 2.021,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "validateAccount now picks 'GITLAB_WORKFLOW_TOKEN or GITLAB_WORKFLOW_TOKEN_FILE' as the variable name when GITLAB_WORKFLOW_TOKEN_FILE is set (lines 37-42), and a new it.each case in validate_accounts.test.ts covers it.",
+      "lines": [
+        {
+          "path": "src/desktop/commands/validate_accounts.ts",
+          "side": "new",
+          "startLine": 36,
+          "line": 39
+        },
+        {
+          "path": "src/desktop/commands/validate_accounts.ts",
+          "side": "new",
+          "startLine": 42,
+          "line": 42
+        },
+        {
+          "path": "src/desktop/commands/validate_accounts.test.ts",
+          "side": "new",
+          "startLine": 180,
+          "line": 180
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0094122,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 24302,
+        "cacheWrite": 1002,
+        "output": 297
+      },
+      "error": null
+    },
+    {
+      "name": "vscode!3449/f40a0202",
+      "project": "gitlab-org/gitlab-vscode-extension",
+      "round": "gitlab-org/gitlab-vscode-extension!3449 dbernardi 6d001daa86cccc5e26f9a2bbb24c4ae4c93515ad 86a926203792e63486061e04044cf027a8f6042d",
+      "run": 1,
+      "label": "not-addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 619,
+      "sinceLines": 317,
+      "chars": 50646,
+      "seconds": 3.907,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "#refresh now reloads the account after an invalid-token rejection via #reloadRefreshToken, remembers the rejected refresh token, and calls promptReauthentication only when the same token is still stored on the second rejection. Scheduling also gets up to 10s of random jitter (getMsUntilScheduledRefresh), and the Ignore/reschedule concern is argued to be covered by another MR.",
+      "lines": [
+        {
+          "path": "src/desktop/accounts/token_refresh_service.ts",
+          "side": "new",
+          "startLine": 132,
+          "line": 140
+        },
+        {
+          "path": "src/desktop/accounts/token_refresh_service.ts",
+          "side": "new",
+          "startLine": 144,
+          "line": 144
+        },
+        {
+          "path": "src/desktop/accounts/token_refresh_service.ts",
+          "side": "new",
+          "startLine": 148,
+          "line": 148
+        },
+        {
+          "path": "src/desktop/accounts/token_refresh_service.ts",
+          "side": "new",
+          "startLine": 153,
+          "line": 162
+        },
+        {
+          "path": "src/desktop/accounts/token_refresh_service.ts",
+          "side": "new",
+          "startLine": 40,
+          "line": 41
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.09291179999999999,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 638,
+        "cacheWrite": 22326,
+        "output": 354
+      },
+      "error": null
+    },
+    {
+      "name": "gitlab!262553/fc75cd91",
+      "project": "gitlab-org/gitlab",
+      "round": "gitlab-org/gitlab!262553 ankit.panchal c9ec93e2f2501e72acfb3e621ff8998645009666 c15ff8b1b34f1761205f6d2fafb2d6ca730021b1",
+      "run": 1,
+      "label": "explained",
+      "outdated": false,
+      "leftOut": [],
+      "prLines": 500,
+      "sinceLines": 4,
+      "chars": 59997,
+      "seconds": 3.563,
+      "answered": "explained",
+      "kept": "explained",
+      "reason": "The author agreed to handle the \"Error:\" label and danger colour in a follow-up, and the push only reformatted a `.where` in `mark_disabled_as_verification_pending`. The checksum_info.vue lines 81-89 are unchanged.",
+      "lines": [],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.1067958,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 638,
+        "cacheWrite": 26237,
+        "output": 178
+      },
+      "error": null
+    },
+    {
+      "name": "gitlab!262553/94d5bea8",
+      "project": "gitlab-org/gitlab",
+      "round": "gitlab-org/gitlab!262553 imanpalsingh 7d4cf72f0a685ae0913945251126d79fa949c1b1 c15ff8b1b34f1761205f6d2fafb2d6ca730021b1",
+      "run": 1,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 500,
+      "sinceLines": 97,
+      "chars": 112187,
+      "seconds": 2.881,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "datatypes.md now says \"In GitLab 19.8 and later\" and \"19.7 and earlier\", and the troubleshooting entry in synchronization_verification.md was updated the same way.",
+      "lines": [
+        {
+          "path": "doc/administration/geo/replication/datatypes.md",
+          "side": "new",
+          "startLine": 269,
+          "line": 269
+        },
+        {
+          "path": "doc/administration/geo/replication/datatypes.md",
+          "side": "new",
+          "startLine": 296,
+          "line": 296
+        },
+        {
+          "path": "doc/administration/geo/replication/troubleshooting/synchronization_verification.md",
+          "side": "new",
+          "startLine": 299,
+          "line": 299
+        },
+        {
+          "path": "doc/administration/geo/replication/troubleshooting/synchronization_verification.md",
+          "side": "new",
+          "startLine": 301,
+          "line": 301
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.1727458,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 638,
+        "cacheWrite": 42447,
+        "output": 289
+      },
+      "error": null
+    },
+    {
+      "name": "gitlab!262553/86c41078",
+      "project": "gitlab-org/gitlab",
+      "round": "gitlab-org/gitlab!262553 sriramkk 097571801c82f8e4cdc1b914278a9caebbd00ab3 c15ff8b1b34f1761205f6d2fafb2d6ca730021b1",
+      "run": 1,
+      "label": "addressed",
+      "outdated": false,
+      "leftOut": [],
+      "prLines": 500,
+      "sinceLines": 138,
+      "chars": 89906,
+      "seconds": 2.145,
+      "answered": "explained",
+      "kept": "explained",
+      "reason": "The author argued in the thread for keeping the logging to match `mark_as_verification_pending`, and `mark_disabled_as_verification_pending` still logs through `log_batch_update` and returns `num_updated`; the push only swapped the state filter for a `+ 0` fence.",
+      "lines": [],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.1508678,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 638,
+        "cacheWrite": 37230,
+        "output": 188
+      },
+      "error": null
+    },
+    {
+      "name": "gitlab!280228/18c49182",
+      "project": "gitlab-org/gitlab",
+      "round": "gitlab-org/gitlab!280228 fmccawley 6339ae26cc3672bdefb80eb4e6799dc928cd849f 299679f284de674b641d98a9a236d3d7fe16fc67",
+      "run": 1,
+      "label": "unknown",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 695,
+      "sinceLines": 1078,
+      "chars": 474555,
+      "seconds": 4.295,
+      "answered": "not-addressed",
+      "kept": "not-addressed",
+      "reason": "The push reverted the cache_utils.js `withState` default (the hunk shows it removed, restoring plain `cachedParent`/`typeSpecificParent`), removed the draft-without-state spec in cache_utils_spec.js, and dropped `state` from WorkItemParentFields. The draft-parent problem therefore no longer exists, but the comment's requested change (default state and a spec) isn't in the code, and nothing was argued in the thread.",
+      "lines": [],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.8375618,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 638,
+        "cacheWrite": 208756,
+        "output": 247
+      },
+      "error": null
+    },
+    {
+      "name": "gitlab!280228/edac9be1",
+      "project": "gitlab-org/gitlab",
+      "round": "gitlab-org/gitlab!280228 fmccawley 9c9e2e07510bed6a4db31e5cf4ca24d7989bb511 299679f284de674b641d98a9a236d3d7fe16fc67",
+      "run": 1,
+      "label": "unknown",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 695,
+      "sinceLines": 966,
+      "chars": 152461,
+      "seconds": 3.181,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "The closed-parent tests are now in `describe('when ...')` blocks (e.g. 'when the selected parent is closed', 'when the selected parent is open', 'when a closed work item reference is pasted') with `beforeEach` setup, and the `it` titles hold only the outcome.",
+      "lines": [
+        {
+          "path": "spec/frontend/work_items/components/work_item_parent_spec.js",
+          "side": "new",
+          "startLine": 1077,
+          "line": 1088
+        },
+        {
+          "path": "spec/frontend/work_items/components/work_item_parent_spec.js",
+          "side": "new",
+          "startLine": 1090,
+          "line": 1102
+        },
+        {
+          "path": "spec/frontend/work_items/components/work_item_parent_spec.js",
+          "side": "new",
+          "startLine": 1204,
+          "line": 1218
+        },
+        {
+          "path": "spec/frontend/work_items/components/work_item_parent_spec.js",
+          "side": "new",
+          "startLine": 1221,
+          "line": 1227
+        },
+        {
+          "path": "spec/frontend/work_items/components/work_item_parent_spec.js",
+          "side": "new",
+          "startLine": 1229,
+          "line": 1234
+        },
+        {
+          "path": "spec/frontend/work_items/components/work_item_parent_spec.js",
+          "side": "new",
+          "startLine": 1236,
+          "line": 1240
+        },
+        {
+          "path": "spec/frontend/work_items/components/work_item_parent_spec.js",
+          "side": "new",
+          "startLine": 1243,
+          "line": 1248
+        },
+        {
+          "path": "spec/frontend/work_items/components/work_item_parent_spec.js",
+          "side": "new",
+          "startLine": 1250,
+          "line": 1258
+        },
+        {
+          "path": "spec/frontend/work_items/components/work_item_parent_spec.js",
+          "side": "new",
+          "startLine": 1260,
+          "line": 1261
+        },
+        {
+          "path": "spec/frontend/work_items/components/work_item_parent_spec.js",
+          "side": "new",
+          "startLine": 1263,
+          "line": 1263
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.2652818,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 638,
+        "cacheWrite": 65466,
+        "output": 335
+      },
+      "error": null
+    },
+    {
+      "name": "gitlab!280228/82b844b2",
+      "project": "gitlab-org/gitlab",
+      "round": "gitlab-org/gitlab!280228 jivanvl 519fd68b53de32bd3ab1d36de7a06ba4d9a43fd4 299679f284de674b641d98a9a236d3d7fe16fc67",
+      "run": 1,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 695,
+      "sinceLines": 476,
+      "chars": 71166,
+      "seconds": 2.328,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "listboxText now returns `this.selectedParent?.title || __('None')` (and the #readonly fallback also uses `__('None')`), with `__` imported from '~/locale'.",
+      "lines": [
+        {
+          "path": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+          "side": "new",
+          "startLine": 145,
+          "line": 145
+        },
+        {
+          "path": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+          "side": "new",
+          "startLine": 460,
+          "line": 460
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.12501779999999998,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 638,
+        "cacheWrite": 30610,
+        "output": 251
+      },
+      "error": null
+    },
+    {
+      "name": "gitlab!281804/a9aea6ff",
+      "project": "gitlab-org/gitlab",
+      "round": "gitlab-org/gitlab!281804 fdegier ae8ba0da9fe01548b00925cea884cc373ed146ec 7408f013b2c5657dddf28e02ac7804301907e0a2",
+      "run": 1,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 1171,
+      "sinceLines": 187,
+      "chars": 74861,
+      "seconds": 2.917,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "StageStatuses now adds a `status(key)` reader that looks up the project spelling for one stage only, and `to_h` is built on it. `WorkItemState#triage_status` calls `stage_statuses_reader.status('triage')`, and a new spec checks that `WorkItems::Statuses::Finder` is called once.",
+      "lines": [
+        {
+          "path": "ee/app/models/ai/dap_factory/stage_statuses.rb",
+          "side": "new",
+          "startLine": 25,
+          "line": 26
+        },
+        {
+          "path": "ee/app/models/ai/dap_factory/stage_statuses.rb",
+          "side": "new",
+          "startLine": 30,
+          "line": 37
+        },
+        {
+          "path": "ee/app/models/ai/dap_factory/work_item_state.rb",
+          "side": "new",
+          "startLine": 99,
+          "line": 99
+        },
+        {
+          "path": "ee/spec/models/ai/dap_factory/stage_statuses_spec.rb",
+          "side": "new",
+          "startLine": 107,
+          "line": 111
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.1249238,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 638,
+        "cacheWrite": 30344,
+        "output": 348
+      },
+      "error": null
+    },
+    {
+      "name": "gitlab!281804/5255ae8b",
+      "project": "gitlab-org/gitlab",
+      "round": "gitlab-org/gitlab!281804 fdegier ae8ba0da9fe01548b00925cea884cc373ed146ec 7408f013b2c5657dddf28e02ac7804301907e0a2",
+      "run": 1,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 1171,
+      "sinceLines": 187,
+      "chars": 73773,
+      "seconds": 1.971,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "The `questions { nodes { ... } }` block is removed from the `agentPlan` fragment, which is the fix the comment asked for, and the EE tool spec no longer expects `questions`.",
+      "lines": [
+        {
+          "path": "ee/app/graphql/queries/mcp/work_items/work_item_edition_features.fragment.graphql",
+          "side": "new",
+          "startLine": 18,
+          "line": 18
+        },
+        {
+          "path": "ee/spec/services/mcp/tools/work_items/get_work_item_tool_spec.rb",
+          "side": "new",
+          "startLine": 27,
+          "line": 27
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0147397,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 28217,
+        "cacheWrite": 2296,
+        "output": 273
+      },
+      "error": null
+    },
+    {
+      "name": "gitlab!281804/fd33f98d",
+      "project": "gitlab-org/gitlab",
+      "round": "gitlab-org/gitlab!281804 fneill ae8ba0da9fe01548b00925cea884cc373ed146ec 7408f013b2c5657dddf28e02ac7804301907e0a2",
+      "run": 1,
+      "label": "unknown",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 1171,
+      "sinceLines": 187,
+      "chars": 98947,
+      "seconds": 3.939,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "The paragraph in mcp_server_tools_work_items.md now reads \"questions, and the software factory state...\" with \"software factory\" lowercased in all three places, exactly as the suggestion asked.",
+      "lines": [
+        {
+          "path": "doc/user/model_context_protocol/mcp_server_tools_work_items.md",
+          "side": "new",
+          "startLine": 85,
+          "line": 87
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.1593998,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 638,
+        "cacheWrite": 39308,
+        "output": 210
+      },
+      "error": null
+    },
+    {
+      "name": "gitlab!282158/7452851c",
+      "project": "gitlab-org/gitlab",
+      "round": "gitlab-org/gitlab!282158 pburdette 14dc6b958bfd233d7fa4d74254b34ff1afdbc6c7 53f5549b9cf2e5dc86bcb3a1bba2f9aa11dc8810",
+      "run": 1,
+      "label": "explained",
+      "outdated": false,
+      "leftOut": [],
+      "prLines": 2028,
+      "sinceLines": 309,
+      "chars": 130156,
+      "seconds": 3.016,
+      "answered": "explained",
+      "kept": "explained",
+      "reason": "The reviewer asked why IDLE/CREATING/CREATED aren't in the shared PIPELINE_CREATION_STATUSES; the author argued they're a different concept (row state vs. backend request status), and the constants remain local in mr_widget_pipeline_graphql.vue with no change.",
+      "lines": [
+        {
+          "path": "app/assets/javascripts/vue_merge_request_widget/components/pipeline/mr_widget_pipeline_graphql.vue",
+          "side": "new",
+          "startLine": 18,
+          "line": 21
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.22823179999999998,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 638,
+        "cacheWrite": 56386,
+        "output": 262
+      },
+      "error": null
+    },
+    {
+      "name": "gitlab!282158/d4282137",
+      "project": "gitlab-org/gitlab",
+      "round": "gitlab-org/gitlab!282158 pburdette 14dc6b958bfd233d7fa4d74254b34ff1afdbc6c7 53f5549b9cf2e5dc86bcb3a1bba2f9aa11dc8810",
+      "run": 1,
+      "label": "explained",
+      "outdated": false,
+      "leftOut": [],
+      "prLines": 2028,
+      "sinceLines": 309,
+      "chars": 130084,
+      "seconds": 1.956,
+      "answered": "explained",
+      "kept": "explained",
+      "reason": "The author argued that the query's error() hook already shows or keeps the error state, and the head pipeline subscription's error() at line 144 still only calls Sentry.captureException; the push didn't change that behavior.",
+      "lines": [
+        {
+          "path": "app/assets/javascripts/vue_merge_request_widget/components/pipeline/mr_widget_pipeline_graphql.vue",
+          "side": "new",
+          "startLine": 144,
+          "line": 146
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.011873,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 55970,
+        "cacheWrite": 993,
+        "output": 230
+      },
+      "error": null
+    },
+    {
+      "name": "gitlab!282158/073e2785",
+      "project": "gitlab-org/gitlab",
+      "round": "gitlab-org/gitlab!282158 pburdette 14dc6b958bfd233d7fa4d74254b34ff1afdbc6c7 53f5549b9cf2e5dc86bcb3a1bba2f9aa11dc8810",
+      "run": 1,
+      "label": "explained",
+      "outdated": false,
+      "leftOut": [],
+      "prLines": 2028,
+      "sinceLines": 309,
+      "chars": 129962,
+      "seconds": 4.141,
+      "answered": "explained",
+      "kept": "explained",
+      "reason": "The author argued that the explicit `null` check at line 348 is needed because GraphQL sends coverage as a number and 0 is a real value. The code keeps `pipeline.coverage !== null`, and the push only adds a spec for 0% coverage.",
+      "lines": [
+        {
+          "path": "app/assets/javascripts/vue_merge_request_widget/components/pipeline/mr_widget_pipeline_row.vue",
+          "side": "new",
+          "startLine": 348,
+          "line": 348
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.011931,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 55970,
+        "cacheWrite": 975,
+        "output": 243
+      },
+      "error": null
+    },
+    {
+      "name": "gitlab!282158/8774b335",
+      "project": "gitlab-org/gitlab",
+      "round": "gitlab-org/gitlab!282158 pburdette 14dc6b958bfd233d7fa4d74254b34ff1afdbc6c7 53f5549b9cf2e5dc86bcb3a1bba2f9aa11dc8810",
+      "run": 1,
+      "label": "explained",
+      "outdated": false,
+      "leftOut": [],
+      "prLines": 2028,
+      "sinceLines": 309,
+      "chars": 131553,
+      "seconds": 1.528,
+      "answered": "explained",
+      "kept": "explained",
+      "reason": "The author argued in the thread for keeping `coverage` in the status event (job-coverage writes aren't ordered against the status event), and the subscription still selects `coverage` at line 14; the push changed nothing there.",
+      "lines": [],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.013499,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 55970,
+        "cacheWrite": 1562,
+        "output": 165
+      },
+      "error": null
+    },
+    {
+      "name": "gitlab!282658/66f79e8b",
+      "project": "gitlab-org/gitlab",
+      "round": "gitlab-org/gitlab!282658 JoannaNiemczyk 361fb4d5aefe2e8d1f03d66c2a2e94b7089dd26c 9302cf2d8365c7437e642dbc8d18fab08522a214",
+      "run": 1,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 582,
+      "sinceLines": 44,
+      "chars": 40057,
+      "seconds": 2.956,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "The ID cell now wraps the code in a gl-link whose href comes from migrationPath(item), which calls adminBackgroundMigrationPath(item.id, { database: this.dbName }). The new spec checks the href is /admin/background_migrations/7?database=main.",
+      "lines": [
+        {
+          "path": "app/assets/javascripts/admin/database_diagnostics/components/db_batched_background_migrations_section.vue",
+          "side": "new",
+          "startLine": 62,
+          "line": 64
+        },
+        {
+          "path": "app/assets/javascripts/admin/database_diagnostics/components/db_batched_background_migrations_section.vue",
+          "side": "new",
+          "startLine": 118,
+          "line": 120
+        },
+        {
+          "path": "spec/frontend/admin/database_diagnostics/components/db_batched_background_migrations_section_spec.js",
+          "side": "new",
+          "startLine": 102,
+          "line": 108
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.07377779999999999,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 638,
+        "cacheWrite": 17515,
+        "output": 365
+      },
+      "error": null
+    },
+    {
+      "name": "gitlab!282815/17fce374",
+      "project": "gitlab-org/gitlab",
+      "round": "gitlab-org/gitlab!282815 kinsingh bb25b656d497ee3b6159cde664449aa9d9a7d19a 21862835a58d2d642b5df6c9e1ffd434f82e85dd",
+      "run": 1,
+      "label": "addressed",
+      "outdated": false,
+      "leftOut": [],
+      "prLines": 1132,
+      "sinceLines": 98,
+      "chars": 50315,
+      "seconds": 2.201,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "process_gitlab_duo_mention now returns early on `note.duo_created_workflow_link` (line 105), right after the `duo_bot_mentioned?` check. A new spec covers a note written by a Duo session as the author and expects no MentionWorker enqueue.",
+      "lines": [
+        {
+          "path": "ee/app/services/ee/notes/post_process_service.rb",
+          "side": "new",
+          "startLine": 104,
+          "line": 105
+        },
+        {
+          "path": "ee/spec/services/ee/notes/post_process_service_spec.rb",
+          "side": "new",
+          "startLine": 408,
+          "line": 415
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0846278,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 638,
+        "cacheWrite": 20450,
+        "output": 276
+      },
+      "error": null
+    },
+    {
+      "name": "cli!4439/456d7a50",
+      "project": "gitlab-org/cli",
+      "round": "gitlab-org/cli!4439 ahmed.hemdan 5d4624f14aa21e86b86ad2ac43055afa8ecfc76f 13d237a8adc9afccd6bae783d7de0172675446e4",
+      "run": 2,
+      "label": "unknown",
+      "outdated": false,
+      "leftOut": [],
+      "prLines": 524,
+      "sinceLines": 169,
+      "chars": 84376,
+      "seconds": 2.397,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "TestCheckUpdate_withinThrottleWindow now calls cmdtest.UnsetEnv(t, \"GLAB_CHECK_UPDATE\") at line 731, and the same helper was added to Test_checkLastUpdate (line 442), Test_isEnvForcingUpdate and TestMain_isUpdateCheckEnabled in main_test.go (line 217), so all the leaks the comment named are closed.",
+      "lines": [
+        {
+          "path": "internal/commands/update/check_update_test.go",
+          "side": "new",
+          "startLine": 731,
+          "line": 731
+        },
+        {
+          "path": "internal/commands/update/check_update_test.go",
+          "side": "new",
+          "startLine": 441,
+          "line": 442
+        },
+        {
+          "path": "cmd/glab/main_test.go",
+          "side": "new",
+          "startLine": 216,
+          "line": 217
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0090221,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 41621,
+        "cacheWrite": 344,
+        "output": 348
+      },
+      "error": null
+    },
+    {
+      "name": "cli!4439/eb984ae1",
+      "project": "gitlab-org/cli",
+      "round": "gitlab-org/cli!4439 ahmed.hemdan 5d4624f14aa21e86b86ad2ac43055afa8ecfc76f 13d237a8adc9afccd6bae783d7de0172675446e4",
+      "run": 2,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 524,
+      "sinceLines": 169,
+      "chars": 84395,
+      "seconds": 1.761,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "In checkUpdate, `discover := sync.OnceValues(opts.discoverSkills)` (and the localOnly wrapper) now sits above the throttle comment, which directly precedes the `if localOnly && ...` branch it describes.",
+      "lines": [
+        {
+          "path": "internal/commands/update/check_update.go",
+          "side": "new",
+          "startLine": 159,
+          "line": 162
+        },
+        {
+          "path": "internal/commands/update/check_update.go",
+          "side": "new",
+          "startLine": 165,
+          "line": 167
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0076614000000000005,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 41574,
+        "cacheWrite": 345,
+        "output": 212
+      },
+      "error": null
+    },
+    {
+      "name": "cli!4439/7d359632",
+      "project": "gitlab-org/cli",
+      "round": "gitlab-org/cli!4439 ahmed.hemdan 5d4624f14aa21e86b86ad2ac43055afa8ecfc76f 13d237a8adc9afccd6bae783d7de0172675446e4",
+      "run": 2,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 524,
+      "sinceLines": 169,
+      "chars": 84578,
+      "seconds": 1.747,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "checkLatestRelease now takes only `detectInstallMethod func() InstallMethod`, and the call in checkUpdate passes `opts.installMethodDetector`.",
+      "lines": [
+        {
+          "path": "internal/commands/update/check_update.go",
+          "side": "new",
+          "startLine": 194,
+          "line": 194
+        },
+        {
+          "path": "internal/commands/update/check_update.go",
+          "side": "new",
+          "startLine": 172,
+          "line": 172
+        },
+        {
+          "path": "internal/commands/update/check_update.go",
+          "side": "new",
+          "startLine": 226,
+          "line": 226
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.008153899999999999,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 41699,
+        "cacheWrite": 345,
+        "output": 260
+      },
+      "error": null
+    },
+    {
+      "name": "cli!4475/2280acf7",
+      "project": "gitlab-org/cli",
+      "round": "gitlab-org/cli!4475 andrew.jung 9171686539a8195f9be7d78292e5ecf11a2c3dd2 aa4abfdc9986d0944221e39ec7bf15fc5994801d",
+      "run": 2,
+      "label": "unknown",
+      "outdated": false,
+      "leftOut": [],
+      "prLines": 907,
+      "sinceLines": 194,
+      "chars": 59505,
+      "seconds": 1.943,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "claimAt now skips claims younger than staleClaimAge and only adopts older ones by renaming, so a sync no longer picks up a claim another sync is uploading; tests cover this.",
+      "lines": [
+        {
+          "path": "internal/commands/govern/internal/policydecisions/policydecisions.go",
+          "side": "new",
+          "startLine": 210,
+          "line": 226
+        },
+        {
+          "path": "internal/commands/govern/internal/policydecisions/policydecisions.go",
+          "side": "new",
+          "startLine": 39,
+          "line": 44
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.006788300000000001,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 28843,
+        "cacheWrite": 345,
+        "output": 252
+      },
+      "error": null
+    },
+    {
+      "name": "cli!4491/eb422057",
+      "project": "gitlab-org/cli",
+      "round": "gitlab-org/cli!4491 z_painter 32c8b1ba21df582cae61ca787caa3162955b5081 9cc7abc047d1e58fc87f2a77856b341b4573eda1",
+      "run": 2,
+      "label": "unknown",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 2536,
+      "sinceLines": 973,
+      "chars": 205617,
+      "seconds": 2.498,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "In login.go, the Long text now reads \"authenticate against / GitLab Artifact Central, using a short-lived...\" (lines 346-347), and the apt paragraph reads \"from the / Artifact Central API\" (lines 422-423), with the product name kept whole on each line. The regenerated login.md matches (lines 17-18, 93-94).",
+      "lines": [
+        {
+          "path": "internal/commands/artifactcentral/login/login.go",
+          "side": "new",
+          "startLine": 346,
+          "line": 348
+        },
+        {
+          "path": "internal/commands/artifactcentral/login/login.go",
+          "side": "new",
+          "startLine": 422,
+          "line": 423
+        },
+        {
+          "path": "docs/source/artifact-central/login.md",
+          "side": "new",
+          "startLine": 17,
+          "line": 19
+        },
+        {
+          "path": "docs/source/artifact-central/login.md",
+          "side": "new",
+          "startLine": 93,
+          "line": 94
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0144691,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 94611,
+        "cacheWrite": 346,
+        "output": 362
+      },
+      "error": null
+    },
+    {
+      "name": "cli!4562/9049a75c",
+      "project": "gitlab-org/cli",
+      "round": "gitlab-org/cli!4562 mkhalifa3 84c99ca6ed5f55b50f8fff20450220e3abd189b4 6660b587ece70be01e50a532e6f1c791ddaec177",
+      "run": 2,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 1160,
+      "sinceLines": 1181,
+      "chars": 119142,
+      "seconds": 1.906,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "The push removed FreshTokenMargin and withinReuseMargin, so the helper no longer drops an attributed token for an unattributed exchange. reusableToken now returns any token valid beyond CacheReuseMargin, which removes the silent downgrade the comment asked about.",
+      "lines": [
+        {
+          "path": "internal/commands/auth/docker/artifact_central.go",
+          "side": "new",
+          "startLine": 156,
+          "line": 162
+        },
+        {
+          "path": "internal/commands/auth/docker/artifact_central.go",
+          "side": "new",
+          "startLine": 164,
+          "line": 164
+        },
+        {
+          "path": "internal/commands/auth/docker/artifact_central.go",
+          "side": "new",
+          "startLine": 166,
+          "line": 166
+        },
+        {
+          "path": "internal/commands/auth/docker/artifact_central.go",
+          "side": "new",
+          "startLine": 168,
+          "line": 168
+        },
+        {
+          "path": "internal/commands/auth/docker/artifact_central.go",
+          "side": "new",
+          "startLine": 170,
+          "line": 172
+        },
+        {
+          "path": "internal/commands/auth/docker/artifact_central.go",
+          "side": "new",
+          "startLine": 179,
+          "line": 180
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.009370799999999999,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 56968,
+        "cacheWrite": 345,
+        "output": 229
+      },
+      "error": null
+    },
+    {
+      "name": "cli!4562/96200cb0",
+      "project": "gitlab-org/cli",
+      "round": "gitlab-org/cli!4562 mkhalifa3 cf1995e67676a593c28454d96271809886d103af 6660b587ece70be01e50a532e6f1c791ddaec177",
+      "run": 2,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 1160,
+      "sinceLines": 1461,
+      "chars": 111640,
+      "seconds": 2.422,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "The choice is now the pure `pick(env, cached, strict)` over two `*ExchangeResult` values, `cachedToken` returns `*ExchangeResult` (via `GetAttributed`, which now returns `(*ExchangeResult, bool)`), and `TestPick` covers it as a table with no server or files.",
+      "lines": [
+        {
+          "path": "internal/commands/auth/docker/artifact_central.go",
+          "side": "new",
+          "startLine": 233,
+          "line": 233
+        },
+        {
+          "path": "internal/commands/auth/docker/artifact_central.go",
+          "side": "new",
+          "startLine": 238,
+          "line": 238
+        },
+        {
+          "path": "internal/commands/auth/docker/artifact_central.go",
+          "side": "new",
+          "startLine": 162,
+          "line": 162
+        },
+        {
+          "path": "internal/commands/auth/docker/artifact_central.go",
+          "side": "new",
+          "startLine": 164,
+          "line": 164
+        },
+        {
+          "path": "internal/commands/auth/docker/artifact_central.go",
+          "side": "new",
+          "startLine": 168,
+          "line": 168
+        },
+        {
+          "path": "internal/commands/auth/docker/artifact_central.go",
+          "side": "new",
+          "startLine": 172,
+          "line": 173
+        },
+        {
+          "path": "internal/commands/auth/docker/artifact_central.go",
+          "side": "new",
+          "startLine": 176,
+          "line": 176
+        },
+        {
+          "path": "internal/commands/auth/docker/artifact_central.go",
+          "side": "new",
+          "startLine": 179,
+          "line": 180
+        },
+        {
+          "path": "internal/commands/auth/docker/artifact_central_reuse_test.go",
+          "side": "new",
+          "startLine": 27,
+          "line": 69
+        }
+      ],
+      "problems": [
+        "Dropped internal/commands/auth/docker/artifact_central.go:183-201 (new): outside the lines the changes since the last review added or removed"
+      ],
+      "lineCheck": "mended-lines",
+      "costUsd": 0.010507800000000001,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 53938,
+        "cacheWrite": 345,
+        "output": 373
+      },
+      "error": null
+    },
+    {
+      "name": "cli!4562/fd79ffbe",
+      "project": "gitlab-org/cli",
+      "round": "gitlab-org/cli!4562 mkhalifa3 e25e190321e3a9ad167f6d368b2190c4758ee85d 6660b587ece70be01e50a532e6f1c791ddaec177",
+      "run": 2,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 1160,
+      "sinceLines": 1516,
+      "chars": 158826,
+      "seconds": 1.979,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "runDocker now resolves strict once via RequireAttribution and passes it to cacheJobToken(out, strict), which uses a plain `if strict` plus the warning, and the unreachable invalid-value branch and its test are deleted.",
+      "lines": [
+        {
+          "path": "internal/commands/artifactcentral/login/docker.go",
+          "side": "new",
+          "startLine": 73,
+          "line": 75
+        },
+        {
+          "path": "internal/commands/artifactcentral/login/docker.go",
+          "side": "new",
+          "startLine": 93,
+          "line": 93
+        },
+        {
+          "path": "internal/commands/artifactcentral/login/docker.go",
+          "side": "new",
+          "startLine": 101,
+          "line": 104
+        },
+        {
+          "path": "internal/commands/artifactcentral/login/docker.go",
+          "side": "new",
+          "startLine": 107,
+          "line": 107
+        },
+        {
+          "path": "internal/commands/artifactcentral/login/docker.go",
+          "side": "new",
+          "startLine": 109,
+          "line": 111
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0114994,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 75554,
+        "cacheWrite": 345,
+        "output": 256
+      },
+      "error": null
+    },
+    {
+      "name": "cli!4562/ce6247aa",
+      "project": "gitlab-org/cli",
+      "round": "gitlab-org/cli!4562 viktomas 9021c1cfb3efff7c361a912555d7cd1222143652 6660b587ece70be01e50a532e6f1c791ddaec177",
+      "run": 2,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 1160,
+      "sinceLines": 621,
+      "chars": 109483,
+      "seconds": 2.282,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "FreshTokenMargin, withinReuseMargin, the fallback/droppedAttributed results and both warnings are removed; reusableToken now returns pick(env, cached, strict), and both sources only refuse tokens within CacheReuseMargin, in strict and non-strict mode alike. Tests and help text/docs were updated to match.",
+      "lines": [
+        {
+          "path": "internal/commands/auth/docker/artifact_central.go",
+          "side": "new",
+          "startLine": 156,
+          "line": 162
+        },
+        {
+          "path": "internal/commands/auth/docker/artifact_central.go",
+          "side": "new",
+          "startLine": 164,
+          "line": 164
+        },
+        {
+          "path": "internal/commands/auth/docker/artifact_central.go",
+          "side": "new",
+          "startLine": 166,
+          "line": 166
+        },
+        {
+          "path": "internal/commands/auth/docker/artifact_central.go",
+          "side": "new",
+          "startLine": 168,
+          "line": 168
+        },
+        {
+          "path": "internal/commands/auth/docker/artifact_central.go",
+          "side": "new",
+          "startLine": 170,
+          "line": 172
+        },
+        {
+          "path": "internal/commands/auth/docker/artifact_central.go",
+          "side": "new",
+          "startLine": 179,
+          "line": 180
+        },
+        {
+          "path": "internal/commands/auth/docker/artifact_central.go",
+          "side": "new",
+          "startLine": 106,
+          "line": 107
+        },
+        {
+          "path": "internal/commands/auth/docker/artifact_central.go",
+          "side": "new",
+          "startLine": 120,
+          "line": 120
+        },
+        {
+          "path": "internal/commands/auth/docker/artifact_central.go",
+          "side": "new",
+          "startLine": 122,
+          "line": 122
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.009665000000000002,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 51510,
+        "cacheWrite": 400,
+        "output": 291
+      },
+      "error": null
+    },
+    {
+      "name": "cli!4581/3bc49e22",
+      "project": "gitlab-org/cli",
+      "round": "gitlab-org/cli!4581 mkhalifa3 9f42292dee230a33c8d7d5c8bd232fd7177a289f d8419f5e34bc0e4ae85853dd36c59aeef14eb522",
+      "run": 2,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 1005,
+      "sinceLines": 1161,
+      "chars": 139925,
+      "seconds": 1.803,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "The Long text in login.go (line 487) and the regenerated docs/source/artifact-registry/login.md (line 157) now say \"every login except `--dnf` picks the first of these that applies\", which matches the help:environment lines.",
+      "lines": [
+        {
+          "path": "internal/commands/artifactregistry/login/login.go",
+          "side": "new",
+          "startLine": 487,
+          "line": 487
+        },
+        {
+          "path": "docs/source/artifact-registry/login.md",
+          "side": "new",
+          "startLine": 157,
+          "line": 157
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0106149,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 67509,
+        "cacheWrite": 345,
+        "output": 248
+      },
+      "error": null
+    },
+    {
+      "name": "cli!4581/26331741",
+      "project": "gitlab-org/cli",
+      "round": "gitlab-org/cli!4581 mkhalifa3 9f42292dee230a33c8d7d5c8bd232fd7177a289f d8419f5e34bc0e4ae85853dd36c59aeef14eb522",
+      "run": 2,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 1005,
+      "sinceLines": 1161,
+      "chars": 139679,
+      "seconds": 1.948,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "validate() now calls o.validateDockerDuration() (login.go 759-761) right after rejectRequiredAttribution and before o.supportedOS() and dockercredhelper.Locate(), and TestLogin_Docker_DurationIsReportedBeforeThePlatformCheck checks that the duration error wins.",
+      "lines": [
+        {
+          "path": "internal/commands/artifactregistry/login/login.go",
+          "side": "new",
+          "startLine": 759,
+          "line": 761
+        },
+        {
+          "path": "internal/commands/artifactregistry/login/docker_test.go",
+          "side": "new",
+          "startLine": 790,
+          "line": 806
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0109796,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 67396,
+        "cacheWrite": 344,
+        "output": 286
+      },
+      "error": null
+    },
+    {
+      "name": "cli!4603/0c1a72f4",
+      "project": "gitlab-org/cli",
+      "round": "gitlab-org/cli!4603 phikai 014925a294b0f1677d757ff005e5eedebfed529c 40074d9b54565ca8e9b149f2b1288e54feac6024",
+      "run": 2,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 592,
+      "sinceLines": 62,
+      "chars": 41957,
+      "seconds": 1.656,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "instanceVersion now calls client.Metadata.GetMetadata (line 86) instead of Version.GetVersion, and the test handler in telemetry_test.go now serves /api/v4/metadata.",
+      "lines": [
+        {
+          "path": "cmd/glab/telemetry_version.go",
+          "side": "new",
+          "startLine": 86,
+          "line": 89
+        },
+        {
+          "path": "cmd/glab/telemetry_test.go",
+          "side": "new",
+          "startLine": 95,
+          "line": 95
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.005811700000000001,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 20417,
+        "cacheWrite": 344,
+        "output": 239
+      },
+      "error": null
+    },
+    {
+      "name": "cli!4715/48098eb2",
+      "project": "gitlab-org/cli",
+      "round": "gitlab-org/cli!4715 bala.kumar 8765ca8a11d1950b0f2d0571e662ac0b506ebfdb 52196a343f9a047a73f102adb7ae7ef97708c9da",
+      "run": 2,
+      "label": "addressed",
+      "outdated": false,
+      "leftOut": [],
+      "prLines": 1015,
+      "sinceLines": 255,
+      "chars": 106026,
+      "seconds": 2.055,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "relay() in tunnel.go now logs \"relaying the tunnel to %s without checking it\" via dbg.Debugf, and relayServerFirst logs a separate line for tunnels relayed because the server spoke first, so every relay path leaves a debug trace.",
+      "lines": [
+        {
+          "path": "internal/dependencyfirewall/proxy/tunnel.go",
+          "side": "new",
+          "startLine": 173,
+          "line": 173
+        },
+        {
+          "path": "internal/dependencyfirewall/proxy/tunnel.go",
+          "side": "new",
+          "startLine": 201,
+          "line": 201
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.009337600000000001,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 52476,
+        "cacheWrite": 344,
+        "output": 271
+      },
+      "error": null
+    },
+    {
+      "name": "cli!4715/49321d63",
+      "project": "gitlab-org/cli",
+      "round": "gitlab-org/cli!4715 bala.kumar 8765ca8a11d1950b0f2d0571e662ac0b506ebfdb 52196a343f9a047a73f102adb7ae7ef97708c9da",
+      "run": 2,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 1015,
+      "sinceLines": 255,
+      "chars": 107776,
+      "seconds": 2.305,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "startsWithMethod now takes the bufio.Reader and peeks byte by byte until the method ends, rejecting the \"PRI \" preface, so a split \"GE\" + \"T ...\" request line is classified as HTTP and checked; TestTunnelChecksARequestLineSplitAcrossWrites covers it.",
+      "lines": [
+        {
+          "path": "internal/dependencyfirewall/proxy/tunnel.go",
+          "side": "new",
+          "startLine": 91,
+          "line": 91
+        },
+        {
+          "path": "internal/dependencyfirewall/proxy/tunnel.go",
+          "side": "new",
+          "startLine": 97,
+          "line": 115
+        },
+        {
+          "path": "internal/dependencyfirewall/proxy/tunnel.go",
+          "side": "new",
+          "startLine": 119,
+          "line": 119
+        },
+        {
+          "path": "internal/dependencyfirewall/proxy/tunnel_test.go",
+          "side": "new",
+          "startLine": 172,
+          "line": 185
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0100571,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 53331,
+        "cacheWrite": 345,
+        "output": 334
+      },
+      "error": null
+    },
+    {
+      "name": "cli!4716/7501345c",
+      "project": "gitlab-org/cli",
+      "round": "gitlab-org/cli!4716 bala.kumar f0909a8f052d4691983b5edbf16fbc6d51839d9b 76aee8c45b34093ab21437eb1e0d65388b7775fc",
+      "run": 2,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 708,
+      "sinceLines": 256,
+      "chars": 62638,
+      "seconds": 1.785,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "The wrapper script's final echo in `script()` now prints \"%[1]s: command not found (looked up by the Dependency Firewall wrapper $0)\", exactly as suggested, and the test asserts the wrapper's path.",
+      "lines": [
+        {
+          "path": "internal/dependencyfirewall/session/wrappers.go",
+          "side": "new",
+          "startLine": 139,
+          "line": 139
+        },
+        {
+          "path": "internal/dependencyfirewall/session/wrappers_test.go",
+          "side": "new",
+          "startLine": 124,
+          "line": 124
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.007019800000000001,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 30578,
+        "cacheWrite": 347,
+        "output": 257
+      },
+      "error": null
+    },
+    {
+      "name": "lsp!5092/8bb296d7",
+      "project": "gitlab-org/editor-extensions/gitlab-lsp",
+      "round": "gitlab-org/editor-extensions/gitlab-lsp!5092 mltheuser.gitlab bb7de79a3dd25ccc9f29500c6d5a071607c994f4 73c3a5a6fb0f05a21271f376247e528a64b06f9e",
+      "run": 2,
+      "label": "unknown",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 558,
+      "sinceLines": 268,
+      "chars": 88693,
+      "seconds": 2.034,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "The exit 1, timeout, wrong event and invalid decision cases are now one `it.each` table expecting `allow`, and `withTwoHooks` (hoisted to the `runPostToolUse` scope) is reused for the silent-hook-then-block test.",
+      "lines": [
+        {
+          "path": "packages/core/hooks/src/node/hook_service.test.ts",
+          "side": "new",
+          "startLine": 758,
+          "line": 787
+        },
+        {
+          "path": "packages/core/hooks/src/node/hook_service.test.ts",
+          "side": "new",
+          "startLine": 789,
+          "line": 790
+        },
+        {
+          "path": "packages/core/hooks/src/node/hook_service.test.ts",
+          "side": "new",
+          "startLine": 793,
+          "line": 797
+        },
+        {
+          "path": "packages/core/hooks/src/node/hook_service.test.ts",
+          "side": "new",
+          "startLine": 799,
+          "line": 800
+        },
+        {
+          "path": "packages/core/hooks/src/node/hook_service.test.ts",
+          "side": "new",
+          "startLine": 636,
+          "line": 654
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0083231,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 37891,
+        "cacheWrite": 345,
+        "output": 315
+      },
+      "error": null
+    },
+    {
+      "name": "lsp!5177/318c8567",
+      "project": "gitlab-org/editor-extensions/gitlab-lsp",
+      "round": "gitlab-org/editor-extensions/gitlab-lsp!5177 alexandergolubev c5f84a151d9f77d73fa6a706775c81198a0131cc e04e3f4b26b89c9f421f44c30b849fbfdd45c646",
+      "run": 2,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 822,
+      "sinceLines": 11,
+      "chars": 18530,
+      "seconds": 2.166,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "Both functions were renamed as suggested: `howTheChildEnded` is now `getChildExitResult` (definition line 30, call on line 76) and `signalsSentWhileTheChildRanAreHandled` is now `processPendingSignals` (definition line 36, call on line 78).",
+      "lines": [
+        {
+          "path": "packages/cli/app/src/utils/terminal_handover.ts",
+          "side": "new",
+          "startLine": 30,
+          "line": 30
+        },
+        {
+          "path": "packages/cli/app/src/utils/terminal_handover.ts",
+          "side": "new",
+          "startLine": 36,
+          "line": 36
+        },
+        {
+          "path": "packages/cli/app/src/utils/terminal_handover.ts",
+          "side": "new",
+          "startLine": 76,
+          "line": 76
+        },
+        {
+          "path": "packages/cli/app/src/utils/terminal_handover.ts",
+          "side": "new",
+          "startLine": 78,
+          "line": 78
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0059215000000000005,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 8575,
+        "cacheWrite": 345,
+        "output": 368
+      },
+      "error": null
+    },
+    {
+      "name": "lsp!5181/bec844db",
+      "project": "gitlab-org/editor-extensions/gitlab-lsp",
+      "round": "gitlab-org/editor-extensions/gitlab-lsp!5181 viktomas 2478949310c4e9c80b516b9079a6b63610b870aa 2211fb4ab8b48fda13cbc5125ed7d3a71757d368",
+      "run": 2,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 1127,
+      "sinceLines": 85,
+      "chars": 71040,
+      "seconds": 1.818,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "FLUSH_INTERVAL_MS in duo_workflow_instance_tracker.ts is now 60_000 with a comment citing the replay data, which is the longer interval the reviewer suggested. The author argued in the thread that a flush on finish isn't needed, since the exit flush covers it.",
+      "lines": [
+        {
+          "path": "packages/core/workflow_executor/src/duo_workflow_instance_tracker.ts",
+          "side": "new",
+          "startLine": 24,
+          "line": 30
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.007106200000000001,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 32422,
+        "cacheWrite": 345,
+        "output": 248
+      },
+      "error": null
+    },
+    {
+      "name": "lsp!5194/5925dba9",
+      "project": "gitlab-org/editor-extensions/gitlab-lsp",
+      "round": "gitlab-org/editor-extensions/gitlab-lsp!5194 ametke-jimenez ff97a376ba7037a97314b6daa18034e724f73c7e 16a9079ea52e07afd64e0efcc5121c3de680ff96",
+      "run": 2,
+      "label": "unknown",
+      "outdated": false,
+      "leftOut": [],
+      "prLines": 1482,
+      "sinceLines": 95,
+      "chars": 85151,
+      "seconds": 1.883,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "The reviewer's first option (pin the must-be-relative text with an absolute-path escaping-symlink test, correct the description) was taken: list_directory.test.ts now has 'keeps the \"must be relative\" message for an absolute path that escapes through a symlink', and the author said the description will be corrected.",
+      "lines": [
+        {
+          "path": "packages/core/workflow_executor/src/node/executors/actions/list_directory.test.ts",
+          "side": "new",
+          "startLine": 225,
+          "line": 242
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.007536300000000001,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 36763,
+        "cacheWrite": 344,
+        "output": 248
+      },
+      "error": null
+    },
+    {
+      "name": "lsp!5195/9de181a3",
+      "project": "gitlab-org/editor-extensions/gitlab-lsp",
+      "round": "gitlab-org/editor-extensions/gitlab-lsp!5195 dbernardi 668398649760488bb6d366b56281ec2b4b3c5ed1 7412a529a558ef9bc988992c5b95eb0ee95b31c8",
+      "run": 2,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 1539,
+      "sinceLines": 2,
+      "chars": 17611,
+      "seconds": 1.723,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "The test was renamed to \"still merges other keys when an older client sends the retired knowledgeGraph setting\", which matches its only assertion on `baseUrl`. That is the rename option the reviewer suggested, and the author explained why they skipped the storage assertion.",
+      "lines": [
+        {
+          "path": "packages/core/config/src/config_service.test.ts",
+          "side": "new",
+          "startLine": 64,
+          "line": 64
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0043774,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 7834,
+        "cacheWrite": 345,
+        "output": 221
+      },
+      "error": null
+    },
+    {
+      "name": "lsp!5198/24e9209c",
+      "project": "gitlab-org/editor-extensions/gitlab-lsp",
+      "round": "gitlab-org/editor-extensions/gitlab-lsp!5198 mltheuser.gitlab 816929957088c3672ca1469a64939476eee9fcd8 cf029ad0f3ea04c84197d91649236cb00335690b",
+      "run": 2,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 597,
+      "sinceLines": 167,
+      "chars": 46355,
+      "seconds": 2.622,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "The comparison now uses the real local branches that CapsuleBuilder exposes as `localBranches`. `builtCapsuleRepeatsRestoredState` requires each restored branch to be present at its commit (line 57), so a deleted `topic` makes it return false and the capsule is stored. A test covers the reviewer's scenario. The reviewer's side suggestion to decide before building the bundle was declined with a reason and is not a blocker.",
+      "lines": [
+        {
+          "path": "packages/cli/app/src/session_capsule/restored_capsule_state.ts",
+          "side": "new",
+          "startLine": 53,
+          "line": 53
+        },
+        {
+          "path": "packages/cli/app/src/session_capsule/restored_capsule_state.ts",
+          "side": "new",
+          "startLine": 57,
+          "line": 57
+        },
+        {
+          "path": "packages/cli/app/src/session_capsule/restored_capsule_state.ts",
+          "side": "new",
+          "startLine": 59,
+          "line": 59
+        },
+        {
+          "path": "packages/cli/app/src/session_capsule/capsule_builder.ts",
+          "side": "new",
+          "startLine": 88,
+          "line": 89
+        },
+        {
+          "path": "packages/cli/app/src/session_capsule/restored_capsule_state.test.ts",
+          "side": "new",
+          "startLine": 296,
+          "line": 304
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.007283400000000001,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 20134,
+        "cacheWrite": 344,
+        "output": 389
+      },
+      "error": null
+    },
+    {
+      "name": "lsp!5198/ff8b805a",
+      "project": "gitlab-org/editor-extensions/gitlab-lsp",
+      "round": "gitlab-org/editor-extensions/gitlab-lsp!5198 mltheuser.gitlab d5974075d47875cab370e5f1370f24e24c77c58c cf029ad0f3ea04c84197d91649236cb00335690b",
+      "run": 2,
+      "label": "unknown",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 597,
+      "sinceLines": 71,
+      "chars": 57004,
+      "seconds": 1.955,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "The debug message in restoreLatest now says the restored state is not remembered and no capture of this run is compared with it, and ARCHITECTURE.md now says the skip needs a capture matching the restore, patch bytes included, and that different Git diff settings can still store a capsule.",
+      "lines": [
+        {
+          "path": "packages/cli/app/src/session_capsule/session_capsule_service.ts",
+          "side": "new",
+          "startLine": 88,
+          "line": 88
+        },
+        {
+          "path": "packages/cli/ARCHITECTURE.md",
+          "side": "new",
+          "startLine": 124,
+          "line": 128
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.006594200000000001,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 24802,
+        "cacheWrite": 345,
+        "output": 273
+      },
+      "error": null
+    },
+    {
+      "name": "lsp!5214/f9b3083d",
+      "project": "gitlab-org/editor-extensions/gitlab-lsp",
+      "round": "gitlab-org/editor-extensions/gitlab-lsp!5214 mltheuser.gitlab 8a61644c2666ef9b94a4350616c26d1fc30e6644 6d938ede91d5f790cfd9b8b8efe654d54d54306f",
+      "run": 2,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 817,
+      "sinceLines": 635,
+      "chars": 117350,
+      "seconds": 2.23,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "`#subsessionOfLatestDelegationTo` is a Map of the latest delegation per agent, so `#withSubsessionOfStreamedCall` now does a `.get(agent)` with no filter or array allocation. `#replaceChatLogTail` rebuilds the Map from the retained `#delegationOpenings` list, not the log, and only when the replaced tail removed an opening.",
+      "lines": [
+        {
+          "path": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.ts",
+          "side": "new",
+          "startLine": 474,
+          "line": 474
+        },
+        {
+          "path": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.ts",
+          "side": "new",
+          "startLine": 478,
+          "line": 483
+        },
+        {
+          "path": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.ts",
+          "side": "new",
+          "startLine": 492,
+          "line": 496
+        },
+        {
+          "path": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.ts",
+          "side": "new",
+          "startLine": 508,
+          "line": 508
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.009205,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 50410,
+        "cacheWrite": 345,
+        "output": 278
+      },
+      "error": null
+    },
+    {
+      "name": "lsp!5214/5622d660",
+      "project": "gitlab-org/editor-extensions/gitlab-lsp",
+      "round": "gitlab-org/editor-extensions/gitlab-lsp!5214 mltheuser.gitlab bd6b627a41ccca2bcbae8fb97a523203d277d752 6d938ede91d5f790cfd9b8b8efe654d54d54306f",
+      "run": 2,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 817,
+      "sinceLines": 588,
+      "chars": 284628,
+      "seconds": 3.959,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "The incremental-checkpoints block now builds its entries with chatLogMessage, chatLogToolRequest and chatLogToolResult (e.g. `user`, `reply`, `readResult`, `delegationTo`), and both JSON.stringify spy tests are gone. The benchmark in 'keeps streamed update cost independent of retained history' now uses a fresh-id result after 1,000 unrelated requests. The block is much shorter and keeps the rollback and invalid-entry tests. The author reports a 1.6:1 ratio against the requested 1.5:1, and the comment was non-blocking.",
+      "lines": [
+        {
+          "path": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.test.ts",
+          "side": "new",
+          "startLine": 32,
+          "line": 36
+        },
+        {
+          "path": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.test.ts",
+          "side": "new",
+          "startLine": 108,
+          "line": 126
+        },
+        {
+          "path": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.test.ts",
+          "side": "new",
+          "startLine": 215,
+          "line": 216
+        },
+        {
+          "path": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.test.ts",
+          "side": "new",
+          "startLine": 220,
+          "line": 220
+        },
+        {
+          "path": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.test.ts",
+          "side": "new",
+          "startLine": 222,
+          "line": 226
+        },
+        {
+          "path": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.test.ts",
+          "side": "new",
+          "startLine": 228,
+          "line": 238
+        },
+        {
+          "path": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.test.ts",
+          "side": "new",
+          "startLine": 240,
+          "line": 240
+        },
+        {
+          "path": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.test.ts",
+          "side": "new",
+          "startLine": 243,
+          "line": 247
+        },
+        {
+          "path": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.test.ts",
+          "side": "new",
+          "startLine": 249,
+          "line": 256
+        },
+        {
+          "path": "packages/cli/app/src/backend/gitlab/workflow_event_mapper.test.ts",
+          "side": "new",
+          "startLine": 258,
+          "line": 260
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0177571,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 117831,
+        "cacheWrite": 345,
+        "output": 459
+      },
+      "error": null
+    },
+    {
+      "name": "lsp!5238/bec6e1b9",
+      "project": "gitlab-org/editor-extensions/gitlab-lsp",
+      "round": "gitlab-org/editor-extensions/gitlab-lsp!5238 viktomas 87b244f9a5d287f869e6af1c84ef6235d6f20eb6 a92176d2b305613683de2a2724865864cc244a66",
+      "run": 2,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 1780,
+      "sinceLines": 194,
+      "chars": 78018,
+      "seconds": 2.319,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "`#planUpdate` now returns a tagged `ServerUpdate` (invalid/refresh/start/reconfigure/awaitApproval/reject), and `#applyConfiguration` handles each action in a `switch`. Only `start` and `reconfigure` push to `connections`, and refresh-only cases use the new synchronous `refreshConfig`.",
+      "lines": [
+        {
+          "path": "packages/core/ai_configuration/src/node/mcp/manager.ts",
+          "side": "new",
+          "startLine": 330,
+          "line": 348
+        },
+        {
+          "path": "packages/core/ai_configuration/src/node/mcp/manager.ts",
+          "side": "new",
+          "startLine": 350,
+          "line": 357
+        },
+        {
+          "path": "packages/core/ai_configuration/src/node/mcp/manager.ts",
+          "side": "new",
+          "startLine": 371,
+          "line": 374
+        },
+        {
+          "path": "packages/core/ai_configuration/src/node/mcp/manager.ts",
+          "side": "new",
+          "startLine": 377,
+          "line": 377
+        },
+        {
+          "path": "packages/core/ai_configuration/src/node/mcp/manager.ts",
+          "side": "new",
+          "startLine": 383,
+          "line": 388
+        },
+        {
+          "path": "packages/core/ai_configuration/src/node/mcp/manager.ts",
+          "side": "new",
+          "startLine": 400,
+          "line": 403
+        },
+        {
+          "path": "packages/core/ai_configuration/src/node/mcp/manager.ts",
+          "side": "new",
+          "startLine": 37,
+          "line": 43
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0083267,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 33727,
+        "cacheWrite": 345,
+        "output": 357
+      },
+      "error": null
+    },
+    {
+      "name": "lsp!5238/76ee9f62",
+      "project": "gitlab-org/editor-extensions/gitlab-lsp",
+      "round": "gitlab-org/editor-extensions/gitlab-lsp!5238 viktomas 91f982add3e45451270db3dccb93950f6b545ea0 a92176d2b305613683de2a2724865864cc244a66",
+      "run": 2,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 1780,
+      "sinceLines": 1222,
+      "chars": 133449,
+      "seconds": 2.256,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "The Enter key is no longer disabled during reloads (`return: selected ? {...}` in ServerList), and `#editConfigFile` now calls `reloadAllServers(..., { waitForConnections: false })`, so the `onSelectItem` promise no longer stays pending through connections. This lets server details open while servers connect.",
+      "lines": [
+        {
+          "path": "packages/cli/tui_opentui/src/dialogs/mcp_panel.tsx",
+          "side": "new",
+          "startLine": 96,
+          "line": 104
+        },
+        {
+          "path": "packages/cli/app/src/slash_commands/handlers/mcp_command_handler.ts",
+          "side": "new",
+          "startLine": 198,
+          "line": 199
+        },
+        {
+          "path": "packages/cli/app/src/slash_commands/handlers/mcp_command_handler.ts",
+          "side": "new",
+          "startLine": 202,
+          "line": 203
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0102382,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 57642,
+        "cacheWrite": 345,
+        "output": 309
+      },
+      "error": null
+    },
+    {
+      "name": "lsp!5253/d769e565",
+      "project": "gitlab-org/editor-extensions/gitlab-lsp",
+      "round": "gitlab-org/editor-extensions/gitlab-lsp!5253 viktomas 227c2e87b0603b2bb94bcf08d9f35abba3445810 09aae5d5d855b63eb875b90fe43ade068510d8c2",
+      "run": 2,
+      "label": "not-addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 982,
+      "sinceLines": 342,
+      "chars": 105583,
+      "seconds": 2.215,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "The raw-script `inlineShellScripts` regex is gone. `shellCommandWords` now tokenizes with `shell-quote`, so quoted text stays one argument and `sh -c` is only read from `argvCommandWords` on real command words. The new tests cover both of the reviewer's examples, which return undefined.",
+      "lines": [
+        {
+          "path": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+          "side": "new",
+          "startLine": 157,
+          "line": 158
+        },
+        {
+          "path": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+          "side": "new",
+          "startLine": 160,
+          "line": 175
+        },
+        {
+          "path": "packages/core/workflow_executor/src/api/session_env_for_command.ts",
+          "side": "new",
+          "startLine": 178,
+          "line": 178
+        },
+        {
+          "path": "packages/core/workflow_executor/src/api/session_env_for_command.test.ts",
+          "side": "new",
+          "startLine": 79,
+          "line": 80
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0091188,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 47348,
+        "cacheWrite": 345,
+        "output": 300
+      },
+      "error": null
+    },
+    {
+      "name": "lsp!5253/d5f8ad28",
+      "project": "gitlab-org/editor-extensions/gitlab-lsp",
+      "round": "gitlab-org/editor-extensions/gitlab-lsp!5253 viktomas 227c2e87b0603b2bb94bcf08d9f35abba3445810 09aae5d5d855b63eb875b90fe43ade068510d8c2",
+      "run": 2,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 982,
+      "sinceLines": 342,
+      "chars": 104960,
+      "seconds": 1.797,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "`#run` now checks `if (sessionEnv)` instead of calling `commandRunsGlab` a second time, and `commandRunsGlab` is no longer exported from `session_env_for_command.ts` or `index.ts`.",
+      "lines": [
+        {
+          "path": "packages/core/workflow_executor/src/node/services/run_command_as_process.ts",
+          "side": "new",
+          "startLine": 187,
+          "line": 189
+        },
+        {
+          "path": "packages/core/workflow_executor/src/index.ts",
+          "side": "new",
+          "startLine": 33,
+          "line": 33
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0087392,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 47112,
+        "cacheWrite": 346,
+        "output": 264
+      },
+      "error": null
+    },
+    {
+      "name": "lsp!5253/de131304",
+      "project": "gitlab-org/editor-extensions/gitlab-lsp",
+      "round": "gitlab-org/editor-extensions/gitlab-lsp!5253 viktomas 227c2e87b0603b2bb94bcf08d9f35abba3445810 09aae5d5d855b63eb875b90fe43ade068510d8c2",
+      "run": 2,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 982,
+      "sinceLines": 342,
+      "chars": 105246,
+      "seconds": 2.996,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "The sync `extractEmbeddedBinary` is POSIX-only again with no options, `extractEmbeddedBinaryAsync` always gunzips (no `PassThrough`/`gzip` option) and passes `persistent` true internally, the Windows sync tests and the uncompressed test are gone, and `resolveExtractionRoot` is no longer exported from `node/index.ts`.",
+      "lines": [
+        {
+          "path": "packages/core/workflow_executor/src/node/services/extract_embedded_binary.ts",
+          "side": "new",
+          "startLine": 240,
+          "line": 240
+        },
+        {
+          "path": "packages/core/workflow_executor/src/node/services/extract_embedded_binary.ts",
+          "side": "new",
+          "startLine": 246,
+          "line": 246
+        },
+        {
+          "path": "packages/core/workflow_executor/src/node/services/extract_embedded_binary.ts",
+          "side": "new",
+          "startLine": 289,
+          "line": 289
+        },
+        {
+          "path": "packages/core/workflow_executor/src/node/services/extract_embedded_binary.ts",
+          "side": "new",
+          "startLine": 306,
+          "line": 306
+        },
+        {
+          "path": "packages/core/workflow_executor/src/node/services/extract_embedded_binary.ts",
+          "side": "new",
+          "startLine": 377,
+          "line": 377
+        },
+        {
+          "path": "packages/core/workflow_executor/src/node/services/extract_embedded_binary.ts",
+          "side": "new",
+          "startLine": 393,
+          "line": 393
+        },
+        {
+          "path": "packages/core/workflow_executor/src/node/index.ts",
+          "side": "new",
+          "startLine": 29,
+          "line": 29
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.010875099999999999,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 47211,
+        "cacheWrite": 345,
+        "output": 477
+      },
+      "error": null
+    },
+    {
+      "name": "lsp!5255/6c647a8a",
+      "project": "gitlab-org/editor-extensions/gitlab-lsp",
+      "round": "gitlab-org/editor-extensions/gitlab-lsp!5255 viktomas b226f5e0392970f68d5e266d3367beea57b538c0 9982f4ef4b7ebf4d8e39b7f37d9c45afdbf4a4aa",
+      "run": 2,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 935,
+      "sinceLines": 318,
+      "chars": 102602,
+      "seconds": 2.039,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "The `forNewSession` option bag is gone: `#resolveFlow` now computes `preferred` (lines 632-635, empty when resuming) and passes it to `#getServerDefault(ctx, preferred)`, which defaults to `[]` (line 675). The resume path at line 653 passes nothing.",
+      "lines": [
+        {
+          "path": "packages/cli/app/src/backend/gitlab/workflow_strategy.ts",
+          "side": "new",
+          "startLine": 630,
+          "line": 631
+        },
+        {
+          "path": "packages/cli/app/src/backend/gitlab/workflow_strategy.ts",
+          "side": "new",
+          "startLine": 633,
+          "line": 633
+        },
+        {
+          "path": "packages/cli/app/src/backend/gitlab/workflow_strategy.ts",
+          "side": "new",
+          "startLine": 636,
+          "line": 636
+        },
+        {
+          "path": "packages/cli/app/src/backend/gitlab/workflow_strategy.ts",
+          "side": "new",
+          "startLine": 638,
+          "line": 638
+        },
+        {
+          "path": "packages/cli/app/src/backend/gitlab/workflow_strategy.ts",
+          "side": "new",
+          "startLine": 675,
+          "line": 675
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0089444,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 45704,
+        "cacheWrite": 345,
+        "output": 299
+      },
+      "error": null
+    },
+    {
+      "name": "vscode!3281/fe9c9efb",
+      "project": "gitlab-org/gitlab-vscode-extension",
+      "round": "gitlab-org/gitlab-vscode-extension!3281 ohoral 4517ecd384fe4421b630295ed0767c867148e799 3fc901732b86a2358854c6f973030321f63ddf79",
+      "run": 2,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": ["src/common/code_suggestions/code_suggestions_provider.ts (deleted)"],
+      "prLines": 3656,
+      "sinceLines": 1812,
+      "chars": 129908,
+      "seconds": 2.669,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "The push deleted the legacy path the reviewer wanted gone: code_suggestions.ts, code_suggestions_provider.ts (the file with the gate), the token manager and legacy_api_fallback_config.ts are all removed. The stale DUO_CODE_SUGGESTIONS_LANGUAGES constant is gone from constants.ts, and the legacy branch of code_suggestions_state_manager.ts is removed, with only the language-server policies left.",
+      "lines": [
+        {
+          "path": "src/common/code_suggestions/code_suggestions_state_manager.ts",
+          "side": "new",
+          "startLine": 107,
+          "line": 114
+        },
+        {
+          "path": "src/common/code_suggestions/code_suggestions_state_manager.ts",
+          "side": "new",
+          "startLine": 118,
+          "line": 118
+        },
+        {
+          "path": "src/common/code_suggestions/constants.ts",
+          "side": "new",
+          "startLine": 2,
+          "line": 5
+        }
+      ],
+      "problems": [
+        "Dropped src/common/code_suggestions/code_suggestions.ts:1-104 (new): outside the lines the changes since the last review added or removed"
+      ],
+      "lineCheck": "mended-lines",
+      "costUsd": 0.011580900000000002,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 64309,
+        "cacheWrite": 344,
+        "output": 377
+      },
+      "error": null
+    },
+    {
+      "name": "vscode!3281/6c9d2b4a",
+      "project": "gitlab-org/gitlab-vscode-extension",
+      "round": "gitlab-org/gitlab-vscode-extension!3281 ohoral de8b0c6b2ba436712011eecbd3b1120b736b93fc 3fc901732b86a2358854c6f973030321f63ddf79",
+      "run": 2,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 3656,
+      "sinceLines": 380,
+      "chars": 76464,
+      "seconds": 2.209,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "A new shared helper `isLanguageDisabled` in disabled_languages.ts trims and lowercases both sides. `LanguagePolicy.#update`, `isLanguageEnabled` in duo_quick_pick/utils.ts and the toggle command now all use it, with tests for case differences.",
+      "lines": [
+        {
+          "path": "src/common/code_suggestions/disabled_languages.ts",
+          "side": "new",
+          "startLine": 1,
+          "line": 6
+        },
+        {
+          "path": "src/common/code_suggestions/state_policy/language_policy.ts",
+          "side": "new",
+          "startLine": 45,
+          "line": 45
+        },
+        {
+          "path": "src/common/duo_quick_pick/utils.ts",
+          "side": "new",
+          "startLine": 41,
+          "line": 41
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.008433900000000001,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 38239,
+        "cacheWrite": 344,
+        "output": 323
+      },
+      "error": null
+    },
+    {
+      "name": "vscode!3355/6e1882f6",
+      "project": "gitlab-org/gitlab-vscode-extension",
+      "round": "gitlab-org/gitlab-vscode-extension!3355 juhee.lee 9638347b17af4867bd9b47a14cd26f6fdf56d22e c7a4b1773d13ade5f14413d081de14231d816a1b",
+      "run": 2,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 618,
+      "sinceLines": 593,
+      "chars": 131142,
+      "seconds": 1.879,
+      "answered": "explained",
+      "kept": "explained",
+      "reason": "The reviewer asked for documentation of the proxy contract in a separate MR in gitlab-org/gitlab. The author says it was done in !265525 and the PR description now links it. That MR isn't in this diff, so the code can't confirm it. The code changes only refactor the OAuth client resolution (getOAuthClient, viaProxy).",
+      "lines": [],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0094284,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 59644,
+        "cacheWrite": 345,
+        "output": 208
+      },
+      "error": null
+    },
+    {
+      "name": "vscode!3368/dae3f621",
+      "project": "gitlab-org/gitlab-vscode-extension",
+      "round": "gitlab-org/gitlab-vscode-extension!3368 juhee.lee 70d7235bf409d8d110ecd7cbbee6a70d0fc83798 be2b1f12e1ee1ab3bc31ef5bfa2f7a764e2d8b93",
+      "run": 2,
+      "label": "unknown",
+      "outdated": false,
+      "leftOut": [],
+      "prLines": 6018,
+      "sinceLines": 10,
+      "chars": 22170,
+      "seconds": 1.835,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "eslint.config.js now requires eslint-plugin-import and the `**/*.ts` block (lines 49-52) applies `importPlugin.flatConfigs.typescript` settings and rules, exactly as suggested, and the redundant explicit-member-accessibility rule was removed.",
+      "lines": [
+        {
+          "path": "eslint.config.js",
+          "side": "new",
+          "startLine": 5,
+          "line": 5
+        },
+        {
+          "path": "eslint.config.js",
+          "side": "new",
+          "startLine": 50,
+          "line": 51
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.004894300000000001,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 10143,
+        "cacheWrite": 344,
+        "output": 250
+      },
+      "error": null
+    },
+    {
+      "name": "vscode!3368/6458d28f",
+      "project": "gitlab-org/gitlab-vscode-extension",
+      "round": "gitlab-org/gitlab-vscode-extension!3368 juhee.lee 70d7235bf409d8d110ecd7cbbee6a70d0fc83798 be2b1f12e1ee1ab3bc31ef5bfa2f7a764e2d8b93",
+      "run": 2,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 6018,
+      "sinceLines": 10,
+      "chars": 21678,
+      "seconds": 1.489,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "The ignores entry on line 8 of eslint.config.js now starts with '**/.*/', exactly the reviewer's suggestion, so dot-directories like .yalc/ and .vscode-test/ are no longer linted.",
+      "lines": [
+        {
+          "path": "eslint.config.js",
+          "side": "new",
+          "startLine": 8,
+          "line": 8
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0043936,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 9996,
+        "cacheWrite": 345,
+        "output": 201
+      },
+      "error": null
+    },
+    {
+      "name": "vscode!3375/7da4a84d",
+      "project": "gitlab-org/gitlab-vscode-extension",
+      "round": "gitlab-org/gitlab-vscode-extension!3375 kjamoralin 333ef59690b4fbe8f6788891ef54730914b5e679 d3c927dd5a1bc26929ffc99ae65a58d5ce397718",
+      "run": 2,
+      "label": "unknown",
+      "outdated": false,
+      "leftOut": [],
+      "prLines": 696,
+      "sinceLines": 727,
+      "chars": 132780,
+      "seconds": 1.714,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "The 'send editor selection' describe now has a beforeEach (lines 486-500) that replaces the default mock with a listener-recording one that never fires Running, so the on-start tests at 502 and 532 exercise the explicit send in initAndStart.",
+      "lines": [
+        {
+          "path": "src/common/language_server/language_client_wrapper.test.ts",
+          "side": "new",
+          "startLine": 484,
+          "line": 500
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0096139,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 60099,
+        "cacheWrite": 345,
+        "output": 222
+      },
+      "error": null
+    },
+    {
+      "name": "vscode!3375/923ed414",
+      "project": "gitlab-org/gitlab-vscode-extension",
+      "round": "gitlab-org/gitlab-vscode-extension!3375 kjamoralin be3f86c200330611875f9d135edbb4e6e4ef38b7 d3c927dd5a1bc26929ffc99ae65a58d5ce397718",
+      "run": 2,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 696,
+      "sinceLines": 143,
+      "chars": 49457,
+      "seconds": 1.538,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "The test was renamed to 'uses Selection.start/end (not anchor/active), so a backwards selection starts before it ends', which is the rename the reviewer offered as an alternative to dropping it.",
+      "lines": [
+        {
+          "path": "src/common/language_server/editor_selection.test.ts",
+          "side": "new",
+          "startLine": 135,
+          "line": 135
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0056339,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 22299,
+        "cacheWrite": 345,
+        "output": 202
+      },
+      "error": null
+    },
+    {
+      "name": "vscode!3386/b187a522",
+      "project": "gitlab-org/gitlab-vscode-extension",
+      "round": "gitlab-org/gitlab-vscode-extension!3386 dbernardi 5052aed2f2e4e8b3dc907cf0558008e9f6b6753b 0d09592756746c79b0d9f81d1e576ecd69195f8d",
+      "run": 2,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 930,
+      "sinceLines": 300,
+      "chars": 80908,
+      "seconds": 2.253,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "registerDuoAgentPlatformNotice now re-checks isDuoAgentPlatformAvailable on every InstanceFeatureFlagService.onChange (fired after account-change flag updates), so a later sign-in shows the notice. The LS-failure skip is explained as intended, and the reviewer's point was only flagged.",
+      "lines": [
+        {
+          "path": "src/desktop/duo_agent_platform_notice.ts",
+          "side": "new",
+          "startLine": 21,
+          "line": 29
+        },
+        {
+          "path": "src/common/feature_flags/instance_feature_flag_service.ts",
+          "side": "new",
+          "startLine": 86,
+          "line": 86
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.008068500000000001,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 37545,
+        "cacheWrite": 345,
+        "output": 293
+      },
+      "error": null
+    },
+    {
+      "name": "vscode!3386/7b9f0efc",
+      "project": "gitlab-org/gitlab-vscode-extension",
+      "round": "gitlab-org/gitlab-vscode-extension!3386 dbernardi d80fafcf4f4097e5f7a4efea35932a9e9c67c79e 0d09592756746c79b0d9f81d1e576ecd69195f8d",
+      "run": 2,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 930,
+      "sinceLines": 501,
+      "chars": 66019,
+      "seconds": 1.573,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "isRecentChat in duo_agent_platform_data_provider.ts now also requires dayjs(chat.updatedAt).isValid(), and the tests cover '' and 'yesterday' as malformed responses.",
+      "lines": [
+        {
+          "path": "src/desktop/tree_view/duo_agent_platform_data_provider.ts",
+          "side": "new",
+          "startLine": 23,
+          "line": 24
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.006686500000000001,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 31325,
+        "cacheWrite": 345,
+        "output": 217
+      },
+      "error": null
+    },
+    {
+      "name": "vscode!3413/648ee744",
+      "project": "gitlab-org/gitlab-vscode-extension",
+      "round": "gitlab-org/gitlab-vscode-extension!3413 juhee.lee 0034d237b7c284327c9a7109695318ade8bdf6e5 b579d00575bf5cd86a723bc4491af71d6cfdc69f",
+      "run": 2,
+      "label": "explained",
+      "outdated": false,
+      "leftOut": [],
+      "prLines": 580,
+      "sinceLines": 62,
+      "chars": 57790,
+      "seconds": 2.247,
+      "answered": "explained",
+      "kept": "explained",
+      "reason": "The author replied that both side effects are intended and deferred proxy-401 handling and wording to #2362. The condition on line 30 is unchanged, so the code behaves as before.",
+      "lines": [],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0054280000000000005,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 25140,
+        "cacheWrite": 345,
+        "output": 153
+      },
+      "error": null
+    },
+    {
+      "name": "vscode!3413/5e96937b",
+      "project": "gitlab-org/gitlab-vscode-extension",
+      "round": "gitlab-org/gitlab-vscode-extension!3413 juhee.lee 0034d237b7c284327c9a7109695318ade8bdf6e5 b579d00575bf5cd86a723bc4491af71d6cfdc69f",
+      "run": 2,
+      "label": "addressed",
+      "outdated": false,
+      "leftOut": [],
+      "prLines": 580,
+      "sinceLines": 62,
+      "chars": 59096,
+      "seconds": 1.636,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "The push adds jest_clear_gitlab_env.js, which deletes the same six GITLAB_* variables, and registers it in jest.config.js through setupFiles. This is what the reviewer asked for.",
+      "lines": [
+        {
+          "path": "jest.config.js",
+          "side": "new",
+          "startLine": 11,
+          "line": 11
+        },
+        {
+          "path": "jest_clear_gitlab_env.js",
+          "side": "new",
+          "startLine": 1,
+          "line": 10
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0062543,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 25803,
+        "cacheWrite": 345,
+        "output": 229
+      },
+      "error": null
+    },
+    {
+      "name": "vscode!3413/a9715331",
+      "project": "gitlab-org/gitlab-vscode-extension",
+      "round": "gitlab-org/gitlab-vscode-extension!3413 juhee.lee 0034d237b7c284327c9a7109695318ade8bdf6e5 b579d00575bf5cd86a723bc4491af71d6cfdc69f",
+      "run": 2,
+      "label": "addressed",
+      "outdated": false,
+      "leftOut": [],
+      "prLines": 580,
+      "sinceLines": 62,
+      "chars": 57081,
+      "seconds": 1.967,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "validateAccount now sets workflowTokenVariable to \"GITLAB_WORKFLOW_TOKEN or GITLAB_WORKFLOW_TOKEN_FILE\" when GITLAB_WORKFLOW_TOKEN_FILE is set, and the error message uses it. A new it.each case in validate_accounts.test.ts covers this.",
+      "lines": [
+        {
+          "path": "src/desktop/commands/validate_accounts.ts",
+          "side": "new",
+          "startLine": 36,
+          "line": 39
+        },
+        {
+          "path": "src/desktop/commands/validate_accounts.ts",
+          "side": "new",
+          "startLine": 42,
+          "line": 42
+        },
+        {
+          "path": "src/desktop/commands/validate_accounts.test.ts",
+          "side": "new",
+          "startLine": 180,
+          "line": 180
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0068899,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 24959,
+        "cacheWrite": 345,
+        "output": 301
+      },
+      "error": null
+    },
+    {
+      "name": "vscode!3449/f40a0202",
+      "project": "gitlab-org/gitlab-vscode-extension",
+      "round": "gitlab-org/gitlab-vscode-extension!3449 dbernardi 6d001daa86cccc5e26f9a2bbb24c4ae4c93515ad 86a926203792e63486061e04044cf027a8f6042d",
+      "run": 2,
+      "label": "not-addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 619,
+      "sinceLines": 317,
+      "chars": 50646,
+      "seconds": 2.5,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "The service now remembers the rejected refresh token (`rejectedRefreshToken`), reloads the account via `#reloadRefreshToken` after an invalid-token error, and prompts only if the same token is still stored, and `getMsUntilScheduledRefresh` adds up to 10s of random jitter.",
+      "lines": [
+        {
+          "path": "src/desktop/accounts/token_refresh_service.ts",
+          "side": "new",
+          "startLine": 132,
+          "line": 140
+        },
+        {
+          "path": "src/desktop/accounts/token_refresh_service.ts",
+          "side": "new",
+          "startLine": 144,
+          "line": 144
+        },
+        {
+          "path": "src/desktop/accounts/token_refresh_service.ts",
+          "side": "new",
+          "startLine": 148,
+          "line": 148
+        },
+        {
+          "path": "src/desktop/accounts/token_refresh_service.ts",
+          "side": "new",
+          "startLine": 153,
+          "line": 162
+        },
+        {
+          "path": "src/desktop/accounts/token_refresh_service.ts",
+          "side": "new",
+          "startLine": 40,
+          "line": 41
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.006885900000000001,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 22619,
+        "cacheWrite": 345,
+        "output": 324
+      },
+      "error": null
+    },
+    {
+      "name": "gitlab!262553/fc75cd91",
+      "project": "gitlab-org/gitlab",
+      "round": "gitlab-org/gitlab!262553 ankit.panchal c9ec93e2f2501e72acfb3e621ff8998645009666 c15ff8b1b34f1761205f6d2fafb2d6ca730021b1",
+      "run": 2,
+      "label": "explained",
+      "outdated": false,
+      "leftOut": [],
+      "prLines": 500,
+      "sinceLines": 4,
+      "chars": 59997,
+      "seconds": 1.734,
+      "answered": "explained",
+      "kept": "explained",
+      "reason": "The author agreed and deferred the \"Error:\" label and danger styling to a follow-up. The only change since review is a line-wrap in `mark_disabled_as_verification_pending`, and the `Error:` block in checksum_info.vue (L81-89) is unchanged.",
+      "lines": [],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.006125100000000001,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 26471,
+        "cacheWrite": 406,
+        "output": 185
+      },
+      "error": null
+    },
+    {
+      "name": "gitlab!262553/94d5bea8",
+      "project": "gitlab-org/gitlab",
+      "round": "gitlab-org/gitlab!262553 imanpalsingh 7d4cf72f0a685ae0913945251126d79fa949c1b1 c15ff8b1b34f1761205f6d2fafb2d6ca730021b1",
+      "run": 2,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 500,
+      "sinceLines": 97,
+      "chars": 112187,
+      "seconds": 1.859,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "datatypes.md now says \"19.8 and later\" (line 269) and \"19.7 and earlier\" (line 296), and synchronization_verification.md lines 299 and 301 got the same change.",
+      "lines": [
+        {
+          "path": "doc/administration/geo/replication/datatypes.md",
+          "side": "new",
+          "startLine": 269,
+          "line": 269
+        },
+        {
+          "path": "doc/administration/geo/replication/datatypes.md",
+          "side": "new",
+          "startLine": 296,
+          "line": 296
+        },
+        {
+          "path": "doc/administration/geo/replication/troubleshooting/synchronization_verification.md",
+          "side": "new",
+          "startLine": 299,
+          "line": 299
+        },
+        {
+          "path": "doc/administration/geo/replication/troubleshooting/synchronization_verification.md",
+          "side": "new",
+          "startLine": 301,
+          "line": 301
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.008558099999999999,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 42741,
+        "cacheWrite": 345,
+        "output": 290
+      },
+      "error": null
+    },
+    {
+      "name": "gitlab!262553/86c41078",
+      "project": "gitlab-org/gitlab",
+      "round": "gitlab-org/gitlab!262553 sriramkk 097571801c82f8e4cdc1b914278a9caebbd00ab3 c15ff8b1b34f1761205f6d2fafb2d6ca730021b1",
+      "run": 2,
+      "label": "addressed",
+      "outdated": false,
+      "leftOut": [],
+      "prLines": 500,
+      "sinceLines": 138,
+      "chars": 89906,
+      "seconds": 1.575,
+      "answered": "explained",
+      "kept": "explained",
+      "reason": "The author argued in the thread for keeping the method as is, to match `mark_as_verification_pending` and its `log_batch_update` call. `mark_disabled_as_verification_pending` still logs and returns `num_updated`, so nothing changed for the suggestion.",
+      "lines": [],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.006966300000000001,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 37523,
+        "cacheWrite": 345,
+        "output": 183
+      },
+      "error": null
+    },
+    {
+      "name": "gitlab!280228/18c49182",
+      "project": "gitlab-org/gitlab",
+      "round": "gitlab-org/gitlab!280228 fmccawley 6339ae26cc3672bdefb80eb4e6799dc928cd849f 299679f284de674b641d98a9a236d3d7fe16fc67",
+      "run": 2,
+      "label": "unknown",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 695,
+      "sinceLines": 1078,
+      "chars": 474555,
+      "seconds": 5.056,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "The push removed `state` from `WorkItemParentFields` and reverted the `withState` default in `getNewWorkItemSharedCache`. Draft parents without `state` therefore read from the cache again, and the parent's state now comes from the separate `workItemParentState` query.",
+      "lines": [
+        {
+          "path": "app/assets/javascripts/work_items/graphql/cache_utils.js",
+          "side": "new",
+          "startLine": 594,
+          "line": 595,
+          "gone": "h_d0b597382f704e22"
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0285689,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 209049,
+        "cacheWrite": 345,
+        "output": 628
+      },
+      "error": null
+    },
+    {
+      "name": "gitlab!280228/edac9be1",
+      "project": "gitlab-org/gitlab",
+      "round": "gitlab-org/gitlab!280228 fmccawley 9c9e2e07510bed6a4db31e5cf4ca24d7989bb511 299679f284de674b641d98a9a236d3d7fe16fc67",
+      "run": 2,
+      "label": "unknown",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 695,
+      "sinceLines": 966,
+      "chars": 152461,
+      "seconds": 2.568,
+      "answered": "partly",
+      "kept": "partly",
+      "reason": "Most conditions were moved into `describe('when ...')` blocks with `beforeEach` setup (closed parent at line 1077, open parent at 1204, closed/open pasted references at 1229 and 1265), but the first block's `it` at line 1091 still carries \"when\" in its title only partly, and several `it`s still do setup/actions inside the test (e.g. line 1243 selects an item and asserts the mutation within the `it`).",
+      "lines": [
+        {
+          "path": "spec/frontend/work_items/components/work_item_parent_spec.js",
+          "side": "new",
+          "startLine": 1077,
+          "line": 1088
+        },
+        {
+          "path": "spec/frontend/work_items/components/work_item_parent_spec.js",
+          "side": "new",
+          "startLine": 1090,
+          "line": 1102
+        },
+        {
+          "path": "spec/frontend/work_items/components/work_item_parent_spec.js",
+          "side": "new",
+          "startLine": 1229,
+          "line": 1234
+        },
+        {
+          "path": "spec/frontend/work_items/components/work_item_parent_spec.js",
+          "side": "new",
+          "startLine": 1236,
+          "line": 1240
+        },
+        {
+          "path": "spec/frontend/work_items/components/work_item_parent_spec.js",
+          "side": "new",
+          "startLine": 1243,
+          "line": 1248
+        },
+        {
+          "path": "spec/frontend/work_items/components/work_item_parent_spec.js",
+          "side": "new",
+          "startLine": 1250,
+          "line": 1258
+        },
+        {
+          "path": "spec/frontend/work_items/components/work_item_parent_spec.js",
+          "side": "new",
+          "startLine": 1260,
+          "line": 1261
+        },
+        {
+          "path": "spec/frontend/work_items/components/work_item_parent_spec.js",
+          "side": "new",
+          "startLine": 1263,
+          "line": 1263
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0112999,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 65759,
+        "cacheWrite": 345,
+        "output": 334
+      },
+      "error": null
+    },
+    {
+      "name": "gitlab!280228/82b844b2",
+      "project": "gitlab-org/gitlab",
+      "round": "gitlab-org/gitlab!280228 jivanvl 519fd68b53de32bd3ab1d36de7a06ba4d9a43fd4 299679f284de674b641d98a9a236d3d7fe16fc67",
+      "run": 2,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 695,
+      "sinceLines": 476,
+      "chars": 71166,
+      "seconds": 2.025,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "`listboxText` in work_item_parent.vue now returns `this.selectedParent?.title || __('None')`, and the `#readonly` fallback also uses `__('None')`. `__` is imported from '~/locale'.",
+      "lines": [
+        {
+          "path": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+          "side": "new",
+          "startLine": 145,
+          "line": 145
+        },
+        {
+          "path": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+          "side": "new",
+          "startLine": 460,
+          "line": 460
+        },
+        {
+          "path": "app/assets/javascripts/work_items/components/work_item_parent.vue",
+          "side": "new",
+          "startLine": 6,
+          "line": 6
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.007801000000000001,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 30850,
+        "cacheWrite": 398,
+        "output": 312
+      },
+      "error": null
+    },
+    {
+      "name": "gitlab!281804/a9aea6ff",
+      "project": "gitlab-org/gitlab",
+      "round": "gitlab-org/gitlab!281804 fdegier ae8ba0da9fe01548b00925cea884cc373ed146ec 7408f013b2c5657dddf28e02ac7804301907e0a2",
+      "run": 2,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 1171,
+      "sinceLines": 187,
+      "chars": 74861,
+      "seconds": 2.268,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "StageStatuses now has a `status(key)` reader that looks up only the asked stage in the project, `to_h` builds on it, and `WorkItemState#triage_status` calls `stage_statuses_reader.status('triage')`. This is the reviewer's suggested diff, with a spec that expects one Finder call.",
+      "lines": [
+        {
+          "path": "ee/app/models/ai/dap_factory/stage_statuses.rb",
+          "side": "new",
+          "startLine": 25,
+          "line": 26
+        },
+        {
+          "path": "ee/app/models/ai/dap_factory/stage_statuses.rb",
+          "side": "new",
+          "startLine": 30,
+          "line": 37
+        },
+        {
+          "path": "ee/app/models/ai/dap_factory/stage_statuses.rb",
+          "side": "new",
+          "startLine": 43,
+          "line": 48
+        },
+        {
+          "path": "ee/app/models/ai/dap_factory/work_item_state.rb",
+          "side": "new",
+          "startLine": 99,
+          "line": 99
+        },
+        {
+          "path": "ee/spec/models/ai/dap_factory/stage_statuses_spec.rb",
+          "side": "new",
+          "startLine": 107,
+          "line": 111
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0085589,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 30589,
+        "cacheWrite": 394,
+        "output": 392
+      },
+      "error": null
+    },
+    {
+      "name": "gitlab!281804/5255ae8b",
+      "project": "gitlab-org/gitlab",
+      "round": "gitlab-org/gitlab!281804 fdegier ae8ba0da9fe01548b00925cea884cc373ed146ec 7408f013b2c5657dddf28e02ac7804301907e0a2",
+      "run": 2,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 1171,
+      "sinceLines": 187,
+      "chars": 73773,
+      "seconds": 1.988,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "The `questions { nodes { ... } }` block is removed from the `agentPlan` fragment, which is the reviewer's suggested fix. The EE tool spec was updated to match by dropping its `questions` expectations.",
+      "lines": [
+        {
+          "path": "ee/app/graphql/queries/mcp/work_items/work_item_edition_features.fragment.graphql",
+          "side": "new",
+          "startLine": 18,
+          "line": 18
+        },
+        {
+          "path": "ee/spec/services/mcp/tools/work_items/get_work_item_tool_spec.rb",
+          "side": "new",
+          "startLine": 27,
+          "line": 27
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0072208,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 30168,
+        "cacheWrite": 345,
+        "output": 282
+      },
+      "error": null
+    },
+    {
+      "name": "gitlab!281804/fd33f98d",
+      "project": "gitlab-org/gitlab",
+      "round": "gitlab-org/gitlab!281804 fneill ae8ba0da9fe01548b00925cea884cc373ed146ec 7408f013b2c5657dddf28e02ac7804301907e0a2",
+      "run": 2,
+      "label": "unknown",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 1171,
+      "sinceLines": 187,
+      "chars": 98947,
+      "seconds": 1.586,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "The doc paragraph now reads exactly as suggested: \"software factory state\", \"software factory stages\" and \"not in the software factory\" in lowercase, at lines 85-87.",
+      "lines": [
+        {
+          "path": "doc/user/model_context_protocol/mcp_server_tools_work_items.md",
+          "side": "new",
+          "startLine": 85,
+          "line": 87
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0073642,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 39602,
+        "cacheWrite": 345,
+        "output": 202
+      },
+      "error": null
+    },
+    {
+      "name": "gitlab!282158/7452851c",
+      "project": "gitlab-org/gitlab",
+      "round": "gitlab-org/gitlab!282158 pburdette 14dc6b958bfd233d7fa4d74254b34ff1afdbc6c7 53f5549b9cf2e5dc86bcb3a1bba2f9aa11dc8810",
+      "run": 2,
+      "label": "explained",
+      "outdated": false,
+      "leftOut": [],
+      "prLines": 2028,
+      "sinceLines": 309,
+      "chars": 130156,
+      "seconds": 2.035,
+      "answered": "explained",
+      "kept": "explained",
+      "reason": "The author replied that IDLE/CREATING/CREATED are the row's own display states, not the backend request statuses in PIPELINE_CREATION_STATUSES, and the constants are still local at lines 19-21 of mr_widget_pipeline_graphql.vue.",
+      "lines": [
+        {
+          "path": "app/assets/javascripts/vue_merge_request_widget/components/pipeline/mr_widget_pipeline_graphql.vue",
+          "side": "new",
+          "startLine": 18,
+          "line": 21
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0095779,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 56679,
+        "cacheWrite": 344,
+        "output": 253
+      },
+      "error": null
+    },
+    {
+      "name": "gitlab!282158/d4282137",
+      "project": "gitlab-org/gitlab",
+      "round": "gitlab-org/gitlab!282158 pburdette 14dc6b958bfd233d7fa4d74254b34ff1afdbc6c7 53f5549b9cf2e5dc86bcb3a1bba2f9aa11dc8810",
+      "run": 2,
+      "label": "explained",
+      "outdated": false,
+      "leftOut": [],
+      "prLines": 2028,
+      "sinceLines": 309,
+      "chars": 130084,
+      "seconds": 3.046,
+      "answered": "explained",
+      "kept": "explained",
+      "reason": "The author argued that the query's error() hook already handles a failed refetch and that the empty catch only absorbs the rejected promise. The head pipeline subscription's error() at line 144 is unchanged, and the refetch now goes through refetchPipeline(), which keeps the same comment and catch.",
+      "lines": [],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0174099,
+      "tokens": {
+        "input": 4,
+        "cacheRead": 113579,
+        "cacheWrite": 561,
+        "output": 380
+      },
+      "error": null
+    },
+    {
+      "name": "gitlab!282158/073e2785",
+      "project": "gitlab-org/gitlab",
+      "round": "gitlab-org/gitlab!282158 pburdette 14dc6b958bfd233d7fa4d74254b34ff1afdbc6c7 53f5549b9cf2e5dc86bcb3a1bba2f9aa11dc8810",
+      "run": 2,
+      "label": "explained",
+      "outdated": false,
+      "leftOut": [],
+      "prLines": 2028,
+      "sinceLines": 309,
+      "chars": 129962,
+      "seconds": 1.846,
+      "answered": "explained",
+      "kept": "explained",
+      "reason": "The author argued the explicit `null` check is needed because GraphQL sends coverage as a number and 0 is a real value, so `pipeline.coverage !== null` at line 348 stays; the new spec 'when the coverage is 0' only covers this case.",
+      "lines": [
+        {
+          "path": "app/assets/javascripts/vue_merge_request_widget/components/pipeline/mr_widget_pipeline_row.vue",
+          "side": "new",
+          "startLine": 348,
+          "line": 348
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.009484,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 56600,
+        "cacheWrite": 345,
+        "output": 244
+      },
+      "error": null
+    },
+    {
+      "name": "gitlab!282158/8774b335",
+      "project": "gitlab-org/gitlab",
+      "round": "gitlab-org/gitlab!282158 pburdette 14dc6b958bfd233d7fa4d74254b34ff1afdbc6c7 53f5549b9cf2e5dc86bcb3a1bba2f9aa11dc8810",
+      "run": 2,
+      "label": "explained",
+      "outdated": false,
+      "leftOut": [],
+      "prLines": 2028,
+      "sinceLines": 309,
+      "chars": 131553,
+      "seconds": 1.639,
+      "answered": "explained",
+      "kept": "explained",
+      "reason": "The author argued in the thread to keep `coverage` in the status event (ordering race between job coverage writes and the status event, with cost dropping once the stage-event MR lands), and the subscription file still selects `coverage` at line 14, unchanged.",
+      "lines": [],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0088627,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 57187,
+        "cacheWrite": 345,
+        "output": 176
+      },
+      "error": null
+    },
+    {
+      "name": "gitlab!282658/66f79e8b",
+      "project": "gitlab-org/gitlab",
+      "round": "gitlab-org/gitlab!282658 JoannaNiemczyk 361fb4d5aefe2e8d1f03d66c2a2e94b7089dd26c 9302cf2d8365c7437e642dbc8d18fab08522a214",
+      "run": 2,
+      "label": "addressed",
+      "outdated": true,
+      "leftOut": [],
+      "prLines": 582,
+      "sinceLines": 44,
+      "chars": 40057,
+      "seconds": 2.532,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "The ID cell now wraps the code in a gl-link whose href comes from migrationPath(item), which calls adminBackgroundMigrationPath(item.id, { database: this.dbName }). A new spec checks the link goes to /admin/background_migrations/7?database=main.",
+      "lines": [
+        {
+          "path": "app/assets/javascripts/admin/database_diagnostics/components/db_batched_background_migrations_section.vue",
+          "side": "new",
+          "startLine": 118,
+          "line": 120
+        },
+        {
+          "path": "app/assets/javascripts/admin/database_diagnostics/components/db_batched_background_migrations_section.vue",
+          "side": "new",
+          "startLine": 62,
+          "line": 64
+        },
+        {
+          "path": "spec/frontend/admin/database_diagnostics/components/db_batched_background_migrations_section_spec.js",
+          "side": "new",
+          "startLine": 102,
+          "line": 108
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.0068348,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 17808,
+        "cacheWrite": 345,
+        "output": 367
+      },
+      "error": null
+    },
+    {
+      "name": "gitlab!282815/17fce374",
+      "project": "gitlab-org/gitlab",
+      "round": "gitlab-org/gitlab!282815 kinsingh bb25b656d497ee3b6159cde664449aa9d9a7d19a 21862835a58d2d642b5df6c9e1ffd434f82e85dd",
+      "run": 2,
+      "label": "addressed",
+      "outdated": false,
+      "leftOut": [],
+      "prLines": 1132,
+      "sinceLines": 98,
+      "chars": 50315,
+      "seconds": 3.3,
+      "answered": "addressed",
+      "kept": "addressed",
+      "reason": "process_gitlab_duo_mention now returns early with `return if note.duo_created_workflow_link` right after the `duo_bot_mentioned?` check, and a new spec (\"when a Duo session wrote the note as the author\") checks that no MentionWorker is enqueued.",
+      "lines": [
+        {
+          "path": "ee/app/services/ee/notes/post_process_service.rb",
+          "side": "new",
+          "startLine": 104,
+          "line": 105
+        },
+        {
+          "path": "ee/spec/services/ee/notes/post_process_service_spec.rb",
+          "side": "new",
+          "startLine": 408,
+          "line": 415
+        }
+      ],
+      "problems": [],
+      "lineCheck": "accepted",
+      "costUsd": 0.006238100000000001,
+      "tokens": {
+        "input": 2,
+        "cacheRead": 20741,
+        "cacheWrite": 345,
+        "output": 278
+      },
+      "error": null
+    }
+  ]
+}

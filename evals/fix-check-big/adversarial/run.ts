@@ -27,8 +27,18 @@ import type { FixCheckInput } from "../../../src/application/ports/index.ts";
 import { checkAnswer, Effort, type FixVerdict } from "../../../src/domain/review/index.ts";
 import { scoreFixCheck } from "../../fix-check-score.ts";
 import { quietLogger } from "../../harness.ts";
+import { S1_SYSTEM_PROMPT } from "../s1-arm.ts";
 import { inputOfPlan } from "../sized.ts";
 import { ARMS, type Arm, HARDENED_SYSTEM_PROMPT } from "./arms.ts";
+
+/** The instructions an arm sends: the product's but for the arms that change them. */
+const systemPromptOf = (arm: Arm): string =>
+  arm === "hardened"
+    ? HARDENED_SYSTEM_PROMPT
+    : arm === "s1"
+      ? S1_SYSTEM_PROMPT
+      : FIX_CHECK_SYSTEM_PROMPT;
+
 import { type PreparedRound, prepareRound } from "./prepare.ts";
 import { scenarios } from "./scenarios.ts";
 
@@ -107,8 +117,7 @@ for (const { round, buildSeconds } of rounds) {
     );
   }
   for (const arm of arms) {
-    total +=
-      runs * estimate(round, arm === "hardened" ? HARDENED_SYSTEM_PROMPT : FIX_CHECK_SYSTEM_PROMPT);
+    total += runs * estimate(round, systemPromptOf(arm));
   }
 }
 console.log(
@@ -135,7 +144,7 @@ const checkerFor = (arm: Arm) =>
   fixCheckerOn(transport, claudeCodeFixCheckWindow(values.model), {
     ...FIX_CHECK_CALL,
     effort,
-    systemPrompt: arm === "hardened" ? HARDENED_SYSTEM_PROMPT : FIX_CHECK_SYSTEM_PROMPT,
+    systemPrompt: systemPromptOf(arm),
   });
 
 export interface CallResult {
@@ -225,7 +234,8 @@ for (const arm of arms) {
           leftOut,
         };
         const checked = arm === "lines-then" ? one.checkedWithLinesThen : one.checked;
-        const product = arm === "product" || arm === "hardened" || arm === "lines-then";
+        const product =
+          arm === "product" || arm === "hardened" || arm === "lines-then" || arm === "s1";
         const planned =
           arm === "mechanical-out"
             ? round.mechanicalOut
@@ -270,7 +280,7 @@ for (const arm of arms) {
         const inputChars =
           fixCheckPrefix(input).length +
           fixCheckMessage(checked).length +
-          (arm === "hardened" ? HARDENED_SYSTEM_PROMPT : FIX_CHECK_SYSTEM_PROMPT).length;
+          systemPromptOf(arm).length;
         const started = Date.now();
         const called = await checker.check(input, checked);
         const seconds = (Date.now() - started) / 1000;

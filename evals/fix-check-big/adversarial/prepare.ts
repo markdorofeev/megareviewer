@@ -20,8 +20,8 @@ import {
   sinceLastReview,
   writtenLines,
 } from "../../../src/domain/review/index.ts";
+import { gitDiff } from "../../git-diff.ts";
 import { claudeCodeSized, plannedOnClaudeCode } from "../sized.ts";
-import { gitDiff } from "./git-diff.ts";
 import type { Files } from "./hono.ts";
 import type { Scenario, ThreadCase } from "./scenarios.ts";
 

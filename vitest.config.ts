@@ -14,6 +14,8 @@ export default defineConfig({
             "scripts/**/*.test.ts",
             // Not evals/cases/: their files/ hold other projects' code, tests included.
             "evals/*.test.ts",
+            // The big-PR evals' offline tests; their data folders hold no tests of other projects'.
+            "evals/fix-check-big/**/*.test.ts",
           ],
           environment: "node",
           setupFiles,

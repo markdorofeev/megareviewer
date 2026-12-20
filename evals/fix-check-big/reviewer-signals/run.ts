@@ -34,6 +34,8 @@ const { values } = parseArgs({
     effort: { type: "string", default: FIX_CHECK_EFFORT },
     thread: { type: "string", multiple: true, default: [] },
     out: { type: "string", default: "" },
+    /** The labeled threads to run: threads.json, or negatives.json from negatives.ts. */
+    threads: { type: "string", default: "./threads.json" },
     "max-usd": { type: "string", default: "25" },
   },
 });
@@ -42,7 +44,7 @@ const runs = Number(values.runs);
 const { model } = values;
 const out = values.out === "" ? `${model}-${effort}` : values.out;
 
-const chosen = loadThreads().filter(
+const chosen = loadThreads(values.threads).filter(
   (one) => values.thread.length === 0 || values.thread.includes(one.name),
 );
 // Rounds together, so each round's first call writes the cache the others read.

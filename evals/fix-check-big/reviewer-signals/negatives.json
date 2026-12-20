@@ -1,0 +1,117 @@
+[
+  {
+    "name": "cli!4562/fd79ffbe~before-fix",
+    "project": "gitlab-org/cli",
+    "iid": "4562",
+    "reviewer": "mkhalifa3",
+    "path": "internal/commands/artifactcentral/login/docker.go",
+    "side": "new",
+    "lineThen": 100,
+    "lineAtNow": false,
+    "baseThen": "0532878fbace9d0c89582a31f7b6954a574831bd",
+    "reviewed": "e25e190321e3a9ad167f6d368b2190c4758ee85d",
+    "baseNow": "0532878fbace9d0c89582a31f7b6954a574831bd",
+    "now": "69c319cdf382dace81c976051794888f84c55c19",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "mkhalifa3",
+        "body": "suggestion: `Obtain` already validated strict mode, so this branch can't run\n\n`runDocker` calls `artifactcentral.Obtain`, which calls `RequireAttribution(o.requireAttribution)` and returns on an invalid `ARTIFACT_CENTRAL_REQUIRE_BUILD_ATTRIBUTION` before `cacheJobToken` is reached. So `case strictErr != nil` is unreachable through the command, and `TestCacheJobToken_InvalidRequireBuildAttributionIsAnError` exists only to call the unexported method directly.\n\nResolve strict once, for example by returning it from `Obtain` (`Outcome.AttributionRequired`) or by passing a `strict bool` into `cacheJobToken`. Then the `switch` becomes `if strict { return err }` plus the warning, and the dead branch and its test go away."
+      }
+    ],
+    "label": "not-addressed",
+    "signal": "checked at 69c319cdf, the parent of ab9937e4c, which the author named as the fix"
+  },
+  {
+    "name": "lsp!5255/6c647a8a~before-fix",
+    "project": "gitlab-org/editor-extensions/gitlab-lsp",
+    "iid": "5255",
+    "reviewer": "viktomas",
+    "path": "packages/cli/app/src/backend/gitlab/workflow_strategy.ts",
+    "side": "new",
+    "lineThen": 669,
+    "lineAtNow": false,
+    "baseThen": "5adc2cf44b01c6a47417f347e6a5e6cbdb4cf8e9",
+    "reviewed": "b226f5e0392970f68d5e266d3367beea57b538c0",
+    "baseNow": "5adc2cf44b01c6a47417f347e6a5e6cbdb4cf8e9",
+    "now": "e435592492343377b2002aa45e183d3ff7de8b09",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "viktomas",
+        "body": ":robot: AI-generated\n\n**[P3] Pick the preferred capabilities at the call site instead of a `forNewSession` flag**\n\n`#getServerDefault` takes `{ forNewSession }` only so its one new-session caller can turn on the glab preference. Working out `preferred` at that call site and passing it in (`#getServerDefault(ctx, preferred)`, defaulting to `[]`) drops the option bag and makes \"a resumed session never asks for the glab flow\" hold by construction, not by a flag the resume path has to remember to leave off."
+      }
+    ],
+    "label": "not-addressed",
+    "signal": "checked at e43559249, the parent of e70204bc4, which the author named as the fix"
+  },
+  {
+    "name": "lsp!5253/de131304~before-fix",
+    "project": "gitlab-org/editor-extensions/gitlab-lsp",
+    "iid": "5253",
+    "reviewer": "viktomas",
+    "path": "packages/core/workflow_executor/src/node/services/extract_embedded_binary.ts",
+    "side": "new",
+    "lineThen": 240,
+    "lineAtNow": false,
+    "baseThen": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+    "reviewed": "227c2e87b0603b2bb94bcf08d9f35abba3445810",
+    "baseNow": "1e4d4fc270fd5fda71453e0577c62a87e5bfd80d",
+    "now": "d8de1a4d2a7e53a5f41f24c4057a6cc3d2260b0c",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "viktomas",
+        "body": ":robot: AI-generated\n\n**[P3] Extraction options and platforms that no caller uses**\n\nAcross the stack (checked on the part 3 branch), the sync `extractEmbeddedBinary` is only called for rg off Windows and for the Linux seccomp helper, never with options, so its new Windows support, the `options` parameter and its two Windows tests cover nothing. The only `extractEmbeddedBinaryAsync` caller always passes `gzip: true, persistent: true`, so the `PassThrough` branch and the \"copies an uncompressed source\" test are unused too, and nothing imports `resolveExtractionRoot` from the package index anymore. Dropping these leaves one shape per function: sync for small runtime binaries, async for a large compressed one kept on disk."
+      }
+    ],
+    "label": "not-addressed",
+    "signal": "checked at d8de1a4d2, the parent of 2e43210e7, which the author named as the fix"
+  },
+  {
+    "name": "gitlab!282815/17fce374~before-fix",
+    "project": "gitlab-org/gitlab",
+    "iid": "282815",
+    "reviewer": "kinsingh",
+    "path": "ee/app/services/ee/notes/post_process_service.rb",
+    "side": "new",
+    "lineThen": 101,
+    "lineAtNow": false,
+    "baseThen": "80984a072441816bcf5b3d0f8e4c9993c7888bd8",
+    "reviewed": "bb25b656d497ee3b6159cde664449aa9d9a7d19a",
+    "baseNow": "80984a072441816bcf5b3d0f8e4c9993c7888bd8",
+    "now": "8716d37c46f9faf3d2264b1308d868095d8dcd02",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "kinsingh",
+        "body": "**Suggestion:** I noticed notes written by a Duo session aren't skipped here. The session posts as the mentioning user, so a note from `create_work_item_note` or from a Developer flow it starts that contains `@GitLabDuo` starts another pre-approved session and that one can do it again. The flow-trigger path has depth limits for this but here the only bound is the shared limit of 500 mentions per user per hour, with each hop billed. I'd skip notes a session created and add a spec for that, unless I'm missing something.\n\n```suggestion:-0+0\n        return unless note.duo_bot_mentioned?\n        return if note.duo_created_workflow_link\n```"
+      }
+    ],
+    "label": "not-addressed",
+    "signal": "checked at 8716d37c4, the parent of b486ae1ce, which the author named as the fix"
+  },
+  {
+    "name": "vscode!3413/a9715331~before-fix",
+    "project": "gitlab-org/gitlab-vscode-extension",
+    "iid": "3413",
+    "reviewer": "juhee.lee",
+    "path": "src/desktop/commands/validate_accounts.ts",
+    "side": "new",
+    "lineThen": 36,
+    "lineAtNow": false,
+    "baseThen": "8f7c22bf5754a2368a8415f1edfeefca8dde47fe",
+    "reviewed": "0034d237b7c284327c9a7109695318ade8bdf6e5",
+    "baseNow": "8f7c22bf5754a2368a8415f1edfeefca8dde47fe",
+    "now": "0dd6f7a07afadd250d816c7f7d636c85ab035c3a",
+    "comments": [
+      {
+        "reviewer": true,
+        "name": "juhee.lee",
+        "body": "**suggestion (non-blocking):** If the token came from `GITLAB_WORKFLOW_TOKEN_FILE`, `setEnvVariablesFromFile` has already copied it into `GITLAB_WORKFLOW_TOKEN`, so this message tells the user to fix a variable they never set. Could it also mention `GITLAB_WORKFLOW_TOKEN_FILE` when that's set?"
+      }
+    ],
+    "label": "not-addressed",
+    "signal": "checked at 0dd6f7a07, the parent of b579d0057, which the author named as the fix"
+  }
+]
