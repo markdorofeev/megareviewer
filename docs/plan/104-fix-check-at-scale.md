@@ -1,6 +1,6 @@
 # Stage 104: The fix check on big PRs
 
-**Status:** Not started
+**Status:** In progress (branch claude/stage-104-fix-check-at-scale)
 **Depends on:** 103
 **Owns:**
 - The fix check's size, input, fallback and line check in `src/domain/review/fix-check.ts` and `src/application/use-cases/fix-checks.ts`.
