@@ -31,7 +31,6 @@ import {
 import type { FixCheckInput } from "../../../src/application/ports/index.ts";
 import {
   checkedThread,
-  fitFixCheckInput,
   MAX_CHECKS_AT_ONCE,
 } from "../../../src/application/use-cases/fix-checks.ts";
 import { type FileChange, parseUnifiedDiff } from "../../../src/domain/diff/index.ts";
@@ -43,7 +42,7 @@ import {
   sinceLastReview,
 } from "../../../src/domain/review/index.ts";
 import { quietLogger } from "../../harness.ts";
-import { claudeCodeSized } from "../sized.ts";
+import { plannedOnClaudeCode } from "../sized.ts";
 import { type BigThread, bigThreads, DESCRIPTION, hardThreads, TITLE } from "./threads.ts";
 
 const { values } = parseArgs({
@@ -197,12 +196,15 @@ const unfitted: FixCheckInput = {
   }),
   files: paths.map((path) => ({ path, content: show("now", path), leftOut: null })),
 };
-const input = fitFixCheckInput(
+const plans = plannedOnClaudeCode(
   unfitted,
   threads.map((thread) => checkedThread(thread, delta, { files }, REVIEWER.id)),
-  claudeCodeSized(values.model),
+  values.model,
 );
-if (input === null) throw new Error("The changes since the review don't fit the budget");
+if (plans.some((plan) => plan.kind !== "shared")) {
+  throw new Error("The round's shared input doesn't fit the model");
+}
+const input = unfitted;
 const leftOut = input.files.flatMap((file) => (file.leftOut === null ? [] : [file.path]));
 const prefix = fixCheckPrefix(input);
 const classes: Record<string, number> = {};

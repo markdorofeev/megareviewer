@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { HunkId } from "../../domain/diff/index.ts";
 import {
   type Analysis,
   analysisId,
@@ -12,7 +13,7 @@ import {
   createFixCheckEvents,
   type FixCheckEvent,
 } from "../events/index.ts";
-import type { CheckedThread } from "../ports/index.ts";
+import type { CheckedThread, FixCheckInput } from "../ports/index.ts";
 import {
   FakeCheckoutDiffs,
   FakeCodeParser,
@@ -45,11 +46,11 @@ import {
 } from "../testing/index.ts";
 import { createUseCases } from "./create-use-cases.ts";
 import {
-  CHANGES_TOO_LARGE,
-  fileTooLarge,
-  fitFixCheckInput,
   INTERRUPTED_CHECK,
   NO_MODEL,
+  OWN_INPUT,
+  ownChangesTooLarge,
+  planFixChecks,
 } from "./fix-checks.ts";
 
 const { ref } = smallFeature.pullRequest;
@@ -382,18 +383,43 @@ describe("checkFixes", () => {
   });
 });
 
-describe("fitFixCheckInput", () => {
+describe("planFixChecks", () => {
   const file = (path: string, size: number) => ({
     path,
     content: "x".repeat(size),
     leftOut: null,
   });
-  const input = (files: ReturnType<typeof file>[]) => ({
+  /** A changed hunk on `path` whose one added line is `size` characters, with the newline. */
+  const change = (path: string, size: number, at = 1) => ({
+    hunk: {
+      id: HunkId.parse(`h_${Buffer.from(path).toString("hex").padEnd(16, "0").slice(0, 16)}`),
+      path,
+      oldStart: at,
+      oldLines: 0,
+      newStart: at,
+      newLines: 1,
+      sectionHeading: null,
+      lines: [
+        {
+          kind: "add" as const,
+          oldLine: null,
+          newLine: at,
+          text: "y".repeat(size - 1),
+          noNewlineAtEnd: false,
+        },
+      ],
+    },
+    class: "new" as const,
+    interdiff: null,
+  });
+  const input = (
+    files: ReturnType<typeof file>[],
+    hunks: ReturnType<typeof change>[] = [],
+  ): FixCheckInput => ({
     pullRequest: { title: "T", description: "D" },
-    hunks: [],
+    hunks,
     files,
   });
-
   const thread: CheckedThread = {
     path: "a.ts",
     side: "new",
@@ -403,34 +429,53 @@ describe("fitFixCheckInput", () => {
   };
   const holding = (capacity: number) => new FakeFixChecker({ capacity });
 
-  it("keeps an input that fits as it is", () => {
-    const fits = input([file("a.ts", 10)]);
-    expect(fitFixCheckInput(fits, [thread], holding(100))).toBe(fits);
-  });
-
-  it("leaves out whole files, the largest first, until the checker holds it with every thread", () => {
-    const fitted = fitFixCheckInput(
-      input([file("a.ts", 30), file("b.ts", 60), file("c.ts", 20)]),
-      [thread, { ...thread, comments: [{ author: "sam", reviewer: true, body: "x".repeat(10) }] }],
-      holding(64),
-    );
-    expect(
-      fitted?.files.map((one) => [one.path, one.leftOut, one.content?.length ?? null]),
-    ).toEqual([
-      ["a.ts", null, 30],
-      ["b.ts", "too-large", null],
-      ["c.ts", null, 20],
+  it("gives every thread the shared input when it fits", () => {
+    const whole = input([file("a.ts", 10)]);
+    expect(planFixChecks(whole, [thread, thread], holding(100))).toEqual([
+      { kind: "shared", input: whole },
+      { kind: "shared", input: whole },
     ]);
   });
 
-  it("is null when even without the files it doesn't fit", () => {
-    expect(fitFixCheckInput(input([file("a.ts", 30)]), [thread], holding(2))).toBeNull();
+  it("gives a thread it doesn't fit its own: its file and changes, then others smallest first while they fit", () => {
+    const whole = input(
+      [file("a.ts", 30), file("b.ts", 30)],
+      [change("big.ts", 50), change("a.ts", 10), change("small.ts", 5), change("mid.ts", 20)],
+    );
+    // T, D, a.ts and its change, its comment: 45; small.ts's change, then mid.ts's, fit in 75.
+    const [plan] = planFixChecks(whole, [thread], holding(75));
+    expect(plan?.kind).toBe("own");
+    if (plan?.kind !== "own") return;
+    expect(plan.input.files).toEqual([file("a.ts", 30)]);
+    expect(plan.input.hunks.map(({ hunk }) => hunk.path)).toEqual(["a.ts", "small.ts", "mid.ts"]);
+    expect(plan.input.leftOutChanges).toEqual(["big.ts"]);
+  });
+
+  it("leaves out the thread's own file when only its changes fit, and says so", () => {
+    const whole = input([file("a.ts", 300)], [change("a.ts", 10), change("b.ts", 10)]);
+    const [plan] = planFixChecks(whole, [thread], holding(30));
+    expect(plan).toEqual({
+      kind: "own",
+      input: {
+        ...whole,
+        hunks: [change("a.ts", 10), change("b.ts", 10)],
+        files: [{ path: "a.ts", content: null, leftOut: "too-large" }],
+        leftOutChanges: [],
+      },
+    });
+  });
+
+  it("fails a thread when even the changes on its own file don't fit", () => {
+    const whole = input([file("a.ts", 10)], [change("a.ts", 500), change("b.ts", 1)]);
+    expect(planFixChecks(whole, [thread], holding(100))).toEqual([
+      { kind: "failed", error: ownChangesTooLarge("a.ts") },
+    ]);
   });
 });
 
 describe("checkFixes on a large file", () => {
-  it("fails the threads on a file left out, and says so on the others' calls", async () => {
-    // The routes' file, too large for the input with the rest.
+  it("gives each thread an input of its own when the shared one is too large, and records it", async () => {
+    // The routes' file, too large for the shared input, and for its own with its changes.
     const huge = "// filler\n".repeat(100_000);
     const { useCases, checker, store, idle, id } = await setup({
       headFiles: { [ROUTE.path]: huge },
@@ -439,33 +484,34 @@ describe("checkFixes on a large file", () => {
     await useCases.checkFixes(id);
     await idle();
     const stored = await store.getFixChecks(id, head);
-    expect(stored.find((one) => one.threadId === ROUTE.id)).toMatchObject({
-      state: "failed",
-      error: fileTooLarge(ROUTE.path),
-      call: null,
-    });
-    expect(stored.find((one) => one.threadId === TTL.id)?.call?.problems).toEqual([
+    expect(stored.find((one) => one.threadId === ROUTE.id)?.call?.problems).toEqual([
+      OWN_INPUT,
       `Left out of the input as too large for the model: ${ROUTE.path}`,
     ]);
-    expect(checker.calls.map((call) => call.thread.path)).toEqual([TTL.path]);
-    expect(checker.calls[0]?.input.files.find((one) => one.path === ROUTE.path)).toMatchObject({
-      content: null,
-      leftOut: "too-large",
-    });
+    expect(stored.find((one) => one.threadId === TTL.id)?.call?.problems).toEqual([OWN_INPUT]);
+    expect(stored.map((one) => one.state)).toEqual(["done", "done"]);
+    const byPath = new Map(checker.calls.map((call) => [call.thread.path, call.input] as const));
+    expect(byPath.get(TTL.path)?.files.map((one) => one.path)).toEqual([TTL.path]);
+    expect(byPath.get(ROUTE.path)?.files).toEqual([
+      { path: ROUTE.path, content: null, leftOut: "too-large" },
+    ]);
   });
 
-  it("fails every thread when the changes alone don't fit", async () => {
+  it("fails every thread when even each one's own changes don't fit", async () => {
     const huge = "x".repeat(500_001);
-    const { useCases, checker, store, seen, id } = await setup({
+    const { useCases, checker, store, seen, idle, id } = await setup({
       description: huge,
       capacity: 500_000,
     });
     await useCases.checkFixes(id);
+    await idle();
     const stored = await store.getFixChecks(id, head);
-    expect(stored.map((one) => [one.state, one.error])).toEqual([
-      ["failed", CHANGES_TOO_LARGE],
-      ["failed", CHANGES_TOO_LARGE],
-    ]);
+    expect(stored.map((one) => [one.state, one.error])).toEqual(
+      expect.arrayContaining([
+        ["failed", ownChangesTooLarge(TTL.path)],
+        ["failed", ownChangesTooLarge(ROUTE.path)],
+      ]),
+    );
     expect(checker.calls).toEqual([]);
     expect(seen.at(-1)).toEqual({ type: "idle" });
   });

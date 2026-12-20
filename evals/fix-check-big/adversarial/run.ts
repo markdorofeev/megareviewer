@@ -23,10 +23,11 @@ import {
   fixCheckMessage,
   fixCheckPrefix,
 } from "../../../src/adapters/model/shared/prompts/fix-check.ts";
-import { CHANGES_TOO_LARGE, fileTooLarge } from "../../../src/application/use-cases/fix-checks.ts";
+import type { FixCheckInput } from "../../../src/application/ports/index.ts";
 import { checkAnswer, Effort, type FixVerdict } from "../../../src/domain/review/index.ts";
 import { scoreFixCheck } from "../../fix-check-score.ts";
 import { quietLogger } from "../../harness.ts";
+import { inputOfPlan } from "../sized.ts";
 import { ARMS, type Arm, HARDENED_SYSTEM_PROMPT } from "./arms.ts";
 import { type PreparedRound, prepareRound } from "./prepare.ts";
 import { scenarios } from "./scenarios.ts";
@@ -68,15 +69,23 @@ const rounds = chosen.map((scenario) => {
 });
 
 const estimate = (round: PreparedRound, systemPrompt: string): number => {
-  if (round.input === null) return 0;
-  const prefix = fixCheckPrefix(round.input).length + systemPrompt.length;
-  const tokens = prefix / CHARS_PER_TOKEN + OVERHEAD_TOKENS;
-  const calls = round.threads.filter((one) => force || one.failsWithoutCall === null).length;
-  if (calls === 0) return 0;
+  const tokensOf = (input: FixCheckInput) =>
+    (fixCheckPrefix(input).length + systemPrompt.length) / CHARS_PER_TOKEN + OVERHEAD_TOKENS;
+  const shared = round.threads.filter((one) => one.plan.kind === "shared").length;
+  const own = round.threads.flatMap((one) =>
+    one.plan.kind === "own"
+      ? [one.plan.input]
+      : force && one.plan.kind === "failed"
+        ? [round.unfitted]
+        : [],
+  );
+  const sharedTokens = round.input === null ? tokensOf(round.unfitted) : tokensOf(round.input);
   return (
-    (tokens * PRICE.cacheWrite +
-      (calls - 1) * tokens * PRICE.cacheRead +
-      calls * 1_500 * PRICE.output) /
+    ((shared === 0
+      ? 0
+      : sharedTokens * PRICE.cacheWrite + (shared - 1) * sharedTokens * PRICE.cacheRead) +
+      own.reduce((sum, input) => sum + tokensOf(input) * PRICE.cacheWrite, 0) +
+      (shared + own.length) * 1_500 * PRICE.output) /
     1_000_000
   );
 };
@@ -88,13 +97,13 @@ for (const { round, buildSeconds } of rounds) {
   console.log(
     `${round.scenario.name}: PR ${round.sizes.prChangedLines} changed lines, push ${round.sizes.pushChangedLines}; ` +
       `${round.sizes.changedHunks} changed and ${round.sizes.newHunks} new hunks; ` +
-      `input ${prefix === null ? "too large: every thread fails" : `${prefix} chars`}` +
+      `input ${prefix === null ? "too large to share: threads get their own" : `${prefix} chars`}` +
       `${leftOut.length > 0 ? `, left out: ${leftOut.map((file) => file.path).join(", ")}` : ""}; built in ${buildSeconds.toFixed(1)} s`,
   );
   for (const one of round.threads) {
     console.log(
       `  ${one.spec.id}: ${one.thread.line === null ? "outdated (no line)" : `line ${one.thread.line}`}` +
-        `${one.failsWithoutCall === null ? "" : `, fails without a call: ${one.failsWithoutCall}`}`,
+        `${one.plan.kind === "failed" ? `, fails without a call: ${one.plan.error}` : one.plan.kind === "own" ? `, its own input: ${fixCheckPrefix(one.plan.input).length} chars, the changes on ${one.plan.input.leftOutChanges?.length ?? 0} files left out` : ""}`,
     );
   }
   for (const arm of arms) {
@@ -216,7 +225,8 @@ for (const arm of arms) {
           leftOut,
         };
         const checked = arm === "lines-then" ? one.checkedWithLinesThen : one.checked;
-        const input =
+        const product = arm === "product" || arm === "hardened" || arm === "lines-then";
+        const planned =
           arm === "mechanical-out"
             ? round.mechanicalOut
             : arm === "own-file"
@@ -225,12 +235,16 @@ for (const arm of arms) {
                 ? round.push.input
                 : arm === "push-diff-pr"
                   ? round.pushPrFiles.input
-                  : round.input;
-        const ownFileOut =
-          input?.files.find((file) => file.path === one.thread.path)?.leftOut === "too-large";
+                  : inputOfPlan(one.plan);
         const withoutCall =
-          input === null ? CHANGES_TOO_LARGE : ownFileOut ? fileTooLarge(one.thread.path) : null;
-        if (input === null || (withoutCall !== null && !force)) {
+          planned !== null
+            ? null
+            : product && one.plan.kind === "failed"
+              ? one.plan.error
+              : "The input is too large for the model";
+        // A forced call on a thread the product fails sends the round's whole input.
+        const input = planned ?? (force && product ? round.unfitted : null);
+        if (input === null) {
           results.push({
             ...base,
             withoutCall,

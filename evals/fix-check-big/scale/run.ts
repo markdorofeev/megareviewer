@@ -24,11 +24,7 @@ import {
   fixCheckPrefix,
 } from "../../../src/adapters/model/shared/prompts/fix-check.ts";
 import type { CheckedThread, FixCheckInput } from "../../../src/application/ports/index.ts";
-import {
-  CHANGES_TOO_LARGE,
-  fileTooLarge,
-  MAX_CHECKS_AT_ONCE,
-} from "../../../src/application/use-cases/fix-checks.ts";
+import { MAX_CHECKS_AT_ONCE } from "../../../src/application/use-cases/fix-checks.ts";
 import { checkAnswer, Effort, type FixVerdict } from "../../../src/domain/review/index.ts";
 import { scoreFixCheck } from "../../fix-check-score.ts";
 import { quietLogger } from "../../harness.ts";
@@ -43,6 +39,8 @@ const { values } = parseArgs({
     effort: { type: "string", default: FIX_CHECK_EFFORT },
     "max-tokens": { type: "string" },
     runs: { type: "string", default: "2" },
+    /** Only the threads whose ids start with these, as T10 at 10k, where each has its own input. */
+    only: { type: "string", multiple: true },
     limit: { type: "string", default: "25" },
     yes: { type: "boolean", default: false },
   },
@@ -81,19 +79,29 @@ const RATES: Record<string, { write: number; read: number; output: number }> = {
 const CHARS_PER_TOKEN = 1.8;
 const OUTPUT_TOKENS: Record<Effort, number> = { low: 400, medium: 1500, high: 4000 };
 
-const round = prepareRound(repo, head, sized);
-const prompt = fixCheckPrefix(round.input ?? round.whole).length + FIX_CHECK_SYSTEM_PROMPT.length;
+const prepared = prepareRound(repo, head, sized);
+const round = {
+  ...prepared,
+  threads: prepared.threads.filter(
+    (one) => values.only === undefined || values.only.some((id) => one.spec.id.startsWith(id)),
+  ),
+};
+const charsOf = (input: FixCheckInput) =>
+  fixCheckPrefix(input).length + FIX_CHECK_SYSTEM_PROMPT.length;
+const prompt = charsOf(round.whole);
 const tokens = prompt / CHARS_PER_TOKEN;
 const rates = RATES[model];
 if (rates === undefined) throw new Error(`No rates for ${model}`);
-const calls = round.input === null ? 0 : round.threads.length;
+const shared = round.threads.filter((one) => one.plan.kind === "shared");
+const own = round.threads.flatMap((one) => (one.plan.kind === "own" ? [one.plan.input] : []));
+const calls = shared.length + own.length;
+// Each run's own inputs are written again only when the hour's cache is gone, but count each run.
 const estimate =
-  round.input === null
-    ? 0
-    : runs *
-      ((tokens * (rates.write + (calls - 1) * rates.read) +
-        calls * OUTPUT_TOKENS[effort] * rates.output) /
-        1e6);
+  runs *
+  (((shared.length === 0 ? 0 : tokens * (rates.write + (shared.length - 1) * rates.read)) +
+    own.reduce((sum, input) => sum + (charsOf(input) / CHARS_PER_TOKEN) * rates.write, 0) +
+    calls * OUTPUT_TOKENS[effort] * rates.output) /
+    1e6);
 
 const spent = readdirSync(RESULTS)
   .filter((name) => name.endsWith(".json"))
@@ -104,11 +112,19 @@ const spent = readdirSync(RESULTS)
     return sum + kept.calls.reduce((one, call) => one + (call.costUsd ?? 0), 0);
   }, 0);
 
-const leftOut = round.input?.files.filter((file) => file.leftOut !== null).map((f) => f.path) ?? [];
+const leftOut = round.threads.flatMap((one) =>
+  one.plan.kind === "failed"
+    ? [`${one.spec.id}: no call, ${one.plan.error}`]
+    : one.plan.kind === "own"
+      ? [
+          `${one.spec.id}: its own input, ${charsOf(one.plan.input)} chars, the changes on ${one.plan.input.leftOutChanges?.length ?? 0} files left out`,
+        ]
+      : [],
+);
 console.log(
-  `${size} (${head.slice(0, 8)}, ${round.changedLines} changed lines since the review), ${round.threads.length} threads × ${runs}, ` +
-    `${model} at ${effort}, limit ${budget} tokens: prompt ${prompt} chars, ~${Math.round(tokens)} tokens; ` +
-    `${round.input === null ? "the changes alone don't fit: no calls" : `left out: ${leftOut.join(", ") || "nothing"}`}.\n` +
+  `${size} (${head.slice(0, 8)}, ${round.changedLines} changed lines since the review), ${round.threads.length} threads x ${runs}, ` +
+    `${model} at ${effort}, limit ${budget} tokens: shared prompt ${prompt} chars, ~${Math.round(tokens)} tokens, ` +
+    `${shared.length} threads on it${leftOut.length === 0 ? "" : `; ${leftOut.join("; ")}`}.\n` +
     `Estimate $${estimate.toFixed(2)} at API prices; spent so far $${spent.toFixed(2)} of $${values.limit}.`,
 );
 if (spent + estimate > Number(values.limit)) {
@@ -282,28 +298,23 @@ const seconds = (from: number | null, to: number | null) =>
 
 const roundOf = async (number: number): Promise<{ calls: CallResult[]; wallSeconds: number }> => {
   const started = Date.now();
-  const { input } = round;
-  if (input === null) {
-    return {
-      calls: round.threads.map((one) => failedWithout(number, one, CHANGES_TOO_LARGE, 0)),
-      wallSeconds: 0,
-    };
-  }
-  const prefixChars = fixCheckPrefix(input).length + FIX_CHECK_SYSTEM_PROMPT.length;
   const slots = limiter(MAX_CHECKS_AT_ONCE);
   const { promise: cached, resolve: answering } = Promise.withResolvers<void>();
+  const firstShared = round.threads.findIndex((one) => one.plan.kind === "shared");
+  if (firstShared === -1) answering();
   const calls = await Promise.all(
     round.threads.map(async (one, place): Promise<CallResult> => {
-      const file = input.files.find((f) => f.path === one.thread.path);
-      if (file?.leftOut === "too-large") {
-        if (place === 0) answering();
-        return failedWithout(number, one, fileTooLarge(one.thread.path), prefixChars);
-      }
-      if (place > 0) await cached;
+      const { plan } = one;
+      if (plan.kind === "failed") return failedWithout(number, one, plan.error, 0);
+      const { input } = plan;
+      const prefixChars = charsOf(input);
+      if (plan.kind === "shared" && place !== firstShared) await cached;
       const result = await slots(async (): Promise<CallResult> => {
         const startedAt = Date.now();
         const timingAt = timings.length;
-        const called = await checker.check(input, one.checked, { onAnswering: answering });
+        const called = await checker.check(input, one.checked, {
+          onAnswering: plan.kind === "shared" ? answering : () => {},
+        });
         const ended = Date.now();
         const timing = timings[timingAt];
         const promptChars = prefixChars + fixCheckMessage(one.checked).length;
@@ -350,7 +361,7 @@ const roundOf = async (number: number): Promise<{ calls: CallResult[]; wallSecon
           error: null,
         };
       });
-      if (place === 0) answering();
+      if (place === firstShared) answering();
       console.log(
         `#${number} ${result.thread}: ${result.answered ?? "—"} → ${result.kept ?? "—"} ` +
           `(${result.error ?? (result.right ? "right" : result.falseAddressed ? "FALSE ADDRESSED" : "wrong")}), ` +
@@ -380,12 +391,25 @@ writeFileSync(
       size,
       head,
       changedLines: round.changedLines,
-      hunks: round.input?.hunks.length ?? round.whole.hunks.length,
+      hunks: round.whole.hunks.length,
       model,
       effort,
       budget,
       claudeCode: status.version,
       leftOut,
+      plans: round.threads.map((one) => ({
+        thread: one.spec.id,
+        kind: one.plan.kind,
+        ...(one.plan.kind === "failed"
+          ? { error: one.plan.error }
+          : {
+              promptChars: charsOf(one.plan.input),
+              files: one.plan.input.files.map(
+                (file) => `${file.path}${file.leftOut === null ? "" : ` (${file.leftOut})`}`,
+              ),
+              leftOutChanges: one.plan.input.leftOutChanges ?? [],
+            }),
+      })),
       promptChars: prompt,
       rounds,
       calls: all,

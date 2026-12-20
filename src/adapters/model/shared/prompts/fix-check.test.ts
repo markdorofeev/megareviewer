@@ -86,6 +86,19 @@ describe("the fix check's prompt", () => {
     );
   });
 
+  it("names the files whose changes a thread's own input leaves out, as it names files", () => {
+    expect(
+      fixCheckPrefix({ ...input, hunks: [], leftOutChanges: ["src/gen.ts", 'src/"q".ts'] }),
+    ).toContain(
+      [
+        "<changes_since_review>",
+        `<hunk file="src/gen.ts" left_out="too large for the model's context"></hunk>`,
+        `<hunk file="src/&quot;q&quot;.ts" left_out="too large for the model's context"></hunk>`,
+        "</changes_since_review>",
+      ].join("\n"),
+    );
+  });
+
   it("renders the thread with whose words are whose, then the task", () => {
     expect(fixCheckMessage(thread)).toBe(
       [

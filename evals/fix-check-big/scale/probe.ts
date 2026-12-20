@@ -2,22 +2,13 @@
 // Without heads, walks main's first-parent history after the last review, every tenth commit.
 
 import { execFileSync } from "node:child_process";
+import { claudeCodeFixCheckWindow, fixCheckTokens } from "../../../src/adapters/model/index.ts";
 import { fixCheckPrefix } from "../../../src/adapters/model/shared/prompts/fix-check.ts";
-import type { FixCheckInput } from "../../../src/application/ports/index.ts";
 import { prepareRound } from "./prepare.ts";
 import { REVIEWED } from "./threads.ts";
 
-/** The budget's own measure, as `fitFixCheckInput` counts it (its `sizeOf` isn't exported). */
-export const budgetSize = (input: FixCheckInput): number =>
-  input.pullRequest.title.length +
-  input.pullRequest.description.length +
-  input.hunks.reduce(
-    (sum, { hunk, interdiff }) =>
-      sum + (interdiff ?? hunk.lines).reduce((lines, line) => lines + line.text.length + 12, 0),
-    0,
-  ) +
-  input.files.reduce((sum, file) => sum + (file.content?.length ?? 0) + file.path.length, 0);
-
+/** Claude Code's estimate of the call on the shared input, as the server's checker counts it. */
+const window = claudeCodeFixCheckWindow();
 const [repo, ...given] = process.argv.slice(2);
 if (repo === undefined) throw new Error("Usage: probe.ts <clone> [head...]");
 const heads =
@@ -31,21 +22,23 @@ const heads =
         .split("\n")
         .filter((_, i) => i % 10 === 9);
 
-console.log("head      changed  hunks  budget-chars  changes-only  prompt-chars  fits  left-out");
+console.log("head      changed  hunks  prompt-chars  est-tokens  shared  own  failed");
 for (const head of heads) {
   const round = prepareRound(repo, head);
-  const changesOnly = budgetSize({ ...round.whole, files: [] });
-  const left = round.input?.files.filter((file) => file.leftOut !== null).map((f) => f.path) ?? [];
+  const [first] = round.threads;
+  const count = (kind: string) => round.threads.filter((one) => one.plan.kind === kind).length;
   console.log(
     [
       head.slice(0, 8),
       String(round.changedLines).padStart(8),
       String(round.whole.hunks.length).padStart(6),
-      String(budgetSize(round.whole)).padStart(13),
-      String(changesOnly).padStart(13),
-      String(fixCheckPrefix(round.input ?? round.whole).length).padStart(13),
-      round.input === null ? "  no" : round.input === round.whole ? " yes" : "part",
-      left.join(" "),
+      String(fixCheckPrefix(round.whole).length).padStart(13),
+      String(first === undefined ? 0 : fixCheckTokens(window, round.whole, first.checked)).padStart(
+        11,
+      ),
+      String(count("shared")).padStart(7),
+      String(count("own")).padStart(4),
+      String(count("failed")).padStart(7),
     ].join(" "),
   );
 }

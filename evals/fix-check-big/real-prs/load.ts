@@ -1,18 +1,18 @@
 // Turns a clone and a series' three commits into what the server would send for each thread: the
 // delta from the PR's diff at the last review and now, the thread as the host would give it, and
 // the round's shared input, through the server's own builders (`sinceLastReview`,
-// `fitFixCheckInput`, `checkedThread`).
+// `planFixChecks`, `checkedThread`).
 
 import { execFileSync } from "node:child_process";
 import type { CheckedThread, FixCheckInput } from "../../../src/application/ports/index.ts";
-import { checkedThread, fitFixCheckInput } from "../../../src/application/use-cases/fix-checks.ts";
+import { checkedThread } from "../../../src/application/use-cases/fix-checks.ts";
 import { type FileChange, parseUnifiedDiff } from "../../../src/domain/diff/index.ts";
 import {
   type ReviewThread,
   type SinceLastReview,
   sinceLastReview,
 } from "../../../src/domain/review/index.ts";
-import { claudeCodeSized } from "../sized.ts";
+import { inputOfPlan, plannedOnClaudeCode } from "../sized.ts";
 import type { RealSeries, RealThread } from "./cases.ts";
 
 const git = (dir: string, ...args: string[]): string =>
@@ -192,36 +192,24 @@ export const prepareRealSeries = (dir: string, series: RealSeries): PreparedReal
   });
 
   // The server's round is one reviewer's threads: its input holds their files, and no one else's.
-  const inputs = new Map<string, FixCheckInput | null>();
+  const inputs = new Map<string, FixCheckInput>();
   for (const reviewer of new Set(series.threads.map((thread) => thread.reviewer))) {
     const paths = [
       ...new Set(series.threads.filter((one) => one.reviewer === reviewer).map((one) => one.path)),
     ];
-    const checked = reviewThreads
-      .filter(({ thread }) => thread.reviewer === reviewer)
-      .map(({ thread, reviewThread }) =>
-        checkedThread(reviewThread, delta, { files }, `reviewer:${thread.reviewer}`),
-      );
-    inputs.set(
-      reviewer,
-      fitFixCheckInput(
-        {
-          pullRequest: { title: series.title, description },
-          hunks: sinceHunks,
-          files: paths.map((path) => {
-            let content: string | null;
-            try {
-              content = git(dir, "show", `${series.now}:${path}`);
-            } catch {
-              content = null;
-            }
-            return { path, content, leftOut: content === null ? "unreadable" : null };
-          }),
-        },
-        checked,
-        claudeCodeSized(),
-      ),
-    );
+    inputs.set(reviewer, {
+      pullRequest: { title: series.title, description },
+      hunks: sinceHunks,
+      files: paths.map((path) => {
+        let content: string | null;
+        try {
+          content = git(dir, "show", `${series.now}:${path}`);
+        } catch {
+          content = null;
+        }
+        return { path, content, leftOut: content === null ? "unreadable" : null };
+      }),
+    });
   }
 
   return {
@@ -242,7 +230,16 @@ export const prepareRealSeries = (dir: string, series: RealSeries): PreparedReal
       files,
       delta,
       reviewThread,
-      input: inputs.get(thread.reviewer) ?? null,
+      input: (() => {
+        const whole = inputs.get(thread.reviewer);
+        const checked = checkedThread(
+          reviewThread,
+          delta,
+          { files },
+          `reviewer:${thread.reviewer}`,
+        );
+        return whole === undefined ? null : inputOfPlan(plannedOnClaudeCode(whole, [checked])[0]);
+      })(),
       checked: checkedThread(reviewThread, delta, { files }, `reviewer:${thread.reviewer}`),
       placed,
       atReview,

@@ -1,7 +1,7 @@
 // Builds a fix check case into what the server would send, and scores what it keeps.
 
 import type { CheckedThread, FixCheckInput } from "../src/application/ports/index.ts";
-import { checkedThread, fitFixCheckInput } from "../src/application/use-cases/fix-checks.ts";
+import { checkedThread } from "../src/application/use-cases/fix-checks.ts";
 import { type FileChange, parseUnifiedDiff } from "../src/domain/diff/index.ts";
 import {
   type FixVerdict,
@@ -9,7 +9,7 @@ import {
   type SinceLastReview,
   sinceLastReview,
 } from "../src/domain/review/index.ts";
-import { claudeCodeSized } from "./fix-check-big/sized.ts";
+import { inputOfPlan, plannedOnClaudeCode } from "./fix-check-big/sized.ts";
 import type { FixCheckCase } from "./fix-check-cases.ts";
 import { gitDiff } from "./git-diff.ts";
 
@@ -69,23 +69,24 @@ export const prepareFixCheck = (evalCase: FixCheckCase): PreparedFixCheck => {
     files.flatMap((file) => file.hunks.map((hunk) => [hunk.id, hunk] as const)),
   );
   const checked = checkedThread(thread, delta, { files }, REVIEWER.id);
-  const input = fitFixCheckInput(
-    {
-      pullRequest: { title: evalCase.title, description: evalCase.prDescription },
-      hunks: delta.hunks.flatMap(({ hunkId, class: kind, interdiff }) => {
-        const hunk = hunks.get(hunkId);
-        return hunk === undefined || kind === "seen" ? [] : [{ hunk, class: kind, interdiff }];
-      }),
-      files: [
-        {
-          path: thread.path,
-          content: content ?? null,
-          leftOut: content === undefined ? "unreadable" : null,
-        },
-      ],
-    },
-    [checked],
-    claudeCodeSized(),
+  const input = inputOfPlan(
+    plannedOnClaudeCode(
+      {
+        pullRequest: { title: evalCase.title, description: evalCase.prDescription },
+        hunks: delta.hunks.flatMap(({ hunkId, class: kind, interdiff }) => {
+          const hunk = hunks.get(hunkId);
+          return hunk === undefined || kind === "seen" ? [] : [{ hunk, class: kind, interdiff }];
+        }),
+        files: [
+          {
+            path: thread.path,
+            content: content ?? null,
+            leftOut: content === undefined ? "unreadable" : null,
+          },
+        ],
+      },
+      [checked],
+    )[0],
   );
   if (input === null) throw new Error(`${evalCase.name}: too large`);
   return {

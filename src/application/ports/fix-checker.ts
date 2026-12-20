@@ -20,14 +20,22 @@ export interface FixCheckFile {
 }
 
 /**
- * What every thread's check shares, first in each call so the later ones read it from the cache:
- * the PR's words, what changed since the last review, and the files the threads are on.
+ * What a thread's check reads beside the thread, first in its call: the PR's words, what changed
+ * since the last review, and the files the threads are on. Every thread of a round shares it, so
+ * the later calls read it from the cache, unless it's too large for the model: then a thread gets
+ * one of its own, its file and the changes that fit.
  */
 export interface FixCheckInput {
   readonly pullRequest: { readonly title: string; readonly description: string };
   readonly hunks: readonly FixCheckHunk[];
   /** The files the threads are on, at the head, each whole or left out and why. */
   readonly files: readonly FixCheckFile[];
+  /**
+   * The files whose changes since the review are left out whole as too large for the model, in a
+   * thread's own input: the input names them, so the model knows a fix there is unseen. None when
+   * absent.
+   */
+  readonly leftOutChanges?: readonly string[];
 }
 
 /** One comment of a thread: its words are data, the reviewer's as much as the author's. */

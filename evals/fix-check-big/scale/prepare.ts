@@ -1,6 +1,6 @@
 // Builds a round of the scale eval as the server would: the PR's diff at the last review and now
 // from a clone, the delta, the threads, and the shared input through the server's own
-// `fitFixCheckInput`. The clone is data: it's only read with git, nothing in it runs.
+// `planFixChecks`. The clone is data: it's only read with git, nothing in it runs.
 
 import { execFileSync } from "node:child_process";
 import type {
@@ -8,7 +8,11 @@ import type {
   FixChecker,
   FixCheckInput,
 } from "../../../src/application/ports/index.ts";
-import { checkedThread, fitFixCheckInput } from "../../../src/application/use-cases/fix-checks.ts";
+import {
+  checkedThread,
+  type FixCheckPlan,
+  planFixChecks,
+} from "../../../src/application/use-cases/fix-checks.ts";
 import { type FileChange, parseUnifiedDiff } from "../../../src/domain/diff/index.ts";
 import {
   type FixVerdict,
@@ -71,15 +75,15 @@ export interface PreparedThread {
   readonly checked: CheckedThread;
   readonly accepts: readonly FixVerdict[];
   readonly why: string;
+  /** Its input as the server plans it: the shared one, its own, or none and why. */
+  readonly plan: FixCheckPlan;
 }
 
 export interface PreparedRound {
   readonly head: string;
   readonly files: readonly FileChange[];
   readonly delta: SinceLastReview;
-  /** Null when even the changes alone don't fit the budget: the server fails every thread. */
-  readonly input: FixCheckInput | null;
-  /** The input before the budget, to measure it. */
+  /** The round's shared input, which a thread gets when the model holds it. */
   readonly whole: FixCheckInput;
   readonly threads: readonly PreparedThread[];
   readonly changedLines: number;
@@ -162,17 +166,20 @@ export const prepareRound = (
     }),
     files: paths.map((path) => ({ path, content: fileAt(repo, head, path), leftOut: null })),
   };
+  const plans = planFixChecks(
+    whole,
+    threads.map((one) => one.checked),
+    sized,
+  );
   return {
     head,
     files,
     delta,
-    input: fitFixCheckInput(
-      whole,
-      threads.map((one) => one.checked),
-      sized,
-    ),
     whole,
-    threads,
+    threads: threads.map((one, at) => ({
+      ...one,
+      plan: plans[at] ?? { kind: "failed", error: "no plan" },
+    })),
     changedLines: changedLinesOf(repo, REVIEWED, head),
   };
 };

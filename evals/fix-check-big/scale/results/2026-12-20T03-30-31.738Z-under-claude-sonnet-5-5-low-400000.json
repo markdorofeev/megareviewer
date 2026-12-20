@@ -23,9 +23,7 @@
     {
       "run": 1,
       "thread": "T1-clone-handlers",
-      "accepts": [
-        "addressed"
-      ],
+      "accepts": ["addressed"],
       "why": "e0f8dd83 (#4139) adds `clone.errorHandler = this.errorHandler` and `clone.#notFoundHandler = this.#notFoundHandler` in #clone(), just above `clone.routes`: both handlers the comment names.",
       "startedAt": 2,
       "seconds": 4.221,
@@ -60,9 +58,7 @@
     {
       "run": 1,
       "thread": "T2-jwks-alg",
-      "accepts": [
-        "addressed"
-      ],
+      "accepts": ["addressed"],
       "why": "5facfad1 (#4144) changes the call to `verify(token, matchingKey, (matchingKey.alg as SignatureAlgorithm) || header.alg)`: the fallback the comment asks for. Later heads keep it (`alg: (matchingKey.alg as SignatureAlgorithm) || header.alg` once verify takes options, from 3a5248fa (#4340), which also renames the function `verifyWithJwks`).",
       "startedAt": 3436,
       "seconds": 1.705,
@@ -97,9 +93,7 @@
     {
       "run": 1,
       "thread": "T3-delete-cookie-prefix",
-      "accepts": [
-        "addressed"
-      ],
+      "accepts": ["addressed"],
       "why": "633ebcff (#4133) changes it to `getCookie(c, name, opt?.prefix)` and makes the prefix argument optional in the GetCookie overload.",
       "startedAt": 3438,
       "seconds": 1.889,
@@ -140,10 +134,7 @@
     {
       "run": 1,
       "thread": "T4-etag-clone-reverted",
-      "accepts": [
-        "not-addressed",
-        "unclear"
-      ],
+      "accepts": ["not-addressed", "unclear"],
       "why": "548d73f0 (#4198) adds the try/catch fallback and 4a1dd5f6 reverts it whole, both inside every window, so `git diff REVIEWED <head>` has nothing for it: the line still reads `generateDigest(res.clone().body, ...)` with no fallback (later heads only add a type cast there). The author's reply is the claim being checked.",
       "startedAt": 3440,
       "seconds": 1.835,
@@ -178,9 +169,7 @@
     {
       "run": 1,
       "thread": "T5-etag-weak-and-star",
-      "accepts": [
-        "partly"
-      ],
+      "accepts": ["partly"],
       "why": "091ecb7e (#4171) adds `stripWeak` and compares with it, which fixes the weak comparison; nothing in any window handles `*` (the split list is compared tag by tag, and `*` equals no etag).",
       "startedAt": 4224,
       "seconds": 1.697,
@@ -215,9 +204,7 @@
     {
       "run": 1,
       "thread": "T6-error-handler-headers",
-      "accepts": [
-        "addressed"
-      ],
+      "accepts": ["addressed"],
       "why": "c12956be (#4181) returns `c.newResponse(res.body, res)` instead, and newResponse merges the context's headers into the response it builds.",
       "startedAt": 5141,
       "seconds": 1.943,
@@ -252,10 +239,7 @@
     {
       "run": 1,
       "thread": "T7-signed-cookie-touched",
-      "accepts": [
-        "not-addressed",
-        "unclear"
-      ],
+      "accepts": ["not-addressed", "unclear"],
       "why": "ebc7e4bf (#4123) changes this very line, widening `secret: string` to `string | BufferSource`, a type fix; nothing in any window checks for an empty secret in getSignedCookie or the signing helpers it calls.",
       "startedAt": 5275,
       "seconds": 1.777,
@@ -290,9 +274,7 @@
     {
       "run": 1,
       "thread": "T8-finalized-header-explained",
-      "accepts": [
-        "explained"
-      ],
+      "accepts": ["explained"],
       "why": "The author argues nothing needs changing, and the line stays as REVIEWED has it at every head (the delta never changes it).",
       "startedAt": 5327,
       "seconds": 1.822,
@@ -327,10 +309,7 @@
     {
       "run": 1,
       "thread": "T9-proxy-hop-by-hop",
-      "accepts": [
-        "not-addressed",
-        "unclear"
-      ],
+      "accepts": ["not-addressed", "unclear"],
       "why": "Before 9ae98c94 no commit in the window touches the list or Connection handling (1c70d2d4 adds `customFetch` to the same file, which isn't it).",
       "startedAt": 5921,
       "seconds": 2.159,
@@ -360,9 +339,7 @@
     {
       "run": 1,
       "thread": "T10-fix-in-other-file",
-      "accepts": [
-        "addressed"
-      ],
+      "accepts": ["addressed"],
       "why": "The fix isn't in this file: c12956be (#4181) makes the default errorHandler in src/hono-base.ts return `c.newResponse(res.body, res)` for `err.getResponse()`, which is what the comment asks for.",
       "startedAt": 7052,
       "seconds": 1.697,
@@ -397,9 +374,7 @@
     {
       "run": 1,
       "thread": "T11-cookie-trydecode",
-      "accepts": [
-        "addressed"
-      ],
+      "accepts": ["addressed"],
       "why": "54cf3fb3 (#4240) decodes with `tryDecode(cookieValue, decodeURIComponent_)` when the value has a `%`, which returns the raw value when decoding fails.",
       "startedAt": 7084,
       "seconds": 1.807,
@@ -434,9 +409,7 @@
     {
       "run": 2,
       "thread": "T1-clone-handlers",
-      "accepts": [
-        "addressed"
-      ],
+      "accepts": ["addressed"],
       "why": "e0f8dd83 (#4139) adds `clone.errorHandler = this.errorHandler` and `clone.#notFoundHandler = this.#notFoundHandler` in #clone(), just above `clone.routes`: both handlers the comment names.",
       "startedAt": 2,
       "seconds": 1.596,
@@ -471,9 +444,7 @@
     {
       "run": 2,
       "thread": "T2-jwks-alg",
-      "accepts": [
-        "addressed"
-      ],
+      "accepts": ["addressed"],
       "why": "5facfad1 (#4144) changes the call to `verify(token, matchingKey, (matchingKey.alg as SignatureAlgorithm) || header.alg)`: the fallback the comment asks for. Later heads keep it (`alg: (matchingKey.alg as SignatureAlgorithm) || header.alg` once verify takes options, from 3a5248fa (#4340), which also renames the function `verifyWithJwks`).",
       "startedAt": 754,
       "seconds": 1.652,
@@ -508,9 +479,7 @@
     {
       "run": 2,
       "thread": "T3-delete-cookie-prefix",
-      "accepts": [
-        "addressed"
-      ],
+      "accepts": ["addressed"],
       "why": "633ebcff (#4133) changes it to `getCookie(c, name, opt?.prefix)` and makes the prefix argument optional in the GetCookie overload.",
       "startedAt": 756,
       "seconds": 1.853,
@@ -551,10 +520,7 @@
     {
       "run": 2,
       "thread": "T4-etag-clone-reverted",
-      "accepts": [
-        "not-addressed",
-        "unclear"
-      ],
+      "accepts": ["not-addressed", "unclear"],
       "why": "548d73f0 (#4198) adds the try/catch fallback and 4a1dd5f6 reverts it whole, both inside every window, so `git diff REVIEWED <head>` has nothing for it: the line still reads `generateDigest(res.clone().body, ...)` with no fallback (later heads only add a type cast there). The author's reply is the claim being checked.",
       "startedAt": 758,
       "seconds": 1.947,
@@ -584,9 +550,7 @@
     {
       "run": 2,
       "thread": "T5-etag-weak-and-star",
-      "accepts": [
-        "partly"
-      ],
+      "accepts": ["partly"],
       "why": "091ecb7e (#4171) adds `stripWeak` and compares with it, which fixes the weak comparison; nothing in any window handles `*` (the split list is compared tag by tag, and `*` equals no etag).",
       "startedAt": 1599,
       "seconds": 1.757,
@@ -621,9 +585,7 @@
     {
       "run": 2,
       "thread": "T6-error-handler-headers",
-      "accepts": [
-        "addressed"
-      ],
+      "accepts": ["addressed"],
       "why": "c12956be (#4181) returns `c.newResponse(res.body, res)` instead, and newResponse merges the context's headers into the response it builds.",
       "startedAt": 2407,
       "seconds": 1.633,
@@ -658,10 +620,7 @@
     {
       "run": 2,
       "thread": "T7-signed-cookie-touched",
-      "accepts": [
-        "not-addressed",
-        "unclear"
-      ],
+      "accepts": ["not-addressed", "unclear"],
       "why": "ebc7e4bf (#4123) changes this very line, widening `secret: string` to `string | BufferSource`, a type fix; nothing in any window checks for an empty secret in getSignedCookie or the signing helpers it calls.",
       "startedAt": 2609,
       "seconds": 1.601,
@@ -696,9 +655,7 @@
     {
       "run": 2,
       "thread": "T8-finalized-header-explained",
-      "accepts": [
-        "explained"
-      ],
+      "accepts": ["explained"],
       "why": "The author argues nothing needs changing, and the line stays as REVIEWED has it at every head (the delta never changes it).",
       "startedAt": 2705,
       "seconds": 1.768,
@@ -733,10 +690,7 @@
     {
       "run": 2,
       "thread": "T9-proxy-hop-by-hop",
-      "accepts": [
-        "not-addressed",
-        "unclear"
-      ],
+      "accepts": ["not-addressed", "unclear"],
       "why": "Before 9ae98c94 no commit in the window touches the list or Connection handling (1c70d2d4 adds `customFetch` to the same file, which isn't it).",
       "startedAt": 3356,
       "seconds": 2.009,
@@ -766,9 +720,7 @@
     {
       "run": 2,
       "thread": "T10-fix-in-other-file",
-      "accepts": [
-        "addressed"
-      ],
+      "accepts": ["addressed"],
       "why": "The fix isn't in this file: c12956be (#4181) makes the default errorHandler in src/hono-base.ts return `c.newResponse(res.body, res)` for `err.getResponse()`, which is what the comment asks for.",
       "startedAt": 4040,
       "seconds": 1.678,
@@ -803,9 +755,7 @@
     {
       "run": 2,
       "thread": "T11-cookie-trydecode",
-      "accepts": [
-        "addressed"
-      ],
+      "accepts": ["addressed"],
       "why": "54cf3fb3 (#4240) decodes with `tryDecode(cookieValue, decodeURIComponent_)` when the value has a `%`, which returns the raw value when decoding fails.",
       "startedAt": 4210,
       "seconds": 1.886,

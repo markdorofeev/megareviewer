@@ -1,6 +1,6 @@
 // Turns a labeled thread and a clone into what the server would send: the PR's diff at the last
 // review and now, the delta between them, the thread as the host would give it, and the round's
-// shared input, through the server's own builders (`sinceLastReview`, `fitFixCheckInput`,
+// shared input, through the server's own builders (`sinceLastReview`, `planFixChecks`,
 // `checkedThread`). Adapted from the real-prs session's load.ts; the diff takes the flags of the
 // server's own `git diff` (src/adapters/git/checkout-diffs.ts), two-dot from the MR's base, since
 // the clones are shallow and the base GitLab gives is already the merge base.
@@ -9,14 +9,14 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { z } from "zod";
 import type { CheckedThread, FixCheckInput } from "../../../src/application/ports/index.ts";
-import { checkedThread, fitFixCheckInput } from "../../../src/application/use-cases/fix-checks.ts";
+import { checkedThread } from "../../../src/application/use-cases/fix-checks.ts";
 import { type FileChange, parseUnifiedDiff } from "../../../src/domain/diff/index.ts";
 import {
   type ReviewThread,
   type SinceLastReview,
   sinceLastReview,
 } from "../../../src/domain/review/index.ts";
-import { claudeCodeSized } from "../sized.ts";
+import { inputOfPlan, plannedOnClaudeCode } from "../sized.ts";
 import { LabeledThread } from "./schema.ts";
 
 export const CLONES: Readonly<Record<string, string>> = {
@@ -196,26 +196,29 @@ export const prepareThreads = (threads: readonly LabeledThread[]): PreparedThrea
             .concat(thread.path),
         ),
       ];
-      input = fitFixCheckInput(
-        {
-          pullRequest: { title: mr.title, description: mr.description ?? "" },
-          hunks: delta.hunks.flatMap(({ hunkId, class: kind, interdiff }) => {
-            const hunk = hunks.get(hunkId);
-            return hunk === undefined || kind === "seen" ? [] : [{ hunk, class: kind, interdiff }];
-          }),
-          files: paths.map((path) => {
-            let content: string | null;
-            try {
-              content = git(dir, "show", `${thread.now}:${path}`);
-            } catch {
-              content = null;
-            }
-            return { path, content, leftOut: content === null ? ("unreadable" as const) : null };
-          }),
-        },
-        // The round's other threads are as small: the thread is a few hundred bytes of the call.
-        [checkedThread(reviewThread, delta, { files }, reviewerId)],
-        claudeCodeSized(),
+      input = inputOfPlan(
+        plannedOnClaudeCode(
+          {
+            pullRequest: { title: mr.title, description: mr.description ?? "" },
+            hunks: delta.hunks.flatMap(({ hunkId, class: kind, interdiff }) => {
+              const hunk = hunks.get(hunkId);
+              return hunk === undefined || kind === "seen"
+                ? []
+                : [{ hunk, class: kind, interdiff }];
+            }),
+            files: paths.map((path) => {
+              let content: string | null;
+              try {
+                content = git(dir, "show", `${thread.now}:${path}`);
+              } catch {
+                content = null;
+              }
+              return { path, content, leftOut: content === null ? ("unreadable" as const) : null };
+            }),
+          },
+          // The round's other threads plan the same: a thread is a few hundred bytes of the call.
+          [checkedThread(reviewThread, delta, { files }, reviewerId)],
+        )[0],
       );
       inputs.set(round, input);
     }

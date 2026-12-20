@@ -30,38 +30,103 @@ export const INTERRUPTED_CHECK = "megareviewer stopped before the check ended: c
 /** Why Claude isn't checking the threads: the page shows the code's facts alone. */
 export const NO_MODEL = "No model has been chosen on this machine yet";
 
-/** Why a thread wasn't checked: its file, or the changes themselves, don't fit the model. */
-export const fileTooLarge = (path: string) =>
-  `Its file, ${path}, is too large to check with the changes since your review`;
-export const CHANGES_TOO_LARGE = "The changes since your review are too large to check";
+/** Why a thread wasn't checked: the changes on its own file don't fit the model. */
+export const ownChangesTooLarge = (path: string) =>
+  `The changes since your review on its file, ${path}, are too large to check`;
+
+/** What a call's record says when it got an input of its own. */
+export const OWN_INPUT =
+  "Checked with an input of its own: the round's shared input is too large for the model";
 
 /**
- * The input as the checker can hold it with every thread, by its own count: the files the threads
- * are on are in whole or left out, the largest first, never cut, and the input says which. Null
- * when even without them it doesn't fit.
+ * The input a thread's call gets: the round's *shared* one, which every thread's call sends the
+ * same so the later ones read it from the cache; one of its *own*, when the shared one doesn't fit
+ * the model; or none, and why.
  */
-export const fitFixCheckInput = (
-  input: FixCheckInput,
-  threads: readonly CheckedThread[],
+export type FixCheckPlan =
+  | { readonly kind: "shared" | "own"; readonly input: FixCheckInput }
+  | { readonly kind: "failed"; readonly error: string };
+
+/** The characters a file's hunks take in the input, to order the files smallest first. */
+const changesSize = (hunks: FixCheckInput["hunks"]): number =>
+  hunks.reduce(
+    (sum, { hunk, interdiff }) =>
+      sum + (interdiff ?? hunk.lines).reduce((lines, line) => lines + line.text.length + 1, 0),
+    0,
+  );
+
+/**
+ * A thread's own input when the shared one doesn't fit: its file whole and the changes on it, then
+ * the changes on other files, smallest first, while they fit. A file's changes are in whole or left
+ * out, never cut, and the input names those left out. When its file doesn't fit with its changes,
+ * the file is left out and says so; null when even its changes alone don't fit.
+ */
+const ownInput = (
+  whole: FixCheckInput,
+  thread: CheckedThread,
   checker: Pick<FixChecker, "fits">,
 ): FixCheckInput | null => {
-  const fits = (candidate: FixCheckInput) =>
-    threads.every((thread) => checker.fits(candidate, thread));
-  const largestFirst = [...input.files]
-    .filter((file) => file.content !== null)
-    .sort((a, b) => (b.content?.length ?? 0) - (a.content?.length ?? 0));
-  let fitted = input;
-  for (const file of largestFirst) {
-    if (fits(fitted)) return fitted;
-    fitted = {
-      ...fitted,
-      files: fitted.files.map((one) =>
-        one.path === file.path ? { ...one, content: null, leftOut: "too-large" } : one,
-      ),
+  const byPath = new Map<string, FixCheckInput["hunks"][number][]>();
+  for (const one of whole.hunks)
+    byPath.set(one.hunk.path, [...(byPath.get(one.hunk.path) ?? []), one]);
+  const others = [...byPath.entries()]
+    .filter(([path]) => path !== thread.path)
+    .sort(([, a], [, b]) => changesSize(a) - changesSize(b))
+    .map(([path]) => path);
+  const file = whole.files.find((one) => one.path === thread.path);
+  /** The input with the changes on the thread's file and the first `count` others. */
+  const withOthers = (count: number, files: FixCheckInput["files"]): FixCheckInput => {
+    const kept = new Set([thread.path, ...others.slice(0, count)]);
+    return {
+      ...whole,
+      hunks: whole.hunks.filter(({ hunk }) => kept.has(hunk.path)),
+      files,
+      leftOutChanges: others.slice(count),
     };
+  };
+  // Its file whole first; else left out, when it was read, so its changes may still fit.
+  const candidates: FixCheckInput["files"][] =
+    file === undefined
+      ? [[]]
+      : file.content === null
+        ? [[file]]
+        : [[file], [{ ...file, content: null, leftOut: "too-large" }]];
+  const files = candidates.find((candidate) => checker.fits(withOthers(0, candidate), thread));
+  if (files === undefined) return null;
+  // Each file's changes only add to the prompt, so the most that fit is found by halving.
+  let fit = 0;
+  let over = others.length + 1;
+  while (over - fit > 1) {
+    const middle = Math.floor((fit + over) / 2);
+    if (checker.fits(withOthers(middle, files), thread)) fit = middle;
+    else over = middle;
   }
-  return fits(fitted) ? fitted : null;
+  return withOthers(fit, files);
 };
+
+/**
+ * Each thread's input: the shared one when the checker holds it with the thread, by its own count,
+ * else one of its own, else none and why. Nothing is cut: what's left out is whole, and named.
+ */
+export const planFixChecks = (
+  whole: FixCheckInput,
+  threads: readonly CheckedThread[],
+  checker: Pick<FixChecker, "fits">,
+): readonly FixCheckPlan[] =>
+  threads.map((thread): FixCheckPlan => {
+    if (checker.fits(whole, thread)) return { kind: "shared", input: whole };
+    const own = ownInput(whole, thread, checker);
+    return own === null
+      ? { kind: "failed", error: ownChangesTooLarge(thread.path) }
+      : { kind: "own", input: own };
+  });
+
+/** A thread whose check is starting: the thread, as the call reads it, and its input. */
+interface Started {
+  readonly thread: ReviewThread;
+  readonly checked: CheckedThread;
+  readonly plan: FixCheckPlan;
+}
 
 /** A thread of the reviewer's in Since your review: what the code shows, and Claude's check. */
 export interface ThreadFixCheck {
@@ -87,7 +152,6 @@ interface Round {
   readonly delta: SinceLastReview;
   readonly option: ModelOption;
   readonly checker: FixChecker;
-  readonly input: FixCheckInput;
   readonly reviewerId: string | null;
 }
 
@@ -109,12 +173,23 @@ export const checkedThread = (
   })),
 });
 
-/** What a call's record says of the files its input left out. */
-const leftOutOf = (input: FixCheckInput): string[] => {
+/** What a call's record says of the input it got: its own, and what it left out. */
+const inputNotes = (plan: FixCheckPlan): string[] => {
+  if (plan.kind === "failed") return [];
+  const { input } = plan;
   const tooLarge = input.files.flatMap((file) => (file.leftOut === "too-large" ? [file.path] : []));
-  return tooLarge.length === 0
-    ? []
-    : [`Left out of the input as too large for the model: ${tooLarge.join(", ")}`];
+  const changes = input.leftOutChanges ?? [];
+  return [
+    ...(plan.kind === "own" ? [OWN_INPUT] : []),
+    ...(tooLarge.length === 0
+      ? []
+      : [`Left out of the input as too large for the model: ${tooLarge.join(", ")}`]),
+    ...(changes.length === 0
+      ? []
+      : [
+          `Left out of the input as too large for the model, the changes on: ${changes.join(", ")}`,
+        ]),
+  ];
 };
 
 /** Runs at most `limit` tasks at once, in the order they're queued. */
@@ -219,10 +294,10 @@ export const createFixCheckUseCases = (
 
   /** What every thread's call shares: the PR's words, the delta's hunks, the threads' files. */
   const inputOf = async (
-    round: Omit<Round, "input">,
+    analysis: Analysis,
+    delta: SinceLastReview,
     threads: readonly ReviewThread[],
-  ): Promise<FixCheckInput | null> => {
-    const { analysis, delta } = round;
+  ): Promise<FixCheckInput> => {
     const hunks = new Map(
       analysis.files.flatMap((file) => file.hunks.map((hunk) => [hunk.id, hunk] as const)),
     );
@@ -234,39 +309,35 @@ export const createFixCheckUseCases = (
         return { path, content, leftOut: content === null ? ("unreadable" as const) : null };
       }),
     );
-    return fitFixCheckInput(
-      {
-        pullRequest: {
-          title: analysis.pullRequest?.title ?? "",
-          description: analysis.pullRequest?.description ?? "",
-        },
-        hunks: delta.hunks.flatMap(({ hunkId, class: kind, interdiff }) => {
-          const hunk = hunks.get(hunkId);
-          return hunk === undefined || kind === "seen" ? [] : [{ hunk, class: kind, interdiff }];
-        }),
-        files,
+    return {
+      pullRequest: {
+        title: analysis.pullRequest?.title ?? "",
+        description: analysis.pullRequest?.description ?? "",
       },
-      threads.map((thread) => checkedThread(thread, delta, analysis, round.reviewerId)),
-      round.checker,
-    );
+      hunks: delta.hunks.flatMap(({ hunkId, class: kind, interdiff }) => {
+        const hunk = hunks.get(hunkId);
+        return hunk === undefined || kind === "seen" ? [] : [{ hunk, class: kind, interdiff }];
+      }),
+      files,
+    };
   };
 
   /** Checks one thread and writes what came of it. */
   const checkOne = async (
     round: Round,
-    thread: ReviewThread,
+    { thread, checked: asked, plan }: Started,
     started: FixCheck,
     place: number,
     onAnswering: () => void,
   ): Promise<FixCheck> => {
-    const { analysis, delta, option, checker, input } = round;
+    const { analysis, delta, option, checker } = round;
+    if (plan.kind === "failed") throw new Error("A thread with no input was called");
     const startedAt = deps.clock.now();
     const transcript = transcriptCatcher();
-    const called = await checker.check(
-      input,
-      checkedThread(thread, delta, analysis, round.reviewerId),
-      { onTranscript: transcript.onTranscript, onAnswering },
-    );
+    const called = await checker.check(plan.input, asked, {
+      onTranscript: transcript.onTranscript,
+      onAnswering,
+    });
     const endedAt = deps.clock.now();
     const checked = called.ok
       ? checkAnswer(called.value.answer, thread, delta, analysis.files)
@@ -281,10 +352,10 @@ export const createFixCheckUseCases = (
       outcome:
         checked === null
           ? "failed"
-          : checked.problems.length > 0 || leftOutOf(input).length > 0
+          : checked.problems.length > 0 || inputNotes(plan).length > 0
             ? "problems"
             : "ok",
-      problems: [...leftOutOf(input), ...(checked?.problems ?? [])],
+      problems: [...inputNotes(plan), ...(checked?.problems ?? [])],
       error: error === null ? null : { kind: error.kind, message: error.message },
       reads: [],
       ...(session === undefined ? {} : { session }),
@@ -310,10 +381,11 @@ export const createFixCheckUseCases = (
   };
 
   /**
-   * Starts the threads' checks apart from the request. The first call writes the shared input to
-   * the cache; the others start once it's answering, so they read it.
+   * Starts the threads' checks apart from the request. The first call on the shared input writes it
+   * to the cache; the others on it start once it's answering, so they read it. A thread with an
+   * input of its own shares no cache and starts at once; one with none fails without a call.
    */
-  const start = (round: Round, threads: readonly { thread: ReviewThread; check: FixCheck }[]) => {
+  const start = (round: Round, threads: readonly { started: Started; check: FixCheck }[]) => {
     const { id } = round.analysis;
     const head = round.delta.lastReview.headSha;
     const inFlight = runningOn(id);
@@ -326,36 +398,37 @@ export const createFixCheckUseCases = (
         deps.fixCheckEvents.emit(id, { type: "idle" });
       }
     };
-    for (const [place, { thread, check }] of threads.entries()) {
-      inFlight.add(`${head} ${thread.id}`);
-      const file = round.input.files.find((one) => one.path === thread.path);
+    const firstShared = threads.findIndex(({ started }) => started.plan.kind === "shared");
+    if (firstShared === -1) answering();
+    for (const [place, { started, check }] of threads.entries()) {
+      inFlight.add(`${head} ${started.thread.id}`);
       void (async () => {
-        if (file?.leftOut === "too-large") {
-          if (place === 0) answering();
+        if (started.plan.kind === "failed") {
           const failed: FixCheck = {
             ...check,
             state: "failed",
-            error: fileTooLarge(thread.path),
+            error: started.plan.error,
             endedAt: deps.clock.now(),
           };
           await deps.store.saveFixCheck(id, failed).catch(() => {});
           finish(failed);
           return;
         }
-        if (place > 0) await cached;
-        const ended = await slots(() => checkOne(round, thread, check, place, answering)).catch(
-          (error: unknown): FixCheck => {
-            deps.logger.error("A fix check crashed", { analysisId: id, error });
-            return {
-              ...check,
-              state: "failed",
-              error: "megareviewer hit an internal error while checking",
-              endedAt: deps.clock.now(),
-            };
-          },
-        );
+        const shared = started.plan.kind === "shared";
+        if (shared && place !== firstShared) await cached;
+        const ended = await slots(() =>
+          checkOne(round, started, check, place, shared ? answering : () => {}),
+        ).catch((error: unknown): FixCheck => {
+          deps.logger.error("A fix check crashed", { analysisId: id, error });
+          return {
+            ...check,
+            state: "failed",
+            error: "megareviewer hit an internal error while checking",
+            endedAt: deps.clock.now(),
+          };
+        });
         // The first one's end lets the others start, whether or not it said it was answering.
-        if (place === 0) answering();
+        if (place === firstShared) answering();
         await deps.store.saveFixCheck(id, ended).catch((error: unknown) => {
           deps.logger.error("A fix check couldn't be written", { analysisId: id, error });
         });
@@ -371,7 +444,7 @@ export const createFixCheckUseCases = (
 
   /** Writes the threads down as checking and starts them; none already stored or running. */
   const begin = async (
-    round: Omit<Round, "input">,
+    round: Round,
     threads: readonly ReviewThread[],
     /** Every thread of the reviewer's, whose files the input has, so each round's is the same. */
     all: readonly ReviewThread[],
@@ -397,29 +470,23 @@ export const createFixCheckUseCases = (
     }));
     for (const { check } of pairs) await deps.store.saveFixCheck(id, check);
     for (const { check } of pairs) runningOn(id).add(`${head} ${check.threadId}`);
-    const input = await inputOf(round, all);
-    if (input === null) {
-      const failed = pairs.map(
-        ({ check }): FixCheck => ({
-          ...check,
-          state: "failed",
-          error: CHANGES_TOO_LARGE,
-          endedAt: deps.clock.now(),
-        }),
-      );
-      for (const check of failed) await deps.store.saveFixCheck(id, check);
-      const inFlight = runningOn(id);
-      for (const check of failed) {
-        inFlight.delete(`${head} ${check.threadId}`);
-        deps.fixCheckEvents.emit(id, { type: "check", check });
-      }
-      if (inFlight.size === 0) {
-        running.delete(id);
-        deps.fixCheckEvents.emit(id, { type: "idle" });
-      }
-      return failed;
-    }
-    start({ ...round, input }, pairs);
+    const whole = await inputOf(round.analysis, round.delta, all);
+    const asked = threads.map((thread) =>
+      checkedThread(thread, round.delta, round.analysis, round.reviewerId),
+    );
+    const plans = planFixChecks(whole, asked, round.checker);
+    start(
+      round,
+      pairs.map(({ thread, check }, at) => ({
+        started: {
+          thread,
+          checked:
+            asked[at] ?? checkedThread(thread, round.delta, round.analysis, round.reviewerId),
+          plan: plans[at] ?? { kind: "failed", error: ownChangesTooLarge(thread.path) },
+        },
+        check,
+      })),
+    );
     return pairs.map(({ check }) => check);
   };
 

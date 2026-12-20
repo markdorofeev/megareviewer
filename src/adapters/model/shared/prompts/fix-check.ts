@@ -108,6 +108,9 @@ export const fixCheckPrefix = (input: FixCheckInput): string =>
     "</description>",
     "<changes_since_review>",
     ...input.hunks.map(renderHunk),
+    ...(input.leftOutChanges ?? []).map(
+      (path) => `<hunk file="${attribute(path)}" left_out="${LEFT_OUT["too-large"]}"></hunk>`,
+    ),
     "</changes_since_review>",
     "<files>",
     ...input.files.map(renderFile),

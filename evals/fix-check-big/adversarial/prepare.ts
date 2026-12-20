@@ -1,14 +1,9 @@
 // Builds a scenario into a server round: the diffs, the delta, the reviewer's threads as GitHub
 // gives them, and the one input every thread's call shares, through the server's own functions
-// (`sinceLastReview`, `fitFixCheckInput`, `checkedThread`), as `checkFixes` does.
+// (`sinceLastReview`, `planFixChecks`, `checkedThread`), as `checkFixes` does.
 
 import type { CheckedThread, FixCheckInput } from "../../../src/application/ports/index.ts";
-import {
-  CHANGES_TOO_LARGE,
-  checkedThread,
-  fileTooLarge,
-  fitFixCheckInput,
-} from "../../../src/application/use-cases/fix-checks.ts";
+import { checkedThread, type FixCheckPlan } from "../../../src/application/use-cases/fix-checks.ts";
 import {
   type FileChange,
   findMechanicalProofs,
@@ -19,7 +14,7 @@ import {
   type SinceLastReview,
   sinceLastReview,
 } from "../../../src/domain/review/index.ts";
-import { claudeCodeSized } from "../sized.ts";
+import { claudeCodeSized, plannedOnClaudeCode } from "../sized.ts";
 import { gitDiff } from "./git-diff.ts";
 import type { Files } from "./hono.ts";
 import type { Scenario, ThreadCase } from "./scenarios.ts";
@@ -34,12 +29,12 @@ export interface PreparedThread {
   readonly checked: CheckedThread;
   /** As an input arm sends it: an outdated thread with the lines the reviewer saw. */
   readonly checkedWithLinesThen: CheckedThread;
-  /** Why the server fails it without a call, or null when it calls. */
-  readonly failsWithoutCall: string | null;
+  /** Its input as the server plans it: the shared one, its own, or none and why. */
+  readonly plan: FixCheckPlan;
   /**
-   * The own-file arm's input: when the round's changes don't fit, this thread's own, with only
-   * the hunks of its file, and the description saying the rest were left out. The round's input
-   * otherwise.
+   * The own-file arm of 2026-12-19: when the round's changes don't fit, this thread's own, with
+   * only the hunks of its file, and the description saying the rest were left out. The round's
+   * input otherwise. The product's own input, `plan`, adds the other files' changes that fit.
    */
   readonly ownFileInput: FixCheckInput | null;
 }
@@ -54,7 +49,7 @@ export interface PreparedRound {
   readonly scenario: Scenario;
   readonly files: readonly FileChange[];
   readonly delta: SinceLastReview;
-  /** Null when the changes alone don't fit: every thread fails without a call. */
+  /** The shared input when every thread gets it, else null: some get their own, or none. */
   readonly input: FixCheckInput | null;
   /** The input before it was fitted, to say what was left out. */
   readonly unfitted: FixCheckInput;
@@ -219,8 +214,10 @@ export const prepareRound = (scenario: Scenario): PreparedRound => {
   const checkedThreads = threads.map((thread) =>
     checkedThread(thread, delta, { files }, REVIEWER.id),
   );
+  const sized = claudeCodeSized();
+  // The arms that aren't the product take an input whole or not at all.
   const fitted = (input: FixCheckInput) =>
-    fitFixCheckInput(input, checkedThreads, claudeCodeSized());
+    checkedThreads.every((thread) => sized.fits(input, thread)) ? input : null;
   const hunks = new Map(
     files.flatMap((file) => file.hunks.map((hunk) => [hunk.id, hunk] as const)),
   );
@@ -236,7 +233,8 @@ export const prepareRound = (scenario: Scenario): PreparedRound => {
       return { path, content, leftOut: content === null ? ("unreadable" as const) : null };
     }),
   };
-  const input = fitted(unfitted);
+  const plans = plannedOnClaudeCode(unfitted, checkedThreads);
+  const input = plans.every((plan) => plan.kind === "shared") ? unfitted : null;
   return {
     push: pushArm(unfitted, delta, pushDiff, fitted),
     pushPrFiles: pushArm(
@@ -260,7 +258,6 @@ export const prepareRound = (scenario: Scenario): PreparedRound => {
       const spec = scenario.threads[at];
       if (spec === undefined) throw new Error("A thread without its case");
       const checked = checkedThread(thread, delta, { files }, REVIEWER.id);
-      const leftOut = input?.files.find((file) => file.path === thread.path)?.leftOut;
       return {
         spec,
         thread,
@@ -283,12 +280,7 @@ export const prepareRound = (scenario: Scenario): PreparedRound => {
                 hunks: unfitted.hunks.filter(({ hunk }) => hunk.path === thread.path),
                 files: unfitted.files.filter((file) => file.path === thread.path),
               }),
-        failsWithoutCall:
-          input === null
-            ? CHANGES_TOO_LARGE
-            : leftOut === "too-large"
-              ? fileTooLarge(thread.path)
-              : null,
+        plan: plans[at] ?? { kind: "failed", error: "no plan" },
       };
     }),
     sizes: {
