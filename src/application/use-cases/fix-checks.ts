@@ -145,6 +145,19 @@ interface Started {
 }
 
 /**
+ * Whether the commits since the review deleted a file a thread is on: the PR deletes it now, or it
+ * was a file the PR added and its hunk is gone, with nothing of it in the PR's diff now.
+ */
+const deletedSince = (
+  path: string,
+  files: readonly FileChange[],
+  delta: SinceLastReview,
+): boolean =>
+  files.some((file) => file.status === "deleted" && (file.oldPath ?? file.path) === path) ||
+  (!files.some((file) => file.path === path) &&
+    delta.gone.some((hunk) => hunk.path === path && hunk.oldStart === 0 && hunk.oldLines === 0));
+
+/**
  * What every thread's call reads, before it's planned: the PR's words, the delta's changed and new
  * hunks, its gone hunks read against the head, and the threads' files at the head; and the gone
  * hunks again, for the line check. `headContent` has each of those files, null when it can't be read.
@@ -178,7 +191,12 @@ export const fixCheckInputOf = (
       ],
       files: [...new Set(threadPaths)].map((path) => {
         const content = headContent.get(path) ?? null;
-        return { path, content, leftOut: content === null ? ("unreadable" as const) : null };
+        return {
+          path,
+          content,
+          leftOut:
+            content !== null ? null : deletedSince(path, files, delta) ? "deleted" : "unreadable",
+        };
       }),
     },
     gone,

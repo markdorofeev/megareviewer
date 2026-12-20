@@ -22,8 +22,11 @@ export interface FixCheckFile {
   readonly path: string;
   /** Null when it's left out: the input says so, so the model knows it hasn't seen it. */
   readonly content: string | null;
-  /** Why it's left out; null when it's in. A file is in whole or not at all. */
-  readonly leftOut: "unreadable" | "too-large" | null;
+  /**
+   * Why it's left out; null when it's in. A file is in whole or not at all. "deleted": the commits
+   * since the review deleted it, so there's nothing at the head to give.
+   */
+  readonly leftOut: "unreadable" | "too-large" | "deleted" | null;
 }
 
 /**

@@ -381,6 +381,35 @@ new file mode 100644
     expect(checked).toMatchObject({ verdict: "explained", problems: [] });
   });
 
+  it("rests an addressed on a deleted file's base lines", () => {
+    const then = parse(`diff --git a/src/a.ts b/src/a.ts
+--- a/src/a.ts
++++ b/src/a.ts
+@@ -1,2 +1,2 @@
+ a
+-b
++c
+`);
+    const now = parse(`diff --git a/src/a.ts b/src/a.ts
+deleted file mode 100644
+--- a/src/a.ts
++++ /dev/null
+@@ -1,2 +0,0 @@
+-a
+-b
+`);
+    const since = sinceLastReview(LAST_REVIEW, then, now);
+    if (since === null) throw new Error("No delta");
+    const base = { path: "src/a.ts", side: "old" as const, startLine: 1, line: 2 };
+    const checked = checkAnswer(
+      answer({ lines: [base] }),
+      thread({ path: "src/a.ts", line: null }),
+      since,
+      now,
+    );
+    expect(checked).toMatchObject({ verdict: "addressed", lines: [base], problems: [] });
+  });
+
   it("keeps a renamed file's base lines under either name", () => {
     const renamed = parse(`diff --git a/old.ts b/new.ts
 similarity index 80%

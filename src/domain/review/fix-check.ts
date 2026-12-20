@@ -447,6 +447,15 @@ export const checkAnswer = (
             for (const path of oldPaths) allow(allowed, path, "old", place.oldLine);
           }
         }
+        // A hunk that only deletes, a deleted file's, changed every base line it has: its
+        // interdiff's numbers are the last review's, so its own lines say which.
+        if (hunk.newLines === 0) {
+          for (const line of hunk.lines) {
+            if (line.kind === "del" && line.oldLine !== null) {
+              for (const path of oldPaths) allow(allowed, path, "old", line.oldLine);
+            }
+          }
+        }
         continue;
       }
       if (hunk.newLines > 0) {

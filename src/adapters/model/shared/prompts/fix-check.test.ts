@@ -86,6 +86,15 @@ describe("the fix check's prompt", () => {
     );
   });
 
+  it("says a file the push deleted was deleted, not that it couldn't be read", () => {
+    expect(
+      fixCheckPrefix({
+        ...input,
+        files: [{ path: "src/gone.ts", content: null, leftOut: "deleted" }],
+      }),
+    ).toContain(`<file path="src/gone.ts" left_out="deleted since your review"></file>`);
+  });
+
   it("names the files whose changes a thread's own input leaves out, as it names files", () => {
     expect(
       fixCheckPrefix({ ...input, hunks: [], leftOutChanges: ["src/gen.ts", 'src/"q".ts'] }),

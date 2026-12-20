@@ -622,6 +622,66 @@ describe("fixCheckInputOf", () => {
   });
 });
 
+describe("a thread on a file the push deleted", () => {
+  const parsed = (diff: string) => {
+    const files = parseUnifiedDiff(diff);
+    if (!files.ok) throw new Error("Bad diff");
+    return files.value;
+  };
+  const lastReview = {
+    headSha: "a".repeat(40),
+    at: "2026-12-10T10:00:00Z",
+    source: "host",
+  } as const;
+  const leftOutOf = (then: string, now: string, path: string) => {
+    const files = parsed(now);
+    const delta = sinceLastReview(lastReview, parsed(then), files);
+    if (delta === null) throw new Error("No delta");
+    return fixCheckInputOf({ title: "T", description: "D" }, files, delta, [path], new Map()).input
+      .files[0]?.leftOut;
+  };
+
+  it("reads as deleted when the PR deletes it now", () => {
+    const then = `diff --git a/src/a.ts b/src/a.ts
+--- a/src/a.ts
++++ b/src/a.ts
+@@ -1,2 +1,2 @@
+ a
+-b
++c
+`;
+    const now = `diff --git a/src/a.ts b/src/a.ts
+deleted file mode 100644
+--- a/src/a.ts
++++ /dev/null
+@@ -1,2 +0,0 @@
+-a
+-b
+`;
+    expect(leftOutOf(then, now, "src/a.ts")).toBe("deleted");
+  });
+
+  it("reads as deleted when the PR added it and the push took it out", () => {
+    const then = `diff --git a/src/new.ts b/src/new.ts
+new file mode 100644
+--- /dev/null
++++ b/src/new.ts
+@@ -0,0 +1,1 @@
++a
+`;
+    const now = `diff --git a/src/other.ts b/src/other.ts
+--- a/src/other.ts
++++ b/src/other.ts
+@@ -1,1 +1,2 @@
+ a
++b
+`;
+    expect(leftOutOf(then, now, "src/new.ts")).toBe("deleted");
+    // A file the PR doesn't change isn't deleted: it just isn't read.
+    expect(leftOutOf(then, now, "src/untouched.ts")).toBe("unreadable");
+  });
+});
+
 describe("checkFixes on a large file", () => {
   it("gives each thread an input of its own when the shared one is too large, and records it", async () => {
     // The routes' file, too large for the shared input, and for its own with its changes.

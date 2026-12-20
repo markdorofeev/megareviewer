@@ -1,5 +1,6 @@
 import type {
   CheckedThread,
+  FixCheckFile,
   FixCheckHunk,
   FixCheckInput,
 } from "../../../../application/ports/index.ts";
@@ -75,9 +76,10 @@ const renderHunk = ({ hunk, class: kind, interdiff }: FixCheckHunk): string =>
     "</hunk>",
   ].join("\n");
 
-const LEFT_OUT: Readonly<Record<"unreadable" | "too-large", string>> = {
+const LEFT_OUT: Readonly<Record<NonNullable<FixCheckFile["leftOut"]>, string>> = {
   unreadable: "couldn't be read",
   "too-large": "too large for the model's context",
+  deleted: "deleted since your review",
 };
 
 const renderFile = ({ path, content, leftOut }: FixCheckInput["files"][number]): string => {
