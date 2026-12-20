@@ -1,0 +1,165 @@
+# Stage 104: The fix check on big PRs
+
+**Status:** Not started
+**Depends on:** 103
+**Owns:**
+- The fix check's size, input, fallback and line check in `src/domain/review/fix-check.ts` and `src/application/use-cases/fix-checks.ts`.
+- What each `FixChecker` says it can hold, in `src/application/ports/` and each transport under `src/adapters/model/`.
+- Outdated threads' lines as the reviewer saw them, through the ports that read a file at a commit.
+- The prompt's rendering of the new input parts, but not its instructions.
+- The fix check's golden set in `evals/fix-check-cases.ts`.
+- The re-runs of `evals/fix-check-big/` and their reports.
+- This stage's text in `docs/architecture/re-review.md` and `model-passes.md`.
+
+## Read first
+
+- [Stage 103](103-fix-check.md), its Notes and its Open issues: the call, the shared input, `fitFixCheckInput`, `checkAnswer`, `linesThen`.
+- [docs/design/re-review.md](../design/re-review.md) and [docs/architecture/re-review.md](../architecture/re-review.md#the-call).
+- The five reports of 2026-12-19 in `evals/reports/2026-12-19/`: `fix-check-synthetic.md`, `-scale.md`, `-real-prs.md`, `-adversarial.md` and `-reviewer-signals.md`. Each eval lives under `evals/fix-check-big/<name>/`. Every decision below cites its evidence there.
+- How the analysis passes size their input per transport: `BYTES_PER_TOKEN` and `maxInputTokens` in `src/adapters/model/claude/`, `opencode/` and `codex/`, and `evals/calibrate-claude-code.ts`.
+
+## Goal
+
+Five sessions measured the fix check on PRs of 500 to 10,000 changed lines:
+- 741 of 759 answers were right.
+- None wrongly called a thread *addressed*.
+- About 2 s per thread after the round's first call, at $0.01–0.14 per thread.
+
+The model is not the problem. Every miss and every failure came from what the server gives the model and how it reads the answer:
+- a size limit counted in the wrong unit;
+- a fallback that fails every thread at once;
+- a line check that drops citations one line too wide;
+- fixes that restore the base's code, which the model can't see;
+- threads on rewritten lines, which lose the code the reviewer saw;
+- a deleted file reported as unreadable.
+
+This stage fixes those six. It changes neither the model, the effort nor the prompt's instructions: Sonnet 5.5 at low effort and the current prompt held up in every set, and a stricter prompt did worse ([adversarial](../../evals/reports/2026-12-19/fix-check-adversarial.md)).
+
+## Decisions
+
+### Size is counted in tokens, by the transport that runs the call
+
+- **The measurements:** code runs at 1.8–2.6 characters a token, median about 2.2. `FIX_CHECK_INPUT_BUDGET` assumes about 3.4, so its 480,000 characters, meant as about 140k tokens, are really 210–260k.
+  - `sizeOf` also skips the line numbers the prompt adds. One real merge request measured within the budget but rendered to 493k characters, 214k tokens ([real-prs](../../evals/reports/2026-12-19/fix-check-real-prs.md)).
+  - It works today only because Sonnet's window is over 200k; a 200k-window model would fail it. In practice the check gives up at 4–5k changed lines ([scale](../../evals/reports/2026-12-19/fix-check-scale.md)).
+- **The checker sizes its own input.** Each `FixChecker` estimates the rendered prompt's tokens the way its transport's analysis does: the same bytes-per-token constant, overhead and `maxInputTokens` or context window, less room for the answer. The use case asks it whether an input fits. `FIX_CHECK_INPUT_BUDGET` and `sizeOf` go.
+- **Rejected:**
+  - A lower character budget (reviewer-signals suggested about 300k): still the wrong unit, and too small for 1M-window models.
+  - One token budget for every transport (scale suggested about 450k tokens): the window is the transport's and the model's to know.
+  - The domain counting tokens: it has no tokenizer, and a constant there would drift from the adapters' calibrated ones.
+
+### When the shared input doesn't fit, each thread gets an input of its own
+
+Today an input over the limit leaves out the largest files, which are the threads' own, so those threads fail without a call. When the changes alone don't fit, every thread fails. A push that re-indents the codebase, or a PR adding one 500k-character generated file, is enough ([adversarial](../../evals/reports/2026-12-19/fix-check-adversarial.md), [scale](../../evals/reports/2026-12-19/fix-check-scale.md)).
+
+The new order:
+1. **The shared input,** as now, when it fits. One prefix is cached for the round.
+2. **Otherwise, per thread:**
+   - Its own file whole, and the changes since the review on that file.
+   - Then, while they fit, the changes on other files, smallest first.
+   - The input names what it left out, as it does now, so the model knows a fix elsewhere may be unseen.
+3. **If even its own file's changes don't fit,** that thread fails with why, as now.
+
+In the adversarial session's own-file variant this checked 4 of the 5 threads the product gave up on. It made 8 calls, all right, none wrongly addressed, at $0.015 a thread.
+
+Nothing is cut or dropped silently: each call's record says which input it got. Rejected:
+- Leaving out hunks with a mechanical proof first: it didn't help in the adversarial session, since no proof covers re-indentation, by design.
+- Cutting a file in the middle: it hides lines from the model, against "never silently truncated".
+
+### The line check clips a citation instead of dropping it
+
+- **What goes wrong:** `checkAnswer` keeps a cited range only if it lies wholly inside one allowed range.
+  - A range one line past a hunk is dropped whole. At 10k lines that turned 3 right *addressed* answers into *unclear* and lost 32 other citations, most of them *not addressed* answers citing the thread's whole construct when the thread is on one line ([scale](../../evals/reports/2026-12-19/fix-check-scale.md)).
+  - In a PR that adds whole new files, a hunk is the whole file, so any line in it passes. A wrong citation goes unseen ([synthetic](../../evals/reports/2026-12-19/fix-check-synthetic.md)).
+- **Clip:** a cited range is kept as its overlap with the allowed lines, in pieces if it spans gaps, and the record says what was clipped. A range that overlaps nothing is dropped, as now.
+- **Tighter for *addressed* and *partly*:** those verdicts say something changed, so their allowed lines are the lines the changes since the review added or removed, not the changed hunk's whole range.
+  - On the synthetic set, all 105 such citations touched a changed line, so this drops nothing right.
+  - *Not addressed*, *explained* and *unclear* keep today's allowed lines: the changed hunks' ranges and the thread's own lines.
+- An *addressed* left with no line is still *unclear*.
+
+### Fixes that put the base's code back are visible
+
+- **What goes wrong:** when the fix is to revert the PR's change on some lines, those hunks are *gone*. The input leaves gone hunks out, and the line check allows no line there.
+  - A right *addressed* came back *unclear* 4 times in the adversarial set, and once each in real-prs and reviewer-signals.
+- **The fix:**
+  - The shared input gains the delta's gone hunks: what the reviewer saw there, and the head's lines now in its place.
+  - The line check accepts those head lines.
+  - The thread's mark links to the gone hunk as Since your review shows it.
+- **Rejected:** giving the model the author's push as its own diff. It fixed these cases, but across a rebase it twice credited the author with a fix the base branch brought: a false *addressed* (adversarial `push-diff`, case C1). Limiting it to the PR's files was safe (64/66), but the gone hunks say the same thing with no second diff to keep straight.
+
+### An outdated thread keeps the lines the reviewer saw
+
+- **What goes wrong:** when the push changes a thread's lines, the host marks it outdated, with no line at the head. The call gets `lines="unplaced"` and no `lines_then`.
+  - That's the usual case on a real PR: 43 of 66 threads in real-prs, 11 of 34 in adversarial, 8 of 23 in synthetic.
+  - All 8 misses on real PRs were on outdated threads ([real-prs](../../evals/reports/2026-12-19/fix-check-real-prs.md)).
+- **The fix:** `lines_then` comes from the host's original line and original commit, which GitHub keeps on every thread. The lines are read from the checkout or the copy at that commit, through the port that reads files.
+  - The original commit may be older than the last review: then the lines are as the reviewer wrote them, and the input says so.
+  - Where a host keeps no original commit (Bitbucket's threads have none), `lines_then` stays null, as now.
+- In real-prs this scored 127 of 132 against 124, within the noise, and fixed a case outright. It costs nothing, and the model reads a comment against the code it was written on.
+
+### A deleted file says it was deleted
+
+A thread on a file the push deleted gets its file as "couldn't be read" (adversarial, reviewer-signals). The input says "deleted since your review", and the line check allows the deletion hunk's old lines, as it already does.
+
+### Evals
+
+The five sets of 2026-12-19 are this stage's golden set at scale. Each runs the real path and replays offline from saved data.
+
+- **The bar:**
+  - No false *addressed* in any set, ever.
+  - In every set, at least as many right answers as on 2026-12-19.
+  - Each case named in the Definition of done is right.
+- **The golden set in `evals/fix-check-cases.ts`** gains the shapes the big sets found and the small one lacked:
+  - an outdated thread;
+  - a fix that restores the base;
+  - a thread on a deleted file;
+  - the near miss: a change that can't do what was asked, which is *not addressed*, not *partly* (adversarial S1).
+- **Real negatives:** the reviewer-signals set has no real *not addressed* thread, since reviewers rarely re-raise one. Build them from its *addressed* threads by checking each against the head before its fixing commit. Each must not be *addressed*.
+- **One prompt arm, measured but not shipped:** the line the adversarial session proposed for S1 ("a change that can't do what was asked is not addressed, not partly"). It ships only if it gains in every set and loses nothing, and the user decides.
+
+## Order of work
+
+One agent, one commit per step, each passing `pnpm check`:
+
+1. **Size in tokens.**
+   - Each checker's estimate of the rendered prompt and the window it fits, with tests on recorded sizes.
+   - `fitFixCheckInput` asks the checker. `FIX_CHECK_INPUT_BUDGET` and `sizeOf` go.
+   - Re-run scale's under, over and changes-over sizes.
+2. **The per-thread fallback,** with its record and the input's left-out lines. Re-run the adversarial re-indent and generated-file PRs.
+3. **The line check:** clipping, and the tighter lines for *addressed* and *partly*. Domain tests for:
+   - a range one line past a hunk;
+   - a range across two hunks;
+   - a citation inside a whole-file hunk that touches no changed line.
+4. **Gone hunks** in the input, in the line check and in the mark's link.
+5. **Outdated threads' lines then** from the original commit, where the host keeps one.
+6. **The deleted file's reason.**
+7. **The evals:**
+   - the golden set's new cases and the real negatives;
+   - the five sets re-run on Sonnet 5.5 at low effort, two runs each;
+   - the S1 arm;
+   - one report comparing each set with 2026-12-19.
+
+Keep the spend under $40 at API prices, and print the estimate before each run. Make the eval folders' offline unit tests run in `pnpm check`: real-prs needed its own vitest config, since the root config skips those folders. Raise `evals/git-diff.ts`'s 1 MB buffer, which can't diff a whole-repo change (adversarial used its own copy).
+
+## Definition of done
+
+- [ ] Each transport's checker sizes the rendered prompt in tokens against its model's window, with tests. No character budget is left.
+- [ ] Scale's PRs at about 4k, 5k and 6k changed lines check every thread, through the shared input or the fallback; none fails as too large.
+- [ ] The adversarial re-indent and generated-file PRs check their threads, with no false *addressed*.
+- [ ] The line check clips. Scale's T10 at 10k lines is *addressed* with its lines, and the 32 lost citations are kept, clipped.
+- [ ] A fix that restores the base is *addressed* with lines: adversarial A13, B1 and D1; real-prs defer-web-search-tip; reviewer-signals gitlab!280228.
+- [ ] An outdated GitHub thread's call has `lines_then` from its original commit. A Bitbucket one has none, and still answers.
+- [ ] A deleted file reads as deleted.
+- [ ] The report under `evals/reports/` compares the five sets with 2026-12-19, with the golden set and the real negatives. It shows no false *addressed* anywhere, and no set lower than before.
+- [ ] `docs/architecture/re-review.md` and `model-passes.md` say how the check is sized, its fallback, the line check and the new input parts.
+- [ ] `pnpm check` and `pnpm e2e` pass, apart from `scripts/install.test.ts` as root.
+
+## Out of scope
+
+- Changing the default model, the effort or the prompt's instructions.
+- Taking the push's own diff as the changes, which was rejected above.
+- Live checks on the API, opencode and Codex, which remain stage 103's open issue. Their size estimates are tested on recorded sizes.
+
+## Notes for later stages
+
+## Open issues

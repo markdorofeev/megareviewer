@@ -432,8 +432,9 @@ A reviewer back after a push sees the whole PR again and looks for their own thr
 |---|---|---|---|
 | 102 | [Since your review](102-since-your-review.md) | 40, 66, 92 | The last review and the delta, the `PullRequestHistory` port and each host's and the copy's reads, the delta route, the view switch, Your comments, the changed hunk's diff against the last review, the gone hunks |
 | 103 | [The fix check](103-fix-check.md) | 87, 102 | The code's facts on a thread, the `FixChecker` port and each transport's call, `checkFixes`, the `fix_checks` table, the routes, the marks and their animation, the fix check's eval cases |
+| 104 | [The fix check on big PRs](104-fix-check-at-scale.md) | 103 | The fix check sized in tokens by each transport, the per-thread fallback, the line check that clips, gone hunks and outdated threads' lines in the input, the deleted file's reason, the re-runs of the big-PR evals |
 
-One after the other, for one agent. Stage 102 needs no model and stands alone. Stage 103's Claude half shipped once its evals showed no false *addressed*, 21 of 21 right, and is on with no switch.
+One after the other, for one agent. Stage 102 needs no model and stands alone. Stage 103's Claude half shipped once its evals showed no false *addressed*, 21 of 21 right, and is on with no switch. Stage 104 fixes what five evals on PRs of 500 to 10,000 changed lines found, in `evals/reports/2026-12-19/`: 741 of 759 right, no false *addressed*, every miss and failure in what the server gives the model or how it reads the answer.
 
 ## How to pick up a stage
 
