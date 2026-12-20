@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { FixChecker } from "../../../application/ports/index.ts";
+import type { CheckedThread, FixChecker, FixCheckInput } from "../../../application/ports/index.ts";
 import { FixAnswer, FixVerdict, type ModelError } from "../../../domain/review/index.ts";
 import { err, ok, type Result } from "../../../domain/shared/index.ts";
 import type { Effort } from "./effort.ts";
@@ -62,14 +62,41 @@ export const FIX_CHECK_CALL: OneCall<FixAnswer> = {
 };
 
 /**
+ * How a transport counts a fix check's prompt, as its analysis counts a pass's: tokens from the
+ * prompt's UTF-8 bytes, plus the transport's own, against the most input its model takes with room
+ * left for the answer.
+ */
+export interface FixCheckWindow {
+  readonly bytesPerToken: number;
+  readonly overheadTokens: number;
+  readonly maxInputTokens: number;
+}
+
+/** The tokens a fix check's call would send, by the transport's estimate. */
+export const fixCheckTokens = (
+  window: FixCheckWindow,
+  input: FixCheckInput,
+  thread: CheckedThread,
+  call: OneCall<FixAnswer> = FIX_CHECK_CALL,
+): number => {
+  const bytes =
+    Buffer.byteLength(call.systemPrompt, "utf8") +
+    Buffer.byteLength(fixCheckPrefix(input), "utf8") +
+    Buffer.byteLength(fixCheckMessage(thread), "utf8");
+  return window.overheadTokens + Math.ceil(bytes / window.bytesPerToken);
+};
+
+/**
  * The fix check on a transport: the shared input as the call's prefix, the same text for every
  * thread of a round, and the thread as its message.
  */
 export const fixCheckerOn = (
   run: RunOneCall,
+  window: FixCheckWindow,
   /** The evals' fallback asks another effort of it. */
   call: OneCall<FixAnswer> = FIX_CHECK_CALL,
 ): FixChecker => ({
+  fits: (input, thread) => fixCheckTokens(window, input, thread, call) <= window.maxInputTokens,
   async check(input, thread, options) {
     const called = await callOn(run, call, fixCheckMessage(thread), {
       ...options,

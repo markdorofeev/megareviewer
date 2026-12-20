@@ -9,6 +9,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import {
+  claudeCodeFixCheckWindow,
   claudeCodeStatus,
   createClaudeCodeOneCall,
   createRunClaude,
@@ -69,6 +70,7 @@ const checker = fixCheckerOn(
     model,
     logger: quietLogger((line) => console.error(line)),
   }),
+  claudeCodeFixCheckWindow(model),
   { ...FIX_CHECK_CALL, effort },
 );
 

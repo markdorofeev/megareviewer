@@ -25,6 +25,7 @@ import {
 } from "../shared/code-search.ts";
 import { callEffort, type Effort } from "../shared/effort.ts";
 import { invalidOutput, readerFailed, roundsUsedUp, tooLarge } from "../shared/errors.ts";
+import type { FixCheckWindow } from "../shared/fix-check-call.ts";
 import { givesHistory } from "../shared/history-refs.ts";
 import { clarificationText, createPassModel } from "../shared/pass-model.ts";
 import { clarificationMessage } from "../shared/prompts/clarification.ts";
@@ -56,6 +57,13 @@ const ANSWER_ROOM_TOKENS = 32_000;
 
 export const estimateTokens = (prompt: string): number =>
   OVERHEAD_TOKENS + Math.ceil(Buffer.byteLength(prompt, "utf8") / BYTES_PER_TOKEN);
+
+/** A fix check's prompt, counted as a pass's is, against the model's window less the answer's room. */
+export const codexFixCheckWindow = (contextWindow: number | null): FixCheckWindow => ({
+  bytesPerToken: BYTES_PER_TOKEN,
+  overheadTokens: OVERHEAD_TOKENS,
+  maxInputTokens: (contextWindow ?? DEFAULT_CONTEXT_WINDOW) - ANSWER_ROOM_TOKENS,
+});
 
 export interface CodexAnalysisModelOptions {
   /** Default: the `codex` on the PATH. */

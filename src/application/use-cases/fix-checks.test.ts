@@ -12,6 +12,7 @@ import {
   createFixCheckEvents,
   type FixCheckEvent,
 } from "../events/index.ts";
+import type { CheckedThread } from "../ports/index.ts";
 import {
   FakeCheckoutDiffs,
   FakeCodeParser,
@@ -45,7 +46,6 @@ import {
 import { createUseCases } from "./create-use-cases.ts";
 import {
   CHANGES_TOO_LARGE,
-  FIX_CHECK_INPUT_BUDGET,
   fileTooLarge,
   fitFixCheckInput,
   INTERRUPTED_CHECK,
@@ -112,13 +112,17 @@ const setup = async (
     readonly threads?: readonly ReviewThread[];
     readonly headFiles?: Readonly<Record<string, string>>;
     readonly description?: string;
+    readonly capacity?: number;
   } = {},
 ) => {
   const history = new FakePullRequestHistory({ host: "github" });
   history.setLastReview(ref, null);
   const store = new InMemoryAnalysisStore();
   const logger = new RecordingLogger();
-  const checker = new FakeFixChecker({ transcripts: true });
+  const checker = new FakeFixChecker({
+    transcripts: true,
+    ...(options.capacity === undefined ? {} : { capacity: options.capacity }),
+  });
   const models = new FakeModelCatalog({
     fixChecker: checker,
     options: [
@@ -390,15 +394,25 @@ describe("fitFixCheckInput", () => {
     files,
   });
 
+  const thread: CheckedThread = {
+    path: "a.ts",
+    side: "new",
+    lines: { start: 1, end: 1 },
+    linesThen: null,
+    comments: [{ author: "sam", reviewer: true, body: "Why?" }],
+  };
+  const holding = (capacity: number) => new FakeFixChecker({ capacity });
+
   it("keeps an input that fits as it is", () => {
     const fits = input([file("a.ts", 10)]);
-    expect(fitFixCheckInput(fits, 100)).toBe(fits);
+    expect(fitFixCheckInput(fits, [thread], holding(100))).toBe(fits);
   });
 
-  it("leaves out whole files, the largest first, until it fits", () => {
+  it("leaves out whole files, the largest first, until the checker holds it with every thread", () => {
     const fitted = fitFixCheckInput(
       input([file("a.ts", 30), file("b.ts", 60), file("c.ts", 20)]),
-      70,
+      [thread, { ...thread, comments: [{ author: "sam", reviewer: true, body: "x".repeat(10) }] }],
+      holding(64),
     );
     expect(
       fitted?.files.map((one) => [one.path, one.leftOut, one.content?.length ?? null]),
@@ -410,16 +424,17 @@ describe("fitFixCheckInput", () => {
   });
 
   it("is null when even without the files it doesn't fit", () => {
-    expect(fitFixCheckInput(input([file("a.ts", 30)]), 2)).toBeNull();
+    expect(fitFixCheckInput(input([file("a.ts", 30)]), [thread], holding(2))).toBeNull();
   });
 });
 
 describe("checkFixes on a large file", () => {
   it("fails the threads on a file left out, and says so on the others' calls", async () => {
     // The routes' file, too large for the input with the rest.
-    const huge = "// filler\n".repeat(FIX_CHECK_INPUT_BUDGET / 10);
+    const huge = "// filler\n".repeat(100_000);
     const { useCases, checker, store, idle, id } = await setup({
       headFiles: { [ROUTE.path]: huge },
+      capacity: 500_000,
     });
     await useCases.checkFixes(id);
     await idle();
@@ -440,8 +455,11 @@ describe("checkFixes on a large file", () => {
   });
 
   it("fails every thread when the changes alone don't fit", async () => {
-    const huge = "x".repeat(FIX_CHECK_INPUT_BUDGET + 1);
-    const { useCases, checker, store, seen, id } = await setup({ description: huge });
+    const huge = "x".repeat(500_001);
+    const { useCases, checker, store, seen, id } = await setup({
+      description: huge,
+      capacity: 500_000,
+    });
     await useCases.checkFixes(id);
     const stored = await store.getFixChecks(id, head);
     expect(stored.map((one) => [one.state, one.error])).toEqual([

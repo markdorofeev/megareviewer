@@ -16,6 +16,7 @@ import {
   type SinceLastReview,
   sinceLastReview,
 } from "../../../src/domain/review/index.ts";
+import { claudeCodeSized } from "../sized.ts";
 import { LabeledThread } from "./schema.ts";
 
 export const CLONES: Readonly<Record<string, string>> = {
@@ -195,22 +196,27 @@ export const prepareThreads = (threads: readonly LabeledThread[]): PreparedThrea
             .concat(thread.path),
         ),
       ];
-      input = fitFixCheckInput({
-        pullRequest: { title: mr.title, description: mr.description ?? "" },
-        hunks: delta.hunks.flatMap(({ hunkId, class: kind, interdiff }) => {
-          const hunk = hunks.get(hunkId);
-          return hunk === undefined || kind === "seen" ? [] : [{ hunk, class: kind, interdiff }];
-        }),
-        files: paths.map((path) => {
-          let content: string | null;
-          try {
-            content = git(dir, "show", `${thread.now}:${path}`);
-          } catch {
-            content = null;
-          }
-          return { path, content, leftOut: content === null ? ("unreadable" as const) : null };
-        }),
-      });
+      input = fitFixCheckInput(
+        {
+          pullRequest: { title: mr.title, description: mr.description ?? "" },
+          hunks: delta.hunks.flatMap(({ hunkId, class: kind, interdiff }) => {
+            const hunk = hunks.get(hunkId);
+            return hunk === undefined || kind === "seen" ? [] : [{ hunk, class: kind, interdiff }];
+          }),
+          files: paths.map((path) => {
+            let content: string | null;
+            try {
+              content = git(dir, "show", `${thread.now}:${path}`);
+            } catch {
+              content = null;
+            }
+            return { path, content, leftOut: content === null ? ("unreadable" as const) : null };
+          }),
+        },
+        // The round's other threads are as small: the thread is a few hundred bytes of the call.
+        [checkedThread(reviewThread, delta, { files }, reviewerId)],
+        claudeCodeSized(),
+      );
       inputs.set(round, input);
     }
     const problem =

@@ -1,4 +1,4 @@
-// The fix check at scale: node evals/fix-check-big/scale/run.ts --repo <clone> --size <name> [--model <id>] [--effort <e>] [--budget <chars>] [--runs <n>] [--yes]
+// The fix check at scale: node evals/fix-check-big/scale/run.ts --repo <clone> --size <name> [--model <id>] [--effort <e>] [--max-tokens <n>] [--runs <n>] [--yes]
 // Each run is one round as the server makes it: the shared input through `fitFixCheckInput`,
 // a thread whose file is left out failed without a call, the first call alone and the others once
 // it's answering, at most MAX_CHECKS_AT_ONCE at a time, each answer through `checkAnswer`. Without
@@ -8,11 +8,13 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import {
+  claudeCodeFixCheckWindow,
   claudeCodeStatus,
   createClaudeCodeOneCall,
   createRunClaude,
   FIX_CHECK_CALL,
   fixCheckerOn,
+  fixCheckTokens,
   type RunClaude,
 } from "../../../src/adapters/model/index.ts";
 import { FIX_CHECK_EFFORT } from "../../../src/adapters/model/shared/fix-check-call.ts";
@@ -21,9 +23,9 @@ import {
   fixCheckMessage,
   fixCheckPrefix,
 } from "../../../src/adapters/model/shared/prompts/fix-check.ts";
+import type { CheckedThread, FixCheckInput } from "../../../src/application/ports/index.ts";
 import {
   CHANGES_TOO_LARGE,
-  FIX_CHECK_INPUT_BUDGET,
   fileTooLarge,
   MAX_CHECKS_AT_ONCE,
 } from "../../../src/application/use-cases/fix-checks.ts";
@@ -39,7 +41,7 @@ const { values } = parseArgs({
     size: { type: "string" },
     model: { type: "string", default: "claude-sonnet-5-5" },
     effort: { type: "string", default: FIX_CHECK_EFFORT },
-    budget: { type: "string", default: String(FIX_CHECK_INPUT_BUDGET) },
+    "max-tokens": { type: "string" },
     runs: { type: "string", default: "2" },
     limit: { type: "string", default: "25" },
     yes: { type: "boolean", default: false },
@@ -52,7 +54,14 @@ const head = SIZE_HEADS[size];
 if (head === undefined) throw new Error(`No size ${size}: ${Object.keys(SIZE_HEADS).join(", ")}`);
 const effort = Effort.parse(values.effort);
 const model = values.model;
-const budget = Number(values.budget);
+const window = claudeCodeFixCheckWindow(model);
+/** The model's input limit, or one raised to measure past it, as the 10k round was. */
+const budget =
+  values["max-tokens"] === undefined ? window.maxInputTokens : Number(values["max-tokens"]);
+const sized = {
+  fits: (input: FixCheckInput, thread: CheckedThread) =>
+    fixCheckTokens(window, input, thread) <= budget,
+};
 const runs = Number(values.runs);
 
 const RESULTS = new URL("./results/", import.meta.url);
@@ -72,7 +81,7 @@ const RATES: Record<string, { write: number; read: number; output: number }> = {
 const CHARS_PER_TOKEN = 1.8;
 const OUTPUT_TOKENS: Record<Effort, number> = { low: 400, medium: 1500, high: 4000 };
 
-const round = prepareRound(repo, head, budget);
+const round = prepareRound(repo, head, sized);
 const prompt = fixCheckPrefix(round.input ?? round.whole).length + FIX_CHECK_SYSTEM_PROMPT.length;
 const tokens = prompt / CHARS_PER_TOKEN;
 const rates = RATES[model];
@@ -98,7 +107,7 @@ const spent = readdirSync(RESULTS)
 const leftOut = round.input?.files.filter((file) => file.leftOut !== null).map((f) => f.path) ?? [];
 console.log(
   `${size} (${head.slice(0, 8)}, ${round.changedLines} changed lines since the review), ${round.threads.length} threads × ${runs}, ` +
-    `${model} at ${effort}, budget ${budget} chars: prompt ${prompt} chars, ~${Math.round(tokens)} tokens; ` +
+    `${model} at ${effort}, limit ${budget} tokens: prompt ${prompt} chars, ~${Math.round(tokens)} tokens; ` +
     `${round.input === null ? "the changes alone don't fit: no calls" : `left out: ${leftOut.join(", ") || "nothing"}`}.\n` +
     `Estimate $${estimate.toFixed(2)} at API prices; spent so far $${spent.toFixed(2)} of $${values.limit}.`,
 );
@@ -183,6 +192,7 @@ const checker = fixCheckerOn(
     model,
     logger: quietLogger((line) => console.error(line)),
   }),
+  claudeCodeFixCheckWindow(model),
   { ...FIX_CHECK_CALL, effort },
 );
 

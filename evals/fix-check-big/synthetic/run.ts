@@ -16,6 +16,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import {
+  claudeCodeFixCheckWindow,
   claudeCodeStatus,
   createClaudeCodeOneCall,
   createRunClaude,
@@ -42,6 +43,7 @@ import {
   sinceLastReview,
 } from "../../../src/domain/review/index.ts";
 import { quietLogger } from "../../harness.ts";
+import { claudeCodeSized } from "../sized.ts";
 import { type BigThread, bigThreads, DESCRIPTION, hardThreads, TITLE } from "./threads.ts";
 
 const { values } = parseArgs({
@@ -195,7 +197,11 @@ const unfitted: FixCheckInput = {
   }),
   files: paths.map((path) => ({ path, content: show("now", path), leftOut: null })),
 };
-const input = fitFixCheckInput(unfitted);
+const input = fitFixCheckInput(
+  unfitted,
+  threads.map((thread) => checkedThread(thread, delta, { files }, REVIEWER.id)),
+  claudeCodeSized(values.model),
+);
 if (input === null) throw new Error("The changes since the review don't fit the budget");
 const leftOut = input.files.flatMap((file) => (file.leftOut === null ? [] : [file.path]));
 const prefix = fixCheckPrefix(input);
@@ -246,6 +252,7 @@ const checker = fixCheckerOn(
     model: values.model,
     logger: quietLogger((line) => console.error(line)),
   }),
+  claudeCodeFixCheckWindow(values.model),
   { ...FIX_CHECK_CALL, effort },
 );
 

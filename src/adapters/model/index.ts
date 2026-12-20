@@ -5,6 +5,7 @@ export {
 } from "./claude/claude-analysis-model.ts";
 export {
   type ClaudeCodeAnalysisModelOptions,
+  claudeCodeFixCheckWindow,
   createClaudeCodeAnalysisModel,
   estimateTokens,
 } from "./claude/claude-code-analysis-model.ts";
@@ -26,6 +27,7 @@ export {
 } from "./claude/claude-code-status.ts";
 export {
   type ClaudeOneCallOptions,
+  claudeFixCheckWindow,
   createClaudeAdvisor,
   createClaudeOneCall,
   createClaudeSuggester,
@@ -45,6 +47,7 @@ export {
 } from "./claude/run-claude.ts";
 export {
   type CodexAnalysisModelOptions,
+  codexFixCheckWindow,
   createCodexAnalysisModel,
   createCodexClarifier,
   runCodexCall,
@@ -68,6 +71,7 @@ export {
   createOpencodeAnalysisModel,
   createOpencodeClarifier,
   type OpencodeAnalysisModelOptions,
+  opencodeFixCheckWindow,
   runOpencodeCall,
 } from "./opencode/opencode-analysis-model.ts";
 export {
@@ -95,7 +99,12 @@ export {
 } from "./opencode/opencode-status.ts";
 export { createRunOpencode, type RunOpencode } from "./opencode/run-opencode.ts";
 export { EFFORTS, type Effort } from "./shared/effort.ts";
-export { FIX_CHECK_CALL, fixCheckerOn } from "./shared/fix-check-call.ts";
+export {
+  FIX_CHECK_CALL,
+  type FixCheckWindow,
+  fixCheckerOn,
+  fixCheckTokens,
+} from "./shared/fix-check-call.ts";
 export { advisorOn } from "./shared/guardrail-call.ts";
 export { linkerOn } from "./shared/link-call.ts";
 export type { RunOneCall } from "./shared/one-call.ts";

@@ -19,6 +19,7 @@ import {
   type SinceLastReview,
   sinceLastReview,
 } from "../../../src/domain/review/index.ts";
+import { claudeCodeSized } from "../sized.ts";
 import { gitDiff } from "./git-diff.ts";
 import type { Files } from "./hono.ts";
 import type { Scenario, ThreadCase } from "./scenarios.ts";
@@ -137,11 +138,14 @@ const threadOf = (spec: ThreadCase, reviewed: Files, now: Files): ReviewThread =
 };
 
 /** The input without the hunks the push changed only mechanically, fitted; see `mechanicalOut`. */
+type Fit = (input: FixCheckInput) => FixCheckInput | null;
+
 const mechanicalOutInput = (
   unfitted: FixCheckInput,
   pushDiff: readonly FileChange[],
   reviewed: Files,
   now: Files,
+  fitted: Fit,
 ): FixCheckInput | null => {
   const proofs = findMechanicalProofs(pushDiff, {
     gitattributes: null,
@@ -164,7 +168,7 @@ const mechanicalOutInput = (
   const kept = unfitted.hunks.filter(({ hunk }) => !mechanical(hunk));
   const out = unfitted.hunks.filter(({ hunk }) => mechanical(hunk));
   const outFiles = [...new Set(out.map(({ hunk }) => hunk.path))];
-  return fitFixCheckInput({
+  return fitted({
     ...unfitted,
     pullRequest: {
       ...unfitted.pullRequest,
@@ -179,10 +183,11 @@ const pushArm = (
   unfitted: FixCheckInput,
   delta: SinceLastReview,
   pushDiff: readonly FileChange[],
+  fitted: Fit,
 ): PushArm => {
   const pushHunks = pushDiff.flatMap((file) => file.hunks);
   return {
-    input: fitFixCheckInput({
+    input: fitted({
       ...unfitted,
       hunks: pushHunks.map((hunk) => ({ hunk, class: "changed" as const, interdiff: null })),
     }),
@@ -211,6 +216,11 @@ export const prepareRound = (scenario: Scenario): PreparedRound => {
   );
   if (delta === null) throw new Error(`${scenario.name}: nothing changed since the review`);
   const threads = scenario.threads.map((spec) => threadOf(spec, reviewed, now));
+  const checkedThreads = threads.map((thread) =>
+    checkedThread(thread, delta, { files }, REVIEWER.id),
+  );
+  const fitted = (input: FixCheckInput) =>
+    fitFixCheckInput(input, checkedThreads, claudeCodeSized());
   const hunks = new Map(
     files.flatMap((file) => file.hunks.map((hunk) => [hunk.id, hunk] as const)),
   );
@@ -226,9 +236,9 @@ export const prepareRound = (scenario: Scenario): PreparedRound => {
       return { path, content, leftOut: content === null ? ("unreadable" as const) : null };
     }),
   };
-  const input = fitFixCheckInput(unfitted);
+  const input = fitted(unfitted);
   return {
-    push: pushArm(unfitted, delta, pushDiff),
+    push: pushArm(unfitted, delta, pushDiff, fitted),
     pushPrFiles: pushArm(
       unfitted,
       delta,
@@ -237,8 +247,10 @@ export const prepareRound = (scenario: Scenario): PreparedRound => {
           (one) => one.path === file.path || (file.oldPath !== null && one.path === file.oldPath),
         ),
       ),
+      fitted,
     ),
-    mechanicalOut: input === null ? mechanicalOutInput(unfitted, pushDiff, reviewed, now) : input,
+    mechanicalOut:
+      input === null ? mechanicalOutInput(unfitted, pushDiff, reviewed, now, fitted) : input,
     scenario,
     files,
     delta,
@@ -263,7 +275,7 @@ export const prepareRound = (scenario: Scenario): PreparedRound => {
         ownFileInput:
           input !== null
             ? input
-            : fitFixCheckInput({
+            : fitted({
                 pullRequest: {
                   ...unfitted.pullRequest,
                   description: `${unfitted.pullRequest.description}\n\n[megareviewer] The changes since the review are too large to give whole: only ${thread.path}'s are given.`,

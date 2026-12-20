@@ -12,6 +12,7 @@ import {
   type SinceLastReview,
   sinceLastReview,
 } from "../../../src/domain/review/index.ts";
+import { claudeCodeSized } from "../sized.ts";
 import type { RealSeries, RealThread } from "./cases.ts";
 
 const git = (dir: string, ...args: string[]): string =>
@@ -196,21 +197,30 @@ export const prepareRealSeries = (dir: string, series: RealSeries): PreparedReal
     const paths = [
       ...new Set(series.threads.filter((one) => one.reviewer === reviewer).map((one) => one.path)),
     ];
+    const checked = reviewThreads
+      .filter(({ thread }) => thread.reviewer === reviewer)
+      .map(({ thread, reviewThread }) =>
+        checkedThread(reviewThread, delta, { files }, `reviewer:${thread.reviewer}`),
+      );
     inputs.set(
       reviewer,
-      fitFixCheckInput({
-        pullRequest: { title: series.title, description },
-        hunks: sinceHunks,
-        files: paths.map((path) => {
-          let content: string | null;
-          try {
-            content = git(dir, "show", `${series.now}:${path}`);
-          } catch {
-            content = null;
-          }
-          return { path, content, leftOut: content === null ? "unreadable" : null };
-        }),
-      }),
+      fitFixCheckInput(
+        {
+          pullRequest: { title: series.title, description },
+          hunks: sinceHunks,
+          files: paths.map((path) => {
+            let content: string | null;
+            try {
+              content = git(dir, "show", `${series.now}:${path}`);
+            } catch {
+              content = null;
+            }
+            return { path, content, leftOut: content === null ? "unreadable" : null };
+          }),
+        },
+        checked,
+        claudeCodeSized(),
+      ),
     );
   }
 

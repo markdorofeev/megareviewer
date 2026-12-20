@@ -6,9 +6,11 @@ import type {
 } from "../../../application/ports/index.ts";
 import { err, ok } from "../../../domain/shared/index.ts";
 import { invalidOutput, maxTokens, refusal } from "../shared/errors.ts";
+import type { FixCheckWindow } from "../shared/fix-check-call.ts";
 import { advisorOn } from "../shared/guardrail-call.ts";
 import type { RunOneCall } from "../shared/one-call.ts";
 import { suggesterOn } from "../shared/suggestion.ts";
+import { BYTES_PER_TOKEN, OVERHEAD_TOKENS } from "./claude-code-analysis-model.ts";
 import { answerEntries, apiTranscript, failureEntries } from "./claude-transcript.ts";
 import { fromSdkError } from "./errors.ts";
 import { answerText, apiUsage, type Message } from "./message.ts";
@@ -21,6 +23,17 @@ export interface ClaudeOneCallOptions {
   readonly model?: string;
   readonly logger: Logger;
 }
+
+/**
+ * A fix check's prompt on the API. A pass is counted by the API's own endpoint, once a run; a fix
+ * check is sized several times a round, its input fitted thread by thread, so it's estimated as
+ * Claude Code estimates the same models' prompts, against the model's API limit.
+ */
+export const claudeFixCheckWindow = (model: string = MODEL): FixCheckWindow => ({
+  bytesPerToken: BYTES_PER_TOKEN,
+  overheadTokens: OVERHEAD_TOKENS,
+  maxInputTokens: apiLimits(model).maxInputTokens,
+});
 
 /** Calls of their own on the Anthropic API: one request each with no tools, billed to the account. */
 export const createClaudeOneCall = (options: ClaudeOneCallOptions): RunOneCall => {

@@ -20,6 +20,7 @@ import {
 } from "../shared/code-search.ts";
 import { callEffort, type Effort } from "../shared/effort.ts";
 import { invalidOutput, tooLarge } from "../shared/errors.ts";
+import type { FixCheckWindow } from "../shared/fix-check-call.ts";
 import { givesHistory } from "../shared/history-refs.ts";
 import { createPassModel, parseAnswer } from "../shared/pass-model.ts";
 import { passMessage } from "../shared/prompts/passes.ts";
@@ -60,6 +61,13 @@ export const OVERHEAD_TOKENS = 2_000;
 
 export const estimateTokens = (prompt: string): number =>
   OVERHEAD_TOKENS + Math.ceil(Buffer.byteLength(prompt, "utf8") / BYTES_PER_TOKEN);
+
+/** A fix check's prompt, counted as a pass's is, against the same model's limit. */
+export const claudeCodeFixCheckWindow = (model: string = MODEL): FixCheckWindow => ({
+  bytesPerToken: BYTES_PER_TOKEN,
+  overheadTokens: OVERHEAD_TOKENS,
+  maxInputTokens: claudeModel(model)?.maxInputTokens ?? MAX_INPUT_TOKENS,
+});
 
 /**
  * The five passes through the reviewer's own Claude Code, one `claude -p` process each. The PR

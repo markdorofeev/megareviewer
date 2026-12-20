@@ -6,12 +6,22 @@ import {
   RecordingLogger,
 } from "../../../application/testing/index.ts";
 import type { FixAnswer } from "../../../domain/review/index.ts";
-import { FIX_CHECK_ANSWER_FORMAT, fixCheckerOn } from "../shared/fix-check-call.ts";
+import { FIX_CHECK_ANSWER_FORMAT, fixCheckerOn, fixCheckTokens } from "../shared/fix-check-call.ts";
+import {
+  inputOfChars,
+  RECORDED_FIX_CHECKS,
+  SIZED_THREAD,
+} from "../shared/fixtures/fix-check-sizes.ts";
 import {
   FIX_CHECK_SYSTEM_PROMPT,
   fixCheckMessage,
   fixCheckPrefix,
 } from "../shared/prompts/fix-check.ts";
+import {
+  codexFixCheckWindow,
+  DEFAULT_CONTEXT_WINDOW,
+  estimateTokens,
+} from "./codex-analysis-model.ts";
 import { createCodexOneCall } from "./codex-one-call.ts";
 import { INSTRUCTIONS_FILE, SCHEMA_FILE } from "./codex-request.ts";
 import { createFakeRunCodex, recordedLines, syntheticLines } from "./fixtures/fake-run-codex.ts";
@@ -43,6 +53,7 @@ const checkerWith = (lines: readonly string[] = saying(ANSWER)) => {
       efforts: ["low", "medium", "high"],
       logger: new RecordingLogger(),
     }),
+    codexFixCheckWindow(272_000),
   );
   return { checker, calls: fake.calls };
 };
@@ -82,5 +93,33 @@ describe("the fix check through Codex", () => {
       FIX_CHECK_CONTRACT_THREAD,
     );
     expect(result).toMatchObject({ ok: false, error: { kind: "invalid-output" } });
+  });
+});
+
+describe("the fix check's size through Codex", () => {
+  const window = codexFixCheckWindow(400_000);
+
+  it("takes the catalog's window less the room its passes leave for the answer", () => {
+    expect(window.maxInputTokens).toBe(400_000 - 32_000);
+    expect(codexFixCheckWindow(null).maxInputTokens).toBe(DEFAULT_CONTEXT_WINDOW - 32_000);
+  });
+
+  it("counts a prompt as its passes do", () => {
+    const input = inputOfChars(RECORDED_FIX_CHECKS.realPrsLargest.chars);
+    expect(fixCheckTokens(window, input, SIZED_THREAD)).toBe(
+      estimateTokens(
+        FIX_CHECK_SYSTEM_PROMPT + fixCheckPrefix(input) + fixCheckMessage(SIZED_THREAD),
+      ),
+    );
+  });
+
+  it("holds the largest recorded real round in the default window, and not the round of 10,000 lines", () => {
+    const checker = codexFixCheckWindow(null);
+    expect(
+      fixCheckTokens(checker, inputOfChars(RECORDED_FIX_CHECKS.realPrsLargest.chars), SIZED_THREAD),
+    ).toBeLessThanOrEqual(checker.maxInputTokens);
+    expect(
+      fixCheckTokens(checker, inputOfChars(RECORDED_FIX_CHECKS.scaleTenK.chars), SIZED_THREAD),
+    ).toBeGreaterThan(checker.maxInputTokens);
   });
 });

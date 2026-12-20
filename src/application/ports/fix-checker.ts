@@ -72,6 +72,11 @@ export interface FixCheckOutput {
  * transport has one.
  */
 export interface FixChecker {
+  /**
+   * Whether the input and the thread fit the model's window, as the transport counts the prompt
+   * it would send: the same estimate its analysis makes of a pass's, less room for the answer.
+   */
+  fits(input: FixCheckInput, thread: CheckedThread): boolean;
   check(
     input: FixCheckInput,
     thread: CheckedThread,

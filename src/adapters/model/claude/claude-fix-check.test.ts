@@ -7,13 +7,18 @@ import {
   RecordingLogger,
 } from "../../../application/testing/index.ts";
 import type { FixAnswer } from "../../../domain/review/index.ts";
-import { FIX_CHECK_ANSWER_FORMAT, fixCheckerOn } from "../shared/fix-check-call.ts";
+import { FIX_CHECK_ANSWER_FORMAT, fixCheckerOn, fixCheckTokens } from "../shared/fix-check-call.ts";
+import {
+  inputOfChars,
+  RECORDED_FIX_CHECKS,
+  SIZED_THREAD,
+} from "../shared/fixtures/fix-check-sizes.ts";
 import {
   FIX_CHECK_SYSTEM_PROMPT,
   fixCheckMessage,
   fixCheckPrefix,
 } from "../shared/prompts/fix-check.ts";
-import { createClaudeOneCall } from "./claude-one-call.ts";
+import { claudeFixCheckWindow, createClaudeOneCall } from "./claude-one-call.ts";
 import {
   createAnthropicFetch,
   type FixtureAnswer,
@@ -21,6 +26,7 @@ import {
 } from "./fixtures/anthropic-fetch.ts";
 import errors from "./fixtures/errors.synthetic.json" with { type: "json" };
 import smallFeature from "./fixtures/small-feature.synthetic.json" with { type: "json" };
+import { apiLimits } from "./request.ts";
 
 const ANSWER: FixAnswer = {
   verdict: "partly",
@@ -42,6 +48,7 @@ const checkerWith = (fixCheck: FixtureAnswer = saying(ANSWER)) => {
   const client = new Anthropic({ apiKey: "test-key", fetch, maxRetries: 0 });
   const checker = fixCheckerOn(
     createClaudeOneCall({ client, logger: new RecordingLogger(), model: "claude-haiku-5-5" }),
+    claudeFixCheckWindow("claude-haiku-5-5"),
   );
   return { checker, requests };
 };
@@ -107,5 +114,29 @@ describe("the fix check on the Anthropic API", () => {
       ok: false,
       error: { kind: "refusal", message: "The model declined to check the thread." },
     });
+  });
+});
+
+describe("the fix check's size on the API", () => {
+  const window = claudeFixCheckWindow("claude-haiku-5-5");
+  const tokensOf = (chars: number) => fixCheckTokens(window, inputOfChars(chars), SIZED_THREAD);
+
+  it("takes the model's API input limit", () => {
+    expect(window.maxInputTokens).toBe(apiLimits("claude-haiku-5-5").maxInputTokens);
+  });
+
+  it("counts the recorded real rounds at no fewer tokens than Claude did", () => {
+    for (const recorded of [
+      RECORDED_FIX_CHECKS.realPrsLargest,
+      RECORDED_FIX_CHECKS.reviewerSignalsLargest,
+    ]) {
+      expect(tokensOf(recorded.chars)).toBeGreaterThanOrEqual(recorded.tokens);
+      expect(tokensOf(recorded.chars)).toBeLessThanOrEqual(window.maxInputTokens);
+    }
+  });
+
+  it("counts the densest recorded round, 1.84 characters a token, within 5%", () => {
+    const { chars, tokens } = RECORDED_FIX_CHECKS.scaleUnder;
+    expect(Math.abs(tokensOf(chars) - tokens) / tokens).toBeLessThan(0.05);
   });
 });

@@ -10,6 +10,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import {
+  claudeCodeFixCheckWindow,
   claudeCodeStatus,
   createClaudeCodeOneCall,
   createRunClaude,
@@ -122,7 +123,7 @@ const transport = createClaudeCodeOneCall({
   logger: quietLogger((line) => console.error(line)),
 });
 const checkerFor = (arm: Arm) =>
-  fixCheckerOn(transport, {
+  fixCheckerOn(transport, claudeCodeFixCheckWindow(values.model), {
     ...FIX_CHECK_CALL,
     effort,
     systemPrompt: arm === "hardened" ? HARDENED_SYSTEM_PROMPT : FIX_CHECK_SYSTEM_PROMPT,

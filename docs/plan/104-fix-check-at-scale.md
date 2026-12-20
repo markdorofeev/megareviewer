@@ -162,4 +162,10 @@ Keep the spend under $40 at API prices, and print the estimate before each run. 
 
 ## Notes for later stages
 
+- **Step 1, sizing.**
+  - Each transport's `FixCheckWindow` (`claudeCodeFixCheckWindow`, `claudeFixCheckWindow`, `codexFixCheckWindow`, `opencodeFixCheckWindow`) sits beside its analysis's constants, and `fixCheckerOn(run, window)` gives the checker `fits`. `ModelCatalog` wiring in `src/cli/model-access.ts`, which this stage doesn't own, gained a provider's `fixCheckWindow(model)`: a few lines, the only way to hand a checker its model's window.
+  - **The API estimates rather than counts.** Its analysis counts a pass with the API's count endpoint, once a run; the fix check is fitted thread by thread, many counts a round, so it's estimated at Claude Code's rate for the same models, against the model's API limit.
+  - **Claude Code's 1.9 bytes a token undercounts the densest fix-check prompts by about 4%.** It was calibrated on the passes (2.06 bytes a token); scale's hono rounds run at 1.82–1.86 characters a token, so a 445k-character prompt Claude counted at 242k tokens is estimated at about 233k. The real rounds (2.0–2.6) are overcounted. The doc asks for the same constant, so it stays; with a 400k limit on 1M-token models the gap can't make a call fail, and Claude Code's "prompt is too long" is the backstop. The tests hold it within 5% of the densest recorded round.
+  - Scale, re-run with 11 threads (2026-12-19 ran these sizes with 9): under 22/22, over 22/22 (was 16/18, 2 without a call), changes-over 21/22 (was 0/18, every thread failed as too large); no false *addressed*. The one miss is changes-over T6, run 2, *partly* where run 1 said *addressed*, on the same lines. $5.43.
+
 ## Open issues

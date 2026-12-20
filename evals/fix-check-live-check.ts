@@ -8,7 +8,10 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import {
+  claudeCodeFixCheckWindow,
   claudeCodeStatus,
+  claudeFixCheckWindow,
+  codexFixCheckWindow,
   createClaudeCodeOneCall,
   createClaudeOneCall,
   createCodexOneCall,
@@ -18,7 +21,9 @@ import {
   createRunClaude,
   createRunCodex,
   createRunOpencode,
+  type FixCheckWindow,
   fixCheckerOn,
+  opencodeFixCheckWindow,
   opencodeStatus,
   type RunOneCall,
 } from "../src/adapters/model/index.ts";
@@ -38,7 +43,12 @@ const transport =
 const modelArg = args.includes("--model") ? args[args.indexOf("--model") + 1] : undefined;
 const logger = quietLogger((line) => console.error(line));
 
-const setUp = async (): Promise<{ run: RunOneCall; cached: boolean; close: () => void }> => {
+const setUp = async (): Promise<{
+  run: RunOneCall;
+  window: FixCheckWindow;
+  cached: boolean;
+  close: () => void;
+}> => {
   switch (transport) {
     case "claude-code": {
       const run = createRunClaude();
@@ -47,6 +57,7 @@ const setUp = async (): Promise<{ run: RunOneCall; cached: boolean; close: () =>
       const model = modelArg ?? "claude-sonnet-5-5";
       return {
         run: createClaudeCodeOneCall({ run, billing: status.billing, model, logger }),
+        window: claudeCodeFixCheckWindow(model),
         cached: true,
         close: () => {},
       };
@@ -55,6 +66,7 @@ const setUp = async (): Promise<{ run: RunOneCall; cached: boolean; close: () =>
       const model = modelArg ?? "claude-sonnet-5-5";
       return {
         run: createClaudeOneCall({ client: new Anthropic(), model, logger }),
+        window: claudeFixCheckWindow(model),
         cached: true,
         close: () => {},
       };
@@ -63,6 +75,7 @@ const setUp = async (): Promise<{ run: RunOneCall; cached: boolean; close: () =>
       const model = modelArg ?? "gpt-6-luna";
       return {
         run: createCodexOneCall({ run: createRunCodex(), billing: "plan", model, logger }),
+        window: codexFixCheckWindow(null),
         cached: false,
         close: () => {},
       };
@@ -84,6 +97,7 @@ const setUp = async (): Promise<{ run: RunOneCall; cached: boolean; close: () =>
           priced: offered.priced,
           logger,
         }),
+        window: opencodeFixCheckWindow(offered.contextTokens),
         cached: true,
         close: () => controller.abort(),
       };
@@ -114,8 +128,8 @@ const second: CheckedThread = {
   ],
 };
 
-const { run, cached, close } = await setUp();
-const checker = fixCheckerOn(run);
+const { run, window, cached, close } = await setUp();
+const checker = fixCheckerOn(run, window);
 const show = (name: string, started: number, called: Awaited<ReturnType<typeof checker.check>>) => {
   const seconds = ((Date.now() - started) / 1000).toFixed(1);
   if (!called.ok) {

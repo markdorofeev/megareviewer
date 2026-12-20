@@ -3,12 +3,12 @@
 // `fitFixCheckInput`. The clone is data: it's only read with git, nothing in it runs.
 
 import { execFileSync } from "node:child_process";
-import type { CheckedThread, FixCheckInput } from "../../../src/application/ports/index.ts";
-import {
-  checkedThread,
-  FIX_CHECK_INPUT_BUDGET,
-  fitFixCheckInput,
-} from "../../../src/application/use-cases/fix-checks.ts";
+import type {
+  CheckedThread,
+  FixChecker,
+  FixCheckInput,
+} from "../../../src/application/ports/index.ts";
+import { checkedThread, fitFixCheckInput } from "../../../src/application/use-cases/fix-checks.ts";
 import { type FileChange, parseUnifiedDiff } from "../../../src/domain/diff/index.ts";
 import {
   type FixVerdict,
@@ -16,6 +16,7 @@ import {
   type SinceLastReview,
   sinceLastReview,
 } from "../../../src/domain/review/index.ts";
+import { claudeCodeSized } from "../sized.ts";
 import { BASE, REVIEWED, type ScaleThread, THREADS } from "./threads.ts";
 
 export const REVIEWER = { id: "reviewer", name: "Riley Reviewer" };
@@ -126,7 +127,7 @@ const pullRequestOf = (repo: string, head: string) => ({
 export const prepareRound = (
   repo: string,
   head: string,
-  budget: number = FIX_CHECK_INPUT_BUDGET,
+  sized: Pick<FixChecker, "fits"> = claudeCodeSized(),
 ): PreparedRound => {
   const then = diffOf(repo, BASE, REVIEWED);
   const files = diffOf(repo, BASE, head);
@@ -165,7 +166,11 @@ export const prepareRound = (
     head,
     files,
     delta,
-    input: fitFixCheckInput(whole, budget),
+    input: fitFixCheckInput(
+      whole,
+      threads.map((one) => one.checked),
+      sized,
+    ),
     whole,
     threads,
     changedLines: changedLinesOf(repo, REVIEWED, head),

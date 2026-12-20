@@ -9,6 +9,7 @@ import {
   type SinceLastReview,
   sinceLastReview,
 } from "../src/domain/review/index.ts";
+import { claudeCodeSized } from "./fix-check-big/sized.ts";
 import type { FixCheckCase } from "./fix-check-cases.ts";
 import { gitDiff } from "./git-diff.ts";
 
@@ -67,27 +68,32 @@ export const prepareFixCheck = (evalCase: FixCheckCase): PreparedFixCheck => {
   const hunks = new Map(
     files.flatMap((file) => file.hunks.map((hunk) => [hunk.id, hunk] as const)),
   );
-  const input = fitFixCheckInput({
-    pullRequest: { title: evalCase.title, description: evalCase.prDescription },
-    hunks: delta.hunks.flatMap(({ hunkId, class: kind, interdiff }) => {
-      const hunk = hunks.get(hunkId);
-      return hunk === undefined || kind === "seen" ? [] : [{ hunk, class: kind, interdiff }];
-    }),
-    files: [
-      {
-        path: thread.path,
-        content: content ?? null,
-        leftOut: content === undefined ? "unreadable" : null,
-      },
-    ],
-  });
+  const checked = checkedThread(thread, delta, { files }, REVIEWER.id);
+  const input = fitFixCheckInput(
+    {
+      pullRequest: { title: evalCase.title, description: evalCase.prDescription },
+      hunks: delta.hunks.flatMap(({ hunkId, class: kind, interdiff }) => {
+        const hunk = hunks.get(hunkId);
+        return hunk === undefined || kind === "seen" ? [] : [{ hunk, class: kind, interdiff }];
+      }),
+      files: [
+        {
+          path: thread.path,
+          content: content ?? null,
+          leftOut: content === undefined ? "unreadable" : null,
+        },
+      ],
+    },
+    [checked],
+    claudeCodeSized(),
+  );
   if (input === null) throw new Error(`${evalCase.name}: too large`);
   return {
     files,
     delta,
     thread,
     input,
-    checked: checkedThread(thread, delta, { files }, REVIEWER.id),
+    checked,
   };
 };
 

@@ -30,41 +30,29 @@ export const INTERRUPTED_CHECK = "megareviewer stopped before the check ended: c
 /** Why Claude isn't checking the threads: the page shows the code's facts alone. */
 export const NO_MODEL = "No model has been chosen on this machine yet";
 
-/**
- * The most characters the shared input may hold, about 140k tokens of code: room in a 200k
- * context for the thread, the instructions and the answer.
- */
-export const FIX_CHECK_INPUT_BUDGET = 480_000;
-
 /** Why a thread wasn't checked: its file, or the changes themselves, don't fit the model. */
 export const fileTooLarge = (path: string) =>
   `Its file, ${path}, is too large to check with the changes since your review`;
 export const CHANGES_TOO_LARGE = "The changes since your review are too large to check";
 
-const sizeOf = (input: FixCheckInput): number =>
-  input.pullRequest.title.length +
-  input.pullRequest.description.length +
-  input.hunks.reduce(
-    (sum, { hunk, interdiff }) =>
-      sum + (interdiff ?? hunk.lines).reduce((lines, line) => lines + line.text.length + 12, 0),
-    0,
-  ) +
-  input.files.reduce((sum, file) => sum + (file.content?.length ?? 0) + file.path.length, 0);
-
 /**
- * The input within the budget: the files the threads are on are in whole or left out, the largest
- * first, never cut, and the input says which. Null when even without them it doesn't fit.
+ * The input as the checker can hold it with every thread, by its own count: the files the threads
+ * are on are in whole or left out, the largest first, never cut, and the input says which. Null
+ * when even without them it doesn't fit.
  */
 export const fitFixCheckInput = (
   input: FixCheckInput,
-  budget: number = FIX_CHECK_INPUT_BUDGET,
+  threads: readonly CheckedThread[],
+  checker: Pick<FixChecker, "fits">,
 ): FixCheckInput | null => {
+  const fits = (candidate: FixCheckInput) =>
+    threads.every((thread) => checker.fits(candidate, thread));
   const largestFirst = [...input.files]
     .filter((file) => file.content !== null)
     .sort((a, b) => (b.content?.length ?? 0) - (a.content?.length ?? 0));
   let fitted = input;
   for (const file of largestFirst) {
-    if (sizeOf(fitted) <= budget) return fitted;
+    if (fits(fitted)) return fitted;
     fitted = {
       ...fitted,
       files: fitted.files.map((one) =>
@@ -72,7 +60,7 @@ export const fitFixCheckInput = (
       ),
     };
   }
-  return sizeOf(fitted) <= budget ? fitted : null;
+  return fits(fitted) ? fitted : null;
 };
 
 /** A thread of the reviewer's in Since your review: what the code shows, and Claude's check. */
@@ -231,10 +219,10 @@ export const createFixCheckUseCases = (
 
   /** What every thread's call shares: the PR's words, the delta's hunks, the threads' files. */
   const inputOf = async (
-    analysis: Analysis,
-    delta: SinceLastReview,
+    round: Omit<Round, "input">,
     threads: readonly ReviewThread[],
   ): Promise<FixCheckInput | null> => {
+    const { analysis, delta } = round;
     const hunks = new Map(
       analysis.files.flatMap((file) => file.hunks.map((hunk) => [hunk.id, hunk] as const)),
     );
@@ -246,17 +234,21 @@ export const createFixCheckUseCases = (
         return { path, content, leftOut: content === null ? ("unreadable" as const) : null };
       }),
     );
-    return fitFixCheckInput({
-      pullRequest: {
-        title: analysis.pullRequest?.title ?? "",
-        description: analysis.pullRequest?.description ?? "",
+    return fitFixCheckInput(
+      {
+        pullRequest: {
+          title: analysis.pullRequest?.title ?? "",
+          description: analysis.pullRequest?.description ?? "",
+        },
+        hunks: delta.hunks.flatMap(({ hunkId, class: kind, interdiff }) => {
+          const hunk = hunks.get(hunkId);
+          return hunk === undefined || kind === "seen" ? [] : [{ hunk, class: kind, interdiff }];
+        }),
+        files,
       },
-      hunks: delta.hunks.flatMap(({ hunkId, class: kind, interdiff }) => {
-        const hunk = hunks.get(hunkId);
-        return hunk === undefined || kind === "seen" ? [] : [{ hunk, class: kind, interdiff }];
-      }),
-      files,
-    });
+      threads.map((thread) => checkedThread(thread, delta, analysis, round.reviewerId)),
+      round.checker,
+    );
   };
 
   /** Checks one thread and writes what came of it. */
@@ -405,7 +397,7 @@ export const createFixCheckUseCases = (
     }));
     for (const { check } of pairs) await deps.store.saveFixCheck(id, check);
     for (const { check } of pairs) runningOn(id).add(`${head} ${check.threadId}`);
-    const input = await inputOf(round.analysis, round.delta, all);
+    const input = await inputOf(round, all);
     if (input === null) {
       const failed = pairs.map(
         ({ check }): FixCheck => ({

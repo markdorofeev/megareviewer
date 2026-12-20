@@ -44,6 +44,12 @@ export const describeFixCheckerContract = (name: string, setup: FixCheckerContra
       expect(transcripts).toHaveLength(1);
     });
 
+    it("fits a small input with its thread", () => {
+      expect(
+        setup.answering(ANSWER).fits(FIX_CHECK_CONTRACT_INPUT, FIX_CHECK_CONTRACT_THREAD),
+      ).toBe(true);
+    });
+
     it("answers a failure as a model error", async () => {
       const checked = await setup
         .failing()

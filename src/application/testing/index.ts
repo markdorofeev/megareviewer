@@ -72,6 +72,7 @@ export { FakeCodeSearch } from "./fake-code-search.ts";
 export {
   FakeFixChecker,
   type FixCheckerCall,
+  fakeFixCheckSize,
   UNSCRIPTED_FIX_ANSWER,
 } from "./fake-fix-checker.ts";
 export { FakeGitHost, type GitHostMethod, type PublishAttempt } from "./fake-git-host.ts";

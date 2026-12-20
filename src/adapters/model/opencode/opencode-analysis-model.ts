@@ -26,6 +26,7 @@ import {
 } from "../shared/code-search.ts";
 import { callEffort, type Effort } from "../shared/effort.ts";
 import { invalidOutput, readerFailed, roundsUsedUp, tooLarge } from "../shared/errors.ts";
+import type { FixCheckWindow } from "../shared/fix-check-call.ts";
 import { givesHistory } from "../shared/history-refs.ts";
 import { createPassModel } from "../shared/pass-model.ts";
 import { answerJson, passText } from "../shared/prompted-answer.ts";
@@ -65,6 +66,13 @@ const MAX_MESSAGE_PAGES = 50;
 
 export const estimateTokens = (prompt: string): number =>
   OVERHEAD_TOKENS + Math.ceil(Buffer.byteLength(prompt, "utf8") / BYTES_PER_TOKEN);
+
+/** A fix check's prompt, counted as a pass's is, against the model's context less the answer's room. */
+export const opencodeFixCheckWindow = (contextTokens: number | null): FixCheckWindow => ({
+  bytesPerToken: BYTES_PER_TOKEN,
+  overheadTokens: OVERHEAD_TOKENS,
+  maxInputTokens: (contextTokens ?? DEFAULT_CONTEXT_TOKENS) - ANSWER_ROOM_TOKENS,
+});
 
 const Created = z.object({ data: z.object({ id: z.string().regex(/^ses/) }).loose() });
 

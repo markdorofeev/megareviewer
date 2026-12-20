@@ -24,6 +24,21 @@ export const UNSCRIPTED_FIX_ANSWER: FixAnswer = {
 };
 
 /**
+ * The fake's size of a call: the characters of the input and the thread it would send, without
+ * any markup. A transport counts its rendered prompt in tokens; the fake counts what it was given.
+ */
+export const fakeFixCheckSize = (input: FixCheckInput, thread: CheckedThread): number =>
+  input.pullRequest.title.length +
+  input.pullRequest.description.length +
+  input.hunks.reduce(
+    (sum, { hunk, interdiff }) =>
+      sum + (interdiff ?? hunk.lines).reduce((lines, line) => lines + line.text.length + 1, 0),
+    0,
+  ) +
+  input.files.reduce((sum, file) => sum + (file.content?.length ?? 0), 0) +
+  thread.comments.reduce((sum, comment) => sum + comment.body.length, 0);
+
+/**
  * Answers the answer scripted for a thread's path, else the next one scripted for any, else
  * unclear. `calls` keeps what it was asked; while `hold` is on, every call waits until it's
  * released, and `release(path)` lets one thread's through alone.
@@ -35,9 +50,16 @@ export class FakeFixChecker implements FixChecker {
   private held: { promise: Promise<void>; resolve: () => void } | null = null;
   private readonly waiting = new Map<string, (() => void)[]>();
   private readonly transcripts: boolean;
+  /** The largest `fakeFixCheckSize` it holds: by default, any. */
+  capacity: number;
 
-  constructor(options: { readonly transcripts?: boolean } = {}) {
+  constructor(options: { readonly transcripts?: boolean; readonly capacity?: number } = {}) {
     this.transcripts = options.transcripts ?? false;
+    this.capacity = options.capacity ?? Number.POSITIVE_INFINITY;
+  }
+
+  fits(input: FixCheckInput, thread: CheckedThread): boolean {
+    return fakeFixCheckSize(input, thread) <= this.capacity;
   }
 
   script(...answers: Result<FixAnswer, PassError>[]): void {

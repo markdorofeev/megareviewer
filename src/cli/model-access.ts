@@ -7,7 +7,10 @@ import {
   CODEX_MODELS,
   type CodexCatalogModel,
   type CodexStatus,
+  claudeCodeFixCheckWindow,
   claudeCodeStatus,
+  claudeFixCheckWindow,
+  codexFixCheckWindow,
   codexStatus,
   compareVersions,
   createClaudeAnalysisModel,
@@ -28,6 +31,7 @@ import {
   createRunOpencode,
   DEFAULT_CODEX_MODEL,
   DEFAULT_MODEL,
+  type FixCheckWindow,
   fixCheckerOn,
   linkerOn,
   MIN_CLAUDE_CODE_VERSION,
@@ -36,6 +40,7 @@ import {
   type OpencodeModel,
   type OpencodeServer,
   type OpencodeStatus,
+  opencodeFixCheckWindow,
   opencodeStatus,
   planName,
   type RunClaude,
@@ -178,6 +183,8 @@ interface Provider extends CatalogProvider {
   oneCall(model: string, status: ProviderStatus & { available: true }): RunOneCall;
   /** The call that answers a question about a point, on `model`, with its passes' prefix. */
   clarifier?(model: string, status: ProviderStatus & { available: true }): Clarifier;
+  /** How the transport counts a fix check's prompt on `model`, and the most it takes. */
+  fixCheckWindow(model: string): FixCheckWindow;
 }
 
 /** A provider's answer, or that it didn't give one in time. Never rejects. */
@@ -358,6 +365,7 @@ export const createModelCatalog = (options: ModelCatalogOptions): ModelCatalog =
         createClaudeCodeAnalysisModel({ run: runClaude, billing: status.billing, model, logger }),
       oneCall: (model, status) =>
         createClaudeCodeOneCall({ run: runClaude, billing: status.billing, model, logger }),
+      fixCheckWindow: claudeCodeFixCheckWindow,
       clarifier: (model, status) =>
         createClaudeCodeClarifier({ run: runClaude, billing: status.billing, model, logger }),
     },
@@ -376,6 +384,7 @@ export const createModelCatalog = (options: ModelCatalogOptions): ModelCatalog =
       },
       model: (model) => createClaudeAnalysisModel({ client, logger, model }),
       oneCall: (model) => createClaudeOneCall({ client, logger, model }),
+      fixCheckWindow: claudeFixCheckWindow,
       clarifier: (model) => createClaudeClarifier({ client, logger, model }),
     },
     {
@@ -414,6 +423,10 @@ export const createModelCatalog = (options: ModelCatalogOptions): ModelCatalog =
           logger,
           ...(codexVersion === undefined ? {} : { cliVersion: codexVersion }),
         }),
+      fixCheckWindow: (model) =>
+        codexFixCheckWindow(
+          codexCatalog?.find((candidate) => candidate.slug === model)?.contextWindow ?? null,
+        ),
       oneCall: (model, status) =>
         createCodexOneCall({
           run: runCodex,
@@ -459,6 +472,7 @@ export const createModelCatalog = (options: ModelCatalogOptions): ModelCatalog =
           ...(opencodeVersion === undefined ? {} : { version: opencodeVersion }),
         });
       },
+      fixCheckWindow: (model) => opencodeFixCheckWindow(opencodeOffer(model).contextTokens),
       oneCall: (model) => {
         const offered = opencodeOffer(model);
         return createOpencodeOneCall({
@@ -556,7 +570,12 @@ export const createModelCatalog = (options: ModelCatalogOptions): ModelCatalog =
 
     fixChecker(optionId) {
       const runs = running(optionId);
-      return runs === null ? null : fixCheckerOn(runs.provider.oneCall(runs.modelId, runs.status));
+      return runs === null
+        ? null
+        : fixCheckerOn(
+            runs.provider.oneCall(runs.modelId, runs.status),
+            runs.provider.fixCheckWindow(runs.modelId),
+          );
     },
   };
 };
