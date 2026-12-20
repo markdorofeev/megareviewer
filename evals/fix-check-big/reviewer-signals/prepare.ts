@@ -9,7 +9,11 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { z } from "zod";
 import type { CheckedThread, FixCheckInput } from "../../../src/application/ports/index.ts";
-import { checkedThread, fixCheckInputOf } from "../../../src/application/use-cases/fix-checks.ts";
+import {
+  checkedThread,
+  fixCheckInputOf,
+  writtenLines,
+} from "../../../src/application/use-cases/fix-checks.ts";
 import { type FileChange, parseUnifiedDiff } from "../../../src/domain/diff/index.ts";
 import {
   type GoneSince,
@@ -213,12 +217,22 @@ export const prepareThreads = (threads: readonly LabeledThread[]): PreparedThrea
       );
       inputs.set(round, whole);
     }
+    const written = writtenLines(
+      reviewThread,
+      (() => {
+        try {
+          return git(dir, "show", `${thread.reviewed}:${thread.path}`);
+        } catch {
+          return null;
+        }
+      })(),
+    );
     const input =
       whole === undefined || delta === null
         ? null
         : inputOfPlan(
             plannedOnClaudeCode(whole.input, [
-              checkedThread(reviewThread, delta, { files }, reviewerId),
+              checkedThread(reviewThread, delta, { files }, reviewerId, written),
             ])[0],
           );
     const problem =
@@ -246,6 +260,7 @@ export const prepareThreads = (threads: readonly LabeledThread[]): PreparedThrea
         },
         { files },
         reviewerId,
+        written,
       ),
       round,
       outdated: lineNow === null,

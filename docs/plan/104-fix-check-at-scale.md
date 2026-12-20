@@ -190,5 +190,10 @@ Keep the spend under $40 at API prices, and print the estimate before each run. 
   - `checkAnswer` takes the gone hunks: their head lines count as a changed hunk's, the changed ones for *addressed* and *partly*. A kept range on them carries `gone`, the gone hunk's ID, which the server sets and the model never writes; a range that runs from the PR's own hunk onto a gone hunk's lines is split there.
   - The reason's chip for such lines goes to the gone hunk in Since your review (`goneAnchor`), switching the view to it when the page shows All.
   - A deleted file's whole content is a gone hunk too, all "-" lines: step 6 says so in the file's place.
+- **Step 5, an outdated thread's lines then.**
+  - **Read through the host's `getFiles`, with the file cache, not the checkout or the copy.** The doc said "from the checkout or the copy at that commit, through the port that reads files". The fix check already reads the head's files through `GitHost.getFiles` and `FileCache`, as the page does; that port reads a file at any commit, GitHub keeps the commits review comments are on, and it needs no checkout on this machine. A checkout or copy would be a second path for one line.
+  - **One line, the original line.** GitHub's threads in megareviewer carry `originalLine` but not `originalStartLine`; reading that too is a change to the GitHub adapter, which this stage doesn't own. The real-prs arm sent the same: one line, the one the thread was anchored on.
+  - `writtenAt` takes the first comment's `originalCommit` and the thread's `originalLine`, on the head's side only; `checkedThread` uses those lines when the diff can't tell the last review's, and says, `linesThenWritten`, when the commit isn't the last review's head: `<lines_then from="the commit the comment was written on, before the last review">`. Bitbucket keeps no commit on a comment, so its outdated threads go without, as before.
+  - The evals' threads now carry their comments' commits as their hosts do (GitHub's and GitLab's the reviewed head; the synthetic set's too), so their outdated threads get lines then on the product's own path.
 
 ## Open issues

@@ -119,6 +119,12 @@ describe("the fix check's prompt", () => {
     );
   });
 
+  it("says when the lines then are as the comment was written, before the last review", () => {
+    expect(fixCheckMessage({ ...thread, lines: null, linesThenWritten: true })).toContain(
+      '<lines_then from="the commit the comment was written on, before the last review">\nconst b = [];\n</lines_then>',
+    );
+  });
+
   it("says a range, an unplaced thread, and no lines then", () => {
     const unplaced = fixCheckMessage({ ...thread, lines: null, linesThen: null });
     expect(unplaced).toContain('lines="unplaced"');

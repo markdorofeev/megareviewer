@@ -32,6 +32,7 @@ import {
   checkedThread,
   fixCheckInputOf,
   MAX_CHECKS_AT_ONCE,
+  writtenLines,
 } from "../../../src/application/use-cases/fix-checks.ts";
 import { type FileChange, parseUnifiedDiff } from "../../../src/domain/diff/index.ts";
 import {
@@ -88,6 +89,8 @@ const parsed = (diff: string): FileChange[] => {
 const prDiff = (head: string) =>
   parsed(git("diff", "--no-color", "--no-ext-diff", "-M", `base...${head}`));
 const show = (ref: string, path: string): string => git("show", `${ref}:${path}`);
+/** The head the reviewer last reviewed, which their comments were written on. */
+const REVIEWED_SHA = git("rev-parse", "reviewed").trim();
 
 /** Where each line of `path` at `reviewed` is at `now`, or null when the push changed it. */
 const lineMap = (path: string): ((line: number) => number | null) => {
@@ -164,7 +167,8 @@ const toThread = (big: BigThread): ReviewThread => {
         comment.author === "reviewer"
           ? `2026-11-30T1${index}:00:00Z`
           : `2026-12-02T1${index}:00:00Z`,
-      originalCommit: null,
+      // GitHub keeps the commit a comment was written on: the reviewer's were on the reviewed head.
+      originalCommit: comment.author === "reviewer" ? REVIEWED_SHA : null,
     })),
   };
 };
@@ -177,12 +181,31 @@ const selected = threadSet.filter(
 const then = prDiff("reviewed");
 const files = prDiff("now");
 const delta = sinceLastReview(
-  { headSha: git("rev-parse", "reviewed").trim(), at: LAST_REVIEW_AT, source: "host" },
+  { headSha: REVIEWED_SHA, at: LAST_REVIEW_AT, source: "host" },
   then,
   files,
 );
 if (delta === null) throw new Error("Nothing changed since the review");
 const threads = selected.map(toThread);
+
+/** As the server reads it, its lines then from the commit its comment was written on. */
+const checkedOf = (thread: ReviewThread) =>
+  checkedThread(
+    thread,
+    delta,
+    { files },
+    REVIEWER.id,
+    writtenLines(
+      thread,
+      (() => {
+        try {
+          return show("reviewed", thread.path);
+        } catch {
+          return null;
+        }
+      })(),
+    ),
+  );
 
 // The round's input, as checkFixes builds it, through fixCheckInputOf.
 const paths = [...new Set(threads.map((thread) => thread.path))];
@@ -201,11 +224,7 @@ const { input: unfitted, gone } = fixCheckInputOf(
   paths,
   new Map(read.map((path) => [path, showOrNull(path)])),
 );
-const plans = plannedOnClaudeCode(
-  unfitted,
-  threads.map((thread) => checkedThread(thread, delta, { files }, REVIEWER.id)),
-  values.model,
-);
+const plans = plannedOnClaudeCode(unfitted, threads.map(checkedOf), values.model);
 if (plans.some((plan) => plan.kind !== "shared")) {
   throw new Error("The round's shared input doesn't fit the model");
 }
@@ -322,7 +341,7 @@ for (let round = 1; round <= runs; round += 1) {
       if (big === undefined) return;
       if (place > 0) await cached;
       await slots(async () => {
-        const checked = checkedThread(thread, delta, { files }, REVIEWER.id);
+        const checked = checkedOf(thread);
         const started = Date.now();
         const called = await checker.check(input, checked, { onAnswering: answering });
         const seconds = (Date.now() - started) / 1000;

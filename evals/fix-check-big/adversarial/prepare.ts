@@ -7,6 +7,7 @@ import {
   checkedThread,
   type FixCheckPlan,
   fixCheckInputOf,
+  writtenLines,
 } from "../../../src/application/use-cases/fix-checks.ts";
 import {
   type FileChange,
@@ -108,6 +109,9 @@ const lineOf = (content: string | undefined, text: string): number | null => {
   return at === -1 || lines.lastIndexOf(text) !== at ? null : at + 1;
 };
 
+/** The last review's head, which the scenarios' files stand for. */
+const LAST_REVIEW_HEAD = "1".repeat(40);
+
 /**
  * The thread as GitHub gives it: on its line at the head when that line is still there, else
  * outdated with no line, as GitHub's `line` is null for an outdated thread.
@@ -134,7 +138,8 @@ const threadOf = (spec: ThreadCase, reviewed: Files, now: Files): ReviewThread =
       author: comment.author === "reviewer" ? REVIEWER : AUTHOR,
       body: comment.body,
       createdAt: `2026-11-30T1${index}:00:00Z`,
-      originalCommit: null,
+      // GitHub keeps the commit a comment was written on: the reviewer's, the last review's head.
+      originalCommit: LAST_REVIEW_HEAD,
     })),
   };
 };
@@ -212,14 +217,20 @@ export const prepareRound = (scenario: Scenario): PreparedRound => {
   const files = parsed(gitDiff(baseNow, now));
   const pushDiff = parsed(gitDiff(reviewed, now));
   const delta = sinceLastReview(
-    { headSha: "1".repeat(40), at: "2026-12-01T10:00:00Z", source: "host" },
+    { headSha: LAST_REVIEW_HEAD, at: "2026-12-01T10:00:00Z", source: "host" },
     then,
     files,
   );
   if (delta === null) throw new Error(`${scenario.name}: nothing changed since the review`);
   const threads = scenario.threads.map((spec) => threadOf(spec, reviewed, now));
   const checkedThreads = threads.map((thread) =>
-    checkedThread(thread, delta, { files }, REVIEWER.id),
+    checkedThread(
+      thread,
+      delta,
+      { files },
+      REVIEWER.id,
+      writtenLines(thread, reviewed[thread.path] ?? null),
+    ),
   );
   const sized = claudeCodeSized();
   // The arms that aren't the product take an input whole or not at all.
@@ -259,7 +270,13 @@ export const prepareRound = (scenario: Scenario): PreparedRound => {
     threads: threads.map((thread, at) => {
       const spec = scenario.threads[at];
       if (spec === undefined) throw new Error("A thread without its case");
-      const checked = checkedThread(thread, delta, { files }, REVIEWER.id);
+      const checked = checkedThread(
+        thread,
+        delta,
+        { files },
+        REVIEWER.id,
+        writtenLines(thread, reviewed[thread.path] ?? null),
+      );
       return {
         spec,
         thread,

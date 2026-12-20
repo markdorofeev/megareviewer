@@ -5,7 +5,11 @@
 
 import { execFileSync } from "node:child_process";
 import type { CheckedThread, FixCheckInput } from "../../../src/application/ports/index.ts";
-import { checkedThread, fixCheckInputOf } from "../../../src/application/use-cases/fix-checks.ts";
+import {
+  checkedThread,
+  fixCheckInputOf,
+  writtenLines,
+} from "../../../src/application/use-cases/fix-checks.ts";
 import { type FileChange, parseUnifiedDiff } from "../../../src/domain/diff/index.ts";
 import {
   type GoneSince,
@@ -195,13 +199,14 @@ export const prepareRealSeries = (dir: string, series: RealSeries): PreparedReal
   });
 
   // The server's round is one reviewer's threads: its input holds their files, and no one else's.
-  const contentAt = (path: string): string | null => {
+  const contentOn = (commit: string, path: string): string | null => {
     try {
-      return git(dir, "show", `${series.now}:${path}`);
+      return git(dir, "show", `${commit}:${path}`);
     } catch {
       return null;
     }
   };
+  const contentAt = (path: string): string | null => contentOn(series.now, path);
   const inputs = new Map<string, { input: FixCheckInput; gone: readonly GoneSince[] }>();
   for (const reviewer of new Set(series.threads.map((thread) => thread.reviewer))) {
     const paths = [
@@ -220,6 +225,15 @@ export const prepareRealSeries = (dir: string, series: RealSeries): PreparedReal
     );
   }
 
+  /** As the server reads it, its lines then from the commit its comment was written on. */
+  const checkedOf = (reviewThread: ReviewThread, reviewer: string) =>
+    checkedThread(
+      reviewThread,
+      delta,
+      { files },
+      `reviewer:${reviewer}`,
+      writtenLines(reviewThread, contentOn(series.reviewed, reviewThread.path)),
+    );
   return {
     series,
     size: {
@@ -241,15 +255,10 @@ export const prepareRealSeries = (dir: string, series: RealSeries): PreparedReal
       gone: inputs.get(thread.reviewer)?.gone ?? [],
       input: (() => {
         const whole = inputs.get(thread.reviewer)?.input;
-        const checked = checkedThread(
-          reviewThread,
-          delta,
-          { files },
-          `reviewer:${thread.reviewer}`,
-        );
+        const checked = checkedOf(reviewThread, thread.reviewer);
         return whole === undefined ? null : inputOfPlan(plannedOnClaudeCode(whole, [checked])[0]);
       })(),
-      checked: checkedThread(reviewThread, delta, { files }, `reviewer:${thread.reviewer}`),
+      checked: checkedOf(reviewThread, thread.reviewer),
       placed,
       atReview,
     })),

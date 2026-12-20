@@ -54,6 +54,7 @@ import {
   OWN_INPUT_TOKENS,
   ownChangesTooLarge,
   planFixChecks,
+  writtenLines,
 } from "./fix-checks.ts";
 
 const { ref } = smallFeature.pullRequest;
@@ -206,7 +207,7 @@ const setup = async (
         if (event.type === "idle") resolve();
       });
     });
-  return { useCases, store, checker, logger, seen, idle, transcripts, id: pushed.id };
+  return { useCases, store, checker, logger, seen, idle, transcripts, host, id: pushed.id };
 };
 
 const head = smallFeatureLastReview.headSha;
@@ -408,6 +409,57 @@ describe("checkFixes", () => {
       error: "socket hang up",
       call: { outcome: "failed", error: { kind: "network" } },
     });
+  });
+});
+
+describe("an outdated thread's lines then", () => {
+  const WRITTEN = "c".repeat(40);
+  /** The route's thread as GitHub gives it once the push changed its line: no line now. */
+  const outdated = (originalCommit: string | null): ReviewThread => ({
+    ...ROUTE,
+    line: null,
+    outdated: true,
+    originalLine: 3,
+    comments: ROUTE.comments.map((comment, at) =>
+      at === 0 ? { ...comment, originalCommit } : comment,
+    ),
+  });
+
+  it("are the line it was written on, at its first comment's commit, said to be older", async () => {
+    const { useCases, checker, host, idle, id } = await setup({ threads: [outdated(WRITTEN)] });
+    host.setFiles(pushed.key.ref.repo, WRITTEN, {
+      [ROUTE.path]: "one\ntwo\nthe line then\nfour\n",
+    });
+    await useCases.checkFixes(id);
+    await idle();
+    expect(checker.calls[0]?.thread).toMatchObject({
+      lines: null,
+      linesThen: ["the line then"],
+      linesThenWritten: true,
+    });
+  });
+
+  it("are as the last review had them when the comment was written on its head", async () => {
+    const { useCases, checker, host, idle, id } = await setup({ threads: [outdated(head)] });
+    host.setFiles(pushed.key.ref.repo, head, { [ROUTE.path]: "one\ntwo\nthe line then\n" });
+    await useCases.checkFixes(id);
+    await idle();
+    expect(checker.calls[0]?.thread.linesThen).toEqual(["the line then"]);
+    expect(checker.calls[0]?.thread.linesThenWritten).toBeUndefined();
+  });
+
+  it("are none where the host keeps no commit, as Bitbucket doesn't, and the thread is still checked", async () => {
+    const { useCases, checker, store, idle, id } = await setup({ threads: [outdated(null)] });
+    await useCases.checkFixes(id);
+    await idle();
+    expect(checker.calls[0]?.thread).toMatchObject({ lines: null, linesThen: null });
+    expect((await store.getFixChecks(id, head))[0]?.state).toBe("done");
+  });
+
+  it("are none when the file can't be read at that commit", () => {
+    expect(writtenLines(outdated(WRITTEN), null)).toBeNull();
+    expect(writtenLines(outdated(WRITTEN), "only one line\n")).toBeNull();
+    expect(writtenLines({ ...outdated(WRITTEN), side: "old" }, "a\nb\nc\n")).toBeNull();
   });
 });
 

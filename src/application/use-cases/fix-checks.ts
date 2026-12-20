@@ -25,6 +25,9 @@ import { appError, fromHostError, type UseCaseError } from "./errors.ts";
 import type { SinceLastReviewView } from "./since-last-review.ts";
 import { transcriptCatcher, transcriptKeeper } from "./transcripts.ts";
 
+/** The largest file read at a thread's commit that's kept in the file cache, as the page's. */
+const MAX_CACHED_BYTES = 1024 * 1024;
+
 /** At most this many checks call the model at once, across analyses. */
 export const MAX_CHECKS_AT_ONCE = 4;
 
@@ -211,23 +214,58 @@ interface Round {
   readonly gone: readonly GoneSince[];
 }
 
-/** The thread as the call reads it: its words are data, whoever wrote them. */
+/**
+ * Where an outdated thread was written: its first comment's commit and the line on it, which
+ * GitHub keeps on every thread; null on the base's side, or where the host keeps no commit, as
+ * Bitbucket doesn't.
+ */
+export const writtenAt = (
+  thread: ReviewThread,
+): { readonly sha: Sha; readonly line: number } | null => {
+  const sha = thread.comments[0]?.originalCommit ?? null;
+  return thread.side !== "new" || sha === null || thread.originalLine === null
+    ? null
+    : { sha, line: thread.originalLine };
+};
+
+/** The line a thread was written on, from its file at that commit; null when it isn't there. */
+export const writtenLines = (
+  thread: ReviewThread,
+  contentWhenWritten: string | null,
+): readonly string[] | null => {
+  const at = writtenAt(thread);
+  const line = at === null ? undefined : contentWhenWritten?.split("\n")[at.line - 1];
+  return line === undefined ? null : [line];
+};
+
+/**
+ * The thread as the call reads it: its words are data, whoever wrote them. Its lines then are the
+ * last review's when the diff tells them; else, for an outdated thread, the lines it was written
+ * on, `written`, when they were read, and the call says when they're older than the last review.
+ */
 export const checkedThread = (
   thread: ReviewThread,
   delta: SinceLastReview,
   analysis: Pick<Analysis, "files">,
   reviewerId: string | null,
-): CheckedThread => ({
-  path: thread.path,
-  side: thread.side,
-  lines: threadLines(thread),
-  linesThen: linesThen(thread, delta, analysis.files),
-  comments: thread.comments.map((comment) => ({
-    author: comment.author.name,
-    reviewer: comment.author.id === reviewerId,
-    body: comment.body,
-  })),
-});
+  written: readonly string[] | null = null,
+): CheckedThread => {
+  const fromDiff = linesThen(thread, delta, analysis.files);
+  const before =
+    fromDiff === null && written !== null && writtenAt(thread)?.sha !== delta.lastReview.headSha;
+  return {
+    path: thread.path,
+    side: thread.side,
+    lines: threadLines(thread),
+    linesThen: fromDiff ?? written,
+    ...(before ? { linesThenWritten: true } : {}),
+    comments: thread.comments.map((comment) => ({
+      author: comment.author.name,
+      reviewer: comment.author.id === reviewerId,
+      body: comment.body,
+    })),
+  };
+};
 
 /** What a call's record says of what its input left out, which the model didn't see. */
 const leftOutOf = (plan: FixCheckPlan): string[] => {
@@ -378,6 +416,32 @@ export const createFixCheckUseCases = (
       threads.map((thread) => thread.path),
       new Map(contents),
     );
+  };
+
+  /**
+   * The lines an outdated thread was written on, read from the host at its first comment's commit,
+   * through the file cache; null when the diff tells its lines then, or they can't be read.
+   */
+  const writtenOf = async (
+    analysis: Analysis,
+    delta: SinceLastReview,
+    thread: ReviewThread,
+  ): Promise<readonly string[] | null> => {
+    const at = writtenAt(thread);
+    if (at === null || linesThen(thread, delta, analysis.files) !== null) return null;
+    const { repo } = analysis.key.ref;
+    const file = { sha: at.sha, path: thread.path };
+    const cached = await deps.fileCache.get(repo, file);
+    if (cached !== null) return writtenLines(thread, cached.content);
+    const host = deps.hosts[repo.host];
+    const read = host === undefined ? null : await host.getFiles(repo, [file]);
+    if (read === null || !read.ok) return null;
+    const content = read.value[0] ?? null;
+    // As the page's own reads, a file over 1 MB isn't kept.
+    if (content === null || new TextEncoder().encode(content).byteLength <= MAX_CACHED_BYTES) {
+      await deps.fileCache.put(repo, file, content);
+    }
+    return writtenLines(thread, content);
   };
 
   /** Checks one thread and writes what came of it. */
@@ -531,8 +595,16 @@ export const createFixCheckUseCases = (
     for (const { check } of pairs) runningOn(id).add(`${head} ${check.threadId}`);
     const { input: whole, gone } = await inputOf(given.analysis, given.delta, all);
     const round: Round = { ...given, gone };
-    const asked = threads.map((thread) =>
-      checkedThread(thread, round.delta, round.analysis, round.reviewerId),
+    const asked = await Promise.all(
+      threads.map(async (thread) =>
+        checkedThread(
+          thread,
+          round.delta,
+          round.analysis,
+          round.reviewerId,
+          await writtenOf(round.analysis, round.delta, thread),
+        ),
+      ),
     );
     const plans = planFixChecks(whole, asked, round.checker);
     start(

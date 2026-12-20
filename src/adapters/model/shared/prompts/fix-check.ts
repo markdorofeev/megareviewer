@@ -130,7 +130,13 @@ export const fixCheckMessage = (thread: CheckedThread): string => {
     `<thread file="${attribute(thread.path)}" side="${thread.side}" lines="${lines}">`,
     ...(thread.linesThen === null
       ? []
-      : ["<lines_then>", ...thread.linesThen.map(escaped), "</lines_then>"]),
+      : [
+          thread.linesThenWritten === true
+            ? '<lines_then from="the commit the comment was written on, before the last review">'
+            : "<lines_then>",
+          ...thread.linesThen.map(escaped),
+          "</lines_then>",
+        ]),
     ...thread.comments.flatMap((comment) => [
       `<comment author="${attribute(comment.author)}" reviewer="${comment.reviewer ? "yes" : "no"}">`,
       escaped(comment.body),

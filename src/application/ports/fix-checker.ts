@@ -59,8 +59,14 @@ export interface CheckedThread {
   readonly side: "new" | "old";
   /** Its lines at the head; null when the diff no longer places it. */
   readonly lines: { readonly start: number; readonly end: number } | null;
-  /** Its lines as the last review had them; null when they can't be told. */
+  /**
+   * Its lines as the last review had them, or, for a thread the diff no longer places, as its
+   * first comment was written, from the host's original line and commit; null when they can't be
+   * told.
+   */
   readonly linesThen: readonly string[] | null;
+  /** The lines then are as the comment was written, on a commit older than the last review. */
+  readonly linesThenWritten?: boolean;
   readonly comments: readonly CheckedComment[];
 }
 
