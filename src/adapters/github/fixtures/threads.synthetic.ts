@@ -35,6 +35,7 @@ const thread = (fields: Record<string, unknown>) => ({
   line: 1146,
   startLine: null,
   originalLine: 1146,
+  originalStartLine: null,
   diffSide: "RIGHT",
   viewerCanResolve: true,
   viewerCanUnresolve: false,
@@ -105,6 +106,7 @@ export const threadExchanges: Exchange[] = [
                 line: null,
                 startLine: null,
                 originalLine: 776,
+                originalStartLine: 774,
                 path: "test/test.ts",
                 comments: {
                   nodes: [

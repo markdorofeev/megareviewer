@@ -11,6 +11,8 @@ import {
   type SinceLastReview,
   sinceLastReview,
   threadsToCheck,
+  writtenAt,
+  writtenLines,
 } from "./index.ts";
 
 const parse = (diff: string): FileChange[] => {
@@ -554,6 +556,37 @@ describe("a fix that puts the base's code back", () => {
       [below],
     );
     expect(checked.lines).toEqual([onCharge(4, 5), { ...onCharge(6, 7), gone: below.hunk.id }]);
+  });
+});
+
+describe("the lines an outdated thread was written on", () => {
+  const WRITTEN = "c".repeat(40);
+  const outdated = (changes: Partial<ReviewThread> = {}): ReviewThread => {
+    const base = thread({ line: null, outdated: true, originalLine: 3 });
+    return {
+      ...base,
+      comments: base.comments.map((comment) => ({ ...comment, originalCommit: WRITTEN })),
+      ...changes,
+    };
+  };
+  const CONTENT = "one\ntwo\nthree\nfour\n";
+
+  it("are its original line, at its first comment's commit", () => {
+    expect(writtenAt(outdated())).toEqual({ sha: WRITTEN, start: 3, end: 3 });
+    expect(writtenLines(outdated(), CONTENT)).toEqual(["three"]);
+  });
+
+  it("are the whole range a multi-line thread was written on", () => {
+    const ranged = outdated({ originalStartLine: 2 });
+    expect(writtenAt(ranged)).toEqual({ sha: WRITTEN, start: 2, end: 3 });
+    expect(writtenLines(ranged, CONTENT)).toEqual(["two", "three"]);
+  });
+
+  it("are none where the host keeps no commit, on the base's side, or past the file's end", () => {
+    expect(writtenAt(thread({ line: null }))).toBeNull();
+    expect(writtenLines(outdated({ side: "old" }), CONTENT)).toBeNull();
+    expect(writtenLines(outdated({ originalLine: 9 }), CONTENT)).toBeNull();
+    expect(writtenLines(outdated(), null)).toBeNull();
   });
 });
 

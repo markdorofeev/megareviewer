@@ -32,7 +32,6 @@ import {
   checkedThread,
   fixCheckInputOf,
   MAX_CHECKS_AT_ONCE,
-  writtenLines,
 } from "../../../src/application/use-cases/fix-checks.ts";
 import { type FileChange, parseUnifiedDiff } from "../../../src/domain/diff/index.ts";
 import {
@@ -41,6 +40,7 @@ import {
   type FixVerdict,
   type ReviewThread,
   sinceLastReview,
+  writtenLines,
 } from "../../../src/domain/review/index.ts";
 import { quietLogger } from "../../harness.ts";
 import { plannedOnClaudeCode } from "../sized.ts";

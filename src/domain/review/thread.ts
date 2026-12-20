@@ -40,6 +40,11 @@ export const ReviewThread = z
     startLine: z.number().int().positive().nullable(),
     /** The line it was written on, at its first comment's commit. */
     originalLine: z.number().int().positive().nullable(),
+    /**
+     * The first line of the range it was written on, at that commit; null for one line. Absent
+     * where the host doesn't say, and on threads read before it was.
+     */
+    originalStartLine: z.number().int().positive().nullable().optional(),
     resolved: z.boolean(),
     /** Who resolved it, when the host says. */
     resolvedBy: HostUser.nullable(),

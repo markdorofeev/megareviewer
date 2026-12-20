@@ -336,6 +336,36 @@ export const goneSince = (
   return { hunk, lines: interdiff(head, [hunk]) };
 };
 
+/**
+ * Where an outdated thread was written: its first comment's commit and the line on it, which
+ * GitHub keeps on every thread; null on the base's side, or where the host keeps no commit, as
+ * Bitbucket doesn't.
+ */
+export const writtenAt = (
+  thread: ReviewThread,
+): { readonly sha: Sha; readonly start: number; readonly end: number } | null => {
+  const sha = thread.comments[0]?.originalCommit ?? null;
+  const end = thread.originalLine;
+  return thread.side !== "new" || sha === null || end === null
+    ? null
+    : { sha, start: thread.originalStartLine ?? end, end };
+};
+
+/**
+ * The lines a thread was written on, its whole range, from its file at that commit; null when
+ * they aren't all there.
+ */
+export const writtenLines = (
+  thread: ReviewThread,
+  contentWhenWritten: string | null,
+): readonly string[] | null => {
+  const at = writtenAt(thread);
+  const lines = contentWhenWritten?.split("\n");
+  if (at === null || lines === undefined || at.end > lines.length) return null;
+  const range = lines.slice(at.start - 1, at.end);
+  return range.length === at.end - at.start + 1 ? range : null;
+};
+
 /** A verdict once its lines are checked: what's kept, and what was clipped or dropped and why. */
 export interface CheckedAnswer {
   readonly verdict: FixVerdict;

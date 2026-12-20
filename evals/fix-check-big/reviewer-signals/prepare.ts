@@ -9,17 +9,14 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { z } from "zod";
 import type { CheckedThread, FixCheckInput } from "../../../src/application/ports/index.ts";
-import {
-  checkedThread,
-  fixCheckInputOf,
-  writtenLines,
-} from "../../../src/application/use-cases/fix-checks.ts";
+import { checkedThread, fixCheckInputOf } from "../../../src/application/use-cases/fix-checks.ts";
 import { type FileChange, parseUnifiedDiff } from "../../../src/domain/diff/index.ts";
 import {
   type GoneSince,
   type ReviewThread,
   type SinceLastReview,
   sinceLastReview,
+  writtenLines,
 } from "../../../src/domain/review/index.ts";
 import { inputOfPlan, plannedOnClaudeCode } from "../sized.ts";
 import { LabeledThread } from "./schema.ts";

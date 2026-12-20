@@ -84,7 +84,12 @@ describe("GitHub review threads", () => {
       can: { resolve: true },
       comments: [{ author: { id: "ghost" } }],
     });
-    expect(outdated).toMatchObject({ outdated: true, line: null, originalLine: 776 });
+    expect(outdated).toMatchObject({
+      outdated: true,
+      line: null,
+      originalLine: 776,
+      originalStartLine: 774,
+    });
   });
 
   it("makes one request for a write that fails on the network", async () => {

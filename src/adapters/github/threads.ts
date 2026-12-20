@@ -27,7 +27,7 @@ export const THREADS_QUERY = `query ($owner: String!, $repo: String!, $number: I
       reviewThreads(first: 100, after: $after) {
         pageInfo { hasNextPage endCursor }
         nodes {
-          id isResolved isOutdated path line startLine originalLine diffSide
+          id isResolved isOutdated path line startLine originalLine originalStartLine diffSide
           viewerCanResolve viewerCanUnresolve viewerCanReply
           resolvedBy { login name }
           comments(first: 100) { nodes { ${COMMENT_FIELDS} } }
@@ -82,6 +82,13 @@ export const toThread = (thread: GitHubReviewThread): ReviewThread | null => {
         ? thread.startLine
         : null,
     originalLine: thread.originalLine,
+    // As its start line: a one-line thread's is its line.
+    originalStartLine:
+      thread.originalStartLine !== null &&
+      thread.originalLine !== null &&
+      thread.originalStartLine < thread.originalLine
+        ? thread.originalStartLine
+        : null,
     resolved: thread.isResolved,
     resolvedBy: thread.resolvedBy === null ? null : toUser(thread.resolvedBy),
     outdated: thread.isOutdated,

@@ -5,17 +5,14 @@
 
 import { execFileSync } from "node:child_process";
 import type { CheckedThread, FixCheckInput } from "../../../src/application/ports/index.ts";
-import {
-  checkedThread,
-  fixCheckInputOf,
-  writtenLines,
-} from "../../../src/application/use-cases/fix-checks.ts";
+import { checkedThread, fixCheckInputOf } from "../../../src/application/use-cases/fix-checks.ts";
 import { type FileChange, parseUnifiedDiff } from "../../../src/domain/diff/index.ts";
 import {
   type GoneSince,
   type ReviewThread,
   type SinceLastReview,
   sinceLastReview,
+  writtenLines,
 } from "../../../src/domain/review/index.ts";
 import { inputOfPlan, plannedOnClaudeCode } from "../sized.ts";
 import type { RealSeries, RealThread } from "./cases.ts";
@@ -176,6 +173,7 @@ export const prepareRealSeries = (dir: string, series: RealSeries): PreparedReal
       line: placed?.end ?? null,
       startLine: placed === null || placed.start === placed.end ? null : placed.start,
       originalLine: thread.lineThen,
+      originalStartLine: thread.startLineThen ?? null,
       resolved: false,
       resolvedBy: null,
       outdated: placed === null,

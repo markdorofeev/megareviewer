@@ -127,6 +127,8 @@ export {
   goneSince,
   linesThen,
   threadsToCheck,
+  writtenAt,
+  writtenLines,
 } from "./fix-check.ts";
 export { Flow } from "./flows.ts";
 export {

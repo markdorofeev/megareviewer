@@ -17,6 +17,8 @@ import {
   type ThreadId,
   threadLines,
   threadsToCheck,
+  writtenAt,
+  writtenLines,
 } from "../../domain/review/index.ts";
 import { err, ok, type Result } from "../../domain/shared/index.ts";
 import type { CheckedThread, FixChecker, FixCheckInput } from "../ports/index.ts";
@@ -231,30 +233,6 @@ interface Round {
   /** The delta's gone hunks read against the head, whose head lines the line check accepts. */
   readonly gone: readonly GoneSince[];
 }
-
-/**
- * Where an outdated thread was written: its first comment's commit and the line on it, which
- * GitHub keeps on every thread; null on the base's side, or where the host keeps no commit, as
- * Bitbucket doesn't.
- */
-export const writtenAt = (
-  thread: ReviewThread,
-): { readonly sha: Sha; readonly line: number } | null => {
-  const sha = thread.comments[0]?.originalCommit ?? null;
-  return thread.side !== "new" || sha === null || thread.originalLine === null
-    ? null
-    : { sha, line: thread.originalLine };
-};
-
-/** The line a thread was written on, from its file at that commit; null when it isn't there. */
-export const writtenLines = (
-  thread: ReviewThread,
-  contentWhenWritten: string | null,
-): readonly string[] | null => {
-  const at = writtenAt(thread);
-  const line = at === null ? undefined : contentWhenWritten?.split("\n")[at.line - 1];
-  return line === undefined ? null : [line];
-};
 
 /**
  * The thread as the call reads it: its words are data, whoever wrote them. Its lines then are the

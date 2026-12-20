@@ -7,7 +7,6 @@ import {
   checkedThread,
   type FixCheckPlan,
   fixCheckInputOf,
-  writtenLines,
 } from "../../../src/application/use-cases/fix-checks.ts";
 import {
   type FileChange,
@@ -19,6 +18,7 @@ import {
   type ReviewThread,
   type SinceLastReview,
   sinceLastReview,
+  writtenLines,
 } from "../../../src/domain/review/index.ts";
 import { claudeCodeSized, plannedOnClaudeCode } from "../sized.ts";
 import { gitDiff } from "./git-diff.ts";

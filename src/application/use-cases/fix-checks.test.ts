@@ -54,7 +54,6 @@ import {
   OWN_INPUT_TOKENS,
   ownChangesTooLarge,
   planFixChecks,
-  writtenLines,
 } from "./fix-checks.ts";
 
 const { ref } = smallFeature.pullRequest;
@@ -454,12 +453,6 @@ describe("an outdated thread's lines then", () => {
     await idle();
     expect(checker.calls[0]?.thread).toMatchObject({ lines: null, linesThen: null });
     expect((await store.getFixChecks(id, head))[0]?.state).toBe("done");
-  });
-
-  it("are none when the file can't be read at that commit", () => {
-    expect(writtenLines(outdated(WRITTEN), null)).toBeNull();
-    expect(writtenLines(outdated(WRITTEN), "only one line\n")).toBeNull();
-    expect(writtenLines({ ...outdated(WRITTEN), side: "old" }, "a\nb\nc\n")).toBeNull();
   });
 });
 

@@ -198,6 +198,7 @@ export const GitHubReviewThread = z.object({
   line: z.number().int().positive().nullable(),
   startLine: z.number().int().positive().nullable(),
   originalLine: z.number().int().positive().nullable(),
+  originalStartLine: z.number().int().positive().nullable(),
   diffSide: z.enum(["LEFT", "RIGHT"]),
   viewerCanResolve: z.boolean(),
   viewerCanUnresolve: z.boolean(),
